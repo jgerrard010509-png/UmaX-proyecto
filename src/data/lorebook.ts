@@ -12,6 +12,7 @@ import { LORE_STAFF_AND_NPCS } from './lorebooks/staffAndNpcQuirks.js';
 import {
   LORE_SPEECH_QUIRKS,
   getBondProfileForCharacter,
+  getBondStageInstruction,
   type BondProfile,
   type BondTemperament,
 } from './lorebooks/speechAndBondProfiles.js';
@@ -23,6 +24,7 @@ export {
   LORE_STAFF_AND_NPCS,
   LORE_SPEECH_QUIRKS,
   getBondProfileForCharacter,
+  getBondStageInstruction,
   type BondProfile,
   type BondTemperament,
 };
@@ -118,17 +120,22 @@ export function buildDynamicLorebookContext(options: {
     options.mode === 'activity' ||
     options.mode === 'event';
   if (includeSpeech) {
-    if ((options.mode === 'dm' || options.mode === 'welcome') && options.characterNames?.length) {
-      const targetNames = options.characterNames.map((n) => n.toLowerCase());
+    const matchKeys = Array.from(
+      new Set([
+        ...(options.characterNames || []).map((n) => n.toLowerCase().trim()),
+        ...(options.characterIds || []).map((id) => id.toLowerCase().replace(/-/g, ' ').trim()),
+      ])
+    ).filter((k) => k.length >= 3);
+
+    if (matchKeys.length > 0) {
       const matchingLines = LORE_SPEECH_QUIRKS.split('\n').filter((line) => {
-        const lower = line.toLowerCase();
-        return targetNames.some((n) => lower.includes(n));
+        if (!line.startsWith('- ')) return false;
+        const head = line.slice(2).split(':')[0].toLowerCase();
+        return matchKeys.some((k) => head.includes(k) || k.includes(head));
       });
       if (matchingLines.length > 0) {
         sections.push(`[CHARACTER SPEECH QUIRKS]\n${matchingLines.join('\n')}`);
       }
-    } else {
-      sections.push(LORE_SPEECH_QUIRKS);
     }
   }
 

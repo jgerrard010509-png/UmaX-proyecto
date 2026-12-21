@@ -7,6 +7,7 @@ import {
   NPC_COLOR_POOL,
   buildDynamicLorebookContext,
   getBondProfileForCharacter,
+  getBondStageInstruction,
 } from './src/data/lorebook.js';
 import { MEDIA_ACCOUNT_BY_HANDLE } from './src/data/mediaAccounts.js';
 
@@ -122,6 +123,7 @@ interface CharacterBrief {
   loreFacts?: string;
   affinity?: number;
   statusLabel?: string;
+  mood?: string;
   memories?: string[];
 }
 
@@ -1426,16 +1428,23 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       .find((m) => m.sender === 'character' && (m as { mood?: string }).mood) as
       | { mood?: string }
       | undefined;
+    const activeMood = latestCharMood?.mood || character.mood;
     const bondProfile = getBondProfileForCharacter({
       id: character.id,
       personality: character.personality,
       statusLabel: character.statusLabel,
-      mood: latestCharMood?.mood || (character as { mood?: string }).mood,
+      mood: activeMood,
+      affinity: character.affinity,
+    });
+    const bondStageInstruction = getBondStageInstruction({
+      affinity: character.affinity,
+      statusLabel: character.statusLabel,
+      mood: activeMood,
     });
     const loreContext = buildDynamicLorebookContext({
       mode: 'dm',
       characterNames: [character.name, ...(character.closeFriends || [])],
-      characterIds: [character.id],
+      characterIds: [character.id, ...(character.closeFriends || [])],
       topicText: `${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
 
@@ -1448,9 +1457,12 @@ Character Sheet:
 - Speaking voice: ${character.voiceStyle}
 - Official GameTora facts: ${character.loreFacts || 'See personality'}
 - Close circle/rivals: ${(character.closeFriends || []).join(', ') || 'Tracen trainees'}
-- Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (bond ${character.affinity ?? 0}/100)
-${latestCharMood?.mood ? `- Previous mood in chat: ${latestCharMood.mood}` : ''}
+- Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (bond ${(character.affinity ?? 0).toFixed(1)}/100)
+- Current mood entering this reply: ${activeMood || 'neutral'}
+- Bond temperament tier: ${bondProfile.label} (expected shift: ${bondProfile.gainRange} / ${bondProfile.lossRange})
 ${character.memories?.length ? `- Things you remember:\n${character.memories.map((m) => `  * ${m}`).join('\n')}` : ''}
+
+${bondStageInstruction}
 
 ${bondProfile.instruction}
 
@@ -1824,9 +1836,17 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
       id: character.id,
       personality: character.personality,
       statusLabel: character.statusLabel,
+      mood: character.mood,
+      affinity: character.affinity,
+    });
+    const bondStageInstruction = getBondStageInstruction({
+      affinity: character.affinity,
+      statusLabel: character.statusLabel,
+      mood: character.mood,
     });
     const systemInstruction = `You direct a 1-on-1 interactive outing/activity scene between ${persona.displayName} and ${character.name} from Umamusume: Pretty Derby.
 ${loreContext}
+${bondStageInstruction}
 ${bondProfile.instruction}
 User: ${formatPersonaLine(persona)}
 Character:

@@ -266,6 +266,7 @@ export function serializeCharacterBrief(
     loreFacts: facts.join(' | '),
     affinity: roundBond(relation?.affinity ?? 0),
     statusLabel: relation?.statusLabel ?? 'Online Strangers',
+    mood: relation?.mood,
     memories: relation?.memories?.slice(-8) ?? [],
   };
 }
