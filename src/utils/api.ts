@@ -1,0 +1,299 @@
+import type {
+  ActivityPlan,
+  CharacterRelation,
+  DirectMessage,
+  NpcAuthor,
+  PostItem,
+  SuggestedActivityRef,
+  UmamusumeCharacter,
+  UserPersona,
+  WorldPreset,
+} from '../types/social';
+import { serializeCharacterBrief } from './format';
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export interface GeneratedReplyPayload {
+  authorId: string;
+  npcAuthor?: NpcAuthor;
+  content: string;
+  likes: number;
+  affinityDelta?: number;
+  relationshipTag?: string;
+  mood?: string;
+  memory?: string;
+}
+
+export interface GeneratedPostPayload {
+  authorId: string;
+  npcAuthor?: NpcAuthor;
+  content: string;
+  imageUrl?: string;
+  imageCredit?: string;
+  imageSourceUrl?: string;
+  hashtags: string[];
+  likes: number;
+  reposts: number;
+  replies: GeneratedReplyPayload[];
+}
+
+export interface GeneratedTrendPayload {
+  tag: string;
+  category: string;
+  summary: string;
+}
+
+export async function apiGenerateFeedWave(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+  recentPosts: Array<{ authorName: string; content: string }>;
+  topicHint?: string;
+}) {
+  return postJson<{ posts: GeneratedPostPayload[]; trend: GeneratedTrendPayload }>(
+    '/api/social/feed-wave',
+    {
+      world: params.world,
+      persona: params.persona,
+      candidateCharacters: params.candidates.map((c) =>
+        serializeCharacterBrief(c, params.relations[c.id])
+      ),
+      recentPosts: params.recentPosts,
+      topicHint: params.topicHint,
+    }
+  );
+}
+
+export async function apiReactToPost(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  postContent: string;
+  imageUrl?: string;
+  quotedPost?: { authorName: string; content: string };
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+}) {
+  return postJson<{
+    likes: number;
+    reposts: number;
+    followerDelta: number;
+    replies: GeneratedReplyPayload[];
+  }>('/api/social/react-post', {
+    world: params.world,
+    persona: params.persona,
+    postContent: params.postContent,
+    imageUrl: params.imageUrl,
+    quotedPost: params.quotedPost,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiReplyInThread(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  post: PostItem;
+  postAuthorName: string;
+  threadHistory: Array<{ authorName: string; content: string }>;
+  userReply: string;
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+}) {
+  return postJson<{
+    replies: GeneratedReplyPayload[];
+  }>('/api/social/reply-thread', {
+    world: params.world,
+    persona: params.persona,
+    postAuthorId: params.post.authorId,
+    postAuthorName: params.postAuthorName,
+    postContent: params.post.content,
+    postLikes: params.post.likes,
+    threadHistory: params.threadHistory,
+    userReply: params.userReply,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiExpandReplies(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  postAuthorId: string;
+  postAuthorName: string;
+  postContent: string;
+  existingReplies: Array<{ authorName: string; content: string }>;
+  targetCount: number;
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+}) {
+  return postJson<{
+    replies: GeneratedReplyPayload[];
+  }>('/api/social/expand-replies', {
+    world: params.world,
+    persona: params.persona,
+    postAuthorId: params.postAuthorId,
+    postAuthorName: params.postAuthorName,
+    postContent: params.postContent,
+    existingReplies: params.existingReplies,
+    targetCount: params.targetCount,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiSuggestIdea(params: {
+  mode: 'activity' | 'event';
+  world: WorldPreset;
+  persona: UserPersona;
+  characters: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+}) {
+  return postJson<{
+    title: string;
+    description?: string;
+    location?: string;
+    tone?: string;
+    vibe?: string;
+  }>('/api/social/suggest-idea', {
+    mode: params.mode,
+    world: params.world,
+    persona: params.persona,
+    characters: params.characters.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiTriggerEvent(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  eventTitle: string;
+  eventDescription: string;
+  tone: string;
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+}) {
+  return postJson<{
+    posts: GeneratedPostPayload[];
+    trends: GeneratedTrendPayload[];
+  }>('/api/social/trigger-event', {
+    world: params.world,
+    persona: params.persona,
+    eventTitle: params.eventTitle,
+    eventDescription: params.eventDescription,
+    tone: params.tone,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiSendDirectMessage(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  character: UmamusumeCharacter;
+  relation?: CharacterRelation;
+  messages: DirectMessage[];
+  recentTimeline: Array<{ authorName: string; content: string }>;
+  userMessage: string;
+}) {
+  return postJson<{
+    reply: string;
+    mood: string;
+    affinityDelta: number;
+    relationshipTag?: string;
+    newMemory?: string;
+    suggestedActivity?: SuggestedActivityRef;
+  }>('/api/social/dm', {
+    world: params.world,
+    persona: params.persona,
+    character: serializeCharacterBrief(params.character, params.relation),
+    messages: params.messages.map((m) => ({
+      sender: m.senderId === 'user' ? 'user' : 'character',
+      text: m.text,
+    })),
+    recentTimeline: params.recentTimeline,
+    userMessage: params.userMessage,
+  });
+}
+
+export async function apiInteractiveEventTurn(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  eventTitle: string;
+  eventDescription: string;
+  tone: string;
+  cast: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+  history: Array<{ speaker: string; text: string }>;
+  userAction?: string;
+}) {
+  return postJson<{
+    narration: string;
+    dialogue: Array<{ charId: string; text: string }>;
+    choices: string[];
+    updates: Array<{
+      charId: string;
+      affinityDelta: number;
+      relationshipTag?: string;
+      mood?: string;
+      memory?: string;
+    }>;
+    timelinePost?: { charId: string; content: string };
+  }>('/api/social/interactive-event', {
+    world: params.world,
+    persona: params.persona,
+    eventTitle: params.eventTitle,
+    eventDescription: params.eventDescription,
+    tone: params.tone,
+    cast: params.cast.map((c) => serializeCharacterBrief(c, params.relations[c.id])),
+    history: params.history,
+    userAction: params.userAction,
+  });
+}
+
+export async function apiActivityTurn(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  character: UmamusumeCharacter;
+  relation?: CharacterRelation;
+  activity: Pick<ActivityPlan, 'title' | 'location' | 'vibe'>;
+  history: Array<{ speaker: string; text: string }>;
+  userInput?: string;
+  shouldConclude?: boolean;
+}) {
+  return postJson<{
+    narration: string;
+    reply: string;
+    choices: string[];
+    mood: string;
+    affinityDelta: number;
+    relationshipTag?: string;
+    memory?: string;
+    outcomeSummary?: string;
+    postCaption?: string;
+  }>('/api/social/activity-turn', {
+    world: params.world,
+    persona: params.persona,
+    character: serializeCharacterBrief(params.character, params.relation),
+    activity: params.activity,
+    history: params.history,
+    userInput: params.userInput,
+    shouldConclude: params.shouldConclude,
+  });
+}

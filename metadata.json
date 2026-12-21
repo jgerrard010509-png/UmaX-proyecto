@@ -1,0 +1,6 @@
+{
+  "name": "UmaX",
+  "description": "Unlimited Status AI-style social simulator featuring all 175 Umamusume characters from GameTora with interactive events, activities, relationships, and fan accounts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

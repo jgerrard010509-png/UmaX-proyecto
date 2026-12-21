@@ -1,0 +1,2848 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bell,
+  CalendarHeart,
+  Clock,
+  Compass,
+  FastForward,
+  Flame,
+  Home,
+  ImagePlus,
+  Link2,
+  Loader2,
+  MessageSquare,
+  Moon,
+  PenSquare,
+  RefreshCw,
+  Search,
+  Sun,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
+import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from './data/characters';
+import {
+  createInitialWorldState,
+  getStatusLabelForAffinity,
+} from './data/initialWorld';
+import type {
+  ActiveTab,
+  ActivityPlan,
+  ActivityTurn,
+  ActivityVibe,
+  InteractiveEventTurn,
+  PortraitStyle,
+  PostItem,
+  ReplyItem,
+  SuggestedActivityRef,
+  UmamusumeCharacter,
+  UserPersona,
+  WorldEventItem,
+  WorldPreset,
+  WorldState,
+} from './types/social';
+import {
+  apiActivityTurn,
+  apiExpandReplies,
+  apiGenerateFeedWave,
+  apiInteractiveEventTurn,
+  apiReactToPost,
+  apiReplyInThread,
+  apiSendDirectMessage,
+  apiSuggestIdea,
+  apiTriggerEvent,
+} from './utils/api';
+import {
+  computeInitialReplyCount,
+  createId,
+  extractHashtags,
+  formatCompactCount,
+  pickCandidateCharacters,
+} from './utils/format';
+import { ActivitiesView } from './components/ActivitiesView';
+import { CharacterAvatar } from './components/CharacterAvatar';
+import { CharacterProfileModal } from './components/CharacterProfileModal';
+import { CharactersView } from './components/CharactersView';
+import { EventsView } from './components/EventsView';
+import { ImageViewerModal, type LightboxImageData } from './components/ImageViewerModal';
+import { MessagesView } from './components/MessagesView';
+import { NotificationsView } from './components/NotificationsView';
+import { PersonaSetupModal } from './components/PersonaSetupModal';
+import { PostCard } from './components/PostCard';
+import { PostDetailView } from './components/PostDetailView';
+import { ProfileView } from './components/ProfileView';
+
+const STORAGE_KEY = 'umax_world_v1';
+const LEGACY_STORAGE_KEY = 'tracenwire_world_v1';
+const THEME_KEY = 'umax_theme_v1';
+const LEGACY_THEME_KEY = 'tracenwire_theme_v1';
+
+const OUTFIT_OPTIONS: Array<{ id: PortraitStyle; label: string }> = [
+  { id: 'racing', label: 'Racing' },
+  { id: 'uniform', label: 'Uniform' },
+  { id: 'casual', label: 'Casual 3D' },
+  { id: 'icon', label: 'Icon' },
+];
+
+function getTimeOfDayLabel(hour = 9): string {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 5 && h < 12) return 'Morning';
+  if (h >= 12 && h < 17) return 'Afternoon';
+  if (h >= 17 && h < 21) return 'Evening';
+  return 'Late Night';
+}
+
+function advanceClock(
+  dayNumber: number,
+  hour: number,
+  addHours: number
+): { dayNumber: number; timeOfDayHour: number; crossedDay: boolean } {
+  const total = hour + addHours;
+  const daysAdded = Math.floor(total / 24);
+  return {
+    dayNumber: dayNumber + daysAdded,
+    timeOfDayHour: ((total % 24) + 24) % 24,
+    crossedDay: daysAdded > 0,
+  };
+}
+
+async function resizePostImageToDataUrl(file: File, maxDim = 960): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => reject(new Error('Could not load image'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function sanitizeLoadedPosts(posts: PostItem[]): PostItem[] {
+  return posts.map((p) => {
+    if (p.imageUrl && p.imageUrl.toLowerCase().includes('gametora')) {
+      const { imageUrl: _url, imageCredit: _credit, imageSourceUrl: _src, ...rest } = p;
+      return rest;
+    }
+    return p;
+  });
+}
+
+function loadSavedState(): WorldState {
+  try {
+    const raw =
+      localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) return createInitialWorldState();
+    const parsed = JSON.parse(raw) as Partial<WorldState>;
+    if (!parsed || !Array.isArray(parsed.posts) || !parsed.persona) {
+      return createInitialWorldState();
+    }
+    const base = createInitialWorldState(parsed.world);
+    const savedHandle = (parsed.persona.handle || '').toLowerCase();
+    const inferredConfigured =
+      typeof parsed.personaConfigured === 'boolean'
+        ? parsed.personaConfigured
+        : savedHandle !== '' &&
+          savedHandle !== 'trainer_riku' &&
+          savedHandle !== 'tracen_member';
+    const savedPersonas = Array.isArray(parsed.savedPersonas)
+      ? parsed.savedPersonas
+      : inferredConfigured
+        ? [parsed.persona]
+        : [];
+    return {
+      ...base,
+      ...parsed,
+      posts: sanitizeLoadedPosts(parsed.posts),
+      personaConfigured: inferredConfigured,
+      savedPersonas,
+      portraitStyle: parsed.portraitStyle || 'racing',
+      characterPortraits: parsed.characterPortraits || {},
+      activities: Array.isArray(parsed.activities) ? parsed.activities : base.activities,
+      events: Array.isArray(parsed.events) ? parsed.events : base.events,
+      relations: { ...base.relations, ...(parsed.relations || {}) },
+    };
+  } catch {
+    return createInitialWorldState();
+  }
+}
+
+export default function App() {
+  const [state, setState] = useState<WorldState>(() => loadSavedState());
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const val =
+        localStorage.getItem(THEME_KEY) ?? localStorage.getItem(LEGACY_THEME_KEY);
+      return val === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('feed');
+  const [feedFilter, setFeedFilter] = useState<'for-you' | 'following'>('for-you');
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
+  const [activeDmCharId, setActiveDmCharId] = useState<string | null>(null);
+  const [activityDraftCharId, setActivityDraftCharId] = useState<string | null>(null);
+  const [showPersonaModal, setShowPersonaModal] = useState<boolean>(() => !state.personaConfigured);
+  const [lightboxImage, setLightboxImage] = useState<LightboxImageData | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [showSkipMenu, setShowSkipMenu] = useState(false);
+
+  // Composer state
+  const [composerText, setComposerText] = useState('');
+  const [composerImage, setComposerImage] = useState('');
+  const [showComposerImageUrl, setShowComposerImageUrl] = useState(false);
+  const [composerImageUrlInput, setComposerImageUrlInput] = useState('');
+  const [quotedPost, setQuotedPost] = useState<PostItem | null>(null);
+  const [showComposerModal, setShowComposerModal] = useState(false);
+  const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerFileRef = useRef<HTMLInputElement | null>(null);
+  const modalComposerFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Loading & Feedback states
+  const [isPosting, setIsPosting] = useState(false);
+  const [isGeneratingWave, setIsGeneratingWave] = useState(false);
+  const [isTriggeringEvent, setIsTriggeringEvent] = useState(false);
+  const [isPlayingEvent, setIsPlayingEvent] = useState(false);
+  const [busyActivityId, setBusyActivityId] = useState<string | null>(null);
+  const [replyingPostId, setReplyingPostId] = useState<string | null>(null);
+  const [expandingPostId, setExpandingPostId] = useState<string | null>(null);
+  const [sendingDmCharId, setSendingDmCharId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem(THEME_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore storage failure
+    }
+  }, [darkMode]);
+
+  // Persist world state to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore quota failure
+    }
+  }, [state]);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((cur) => (cur === msg ? null : cur));
+    }, 3200);
+  };
+
+  // Mention autocomplete detection for all roster characters
+  const mentionSuggestions = useMemo(() => {
+    const m = composerText.match(/@([A-Za-z0-9_]*)$/);
+    if (!m) return [];
+    const q = m[1].toLowerCase();
+    return UMAMUSUME_CHARACTERS.filter(
+      (c) =>
+        !q ||
+        c.handle.toLowerCase().includes(q) ||
+        c.name.toLowerCase().includes(q)
+    ).slice(0, 6);
+  }, [composerText]);
+
+  const insertMention = (handle: string) => {
+    setComposerText((prev) => prev.replace(/@([A-Za-z0-9_]*)$/, `@${handle} `));
+    composerInputRef.current?.focus();
+  };
+
+  // Derived data
+  const unreadNotifs = useMemo(
+    () => state.notifications.filter((n) => !n.read).length,
+    [state.notifications]
+  );
+
+  const followingCount = useMemo(
+    () => Object.values(state.relations).filter((r) => r.following).length,
+    [state.relations]
+  );
+
+  const whoToFollow = useMemo(() => {
+    const unfollowed = UMAMUSUME_CHARACTERS.filter((c) => !state.relations[c.id]?.following);
+    // Deterministic-ish rotation based on dayNumber so it stays stable during clicks
+    const start = (state.dayNumber * 5) % Math.max(1, unfollowed.length);
+    const list: UmamusumeCharacter[] = [];
+    for (let i = 0; i < Math.min(4, unfollowed.length); i++) {
+      list.push(unfollowed[(start + i * 7) % unfollowed.length]);
+    }
+    return list;
+  }, [state.relations, state.dayNumber]);
+
+  const getPortraitStyle = (charId: string): PortraitStyle =>
+    state.characterPortraits?.[charId] || state.portraitStyle || 'racing';
+
+  const handleChangeGlobalPortrait = (style: PortraitStyle) => {
+    setState((prev) => ({
+      ...prev,
+      portraitStyle: style,
+      characterPortraits: {},
+    }));
+    showToast(`Switched portraits to ${style}`);
+  };
+
+  const handleChangeCharacterPortrait = (charId: string, style: PortraitStyle) => {
+    setState((prev) => ({
+      ...prev,
+      characterPortraits: {
+        ...(prev.characterPortraits || {}),
+        [charId]: style,
+      },
+    }));
+  };
+
+  const visiblePosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.posts.filter((p) => {
+      if (feedFilter === 'following' && p.authorId !== 'user') {
+        if (p.authorId === 'npc') return false;
+        if (!state.relations[p.authorId]?.following) return false;
+      }
+      if (tagFilter) {
+        const cleanTag = tagFilter.replace(/^#/, '').toLowerCase();
+        const inContent = p.content.toLowerCase().includes(cleanTag);
+        const inTags = p.hashtags.some((h) => h.toLowerCase() === cleanTag);
+        if (!inContent && !inTags) return false;
+      }
+      if (q) {
+        const author =
+          p.authorId === 'user' || p.authorId === 'npc'
+            ? null
+            : CHARACTER_BY_ID[p.authorId];
+        const npcMatch =
+          p.npcAuthor &&
+          (p.npcAuthor.name.toLowerCase().includes(q) ||
+            p.npcAuthor.handle.toLowerCase().includes(q));
+        const match =
+          p.content.toLowerCase().includes(q) ||
+          (author?.name.toLowerCase().includes(q) ?? false) ||
+          (author?.handle.toLowerCase().includes(q) ?? false) ||
+          Boolean(npcMatch) ||
+          p.replies.some(
+            (r) =>
+              r.content.toLowerCase().includes(q) ||
+              (r.npcAuthor?.name.toLowerCase().includes(q) ?? false)
+          );
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [state.posts, state.relations, feedFilter, tagFilter, searchQuery]);
+
+  // Helper to apply relation updates cleanly (ignores NPC fan accounts)
+  const applyRelationUpdates = (
+    prevRelations: WorldState['relations'],
+    updates: Array<{
+      authorId: string;
+      affinityDelta?: number;
+      relationshipTag?: string;
+      mood?: string;
+      memory?: string;
+    }>
+  ) => {
+    const next = { ...prevRelations };
+    for (const u of updates) {
+      if (u.authorId === 'npc' || !CHARACTER_BY_ID[u.authorId]) continue;
+      const cur = next[u.authorId] || {
+        affinity: 0,
+        statusLabel: 'Acquaintance',
+        mood: 'Motivated',
+        following: false,
+        memories: [],
+      };
+      const affinity = Math.max(-100, Math.min(100, cur.affinity + (u.affinityDelta ?? 0)));
+      const memories =
+        u.memory && !cur.memories.includes(u.memory)
+          ? [...cur.memories, u.memory].slice(-12)
+          : cur.memories;
+      next[u.authorId] = {
+        ...cur,
+        affinity,
+        statusLabel: u.relationshipTag || getStatusLabelForAffinity(affinity, cur.statusLabel),
+        mood: u.mood || cur.mood,
+        memories,
+        lastInteractedAt: new Date().toISOString(),
+      };
+    }
+    return next;
+  };
+
+  const handleChangeRelationshipLabel = (charId: string, label: string) => {
+    setState((prev) => {
+      const cur = prev.relations[charId] || {
+        affinity: 0,
+        statusLabel: 'Acquaintance',
+        mood: 'Motivated',
+        following: false,
+        memories: [],
+      };
+      return {
+        ...prev,
+        relations: {
+          ...prev.relations,
+          [charId]: {
+            ...cur,
+            statusLabel: label,
+            lastInteractedAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+    const name = CHARACTER_BY_ID[charId]?.name || 'Character';
+    showToast(`${name}: ${label}`);
+  };
+
+  // --- ACTIONS (ALL UNLIMITED, ZERO ENERGY!) ---
+
+  const handleToggleFollow = (charId: string) => {
+    setState((prev) => {
+      const cur = prev.relations[charId] || {
+        affinity: 0,
+        statusLabel: 'Acquaintance',
+        mood: 'Motivated',
+        following: false,
+        memories: [],
+      };
+      const nextFollow = !cur.following;
+      const affinity = Math.max(-100, Math.min(100, cur.affinity + (nextFollow ? 3 : -1)));
+      return {
+        ...prev,
+        relations: {
+          ...prev.relations,
+          [charId]: {
+            ...cur,
+            following: nextFollow,
+            affinity,
+            statusLabel: getStatusLabelForAffinity(affinity, cur.statusLabel),
+          },
+        },
+      };
+    });
+  };
+
+  const handleLikePost = (postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              likedByUser: !p.likedByUser,
+              likes: p.likes + (p.likedByUser ? -1 : 1),
+            }
+          : p
+      ),
+    }));
+  };
+
+  const handleRepost = (postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              repostedByUser: !p.repostedByUser,
+              reposts: p.reposts + (p.repostedByUser ? -1 : 1),
+            }
+          : p
+      ),
+    }));
+  };
+
+  const handleBookmark = (postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) =>
+        p.id === postId ? { ...p, bookmarkedByUser: !p.bookmarkedByUser } : p
+      ),
+    }));
+  };
+
+  const handleLikeReply = (postId: string, replyId: string) => {
+    setState((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              replies: p.replies.map((r) =>
+                r.id === replyId
+                  ? {
+                      ...r,
+                      likedByUser: !r.likedByUser,
+                      likes: r.likes + (r.likedByUser ? -1 : 1),
+                    }
+                  : r
+              ),
+            }
+          : p
+      ),
+    }));
+  };
+
+  // Publish User Post + Trigger Live AI Character Reactions
+  const handleCreatePost = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const text = composerText.trim();
+    if (!text || isPosting) return;
+
+    setErrorMsg(null);
+    setIsPosting(true);
+    const quoteSnapshot = quotedPost
+      ? {
+          authorId: quotedPost.authorId,
+          npcAuthor: quotedPost.npcAuthor,
+          content: quotedPost.content,
+          createdAt: quotedPost.createdAt,
+        }
+      : undefined;
+    const quotedAuthorName = quotedPost
+      ? quotedPost.authorId === 'user'
+        ? state.persona.displayName
+        : quotedPost.authorId === 'npc'
+          ? quotedPost.npcAuthor?.name ?? 'Fan'
+          : CHARACTER_BY_ID[quotedPost.authorId]?.name ?? 'Trainee'
+      : undefined;
+
+    const attachedImage = composerImage.trim() || undefined;
+    const newPostId = createId('post');
+    const newPost: PostItem = {
+      id: newPostId,
+      authorId: 'user',
+      content: text,
+      imageUrl: attachedImage,
+      createdAt: new Date().toISOString(),
+      likes: 0,
+      reposts: 0,
+      likedByUser: false,
+      repostedByUser: false,
+      bookmarkedByUser: false,
+      hashtags: extractHashtags(text),
+      replies: [],
+      quotedPost: quoteSnapshot,
+    };
+
+    // Every 2 user posts automatically advances 1 full day!
+    const prevPostsToward = state.postsTowardNextDay ?? 0;
+    const shouldAdvanceDay = prevPostsToward + 1 >= 2;
+    const nextClock = shouldAdvanceDay
+      ? {
+          dayNumber: state.dayNumber + 1,
+          timeOfDayHour: 9,
+          postsTowardNextDay: 0,
+        }
+      : {
+          dayNumber: state.dayNumber,
+          timeOfDayHour: ((state.timeOfDayHour ?? 9) + 6) % 24,
+          postsTowardNextDay: prevPostsToward + 1,
+        };
+
+    // Optimistically place the user's post at the top of the feed
+    setState((prev) => ({
+      ...prev,
+      posts: [newPost, ...prev.posts],
+      dayNumber: nextClock.dayNumber,
+      timeOfDayHour: nextClock.timeOfDayHour,
+      postsTowardNextDay: nextClock.postsTowardNextDay,
+      totalActions: prev.totalActions + 1,
+    }));
+    if (shouldAdvanceDay) {
+      showToast(`Day ${nextClock.dayNumber} begins`);
+    }
+    setComposerText('');
+    setComposerImage('');
+    setComposerImageUrlInput('');
+    setShowComposerImageUrl(false);
+    setQuotedPost(null);
+    setShowComposerModal(false);
+    setSelectedPostId(null);
+    setActiveTab('feed');
+    setTagFilter(null);
+
+    try {
+      const candidates = pickCandidateCharacters({
+        count: 14,
+        textHint: `${text} ${quoteSnapshot?.content ?? ''}`,
+        preferredIds:
+          quoteSnapshot &&
+          quoteSnapshot.authorId !== 'user' &&
+          quoteSnapshot.authorId !== 'npc'
+            ? [quoteSnapshot.authorId]
+            : [],
+        relations: state.relations,
+      });
+
+      const res = await apiReactToPost({
+        world: state.world,
+        persona: state.persona,
+        postContent: text,
+        imageUrl: attachedImage,
+        quotedPost:
+          quoteSnapshot && quotedAuthorName
+            ? { authorName: quotedAuthorName, content: quoteSnapshot.content }
+            : undefined,
+        candidates,
+        relations: state.relations,
+      });
+
+      const newReplies = res.replies.map((r) => ({
+        id: createId('reply'),
+        authorId: r.authorId,
+        npcAuthor: r.npcAuthor,
+        content: r.content,
+        createdAt: new Date().toISOString(),
+        likes: r.likes,
+        likedByUser: false,
+      }));
+
+      setState((prev) => {
+        const nextNotifs = res.replies.map((r) => ({
+          id: createId('notif'),
+          type: 'reply' as const,
+          actorId: r.authorId,
+          npcAuthor: r.npcAuthor,
+          text: `replied to your post: "${r.content.slice(0, 60)}${r.content.length > 60 ? '…' : ''}"`,
+          postId: newPostId,
+          createdAt: new Date().toISOString(),
+          read: false,
+        }));
+
+        return {
+          ...prev,
+          posts: prev.posts.map((p) =>
+            p.id === newPostId
+              ? {
+                  ...p,
+                  likes: res.likes,
+                  reposts: res.reposts,
+                  replies: [...p.replies, ...newReplies],
+                }
+              : p
+          ),
+          persona: {
+            ...prev.persona,
+            followers: Math.max(100, prev.persona.followers + res.followerDelta),
+          },
+          relations: applyRelationUpdates(prev.relations, res.replies),
+          notifications: [...nextNotifs, ...prev.notifications].slice(0, 50),
+        };
+      });
+
+      const deltaText = res.followerDelta >= 0 ? `+${res.followerDelta}` : `${res.followerDelta}`;
+      showToast(
+        `${res.replies.length} new ${res.replies.length === 1 ? 'reply' : 'replies'} (${deltaText} followers)`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to get replies.');
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  // Generate fresh wave of AI timeline posts (unlimited!)
+  const handleGenerateFeedWave = async (topicHint?: string, preferredIds: string[] = []) => {
+    if (isGeneratingWave) return;
+    setErrorMsg(null);
+    setIsGeneratingWave(true);
+
+    try {
+      const candidates = pickCandidateCharacters({
+        count: 16,
+        textHint: topicHint || state.world.activeEvent || '',
+        preferredIds,
+        relations: state.relations,
+      });
+
+      const recentPosts = state.posts.slice(0, 8).map((p) => ({
+        authorName:
+          p.authorId === 'user'
+            ? state.persona.displayName
+            : p.authorId === 'npc'
+              ? p.npcAuthor?.name ?? 'Fan'
+              : CHARACTER_BY_ID[p.authorId]?.name ?? 'Trainee',
+        content: p.content,
+      }));
+
+      const res = await apiGenerateFeedWave({
+        world: state.world,
+        persona: state.persona,
+        candidates,
+        relations: state.relations,
+        recentPosts,
+        topicHint,
+      });
+
+      const now = Date.now();
+      const createdPosts: PostItem[] = res.posts.map((p, idx) => ({
+        id: createId('post'),
+        authorId: p.authorId,
+        npcAuthor: p.npcAuthor,
+        content: p.content,
+        imageUrl: p.imageUrl,
+        imageCredit: p.imageCredit,
+        imageSourceUrl: p.imageSourceUrl,
+        createdAt: new Date(now - idx * 35_000).toISOString(),
+        likes: p.likes,
+        reposts: p.reposts,
+        likedByUser: false,
+        repostedByUser: false,
+        bookmarkedByUser: false,
+        hashtags: p.hashtags,
+        totalReplies: computeInitialReplyCount(
+          p.likes,
+          CHARACTER_BY_ID[p.authorId]?.baseFollowers ?? 0
+        ),
+        replies: p.replies.map((r, rIdx) => ({
+          id: createId('reply'),
+          authorId: r.authorId,
+          npcAuthor: r.npcAuthor,
+          content: r.content,
+          createdAt: new Date(now - idx * 35_000 + (rIdx + 1) * 5_000).toISOString(),
+          likes: r.likes,
+          likedByUser: false,
+        })),
+      }));
+
+      setState((prev) => {
+        const nextTrends = res.trend?.tag
+          ? [
+              {
+                id: createId('trend'),
+                tag: res.trend.tag.startsWith('#') ? res.trend.tag : `#${res.trend.tag}`,
+                category: res.trend.category || 'Tracen',
+                postCount: Math.floor(5200 + Math.random() * 28000),
+                summary: res.trend.summary,
+              },
+              ...prev.trends.filter(
+                (t) => t.tag.toLowerCase() !== (res.trend.tag.startsWith('#') ? res.trend.tag : `#${res.trend.tag}`).toLowerCase()
+              ),
+            ].slice(0, 6)
+          : prev.trends;
+
+        return {
+          ...prev,
+          posts: [...createdPosts, ...prev.posts].slice(0, 80),
+          trends: nextTrends,
+          dayNumber: prev.totalActions > 0 && prev.totalActions % 6 === 0 ? prev.dayNumber + 1 : prev.dayNumber,
+          totalActions: prev.totalActions + 1,
+        };
+      });
+
+      setActiveTab('feed');
+      showToast(`Added ${createdPosts.length} new posts to your timeline`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate new posts.');
+    } finally {
+      setIsGeneratingWave(false);
+    }
+  };
+
+  // Reply inside a post thread
+  const handleReplyInThread = async (postId: string, content: string) => {
+    const targetPost = state.posts.find((p) => p.id === postId);
+    if (!targetPost) return;
+
+    setErrorMsg(null);
+    setReplyingPostId(postId);
+
+    const userReplyItem: ReplyItem = {
+      id: createId('reply'),
+      authorId: 'user',
+      content,
+      createdAt: new Date().toISOString(),
+      likes: 1,
+      likedByUser: false,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) =>
+        p.id === postId ? { ...p, replies: [...p.replies, userReplyItem] } : p
+      ),
+      totalActions: prev.totalActions + 1,
+    }));
+
+    try {
+      const preferredIds = [
+        ...(targetPost.authorId !== 'user' && targetPost.authorId !== 'npc'
+          ? [targetPost.authorId]
+          : []),
+        ...targetPost.replies
+          .map((r) => r.authorId)
+          .filter((id) => id !== 'user' && id !== 'npc'),
+      ];
+      const candidates = pickCandidateCharacters({
+        count: 10,
+        textHint: `${targetPost.content} ${content}`,
+        preferredIds,
+        relations: state.relations,
+      });
+
+      const threadHistory = [...targetPost.replies, userReplyItem].slice(-8).map((r) => ({
+        authorName:
+          r.authorId === 'user'
+            ? state.persona.displayName
+            : r.authorId === 'npc'
+              ? r.npcAuthor?.name ?? 'Fan'
+              : CHARACTER_BY_ID[r.authorId]?.name ?? 'Trainee',
+        content: r.content,
+      }));
+
+      const res = await apiReplyInThread({
+        world: state.world,
+        persona: state.persona,
+        post: targetPost,
+        postAuthorName:
+          targetPost.authorId === 'user'
+            ? state.persona.displayName
+            : targetPost.authorId === 'npc'
+              ? targetPost.npcAuthor?.name ?? 'Fan'
+              : CHARACTER_BY_ID[targetPost.authorId]?.name ?? 'Trainee',
+        threadHistory,
+        userReply: content,
+        candidates,
+        relations: state.relations,
+      });
+
+      const followUps = res.replies.map((r) => ({
+        id: createId('reply'),
+        authorId: r.authorId,
+        npcAuthor: r.npcAuthor,
+        content: r.content,
+        createdAt: new Date().toISOString(),
+        likes: r.likes,
+        likedByUser: false,
+      }));
+
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                replies: [...p.replies, ...followUps],
+                totalReplies: Math.max(
+                  p.totalReplies || 0,
+                  p.replies.length + followUps.length
+                ) + followUps.length,
+              }
+            : p
+        ),
+        relations: applyRelationUpdates(prev.relations, res.replies),
+      }));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate thread reply.');
+    } finally {
+      setReplyingPostId(null);
+    }
+  };
+
+  // Expand a post's comment section with 18-24 lively fan & Uma replies
+  const handleExpandReplies = async (postId: string) => {
+    const targetPost = state.posts.find((p) => p.id === postId);
+    if (!targetPost || expandingPostId === postId) return;
+
+    setExpandingPostId(postId);
+    try {
+      const preferredIds = [
+        ...(targetPost.authorId !== 'user' && targetPost.authorId !== 'npc'
+          ? [targetPost.authorId]
+          : []),
+        ...targetPost.replies
+          .map((r) => r.authorId)
+          .filter((id) => id !== 'user' && id !== 'npc'),
+      ];
+      const candidates = pickCandidateCharacters({
+        count: 16,
+        textHint: targetPost.content,
+        preferredIds,
+        relations: state.relations,
+      });
+
+      const existingReplies = targetPost.replies.slice(-10).map((r) => ({
+        authorName:
+          r.authorId === 'user'
+            ? state.persona.displayName
+            : r.authorId === 'npc'
+              ? r.npcAuthor?.name ?? 'Fan'
+              : CHARACTER_BY_ID[r.authorId]?.name ?? 'Trainee',
+        content: r.content,
+      }));
+
+      const targetCount = targetPost.replies.length < 16 ? 20 : 12;
+      const res = await apiExpandReplies({
+        world: state.world,
+        persona: state.persona,
+        postAuthorId: targetPost.authorId,
+        postAuthorName:
+          targetPost.authorId === 'user'
+            ? state.persona.displayName
+            : targetPost.authorId === 'npc'
+              ? targetPost.npcAuthor?.name ?? 'Fan'
+              : CHARACTER_BY_ID[targetPost.authorId]?.name ?? 'Trainee',
+        postContent: targetPost.content,
+        existingReplies,
+        targetCount,
+        candidates,
+        relations: state.relations,
+      });
+
+      const now = Date.now();
+      const extraReplies: ReplyItem[] = res.replies.map((r, i) => ({
+        id: createId('reply'),
+        authorId: r.authorId,
+        npcAuthor: r.npcAuthor,
+        content: r.content,
+        createdAt: new Date(now - (res.replies.length - i) * 45_000).toISOString(),
+        likes: r.likes,
+        likedByUser: false,
+      }));
+
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                replies: [...p.replies, ...extraReplies],
+                totalReplies: Math.max(
+                  p.totalReplies || 0,
+                  p.replies.length + extraReplies.length
+                ),
+              }
+            : p
+        ),
+      }));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load comments.');
+    } finally {
+      setExpandingPostId((cur) => (cur === postId ? null : cur));
+    }
+  };
+
+  // AI Generate Idea helper for Plans & Events
+  const handleSuggestActivityIdea = async (charId: string) => {
+    const ch = CHARACTER_BY_ID[charId];
+    if (!ch) return null;
+    try {
+      return await apiSuggestIdea({
+        mode: 'activity',
+        world: state.world,
+        persona: state.persona,
+        characters: [ch],
+        relations: state.relations,
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate plan idea.');
+      return null;
+    }
+  };
+
+  const handleSuggestEventIdea = async (castIds: string[]) => {
+    const cast = castIds
+      .map((id) => CHARACTER_BY_ID[id])
+      .filter((c): c is UmamusumeCharacter => Boolean(c));
+    if (cast.length === 0) return null;
+    try {
+      return await apiSuggestIdea({
+        mode: 'event',
+        world: state.world,
+        persona: state.persona,
+        characters: cast,
+        relations: state.relations,
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to generate event idea.');
+      return null;
+    }
+  };
+
+  // Trigger World Event wave
+  const handleTriggerEvent = async (params: {
+    title: string;
+    description: string;
+    tone: WorldEventItem['tone'];
+    castIds?: string[];
+  }) => {
+    if (isTriggeringEvent) return;
+    setErrorMsg(null);
+    setIsTriggeringEvent(true);
+
+    try {
+      const candidates = pickCandidateCharacters({
+        count: 18,
+        textHint: `${params.title} ${params.description}`,
+        preferredIds: params.castIds || [],
+        relations: state.relations,
+      });
+
+      const res = await apiTriggerEvent({
+        world: state.world,
+        persona: state.persona,
+        eventTitle: params.title,
+        eventDescription: params.description,
+        tone: params.tone,
+        candidates,
+        relations: state.relations,
+      });
+
+      const now = Date.now();
+      const eventPosts: PostItem[] = res.posts.map((p, idx) => ({
+        id: createId('post'),
+        authorId: p.authorId,
+        npcAuthor: p.npcAuthor,
+        content: p.content,
+        imageUrl: p.imageUrl,
+        imageCredit: p.imageCredit,
+        imageSourceUrl: p.imageSourceUrl,
+        createdAt: new Date(now - idx * 25_000).toISOString(),
+        likes: p.likes,
+        reposts: p.reposts,
+        likedByUser: false,
+        repostedByUser: false,
+        bookmarkedByUser: false,
+        hashtags: p.hashtags,
+        eventTitle: params.title,
+        totalReplies: computeInitialReplyCount(
+          p.likes,
+          CHARACTER_BY_ID[p.authorId]?.baseFollowers ?? 0
+        ),
+        replies: p.replies.map((r, rIdx) => ({
+          id: createId('reply'),
+          authorId: r.authorId,
+          npcAuthor: r.npcAuthor,
+          content: r.content,
+          createdAt: new Date(now - idx * 25_000 + (rIdx + 1) * 4_000).toISOString(),
+          likes: r.likes,
+          likedByUser: false,
+        })),
+      }));
+
+      const newEventItem: WorldEventItem = {
+        id: createId('ev'),
+        title: params.title,
+        description: params.description,
+        tone: params.tone,
+        castIds: params.castIds,
+        createdAt: new Date().toISOString(),
+      };
+
+      const leadEventPost = eventPosts[0];
+      setState((prev) => ({
+        ...prev,
+        world: { ...prev.world, activeEvent: params.title },
+        posts: [...eventPosts, ...prev.posts].slice(0, 80),
+        events: [newEventItem, ...prev.events].slice(0, 20),
+        trends: [
+          ...res.trends.map((t) => ({
+            id: createId('trend'),
+            tag: t.tag.startsWith('#') ? t.tag : `#${t.tag}`,
+            category: t.category || 'Breaking Event',
+            postCount: Math.floor(15000 + Math.random() * 45000),
+            summary: t.summary,
+          })),
+          ...prev.trends,
+        ].slice(0, 6),
+        dayNumber: prev.dayNumber + 1,
+        totalActions: prev.totalActions + 1,
+        notifications: [
+          {
+            id: createId('notif'),
+            type: 'event' as const,
+            actorId: leadEventPost?.authorId || 'gold-ship',
+            npcAuthor: leadEventPost?.npcAuthor,
+            text: `triggered event "${params.title}" — ${eventPosts.length} new posts on the timeline`,
+            createdAt: new Date().toISOString(),
+            read: false,
+          },
+          ...prev.notifications,
+        ].slice(0, 50),
+      }));
+
+      setTagFilter(null);
+      setActiveTab('feed');
+      showToast(`Event live: ${params.title}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to trigger event.');
+    } finally {
+      setIsTriggeringEvent(false);
+    }
+  };
+
+  // Start an interactive live AI event scene with selected cast
+  const handleStartInteractiveEvent = async (params: {
+    title: string;
+    description: string;
+    tone: WorldEventItem['tone'];
+    castIds: string[];
+  }) => {
+    if (isPlayingEvent) return;
+    setErrorMsg(null);
+    setIsPlayingEvent(true);
+
+    const cast = params.castIds
+      .map((id) => CHARACTER_BY_ID[id])
+      .filter((c): c is UmamusumeCharacter => Boolean(c));
+    if (cast.length === 0) {
+      setIsPlayingEvent(false);
+      return;
+    }
+
+    const eventId = createId('ev');
+    try {
+      const res = await apiInteractiveEventTurn({
+        world: state.world,
+        persona: state.persona,
+        eventTitle: params.title,
+        eventDescription: params.description,
+        tone: params.tone,
+        cast,
+        relations: state.relations,
+        history: [],
+      });
+
+      const now = new Date().toISOString();
+      const turns: InteractiveEventTurn[] = [
+        ...(res.narration
+          ? [{ speaker: 'narrator' as const, text: res.narration, createdAt: now }]
+          : []),
+        ...res.dialogue.map((d) => ({
+          speaker: 'char' as const,
+          charId: d.charId,
+          text: d.text,
+          createdAt: now,
+        })),
+      ];
+
+      const newEvent: WorldEventItem = {
+        id: eventId,
+        title: params.title,
+        description: params.description,
+        tone: params.tone,
+        castIds: cast.map((c) => c.id),
+        turns,
+        suggestedActions: res.choices,
+        active: true,
+        createdAt: now,
+      };
+
+      const timelinePost: PostItem | null = res.timelinePost
+        ? {
+            id: createId('post'),
+            authorId: res.timelinePost.charId,
+            content: res.timelinePost.content,
+            createdAt: now,
+            likes: Math.floor(40 + Math.random() * 180),
+            reposts: Math.floor(5 + Math.random() * 40),
+            likedByUser: false,
+            repostedByUser: false,
+            bookmarkedByUser: false,
+            hashtags: extractHashtags(res.timelinePost.content),
+            eventTitle: params.title,
+            replies: [],
+          }
+        : null;
+
+      setState((prev) => ({
+        ...prev,
+        world: { ...prev.world, activeEvent: params.title },
+        events: [newEvent, ...prev.events].slice(0, 20),
+        posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
+        relations: applyRelationUpdates(
+          prev.relations,
+          res.updates.map((u) => ({
+            authorId: u.charId,
+            affinityDelta: u.affinityDelta,
+            relationshipTag: u.relationshipTag,
+            mood: u.mood,
+            memory: u.memory,
+          }))
+        ),
+        totalActions: prev.totalActions + 1,
+      }));
+      showToast(`Scene started: ${params.title}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to start scene.');
+    } finally {
+      setIsPlayingEvent(false);
+    }
+  };
+
+  const handleSendInteractiveEventAction = async (eventId: string, actionText: string) => {
+    const target = state.events.find((e) => e.id === eventId);
+    if (!target || isPlayingEvent) return;
+
+    setErrorMsg(null);
+    setIsPlayingEvent(true);
+    const cast = (target.castIds || [])
+      .map((id) => CHARACTER_BY_ID[id])
+      .filter((c): c is UmamusumeCharacter => Boolean(c));
+
+    const userTurn: InteractiveEventTurn = {
+      speaker: 'user',
+      text: actionText,
+      createdAt: new Date().toISOString(),
+    };
+
+    const existingTurns = target.turns || [];
+    setState((prev) => ({
+      ...prev,
+      events: prev.events.map((e) =>
+        e.id === eventId ? { ...e, turns: [...(e.turns || []), userTurn] } : e
+      ),
+      totalActions: prev.totalActions + 1,
+    }));
+
+    try {
+      const history = [...existingTurns, userTurn].slice(-14).map((t) => ({
+        speaker:
+          t.speaker === 'user'
+            ? state.persona.displayName
+            : t.speaker === 'narrator'
+              ? 'Scene'
+              : CHARACTER_BY_ID[t.charId || '']?.name || 'Trainee',
+        text: t.text,
+      }));
+
+      const res = await apiInteractiveEventTurn({
+        world: state.world,
+        persona: state.persona,
+        eventTitle: target.title,
+        eventDescription: target.description,
+        tone: target.tone,
+        cast,
+        relations: state.relations,
+        history,
+        userAction: actionText,
+      });
+
+      const now = new Date().toISOString();
+      const addedTurns: InteractiveEventTurn[] = [
+        ...(res.narration
+          ? [{ speaker: 'narrator' as const, text: res.narration, createdAt: now }]
+          : []),
+        ...res.dialogue.map((d) => ({
+          speaker: 'char' as const,
+          charId: d.charId,
+          text: d.text,
+          createdAt: now,
+        })),
+      ];
+
+      const timelinePost: PostItem | null = res.timelinePost
+        ? {
+            id: createId('post'),
+            authorId: res.timelinePost.charId,
+            content: res.timelinePost.content,
+            createdAt: now,
+            likes: Math.floor(45 + Math.random() * 210),
+            reposts: Math.floor(6 + Math.random() * 45),
+            likedByUser: false,
+            repostedByUser: false,
+            bookmarkedByUser: false,
+            hashtags: extractHashtags(res.timelinePost.content),
+            eventTitle: target.title,
+            replies: [],
+          }
+        : null;
+
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.map((e) =>
+          e.id === eventId
+            ? {
+                ...e,
+                turns: [...(e.turns || []), ...addedTurns],
+                suggestedActions: res.choices,
+              }
+            : e
+        ),
+        posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
+        relations: applyRelationUpdates(
+          prev.relations,
+          res.updates.map((u) => ({
+            authorId: u.charId,
+            affinityDelta: u.affinityDelta,
+            relationshipTag: u.relationshipTag,
+            mood: u.mood,
+            memory: u.memory,
+          }))
+        ),
+      }));
+      if (timelinePost) {
+        showToast('Scene rippled onto your timeline');
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to continue scene.');
+    } finally {
+      setIsPlayingEvent(false);
+    }
+  };
+
+  const handleCloseInteractiveEvent = (eventId: string) => {
+    setState((prev) => ({
+      ...prev,
+      events: prev.events.map((e) =>
+        e.id === eventId ? { ...e, active: false, suggestedActions: [] } : e
+      ),
+    }));
+    showToast('Scene wrapped up');
+  };
+
+  // Send 1-on-1 DM
+  const handleSendDm = async (charId: string, text: string) => {
+    const character = CHARACTER_BY_ID[charId];
+    if (!character || sendingDmCharId) return;
+
+    setErrorMsg(null);
+    setSendingDmCharId(charId);
+
+    const userMsg = {
+      id: createId('dm'),
+      senderId: 'user',
+      text,
+      createdAt: new Date().toISOString(),
+    };
+
+    const existingMsgs = state.dms[charId] || [];
+    setState((prev) => ({
+      ...prev,
+      dms: {
+        ...prev.dms,
+        [charId]: [...(prev.dms[charId] || []), userMsg],
+      },
+      totalActions: prev.totalActions + 1,
+    }));
+
+    try {
+      const recentTimeline = state.posts.slice(0, 5).map((p) => ({
+        authorName:
+          p.authorId === 'user'
+            ? state.persona.displayName
+            : CHARACTER_BY_ID[p.authorId]?.name ?? 'Trainee',
+        content: p.content,
+      }));
+
+      const res = await apiSendDirectMessage({
+        world: state.world,
+        persona: state.persona,
+        character,
+        relation: state.relations[charId],
+        messages: [...existingMsgs, userMsg],
+        recentTimeline,
+        userMessage: text,
+      });
+
+      const replyMsg = {
+        id: createId('dm'),
+        senderId: charId,
+        text: res.reply,
+        createdAt: new Date().toISOString(),
+        mood: res.mood,
+        suggestedActivity: res.suggestedActivity,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        dms: {
+          ...prev.dms,
+          [charId]: [...(prev.dms[charId] || []), replyMsg],
+        },
+        relations: applyRelationUpdates(prev.relations, [
+          {
+            authorId: charId,
+            affinityDelta: res.affinityDelta,
+            relationshipTag: res.relationshipTag,
+            mood: res.mood,
+            memory: res.newMemory,
+          },
+        ]),
+      }));
+      if (res.relationshipTag) {
+        showToast(`${character.name}: now ${res.relationshipTag}`);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to send direct message.');
+    } finally {
+      setSendingDmCharId(null);
+    }
+  };
+
+  // Activities / 1-on-1 Plans
+  const runActivityTurnInternal = async (
+    activity: ActivityPlan,
+    userInput?: string,
+    shouldConclude?: boolean
+  ) => {
+    const character = CHARACTER_BY_ID[activity.charId];
+    if (!character) return;
+
+    setErrorMsg(null);
+    setBusyActivityId(activity.id);
+
+    const existingTurns = activity.turns || [];
+    const turnsWithUser: ActivityTurn[] = userInput
+      ? [
+          ...existingTurns,
+          { speaker: 'user', text: userInput, createdAt: new Date().toISOString() },
+        ]
+      : existingTurns;
+
+    if (userInput) {
+      setState((prev) => ({
+        ...prev,
+        activities: prev.activities.map((a) =>
+          a.id === activity.id ? { ...a, status: 'active', turns: turnsWithUser } : a
+        ),
+        totalActions: prev.totalActions + 1,
+      }));
+    }
+
+    try {
+      const history = turnsWithUser.slice(-14).map((t) => ({
+        speaker:
+          t.speaker === 'user'
+            ? state.persona.displayName
+            : t.speaker === 'narrator'
+              ? 'Scene'
+              : character.name,
+        text: t.text,
+      }));
+
+      const res = await apiActivityTurn({
+        world: state.world,
+        persona: state.persona,
+        character,
+        relation: state.relations[character.id],
+        activity: {
+          title: activity.title,
+          location: activity.location,
+          vibe: activity.vibe,
+        },
+        history,
+        userInput,
+        shouldConclude,
+      });
+
+      const now = new Date().toISOString();
+      const addedTurns: ActivityTurn[] = [
+        ...(res.narration ? [{ speaker: 'narrator' as const, text: res.narration, createdAt: now }] : []),
+        ...(res.reply ? [{ speaker: 'char' as const, text: res.reply, createdAt: now }] : []),
+      ];
+
+      const captionPost: PostItem | null =
+        shouldConclude && res.postCaption
+          ? {
+              id: createId('post'),
+              authorId: character.id,
+              content: res.postCaption,
+              createdAt: now,
+              likes: Math.floor(60 + Math.random() * 240),
+              reposts: Math.floor(8 + Math.random() * 55),
+              likedByUser: false,
+              repostedByUser: false,
+              bookmarkedByUser: false,
+              hashtags: extractHashtags(res.postCaption),
+              replies: [],
+            }
+          : null;
+
+      setState((prev) => {
+        const nextRelations = applyRelationUpdates(prev.relations, [
+          {
+            authorId: character.id,
+            affinityDelta: res.affinityDelta,
+            relationshipTag: res.relationshipTag,
+            mood: res.mood,
+            memory: res.memory,
+          },
+        ]);
+        const newAffinity = nextRelations[character.id]?.affinity ?? 0;
+
+        return {
+          ...prev,
+          activities: prev.activities.map((a) => {
+            if (a.id !== activity.id) return a;
+            const startAff =
+              typeof a.startingAffinity === 'number'
+                ? a.startingAffinity
+                : prev.relations[character.id]?.affinity ?? 0;
+            return {
+              ...a,
+              status: shouldConclude ? 'completed' : 'active',
+              turns: [...(a.turns || []), ...addedTurns],
+              suggestedChoices: shouldConclude ? [] : res.choices,
+              outcomeSummary: res.outcomeSummary || a.outcomeSummary,
+              relationshipShift: res.relationshipTag || a.relationshipShift,
+              startingAffinity: startAff,
+              endingAffinity: newAffinity,
+              bondDelta: newAffinity - startAff,
+              completedAt: shouldConclude ? now : a.completedAt,
+            };
+          }),
+          posts: captionPost ? [captionPost, ...prev.posts].slice(0, 80) : prev.posts,
+          relations: nextRelations,
+          notifications: shouldConclude
+            ? [
+                {
+                  id: createId('notif'),
+                  type: 'activity' as const,
+                  actorId: character.id,
+                  text: `wrapped up "${activity.title}" with you${res.relationshipTag ? ` (${res.relationshipTag})` : ''}`,
+                  createdAt: now,
+                  read: false,
+                },
+                ...prev.notifications,
+              ].slice(0, 50)
+            : prev.notifications,
+        };
+      });
+
+      if (shouldConclude) {
+        showToast(`Completed "${activity.title}"`);
+      } else if (res.relationshipTag) {
+        showToast(`${character.name}: ${res.relationshipTag}`);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to run activity turn.');
+    } finally {
+      setBusyActivityId(null);
+    }
+  };
+
+  const handleCreateActivity = async (params: {
+    charId: string;
+    title: string;
+    location: string;
+    vibe: ActivityVibe;
+    startNow?: boolean;
+  }) => {
+    const startAffinity = state.relations[params.charId]?.affinity ?? 0;
+    const newPlan: ActivityPlan = {
+      id: createId('act'),
+      charId: params.charId,
+      title: params.title,
+      location: params.location,
+      vibe: params.vibe,
+      status: params.startNow ? 'active' : 'planned',
+      turns: [],
+      startingAffinity: startAffinity,
+      endingAffinity: startAffinity,
+      bondDelta: 0,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      activities: [newPlan, ...prev.activities].slice(0, 40),
+    }));
+    if (params.startNow) {
+      await runActivityTurnInternal(newPlan);
+    } else {
+      showToast(`Planned "${params.title}"`);
+    }
+  };
+
+  const handleStartActivity = async (activityId: string) => {
+    const target = state.activities.find((a) => a.id === activityId);
+    if (!target || busyActivityId) return;
+    await runActivityTurnInternal(target);
+  };
+
+  const handleComposerFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('Please select an image file.');
+      return;
+    }
+    try {
+      const dataUrl = await resizePostImageToDataUrl(file);
+      setComposerImage(dataUrl);
+      setShowComposerImageUrl(false);
+    } catch {
+      setErrorMsg('Could not read that image. Try another photo.');
+    }
+  };
+
+  const handleSkipTime = async (mode: '6h' | 'day' | 'event') => {
+    setShowSkipMenu(false);
+    const currentDay = state.dayNumber;
+    const currentHour = state.timeOfDayHour ?? 9;
+
+    if (mode === '6h') {
+      const next = advanceClock(currentDay, currentHour, 6);
+      setState((prev) => ({
+        ...prev,
+        dayNumber: next.dayNumber,
+        timeOfDayHour: next.timeOfDayHour,
+        postsTowardNextDay: next.crossedDay ? 0 : prev.postsTowardNextDay ?? 0,
+      }));
+      showToast(
+        next.crossedDay
+          ? `Day ${next.dayNumber} · ${getTimeOfDayLabel(next.timeOfDayHour)}`
+          : `Skipped to ${getTimeOfDayLabel(next.timeOfDayHour)}`
+      );
+      await handleGenerateFeedWave(
+        `Fresh campus moments during ${getTimeOfDayLabel(next.timeOfDayHour)} on Day ${next.dayNumber}`
+      );
+      return;
+    }
+
+    const nextDay = currentDay + 1;
+    setState((prev) => ({
+      ...prev,
+      dayNumber: nextDay,
+      timeOfDayHour: 9,
+      postsTowardNextDay: 0,
+    }));
+
+    if (mode === 'day') {
+      showToast(`Day ${nextDay} · Morning`);
+      await handleGenerateFeedWave(`Brand new day (Day ${nextDay}) at Tracen Academy`);
+      return;
+    }
+
+    // Skip directly to an interesting campus event!
+    showToast(`Day ${nextDay} · Something is happening...`);
+    const sampleCast = pickCandidateCharacters({ count: 5, relations: state.relations });
+    const idea = await handleSuggestEventIdea(sampleCast.map((c) => c.id));
+    await handleTriggerEvent({
+      title: idea?.title || `Sudden Tracen Day ${nextDay} Showdown`,
+      description:
+        idea?.description ||
+        `Everyone on campus just woke up to breaking news involving ${sampleCast.slice(0, 3).map((c) => c.name).join(', ')}!`,
+      tone: (idea?.tone as WorldEventItem['tone']) || 'chaos',
+      castIds: sampleCast.slice(0, 4).map((c) => c.id),
+    });
+  };
+
+  const handleSendActivityTurn = async (
+    activityId: string,
+    userInput: string,
+    conclude?: boolean
+  ) => {
+    const target = state.activities.find((a) => a.id === activityId);
+    if (!target || busyActivityId) return;
+    await runActivityTurnInternal(target, userInput, conclude);
+  };
+
+  const handlePlanActivityFromDm = async (
+    charId: string,
+    ref?: SuggestedActivityRef
+  ) => {
+    setSelectedCharId(null);
+    setActiveTab('activities');
+    if (ref) {
+      await handleCreateActivity({
+        charId,
+        title: ref.title,
+        location: ref.location,
+        vibe: ref.vibe,
+        startNow: true,
+      });
+    } else {
+      setActivityDraftCharId(charId);
+    }
+  };
+
+  // World & Save Management
+  const handleSwitchWorld = (world: WorldPreset) => {
+    setState((prev) => ({
+      ...prev,
+      world,
+    }));
+    showToast(`Switched world to ${world.name}`);
+  };
+
+  const upsertSavedPersona = (list: UserPersona[], next: UserPersona): UserPersona[] => {
+    const key = next.handle.trim().toLowerCase();
+    const filtered = list.filter((p) => p.handle.trim().toLowerCase() !== key);
+    return [next, ...filtered].slice(0, 8);
+  };
+
+  const handleUpdatePersona = (persona: UserPersona) => {
+    setState((prev) => ({
+      ...prev,
+      persona,
+      personaConfigured: true,
+      savedPersonas: upsertSavedPersona(prev.savedPersonas || [], persona),
+    }));
+    showToast('Profile saved');
+  };
+
+  const handleSavePersonaFromModal = (persona: UserPersona) => {
+    setState((prev) => ({
+      ...prev,
+      persona,
+      personaConfigured: true,
+      savedPersonas: upsertSavedPersona(prev.savedPersonas || [], persona),
+    }));
+    setShowPersonaModal(false);
+    showToast(`Signed in as ${persona.displayName}`);
+  };
+
+  const handleExportSave = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `umax-save-day${state.dayNumber}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Save file downloaded');
+  };
+
+  const handleImportSave = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as WorldState;
+        if (!parsed.posts || !parsed.persona) throw new Error('Invalid save file');
+        const base = createInitialWorldState(parsed.world);
+        setState({
+          ...base,
+          ...parsed,
+          posts: sanitizeLoadedPosts(parsed.posts),
+          personaConfigured: true,
+          savedPersonas: Array.isArray(parsed.savedPersonas)
+            ? parsed.savedPersonas
+            : [parsed.persona],
+          activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+          relations: { ...base.relations, ...(parsed.relations || {}) },
+        });
+        showToast('Save imported');
+      } catch {
+        setErrorMsg('Could not read that save file. Make sure it is a valid UmaX JSON export.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleResetWorld = () => {
+    const fresh = createInitialWorldState(state.world);
+    setState({
+      ...fresh,
+      persona: state.persona,
+      personaConfigured: state.personaConfigured,
+      savedPersonas: state.savedPersonas,
+    });
+    setTagFilter(null);
+    setSearchQuery('');
+    setActiveDmCharId(null);
+    showToast('Timeline reset');
+  };
+
+  const openDmWith = (charId: string) => {
+    setSelectedCharId(null);
+    setActiveDmCharId(charId);
+    setActiveTab('messages');
+  };
+
+  const recentTimelineName = (authorId: string) =>
+    authorId === 'user'
+      ? state.persona.displayName
+      : authorId === 'npc'
+        ? 'Fan'
+        : CHARACTER_BY_ID[authorId]?.name ?? 'Trainee';
+
+  const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Home; badge?: number }> = [
+    { id: 'feed', label: 'Home', icon: Home },
+    { id: 'characters', label: 'Roster', icon: Users },
+    { id: 'messages', label: 'Messages', icon: MessageSquare },
+    { id: 'activities', label: 'Plans', icon: CalendarHeart },
+    { id: 'events', label: 'Events', icon: Compass },
+    { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotifs || undefined },
+    { id: 'profile', label: 'Profile', icon: User },
+  ];
+
+  const pageTitle: Record<ActiveTab, string> = {
+    feed: 'Home',
+    characters: 'Characters',
+    messages: 'Messages',
+    activities: 'Plans & Activities',
+    events: 'Events',
+    notifications: 'Notifications',
+    profile: state.persona.displayName,
+  };
+
+  const selectedCharacter = selectedCharId ? CHARACTER_BY_ID[selectedCharId] : null;
+  const globalOutfit = state.portraitStyle || 'racing';
+
+  const quotedAuthorLabel = quotedPost
+    ? quotedPost.authorId === 'user'
+      ? state.persona.displayName
+      : quotedPost.authorId === 'npc'
+        ? quotedPost.npcAuthor?.name ?? 'Fan'
+        : recentTimelineName(quotedPost.authorId)
+    : '';
+
+  return (
+    <div className="min-h-screen bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]">
+      <div className="max-w-[1265px] mx-auto flex min-h-screen">
+        {/* LEFT SIDEBAR (Desktop) */}
+        <aside className="hidden lg:flex flex-col w-[260px] shrink-0 sticky top-0 h-screen border-r border-[#EFF3F4] dark:border-[#2F3336] px-3 py-3 justify-between">
+          <div className="space-y-4">
+            {/* Brand Wordmark */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('feed');
+                setTagFilter(null);
+              }}
+              className="flex items-center gap-2.5 px-3 py-2 text-left rounded-full hover:bg-[#EFF3F4]/70 dark:hover:bg-[#181818] transition-colors"
+            >
+              <svg viewBox="0 0 32 32" className="w-7 h-7 shrink-0" aria-hidden="true">
+                <circle cx="16" cy="16" r="16" fill="#0F1419" className="dark:fill-[#EFF3F4]" />
+                <path
+                  d="M9.5 21.5c0-6.4 3-11 6.5-11s6.5 4.6 6.5 11"
+                  fill="none"
+                  stroke="#1D9BF0"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <circle cx="16" cy="18.8" r="2.2" fill="#FFFFFF" className="dark:fill-[#000000]" />
+              </svg>
+              <span className="font-display font-extrabold text-[19px] tracking-tight text-[#0F1419] dark:text-[#E7E9EA] whitespace-nowrap">
+                UmaX
+              </span>
+            </button>
+
+            {/* Primary Nav */}
+            <nav className="space-y-0.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPostId(null);
+                      setActiveTab(item.id);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-3 rounded-full text-[19px] transition-colors whitespace-nowrap hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] ${
+                      active
+                        ? 'font-bold text-[#0F1419] dark:text-[#E7E9EA]'
+                        : 'font-normal text-[#0F1419] dark:text-[#E7E9EA]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-4">
+                      <span className="relative flex items-center justify-center">
+                        <Icon className="w-[24px] h-[24px]" strokeWidth={active ? 2.5 : 1.9} />
+                        {item.badge ? (
+                          <span className="lg:hidden absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#1D9BF0] text-white text-[10px] font-bold flex items-center justify-center">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge ? (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#1D9BF0] text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Primary Post Button */}
+            <button
+              type="button"
+              onClick={() => setShowComposerModal(true)}
+              className="w-full py-3 rounded-full bg-[#0F1419] hover:bg-[#272C30] dark:bg-[#EFF3F4] dark:hover:bg-[#D7DBDC] text-white dark:text-[#0F1419] font-bold text-[15px] transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <PenSquare className="w-4 h-4" />
+              Post
+            </button>
+
+            {/* Quick Global Portrait Outfit Switcher */}
+            <div className="pt-2 px-1">
+              <div className="text-[11px] font-semibold text-[#536471] dark:text-[#71767B] px-2 mb-1.5">
+                Avatars
+              </div>
+              <div className="grid grid-cols-2 gap-1 bg-[#EFF3F4] dark:bg-[#16181C] p-1 rounded-xl">
+                {OUTFIT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleChangeGlobalPortrait(opt.id)}
+                    className={`py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
+                      globalOutfit === opt.id
+                        ? 'bg-white dark:bg-[#2F3336] text-[#0F1419] dark:text-white shadow-xs'
+                        : 'text-[#536471] dark:text-[#71767B] hover:text-[#0F1419] dark:hover:text-[#E7E9EA]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom User Card & Theme Toggle */}
+          <div className="space-y-2 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336]">
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-full text-[13px] font-medium text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors"
+            >
+              <span>{darkMode ? 'Light appearance' : 'Dark appearance'}</span>
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedPostId(null);
+                setActiveTab('profile');
+              }}
+              className="w-full flex items-center gap-2.5 p-2 rounded-full hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors text-left"
+            >
+              <CharacterAvatar userPersona={state.persona} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate leading-tight">
+                  {state.persona.displayName}
+                </div>
+                <div className="text-[13px] text-[#536471] dark:text-[#71767B] truncate leading-tight">
+                  @{state.persona.handle}
+                </div>
+              </div>
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER COLUMN */}
+        <main className="flex-1 min-w-0 max-w-[600px] border-r border-[#EFF3F4] dark:border-[#2F3336] flex flex-col">
+          {/* Sticky Top Bar */}
+          <header className="sticky top-0 z-30 h-[53px] px-4 bg-white/85 dark:bg-black/80 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-bold text-[19px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                {selectedPostId ? 'Post' : pageTitle[activeTab]}
+              </h1>
+              {activeTab === 'feed' && !selectedPostId && (
+                <span className="hidden sm:inline-flex items-center gap-1 text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] bg-[#EFF3F4] dark:bg-[#16181C] px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                  <Clock className="w-3 h-3" />
+                  Day {state.dayNumber} · {getTimeOfDayLabel(state.timeOfDayHour)}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeTab === 'feed' && !selectedPostId && (
+                <>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowSkipMenu((v) => !v)}
+                      disabled={isGeneratingWave || isTriggeringEvent}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#0F1419]/[0.05] dark:hover:bg-[#E7E9EA]/[0.08] disabled:opacity-50 transition-colors whitespace-nowrap"
+                      title="Skip time or jump to next event"
+                    >
+                      <FastForward className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                      <span className="hidden sm:inline">Skip</span>
+                    </button>
+                    {showSkipMenu && (
+                      <div
+                        className="absolute right-0 top-full mt-1.5 w-52 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#16181C] shadow-xl py-1.5 z-40"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSkipTime('6h')}
+                          className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#202327]"
+                        >
+                          +6 hours
+                          <span className="block text-[11px] text-[#536471] dark:text-[#8B98A5]">
+                            Move to next part of day
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSkipTime('day')}
+                          className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#202327]"
+                        >
+                          Skip to Day {state.dayNumber + 1}
+                          <span className="block text-[11px] text-[#536471] dark:text-[#8B98A5]">
+                            Fresh morning timeline
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSkipTime('event')}
+                          className="w-full px-3.5 py-2 text-left text-[13px] font-semibold text-[#1D9BF0] hover:bg-[#1D9BF0]/10"
+                        >
+                          Skip to next event
+                          <span className="block text-[11px] font-normal text-[#536471] dark:text-[#8B98A5]">
+                            Jump to a new campus moment
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateFeedWave(tagFilter || undefined)}
+                    disabled={isGeneratingWave}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[13px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#0F1419]/[0.05] dark:hover:bg-[#E7E9EA]/[0.08] disabled:opacity-50 transition-colors whitespace-nowrap"
+                  >
+                    {isGeneratingWave ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    )}
+                    <span className="hidden sm:inline">Refresh</span>
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab('activities')}
+                className="lg:hidden p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1]"
+                aria-label="Plans and Activities"
+                title="Plans & Activities"
+              >
+                <CalendarHeart className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('events')}
+                className="lg:hidden p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1]"
+                aria-label="Events"
+                title="Events"
+              >
+                <Compass className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                className="lg:hidden p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1]"
+                aria-label="Toggle theme"
+              >
+                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+            </div>
+          </header>
+
+          {/* Error Banner */}
+          {errorMsg && (
+            <div className="px-4 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-900 flex items-center justify-between gap-3 text-[13px] text-rose-800 dark:text-rose-200">
+              <span>{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                className="p-1 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* TAB CONTENT */}
+          {/* Dedicated Post / Comment Detail View */}
+          {selectedPostId ? (
+            (() => {
+              const targetPost = state.posts.find((p) => p.id === selectedPostId);
+              if (!targetPost) {
+                setSelectedPostId(null);
+                return null;
+              }
+              return (
+                <PostDetailView
+                  post={targetPost}
+                  userPersona={state.persona}
+                  getPortraitStyle={getPortraitStyle}
+                  onBack={() => setSelectedPostId(null)}
+                  onLikePost={handleLikePost}
+                  onRepost={handleRepost}
+                  onBookmark={handleBookmark}
+                  onLikeReply={handleLikeReply}
+                  onSelectCharacter={setSelectedCharId}
+                  onSelectTag={(tag) => {
+                    setSelectedPostId(null);
+                    setTagFilter(tag);
+                    setActiveTab('feed');
+                  }}
+                  onSubmitReply={handleReplyInThread}
+                  onExpandReplies={handleExpandReplies}
+                  onStartQuote={(p) => {
+                    setSelectedPostId(null);
+                    setQuotedPost(p);
+                    setActiveTab('feed');
+                    composerInputRef.current?.focus();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenImage={setLightboxImage}
+                  isReplying={replyingPostId === targetPost.id}
+                  isExpandingReplies={expandingPostId === targetPost.id}
+                />
+              );
+            })()
+          ) : activeTab === 'feed' && (
+            <div className="pb-24 lg:pb-12">
+              {/* Resume Active Plan Banner (like Status AI) */}
+              {(() => {
+                const ongoing = state.activities.find((a) => a.status === 'active');
+                if (!ongoing) return null;
+                const char = CHARACTER_BY_ID[ongoing.charId];
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('activities')}
+                    className="w-full px-4 py-3 border-b border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/15 transition-colors flex items-center justify-between gap-3 text-left"
+                  >
+                    <div className="min-w-0 border-l-2 border-amber-500 pl-3">
+                      <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                        {ongoing.title}
+                      </div>
+                      <div className="text-[12px] font-semibold text-amber-700 dark:text-amber-400">
+                        Resume Activity →
+                      </div>
+                    </div>
+                    {char && (
+                      <CharacterAvatar
+                        character={char}
+                        portraitStyle={getPortraitStyle(char.id)}
+                        size="sm"
+                      />
+                    )}
+                  </button>
+                );
+              })()}
+
+              {/* Feed Tabs */}
+              <div className="flex border-b border-[#EFF3F4] dark:border-[#2F3336]">
+                {(
+                  [
+                    { id: 'for-you', label: 'For you' },
+                    { id: 'following', label: `Following` },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setFeedFilter(t.id)}
+                    className="flex-1 flex justify-center hover:bg-[#0F1419]/[0.04] dark:hover:bg-[#E7E9EA]/[0.06] transition-colors"
+                  >
+                    <span
+                      className={`py-3.5 text-[15px] border-b-[3px] whitespace-nowrap ${
+                        feedFilter === t.id
+                          ? 'font-bold text-[#0F1419] dark:text-[#E7E9EA] border-[#1D9BF0]'
+                          : 'font-medium text-[#536471] dark:text-[#71767B] border-transparent'
+                      }`}
+                    >
+                      {t.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Active Tag Filter Strip */}
+              {tagFilter && (
+                <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#16181C] flex items-center justify-between gap-2 text-[13px]">
+                  <span className="text-[#536471] dark:text-[#71767B]">
+                    Showing posts tagged{' '}
+                    <strong className="text-[#1D9BF0]">{tagFilter}</strong>
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={isGeneratingWave}
+                      onClick={() => handleGenerateFeedWave(tagFilter)}
+                      className="font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
+                    >
+                      More on this
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTagFilter(null)}
+                      className="text-[#536471] hover:text-[#0F1419] dark:hover:text-white"
+                      aria-label="Clear filter"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Inline Post Composer */}
+              <form
+                onSubmit={handleCreatePost}
+                className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336]"
+              >
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('profile')}
+                    className="shrink-0 self-start"
+                    title="Edit profile"
+                  >
+                    <CharacterAvatar userPersona={state.persona} size="md" />
+                  </button>
+                  <div className="flex-1 min-w-0 relative">
+                    <textarea
+                      ref={composerInputRef}
+                      value={composerText}
+                      onChange={(e) => setComposerText(e.target.value)}
+                      rows={2}
+                      placeholder="What is happening?"
+                      className="w-full pt-1.5 bg-transparent text-[18px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none resize-none leading-snug"
+                    />
+
+                    {/* @Mention Autocomplete */}
+                    {mentionSuggestions.length > 0 && (
+                      <div className="absolute left-0 top-full z-20 w-72 mt-1 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-black shadow-xl overflow-hidden divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+                        {mentionSuggestions.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => insertMention(c.handle)}
+                            className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left hover:bg-[#F7F9F9] dark:hover:bg-[#16181C] transition-colors"
+                          >
+                            <CharacterAvatar
+                              character={c}
+                              portraitStyle={getPortraitStyle(c.id)}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                                {c.name}
+                              </div>
+                              <div className="text-[13px] text-[#536471] dark:text-[#71767B] truncate">
+                                @{c.handle}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Quote preview */}
+                    {quotedPost && (
+                      <div className="mt-2 p-3 rounded-2xl border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#16181C] flex items-start justify-between gap-2">
+                        <div className="min-w-0 text-[13px]">
+                          <div className="font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                            Quoting {quotedAuthorLabel}
+                          </div>
+                          <p className="text-[#536471] dark:text-[#71767B] truncate mt-0.5">
+                            {quotedPost.content}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setQuotedPost(null)}
+                          className="text-[#536471] hover:text-[#0F1419] dark:hover:text-white shrink-0"
+                          aria-label="Remove quote"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Attached user image preview */}
+                    {composerImage && (
+                      <div className="mt-2 relative w-fit max-w-full rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336]">
+                        <img
+                          src={composerImage}
+                          alt="Attachment preview"
+                          className="max-h-[260px] w-auto max-w-full object-contain block"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setComposerImage('')}
+                          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black"
+                          aria-label="Remove image"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Optional image URL input */}
+                    {showComposerImageUrl && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="url"
+                          value={composerImageUrlInput}
+                          onChange={(e) => setComposerImageUrlInput(e.target.value)}
+                          placeholder="Paste image URL (https://...)"
+                          className="flex-1 px-3 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[13px] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = composerImageUrlInput.trim();
+                            if (url.startsWith('https://') || url.startsWith('http://')) {
+                              setComposerImage(url);
+                              setComposerImageUrlInput('');
+                              setShowComposerImageUrl(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-full bg-[#1D9BF0] text-white text-[12px] font-bold"
+                        >
+                          Attach
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="mt-2.5 pt-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-1">
+                        <input
+                          ref={composerFileRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleComposerFileChange}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => composerFileRef.current?.click()}
+                          className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
+                          title="Add photo"
+                          aria-label="Add photo"
+                        >
+                          <ImagePlus className="w-[18px] h-[18px]" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowComposerImageUrl((v) => !v)}
+                          className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
+                          title="Attach image URL"
+                          aria-label="Attach image URL"
+                        >
+                          <Link2 className="w-[18px] h-[18px]" />
+                        </button>
+                        <span className="text-[12px] text-[#536471] dark:text-[#71767B] ml-1 hidden sm:inline">
+                          Day {state.dayNumber} · @mention anyone
+                        </span>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={!composerText.trim() || isPosting}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F1419] hover:bg-[#272C30] dark:bg-[#EFF3F4] dark:hover:bg-[#D7DBDC] text-white dark:text-[#0F1419] text-[14px] font-bold disabled:opacity-40 transition-colors whitespace-nowrap"
+                      >
+                        {isPosting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        {isPosting ? 'Posting' : 'Post'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+
+              {/* Generating wave indicator */}
+              {isGeneratingWave && (
+                <div className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 text-[13px] text-[#1D9BF0]">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Loading new posts...</span>
+                </div>
+              )}
+
+              {/* Feed Stream */}
+              {visiblePosts.length === 0 ? (
+                <div className="px-6 py-16 text-center space-y-3">
+                  <p className="text-[15px] font-semibold text-[#0F1419] dark:text-[#E7E9EA]">
+                    No posts to show right now
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTagFilter(null);
+                      setSearchQuery('');
+                      setFeedFilter('for-you');
+                    }}
+                    className="px-4 py-2 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold"
+                  >
+                    Show all posts
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {visiblePosts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      userPersona={state.persona}
+                      getPortraitStyle={getPortraitStyle}
+                      onLikePost={handleLikePost}
+                      onRepost={handleRepost}
+                      onBookmark={handleBookmark}
+                      onLikeReply={handleLikeReply}
+                      onSelectCharacter={setSelectedCharId}
+                      onSelectTag={(tag) => setTagFilter(tag)}
+                      onSubmitReply={handleReplyInThread}
+                      onExpandReplies={handleExpandReplies}
+                      onStartQuote={(p) => {
+                        setQuotedPost(p);
+                        composerInputRef.current?.focus();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onOpenImage={setLightboxImage}
+                      onOpenPost={(postId) => setSelectedPostId(postId)}
+                      isReplying={replyingPostId === post.id}
+                      isExpandingReplies={expandingPostId === post.id}
+                    />
+                  ))}
+
+                  {/* Load More CTA */}
+                  <div className="py-5 text-center border-b border-[#EFF3F4] dark:border-[#2F3336]">
+                    <button
+                      type="button"
+                      disabled={isGeneratingWave}
+                      onClick={() => handleGenerateFeedWave(tagFilter || undefined)}
+                      className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#1D9BF0] hover:underline disabled:opacity-50"
+                    >
+                      {isGeneratingWave ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4" />
+                      )}
+                      Show more posts
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {!selectedPostId && activeTab === 'characters' && (
+            <CharactersView
+              relations={state.relations}
+              globalPortraitStyle={globalOutfit}
+              getPortraitStyle={getPortraitStyle}
+              onChangeGlobalPortrait={handleChangeGlobalPortrait}
+              onSelectCharacter={setSelectedCharId}
+              onToggleFollow={handleToggleFollow}
+              onStartDm={openDmWith}
+            />
+          )}
+
+          {!selectedPostId && activeTab === 'messages' && (
+            <MessagesView
+              dms={state.dms}
+              relations={state.relations}
+              activeCharId={activeDmCharId}
+              getPortraitStyle={getPortraitStyle}
+              onSelectActiveChar={setActiveDmCharId}
+              onSendDm={handleSendDm}
+              onSelectCharacterProfile={setSelectedCharId}
+              onPlanActivityFromDm={handlePlanActivityFromDm}
+              sendingCharId={sendingDmCharId}
+            />
+          )}
+
+          {!selectedPostId && activeTab === 'activities' && (
+            <ActivitiesView
+              activities={state.activities}
+              relations={state.relations}
+              userPersona={state.persona}
+              initialCharId={activityDraftCharId}
+              getPortraitStyle={getPortraitStyle}
+              onClearInitialChar={() => setActivityDraftCharId(null)}
+              onCreateActivity={handleCreateActivity}
+              onStartActivity={handleStartActivity}
+              onSendActivityTurn={handleSendActivityTurn}
+              onSuggestIdea={handleSuggestActivityIdea}
+              onSelectCharacter={setSelectedCharId}
+              busyActivityId={busyActivityId}
+            />
+          )}
+
+          {!selectedPostId && activeTab === 'events' && (
+            <EventsView
+              currentWorld={state.world}
+              events={state.events}
+              getPortraitStyle={getPortraitStyle}
+              onSwitchWorld={handleSwitchWorld}
+              onTriggerEvent={handleTriggerEvent}
+              onStartInteractiveEvent={handleStartInteractiveEvent}
+              onSendInteractiveEventAction={handleSendInteractiveEventAction}
+              onCloseInteractiveEvent={handleCloseInteractiveEvent}
+              onSuggestIdea={handleSuggestEventIdea}
+              isTriggering={isTriggeringEvent}
+              isPlayingEvent={isPlayingEvent}
+            />
+          )}
+
+          {!selectedPostId && activeTab === 'notifications' && (
+            <NotificationsView
+              notifications={state.notifications}
+              getPortraitStyle={getPortraitStyle}
+              onMarkAllRead={() =>
+                setState((prev) => ({
+                  ...prev,
+                  notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+                }))
+              }
+              onSelectCharacter={setSelectedCharId}
+              onOpenDm={openDmWith}
+            />
+          )}
+
+          {!selectedPostId && activeTab === 'profile' && (
+            <ProfileView
+              persona={state.persona}
+              posts={state.posts}
+              followingCount={followingCount}
+              dayNumber={state.dayNumber}
+              getPortraitStyle={getPortraitStyle}
+              onUpdatePersona={handleUpdatePersona}
+              onOpenPersonaSetup={() => setShowPersonaModal(true)}
+              onExportSave={handleExportSave}
+              onImportSave={handleImportSave}
+              onResetWorld={handleResetWorld}
+              onLikePost={handleLikePost}
+              onRepost={handleRepost}
+              onBookmark={handleBookmark}
+              onLikeReply={handleLikeReply}
+              onSelectCharacter={setSelectedCharId}
+              onSelectTag={(tag) => {
+                setTagFilter(tag);
+                setActiveTab('feed');
+              }}
+              onSubmitReply={handleReplyInThread}
+              onExpandReplies={handleExpandReplies}
+              onStartQuote={(p) => {
+                setQuotedPost(p);
+                setActiveTab('feed');
+              }}
+              onOpenImage={setLightboxImage}
+              onOpenPost={(postId) => setSelectedPostId(postId)}
+              replyingPostId={replyingPostId}
+              expandingPostId={expandingPostId}
+            />
+          )}
+        </main>
+
+        {/* RIGHT SIDEBAR (Desktop) */}
+        <aside className="hidden xl:block w-[350px] shrink-0 pl-7 pr-4 pt-2 pb-12 space-y-4 sticky top-0 h-screen max-h-screen overflow-y-auto overscroll-contain custom-scrollbar">
+          {/* Search */}
+          <div className="relative pt-1">
+            <Search className="w-4 h-4 text-[#536471] dark:text-[#71767B] absolute left-4 top-[calc(50%+2px)] -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (activeTab !== 'feed') setActiveTab('feed');
+              }}
+              placeholder="Search"
+              className="w-full pl-11 pr-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0] focus:bg-white dark:focus:bg-black"
+            />
+          </div>
+
+          {/* Trends */}
+          <section className="rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden">
+            <div className="px-4 py-3 flex items-center justify-between">
+              <h2 className="font-extrabold text-[19px] text-[#0F1419] dark:text-[#E7E9EA]">
+                What’s happening
+              </h2>
+              <Flame className="w-4 h-4 text-[#536471] dark:text-[#71767B]" />
+            </div>
+            <div>
+              {state.trends.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setTagFilter(t.tag);
+                    setActiveTab('feed');
+                  }}
+                  className="w-full px-4 py-3 text-left hover:bg-[#0F1419]/[0.03] dark:hover:bg-[#E7E9EA]/[0.04] transition-colors"
+                >
+                  <div className="text-[12px] text-[#536471] dark:text-[#71767B] flex items-center gap-1">
+                    <span>{t.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Trending</span>
+                  </div>
+                  <div className="mt-0.5 text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                    {t.tag}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] line-clamp-1">
+                    {formatCompactCount(t.postCount)} posts · {t.summary}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Who to Follow */}
+          <section className="rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden">
+            <div className="px-4 py-3 flex items-center justify-between">
+              <h2 className="font-extrabold text-[19px] text-[#0F1419] dark:text-[#E7E9EA]">
+                Who to follow
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab('characters')}
+                className="text-[13px] font-semibold text-[#1D9BF0] hover:underline"
+              >
+                Show all
+              </button>
+            </div>
+            <div>
+              {whoToFollow.map((c) => (
+                <div
+                  key={c.id}
+                  className="px-4 py-3 flex items-center justify-between gap-2.5 hover:bg-[#0F1419]/[0.03] dark:hover:bg-[#E7E9EA]/[0.04] transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCharId(c.id)}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left group"
+                  >
+                    <CharacterAvatar
+                      character={c}
+                      portraitStyle={getPortraitStyle(c.id)}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline truncate">
+                        {c.name}
+                      </div>
+                      <div className="text-[13px] text-[#536471] dark:text-[#71767B] truncate">
+                        @{c.handle}
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFollow(c.id)}
+                    className="shrink-0 px-4 py-1.5 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold hover:opacity-90 transition-opacity"
+                  >
+                    Follow
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Compact Status Footer */}
+          <div className="px-4 pb-8 text-[12px] text-[#536471] dark:text-[#71767B]">
+            Tracen Academy · Day {state.dayNumber} ·{' '}
+            {formatCompactCount(state.persona.followers)} followers
+          </div>
+        </aside>
+      </div>
+
+      {/* MOBILE BOTTOM NAVIGATION */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#2F3336] grid grid-cols-5 items-center">
+        {[
+          { id: 'feed' as ActiveTab, label: 'Home', icon: Home },
+          { id: 'characters' as ActiveTab, label: 'Roster', icon: Users },
+          { id: 'messages' as ActiveTab, label: 'DMs', icon: MessageSquare },
+          { id: 'notifications' as ActiveTab, label: 'Alerts', icon: Bell, badge: unreadNotifs || undefined },
+          { id: 'profile' as ActiveTab, label: 'Profile', icon: User },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setSelectedPostId(null);
+                setActiveTab(item.id);
+              }}
+              className={`relative flex flex-col items-center justify-center h-full transition-colors ${
+                active
+                  ? 'text-[#0F1419] dark:text-white'
+                  : 'text-[#536471] dark:text-[#71767B]'
+              }`}
+            >
+              <span className="relative">
+                <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.5 : 1.9} />
+                {item.badge ? (
+                  <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#1D9BF0] text-white text-[10px] font-bold flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </span>
+              <span className="text-[10px] font-medium mt-0.5">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Quick Post Composer Modal */}
+      {showComposerModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-[1px] pt-14 px-4"
+          onClick={() => setShowComposerModal(false)}
+        >
+          <div
+            className="w-full max-w-[580px] rounded-2xl bg-white dark:bg-black border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <button
+                type="button"
+                onClick={() => setShowComposerModal(false)}
+                className="p-1.5 -ml-1.5 rounded-full hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] text-[#0F1419] dark:text-[#E7E9EA]"
+                aria-label="Close composer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreatePost} className="flex gap-3">
+              <CharacterAvatar userPersona={state.persona} size="md" />
+              <div className="flex-1 min-w-0">
+                <textarea
+                  value={composerText}
+                  onChange={(e) => setComposerText(e.target.value)}
+                  rows={4}
+                  autoFocus
+                  placeholder="What is happening?"
+                  className="w-full bg-transparent text-[18px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none resize-none"
+                />
+                {quotedPost && (
+                  <div className="mt-2 p-3 rounded-2xl border border-[#CFD9DE] dark:border-[#2F3336] text-[13px]">
+                    <div className="font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                      Quoting {quotedAuthorLabel}
+                    </div>
+                    <p className="text-[#536471] dark:text-[#71767B] line-clamp-2 mt-0.5">
+                      {quotedPost.content}
+                    </p>
+                  </div>
+                )}
+                {composerImage && (
+                  <div className="mt-2 relative w-fit max-w-full rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336]">
+                    <img
+                      src={composerImage}
+                      alt="Attachment preview"
+                      className="max-h-[240px] w-auto max-w-full object-contain block"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setComposerImage('')}
+                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black"
+                      aria-label="Remove image"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+                <div className="mt-3 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between">
+                  <div className="flex items-center gap-1">
+                    <input
+                      ref={modalComposerFileRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleComposerFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => modalComposerFileRef.current?.click()}
+                      className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
+                      title="Add photo"
+                      aria-label="Add photo"
+                    >
+                      <ImagePlus className="w-[18px] h-[18px]" />
+                    </button>
+                    <span className="text-[12px] text-[#536471] dark:text-[#71767B] ml-1">
+                      Use @handles to mention trainees
+                    </span>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!composerText.trim() || isPosting}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F1419] hover:bg-[#272C30] dark:bg-[#EFF3F4] dark:hover:bg-[#D7DBDC] text-white dark:text-[#0F1419] text-[14px] font-bold disabled:opacity-40"
+                  >
+                    {isPosting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Post
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Character Profile Modal */}
+      {selectedCharacter && (
+        <CharacterProfileModal
+          character={selectedCharacter}
+          relation={
+            state.relations[selectedCharacter.id] || {
+              affinity: 0,
+              statusLabel: 'Acquaintance',
+              mood: 'Motivated',
+              following: false,
+              memories: [],
+            }
+          }
+          posts={state.posts}
+          currentPortraitStyle={getPortraitStyle(selectedCharacter.id)}
+          onChangeCharacterPortrait={handleChangeCharacterPortrait}
+          onChangeRelationshipLabel={handleChangeRelationshipLabel}
+          onClose={() => setSelectedCharId(null)}
+          onToggleFollow={handleToggleFollow}
+          onStartDm={openDmWith}
+          onPlanActivity={(charId) => handlePlanActivityFromDm(charId)}
+          onSelectCharacter={setSelectedCharId}
+          onGeneratePostAbout={(c) => {
+            handleGenerateFeedWave(
+              `Spotlight on ${c.name} (@${c.handle}) and her close friends doing something memorable right now`,
+              [c.id, ...c.closeFriends]
+            );
+          }}
+        />
+      )}
+
+      {/* Full-Screen Image Lightbox */}
+      {lightboxImage && (
+        <ImageViewerModal
+          image={lightboxImage}
+          onClose={() => setLightboxImage(null)}
+        />
+      )}
+
+      {/* First-Visit & Edit/Switch Persona Modal */}
+      {showPersonaModal && (
+        <PersonaSetupModal
+          initialPersona={state.persona}
+          savedPersonas={state.savedPersonas || []}
+          canClose={Boolean(state.personaConfigured)}
+          onSavePersona={handleSavePersonaFromModal}
+          onClose={() => setShowPersonaModal(false)}
+        />
+      )}
+
+      {/* Subtle Toast */}
+      {toastMsg && (
+        <div className="fixed bottom-18 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1D9BF0] text-white text-[13px] font-semibold shadow-lg pointer-events-none">
+          {toastMsg}
+        </div>
+      )}
+    </div>
+  );
+}

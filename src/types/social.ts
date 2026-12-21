@@ -1,0 +1,241 @@
+export type EraCategory =
+  | 'Golden Era'
+  | 'Classic Legends'
+  | 'Modern Stars'
+  | 'Dirt & Sprint'
+  | 'New Generation'
+  | 'Upcoming'
+  | 'Tracen Staff & Rivals';
+
+export type RunningStyle = 'Front' | 'Pace' | 'Late' | 'End';
+
+export type DormName = 'Miho Dorm' | 'Ritto Dorm' | 'Tracen Campus';
+
+export type PortraitStyle = 'racing' | 'uniform' | 'casual' | 'icon';
+
+export type CharacterStatus = 'playable' | 'upcoming' | 'npc';
+
+export type RelationshipTag =
+  | 'Strangers'
+  | 'Acquaintance'
+  | 'Friends'
+  | 'Close Friends'
+  | 'Besties'
+  | 'Rivals'
+  | 'Fierce Rivals'
+  | 'Enemies'
+  | 'Mentor'
+  | 'Mentee'
+  | 'Spicy'
+  | 'Crush'
+  | 'Lovers';
+
+export interface UmamusumeCharacter {
+  id: string;
+  gameId: number;
+  name: string;
+  jpName: string;
+  handle: string;
+  dorm: DormName;
+  era: EraCategory;
+  runningStyle: RunningStyle;
+  status?: CharacterStatus;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  initials: string;
+  catchphrase: string;
+  bio: string;
+  personality: string;
+  voiceStyle: string;
+  tags: string[];
+  closeFriends: string[];
+  baseFollowers: number;
+  verified: boolean;
+}
+
+export interface NpcAuthor {
+  name: string;
+  handle: string;
+  avatarColor: string;
+  bioTag?: string;
+}
+
+export interface ReplyItem {
+  id: string;
+  authorId: string; // character id, 'user', or 'npc'
+  npcAuthor?: NpcAuthor;
+  content: string;
+  createdAt: string;
+  likes: number;
+  likedByUser: boolean;
+}
+
+export interface QuotedPostRef {
+  authorId: string;
+  npcAuthor?: NpcAuthor;
+  content: string;
+  createdAt: string;
+}
+
+export interface PostItem {
+  id: string;
+  authorId: string; // character id, 'user', or 'npc'
+  npcAuthor?: NpcAuthor;
+  content: string;
+  createdAt: string;
+  likes: number;
+  reposts: number;
+  likedByUser: boolean;
+  repostedByUser: boolean;
+  bookmarkedByUser: boolean;
+  replies: ReplyItem[];
+  totalReplies?: number;
+  views?: number;
+  hashtags: string[];
+  eventTitle?: string;
+  imageUrl?: string;
+  imageCredit?: string;
+  imageSourceUrl?: string;
+  quotedPost?: QuotedPostRef;
+}
+
+export type ActivityVibe = 'chill' | 'training' | 'fun' | 'spicy' | 'deep' | 'rivalry';
+
+export interface SuggestedActivityRef {
+  title: string;
+  location: string;
+  vibe: ActivityVibe;
+}
+
+export interface DirectMessage {
+  id: string;
+  senderId: string; // character id or 'user'
+  text: string;
+  createdAt: string;
+  mood?: string;
+  readByChar?: boolean;
+  suggestedActivity?: SuggestedActivityRef;
+}
+
+export interface CharacterRelation {
+  affinity: number; // -100 to 100
+  statusLabel: string; // e.g. 'Friends', 'Rivals', 'Spicy', 'Lovers', 'Enemies', 'Mentor'
+  mood: string;
+  following: boolean;
+  memories: string[];
+  lastInteractedAt?: string;
+}
+
+export interface TrendItem {
+  id: string;
+  tag: string;
+  category: string;
+  postCount: number;
+  summary: string;
+}
+
+export interface InteractiveEventTurn {
+  speaker: 'user' | 'narrator' | 'char';
+  charId?: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface WorldEventItem {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  createdAt: string;
+  tone: 'chaos' | 'hype' | 'wholesome' | 'drama' | 'slice' | 'spicy';
+  castIds?: string[];
+  turns?: InteractiveEventTurn[];
+  suggestedActions?: string[];
+  active?: boolean;
+}
+
+export interface ActivityTurn {
+  speaker: 'user' | 'char' | 'narrator';
+  text: string;
+  createdAt: string;
+}
+
+export interface ActivityPlan {
+  id: string;
+  charId: string;
+  title: string;
+  location: string;
+  vibe: ActivityVibe;
+  status: 'planned' | 'active' | 'completed';
+  turns: ActivityTurn[];
+  suggestedChoices?: string[];
+  outcomeSummary?: string;
+  relationshipShift?: string;
+  startingAffinity?: number;
+  endingAffinity?: number;
+  bondDelta?: number;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: 'like' | 'reply' | 'repost' | 'follow' | 'event' | 'relation' | 'activity';
+  actorId: string;
+  npcAuthor?: NpcAuthor;
+  text: string;
+  postId?: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface UserPersona {
+  displayName: string;
+  handle: string;
+  role: string;
+  bio: string;
+  avatarUrl: string;
+  bannerUrl?: string;
+  avatarColor: string;
+  followers: number;
+  reputationTitle: string;
+}
+
+export interface WorldPreset {
+  id: string;
+  name: string;
+  premise: string;
+  tone: string;
+  activeEvent?: string;
+  createdAt: string;
+}
+
+export interface WorldState {
+  world: WorldPreset;
+  persona: UserPersona;
+  personaConfigured?: boolean;
+  savedPersonas?: UserPersona[];
+  portraitStyle: PortraitStyle;
+  characterPortraits: Record<string, PortraitStyle>;
+  posts: PostItem[];
+  dms: Record<string, DirectMessage[]>;
+  relations: Record<string, CharacterRelation>;
+  trends: TrendItem[];
+  events: WorldEventItem[];
+  activities: ActivityPlan[];
+  notifications: NotificationItem[];
+  dayNumber: number;
+  timeOfDayHour?: number;
+  postsTowardNextDay?: number;
+  totalActions: number;
+}
+
+export type ActiveTab =
+  | 'feed'
+  | 'characters'
+  | 'messages'
+  | 'activities'
+  | 'events'
+  | 'notifications'
+  | 'profile';
