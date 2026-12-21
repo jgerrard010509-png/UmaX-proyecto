@@ -242,6 +242,32 @@ export interface WorldPreset {
   createdAt: string;
 }
 
+export interface GroupChatDelta {
+  charId: string;
+  delta: number;
+  mood?: string;
+  reason?: string;
+}
+
+export interface GroupChatMessage {
+  id: string;
+  senderId: string; // character id or 'user'
+  text: string;
+  createdAt: string;
+  groupId?: string;
+  deltas?: GroupChatDelta[];
+}
+
+export interface GroupChat {
+  id: string;
+  name: string;
+  memberIds: string[];
+  messages: GroupChatMessage[];
+  lastMoodSummary?: string;
+  lastDeltas?: GroupChatDelta[];
+  createdAt: string;
+}
+
 export interface WorldState {
   world: WorldPreset;
   persona: UserPersona;
@@ -252,6 +278,7 @@ export interface WorldState {
   characterPortraits: Record<string, PortraitStyle>;
   posts: PostItem[];
   dms: Record<string, DirectMessage[]>;
+  groupChats?: GroupChat[];
   relations: Record<string, CharacterRelation>;
   trends: TrendItem[];
   events: WorldEventItem[];

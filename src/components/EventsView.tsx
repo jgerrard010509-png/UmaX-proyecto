@@ -6,13 +6,14 @@ import {
   Loader2,
   Megaphone,
   Play,
+  RefreshCw,
   Search,
   Send,
   Sparkles,
   X,
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
-import { PRESET_EVENTS } from '../data/initialWorld';
+import { pickRandomScenarios, type QuickScenarioDef } from '../data/starterFeedPool';
 import type {
   PortraitStyle,
   UserPersona,
@@ -26,6 +27,8 @@ interface EventsViewProps {
   currentWorld: WorldPreset;
   events: WorldEventItem[];
   userPersona?: UserPersona;
+  prefillCastIds?: string[] | null;
+  onClearPrefillCast?: () => void;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSwitchWorld: (world: WorldPreset) => void;
   onTriggerEvent: (params: {
@@ -48,6 +51,7 @@ interface EventsViewProps {
     description?: string;
     tone?: string;
   } | null>;
+  onGenerateScenarios?: (excludeTitles: string[], count?: number) => Promise<QuickScenarioDef[]>;
   isTriggering: boolean;
   isPlayingEvent: boolean;
 }
@@ -65,6 +69,8 @@ export function EventsView({
   currentWorld,
   events,
   userPersona,
+  prefillCastIds,
+  onClearPrefillCast,
   getPortraitStyle,
   onSwitchWorld,
   onTriggerEvent,
@@ -73,6 +79,7 @@ export function EventsView({
   onCloseInteractiveEvent,
   onExitToMain,
   onSuggestIdea,
+  onGenerateScenarios,
   isTriggering,
   isPlayingEvent,
 }: EventsViewProps) {
@@ -83,9 +90,64 @@ export function EventsView({
   const [castQuery, setCastQuery] = useState('');
   const [actionDraft, setActionDraft] = useState('');
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [quickScenarios, setQuickScenarios] = useState<QuickScenarioDef[]>(() =>
+    pickRandomScenarios([], 4)
+  );
+  const [isRefreshingScenarios, setIsRefreshingScenarios] = useState(false);
   const [showChoices, setShowChoices] = useState(true);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (prefillCastIds && prefillCastIds.length > 0) {
+      setCastIds(prefillCastIds.slice(0, 4));
+      onClearPrefillCast?.();
+    }
+  }, [prefillCastIds, onClearPrefillCast]);
+
+  const refreshAllScenarios = async () => {
+    if (isRefreshingScenarios) return;
+    setIsRefreshingScenarios(true);
+    const exclude = quickScenarios.map((s) => s.title);
+    try {
+      if (onGenerateScenarios) {
+        const fresh = await onGenerateScenarios(exclude, 4);
+        if (fresh.length > 0) {
+          setQuickScenarios(fresh);
+          return;
+        }
+      }
+      setQuickScenarios(pickRandomScenarios(exclude, 4));
+    } finally {
+      setIsRefreshingScenarios(false);
+    }
+  };
+
+  const replacePlayedScenario = (playedTitle: string) => {
+    const exclude = quickScenarios.map((s) => s.title);
+    const replacement = pickRandomScenarios(exclude, 1)[0];
+    if (replacement) {
+      setQuickScenarios((prev) =>
+        prev.map((s) => (s.title === playedTitle ? replacement : s))
+      );
+    }
+    // Also attempt a fresh AI replacement quietly in the background
+    if (onGenerateScenarios) {
+      onGenerateScenarios([...exclude, replacement?.title || ''], 1)
+        .then((fresh) => {
+          if (fresh[0]) {
+            setQuickScenarios((prev) =>
+              prev.map((s) =>
+                replacement && s.title === replacement.title ? fresh[0] : s
+              )
+            );
+          }
+        })
+        .catch(() => {
+          // keep local lore-grounded replacement
+        });
+    }
+  };
 
   const activeInteractive = events.find((e) => e.active);
   const activeTurnCount = activeInteractive?.turns?.length ?? 0;
@@ -523,13 +585,24 @@ export function EventsView({
         </div>
       </section>
 
-      {/* Preset Scenarios */}
+      {/* Dynamic Regenerating Quick Scenarios */}
       <section className="px-4 py-5 space-y-3">
-        <h3 className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-          Quick scenarios
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+            Quick scenarios
+          </h3>
+          <button
+            type="button"
+            onClick={refreshAllScenarios}
+            disabled={isRefreshingScenarios || isTriggering || isPlayingEvent}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 transition-colors"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingScenarios ? 'animate-spin' : ''}`} />
+            New scenarios
+          </button>
+        </div>
         <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336] border border-[#EFF3F4] dark:border-[#2F3336] rounded-2xl overflow-hidden">
-          {PRESET_EVENTS.map((ev) => (
+          {quickScenarios.map((ev) => (
             <div key={ev.title} className="p-3.5 space-y-2 hover:bg-[#F7F9F9]/60 dark:hover:bg-[#16181C]/60 transition-colors">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -564,14 +637,15 @@ export function EventsView({
                   <button
                     type="button"
                     disabled={isTriggering || isPlayingEvent}
-                    onClick={() =>
+                    onClick={() => {
+                      replacePlayedScenario(ev.title);
                       onTriggerEvent({
                         title: ev.title,
                         description: ev.description,
                         tone: ev.tone,
                         castIds: ev.suggestedCast,
-                      })
-                    }
+                      });
+                    }}
                     className="px-3 py-1 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] disabled:opacity-40"
                   >
                     Post wave
@@ -579,14 +653,15 @@ export function EventsView({
                   <button
                     type="button"
                     disabled={isTriggering || isPlayingEvent}
-                    onClick={() =>
+                    onClick={() => {
+                      replacePlayedScenario(ev.title);
                       onStartInteractiveEvent({
                         title: ev.title,
                         description: ev.description,
                         tone: ev.tone,
                         castIds: ev.suggestedCast || castIds,
-                      })
-                    }
+                      });
+                    }}
                     className="px-3 py-1 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[12px] font-bold disabled:opacity-40"
                   >
                     Play

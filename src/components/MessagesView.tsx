@@ -2,17 +2,22 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CalendarHeart,
+  Check,
   CheckCheck,
+  Compass,
   Loader2,
   Search,
   Send,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { formatBondDelta, getRelationshipBadgeClass } from '../data/initialWorld';
+import { CANON_GROUP_PRESETS } from '../data/starterFeedPool';
 import type {
   CharacterRelation,
   DirectMessage,
+  GroupChat,
   PortraitStyle,
   SuggestedActivityRef,
 } from '../types/social';
@@ -21,14 +26,21 @@ import { CharacterAvatar } from './CharacterAvatar';
 
 interface MessagesViewProps {
   dms: Record<string, DirectMessage[]>;
+  groupChats: GroupChat[];
   relations: Record<string, CharacterRelation>;
   activeCharId: string | null;
+  activeGroupId: string | null;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSelectActiveChar: (charId: string | null) => void;
+  onSelectActiveGroup: (groupId: string | null) => void;
   onSendDm: (charId: string, text: string) => Promise<void>;
+  onCreateGroupChat: (name: string, memberIds: string[]) => void;
+  onSendGroupMessage: (groupId: string, text: string) => Promise<void>;
   onSelectCharacterProfile: (charId: string) => void;
   onPlanActivityFromDm: (charId: string, ref?: SuggestedActivityRef) => void;
+  onPlanEventFromGroup: (memberIds: string[]) => void;
   sendingCharId: string | null;
+  sendingGroupId: string | null;
 }
 
 interface MessageGroup {
@@ -45,7 +57,8 @@ function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
       prev &&
       prev.senderId === m.senderId &&
       ((m.groupId && prev.messages[0]?.groupId === m.groupId) ||
-        (!m.groupId && !prev.messages[0]?.groupId &&
+        (!m.groupId &&
+          !prev.messages[0]?.groupId &&
           Math.abs(
             new Date(m.createdAt).getTime() -
               new Date(prev.messages[prev.messages.length - 1].createdAt).getTime()
@@ -61,28 +74,62 @@ function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
 
 export function MessagesView({
   dms,
+  groupChats,
   relations,
   activeCharId,
+  activeGroupId,
   getPortraitStyle,
   onSelectActiveChar,
+  onSelectActiveGroup,
   onSendDm,
+  onCreateGroupChat,
+  onSendGroupMessage,
   onSelectCharacterProfile,
   onPlanActivityFromDm,
+  onPlanEventFromGroup,
   sendingCharId,
+  sendingGroupId,
 }: MessagesViewProps) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
-  const [showPicker, setShowPicker] = useState(false);
+  const [pickerMode, setPickerMode] = useState<'none' | 'dm' | 'group'>('none');
+  const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const threadIds = useMemo(() => {
-    const existing = Object.keys(dms).filter((id) => dms[id]?.length > 0);
-    return existing.sort((a, b) => {
-      const aTime = new Date(dms[a][dms[a].length - 1].createdAt).getTime();
-      const bTime = new Date(dms[b][dms[b].length - 1].createdAt).getTime();
-      return bTime - aTime;
+  const threadItems = useMemo(() => {
+    const dmEntries = Object.keys(dms)
+      .filter((id) => dms[id]?.length > 0)
+      .map((id) => {
+        const msgs = dms[id];
+        const last = msgs[msgs.length - 1];
+        return {
+          kind: 'dm' as const,
+          id,
+          lastAt: last ? new Date(last.createdAt).getTime() : 0,
+          preview: `${last?.senderId === 'user' ? 'You: ' : ''}${last?.text || ''}`,
+          createdAt: last?.createdAt || '',
+        };
+      });
+    const gcEntries = groupChats.map((g) => {
+      const last = g.messages[g.messages.length - 1];
+      const speakerName =
+        !last
+          ? ''
+          : last.senderId === 'user'
+            ? 'You: '
+            : `${CHARACTER_BY_ID[last.senderId]?.name?.split(' ')[0] || 'Uma'}: `;
+      return {
+        kind: 'group' as const,
+        id: g.id,
+        group: g,
+        lastAt: new Date(last?.createdAt || g.createdAt).getTime(),
+        preview: last ? `${speakerName}${last.text}` : `${g.memberIds.length} members · Say hi!`,
+        createdAt: last?.createdAt || g.createdAt,
+      };
     });
-  }, [dms]);
+    return [...dmEntries, ...gcEntries].sort((a, b) => b.lastAt - a.lastAt);
+  }, [dms, groupChats]);
 
   const pickerList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -98,11 +145,11 @@ export function MessagesView({
   }, [search]);
 
   const activeChar = activeCharId ? CHARACTER_BY_ID[activeCharId] : undefined;
+  const activeGroup = activeGroupId ? groupChats.find((g) => g.id === activeGroupId) : undefined;
   const activeMessages = activeCharId ? dms[activeCharId] ?? [] : [];
   const activeRel = activeCharId ? relations[activeCharId] : undefined;
   const groupedMessages = useMemo(() => groupMessages(activeMessages), [activeMessages]);
 
-  // Last character message with mood/delta metadata for Status AI bottom strip
   const latestStatusMsg = useMemo(() => {
     for (let i = activeMessages.length - 1; i >= 0; i--) {
       const m = activeMessages[i];
@@ -116,48 +163,153 @@ export function MessagesView({
   const stripMood = latestStatusMsg?.mood || activeRel?.mood;
   const stripReason = latestStatusMsg?.deltaReason || activeRel?.lastReason;
   const stripDelta =
-    typeof latestStatusMsg?.delta === 'number'
-      ? latestStatusMsg.delta
-      : activeRel?.lastDelta;
+    typeof latestStatusMsg?.delta === 'number' ? latestStatusMsg.delta : activeRel?.lastDelta;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeMessages.length, sendingCharId, activeCharId]);
+  }, [
+    activeMessages.length,
+    activeGroup?.messages.length,
+    sendingCharId,
+    sendingGroupId,
+    activeCharId,
+    activeGroupId,
+  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeCharId || !draft.trim() || sendingCharId) return;
-    const text = draft.trim();
-    setDraft('');
-    await onSendDm(activeCharId, text);
+    if (!draft.trim()) return;
+    if (activeGroup && !sendingGroupId) {
+      const text = draft.trim();
+      setDraft('');
+      await onSendGroupMessage(activeGroup.id, text);
+      return;
+    }
+    if (activeCharId && !sendingCharId) {
+      const text = draft.trim();
+      setDraft('');
+      await onSendDm(activeCharId, text);
+    }
   };
+
+  const toggleMember = (id: string) => {
+    setSelectedMemberIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 5 ? [...prev, id] : prev
+    );
+  };
+
+  const handleConfirmCreateGroup = () => {
+    if (selectedMemberIds.length < 2) return;
+    const defaultName = selectedMemberIds
+      .slice(0, 3)
+      .map((id) => CHARACTER_BY_ID[id]?.name?.split(' ')[0] || id)
+      .join(', ');
+    onCreateGroupChat(groupNameDraft.trim() || defaultName, selectedMemberIds);
+    setGroupNameDraft('');
+    setSelectedMemberIds([]);
+    setPickerMode('none');
+    setSearch('');
+  };
+
+  const hasActivePane = Boolean(activeChar || activeGroup);
 
   return (
     <div className="flex h-[calc(100vh-56px)] lg:h-[calc(100vh-57px)] overflow-hidden pb-14 lg:pb-0">
-      {/* Thread List / New DM Picker */}
+      {/* Thread List / DM & Group Picker */}
       <div
         className={`${
-          activeCharId ? 'hidden sm:flex' : 'flex'
-        } flex-col w-full sm:w-[235px] md:w-[255px] shrink-0 border-r border-[#EFF3F4] dark:border-[#2F3336]`}
+          hasActivePane ? 'hidden sm:flex' : 'flex'
+        } flex-col w-full sm:w-[245px] md:w-[265px] shrink-0 border-r border-[#EFF3F4] dark:border-[#2F3336]`}
       >
         <div className="p-3 border-b border-[#EFF3F4] dark:border-[#2F3336] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-              {showPicker ? 'New message' : `Messages (${threadIds.length})`}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+              {pickerMode === 'dm'
+                ? 'New message'
+                : pickerMode === 'group'
+                  ? 'New group'
+                  : `Chats (${threadItems.length})`}
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setShowPicker((v) => !v);
-                setSearch('');
-              }}
-              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              {showPicker ? 'Back' : 'New'}
-            </button>
+            {pickerMode !== 'none' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerMode('none');
+                  setSearch('');
+                }}
+                className="text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
+              >
+                Back
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerMode('group');
+                    setSearch('');
+                  }}
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
+                  title="Create a group chat"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  Group
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerMode('dm');
+                    setSearch('');
+                  }}
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  New
+                </button>
+              </div>
+            )}
           </div>
-          {showPicker && (
+
+          {pickerMode === 'group' && (
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={groupNameDraft}
+                onChange={(e) => setGroupNameDraft(e.target.value)}
+                placeholder="Group name (optional)"
+                className="w-full px-3 py-1.5 rounded-xl bg-[#EFF3F4] dark:bg-[#202327] text-xs text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+              />
+              <div className="flex flex-wrap gap-1">
+                {CANON_GROUP_PRESETS.slice(0, 6).map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() => {
+                      onCreateGroupChat(preset.name, preset.memberIds);
+                      setPickerMode('none');
+                      setSearch('');
+                    }}
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1D9BF0]/10 hover:bg-[#1D9BF0]/20 text-[#1D9BF0] transition-colors"
+                  >
+                    {preset.name}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#536471]">
+                <span>Pick 2–5 Umas ({selectedMemberIds.length}/5)</span>
+                <button
+                  type="button"
+                  disabled={selectedMemberIds.length < 2}
+                  onClick={handleConfirmCreateGroup}
+                  className="px-2.5 py-1 rounded-full bg-[#1D9BF0] text-white font-bold disabled:opacity-40"
+                >
+                  Create
+                </button>
+              </div>
+            </div>
+          )}
+
+          {pickerMode !== 'none' && (
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#536471] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
@@ -172,48 +324,112 @@ export function MessagesView({
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
-          {showPicker ? (
-            pickerList.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => {
-                  onSelectActiveChar(c.id);
-                  setShowPicker(false);
-                }}
-                className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-[#F7F9F9] dark:hover:bg-[#16181C] transition-colors"
-              >
-                <CharacterAvatar
-                  character={c}
-                  portraitStyle={getPortraitStyle(c.id)}
-                  size="sm"
-                />
-                <div className="min-w-0">
-                  <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                    {c.name}
-                  </div>
-                  <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                    @{c.handle}
-                  </div>
-                </div>
-              </button>
-            ))
-          ) : threadIds.length === 0 ? (
-            <div className="p-5 text-center text-xs text-[#536471] dark:text-[#71767B] leading-relaxed">
-              No messages yet. Tap <strong>New</strong> to start chatting with any Uma.
-            </div>
-          ) : (
-            threadIds.map((id) => {
-              const c = CHARACTER_BY_ID[id];
-              if (!c) return null;
-              const msgs = dms[id] || [];
-              const last = msgs[msgs.length - 1];
-              const isSelected = activeCharId === id;
+          {pickerMode !== 'none' ? (
+            pickerList.map((c) => {
+              const checked = selectedMemberIds.includes(c.id);
               return (
                 <button
-                  key={id}
+                  key={c.id}
                   type="button"
-                  onClick={() => onSelectActiveChar(id)}
+                  onClick={() => {
+                    if (pickerMode === 'group') {
+                      toggleMember(c.id);
+                    } else {
+                      onSelectActiveGroup(null);
+                      onSelectActiveChar(c.id);
+                      setPickerMode('none');
+                    }
+                  }}
+                  className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition-colors ${
+                    pickerMode === 'group' && checked
+                      ? 'bg-[#1D9BF0]/10'
+                      : 'hover:bg-[#F7F9F9] dark:hover:bg-[#16181C]'
+                  }`}
+                >
+                  <CharacterAvatar
+                    character={c}
+                    portraitStyle={getPortraitStyle(c.id)}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                      {c.name}
+                    </div>
+                    <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
+                      @{c.handle}
+                    </div>
+                  </div>
+                  {pickerMode === 'group' && checked && (
+                    <Check className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                  )}
+                </button>
+              );
+            })
+          ) : threadItems.length === 0 ? (
+            <div className="p-5 text-center text-xs text-[#536471] dark:text-[#71767B] leading-relaxed">
+              No chats yet. Tap <strong>New</strong> for a DM or <strong>Group</strong> to chat with a squad.
+            </div>
+          ) : (
+            threadItems.map((item) => {
+              if (item.kind === 'group') {
+                const g = item.group;
+                const isSelected = activeGroupId === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectActiveChar(null);
+                      onSelectActiveGroup(g.id);
+                    }}
+                    className={`w-full px-3 py-3 flex items-start gap-2.5 text-left transition-colors ${
+                      isSelected
+                        ? 'bg-[#EFF3F4] dark:bg-[#16181C]'
+                        : 'hover:bg-[#F7F9F9] dark:hover:bg-[#080808]'
+                    }`}
+                  >
+                    <div className="flex items-center -space-x-2 shrink-0 pt-0.5">
+                      {g.memberIds.slice(0, 2).map((mid) => {
+                        const mc = CHARACTER_BY_ID[mid];
+                        if (!mc) return null;
+                        return (
+                          <CharacterAvatar
+                            key={mid}
+                            character={mc}
+                            portraitStyle={getPortraitStyle(mid)}
+                            size="xs"
+                            className="ring-2 ring-white dark:ring-black"
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                          {g.name}
+                        </span>
+                        <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
+                          {formatRelativeTime(item.createdAt)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] truncate">
+                        {item.preview}
+                      </p>
+                    </div>
+                  </button>
+                );
+              }
+              const c = CHARACTER_BY_ID[item.id];
+              if (!c) return null;
+              const isSelected = !activeGroupId && activeCharId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectActiveGroup(null);
+                    onSelectActiveChar(item.id);
+                  }}
                   className={`w-full px-3 py-3 flex items-start gap-2.5 text-left transition-colors ${
                     isSelected
                       ? 'bg-[#EFF3F4] dark:bg-[#16181C]'
@@ -230,15 +446,12 @@ export function MessagesView({
                       <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
                         {c.name}
                       </span>
-                      {last && (
-                        <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
-                          {formatRelativeTime(last.createdAt)}
-                        </span>
-                      )}
+                      <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
+                        {formatRelativeTime(item.createdAt)}
+                      </span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                      {last?.senderId === 'user' ? 'You: ' : ''}
-                      {last?.text}
+                      {item.preview}
                     </p>
                   </div>
                 </button>
@@ -249,22 +462,215 @@ export function MessagesView({
       </div>
 
       {/* Chat Pane */}
-      <div className={`${activeCharId ? 'flex' : 'hidden sm:flex'} flex-col flex-1 min-w-0`}>
-        {!activeChar ? (
+      <div className={`${hasActivePane ? 'flex' : 'hidden sm:flex'} flex-col flex-1 min-w-0`}>
+        {activeGroup ? (
+          <>
+            {/* Group Chat Header */}
+            <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
+              <button
+                type="button"
+                onClick={() => onSelectActiveGroup(null)}
+                className="sm:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
+                aria-label="Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="flex items-center -space-x-2 shrink-0">
+                {activeGroup.memberIds.slice(0, 4).map((mid) => {
+                  const mc = CHARACTER_BY_ID[mid];
+                  if (!mc) return null;
+                  return (
+                    <button
+                      key={mid}
+                      type="button"
+                      onClick={() => onSelectCharacterProfile(mid)}
+                      title={mc.name}
+                      className="rounded-full ring-2 ring-white dark:ring-black hover:z-10"
+                    >
+                      <CharacterAvatar
+                        character={mc}
+                        portraitStyle={getPortraitStyle(mid)}
+                        size="xs"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                  {activeGroup.name}
+                </div>
+                <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
+                  {activeGroup.memberIds
+                    .map((id) => CHARACTER_BY_ID[id]?.name?.split(' ')[0] || id)
+                    .join(', ')}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onPlanEventFromGroup(activeGroup.memberIds)}
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+              >
+                <Compass className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                Group Event
+              </button>
+            </div>
+
+            {/* Group Chat Messages */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3.5">
+              {activeGroup.messages.length === 0 && (
+                <div className="py-10 text-center space-y-2">
+                  <p className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA]">
+                    {activeGroup.name} is live!
+                  </p>
+                  <p className="text-[13px] text-[#536471] dark:text-[#71767B] max-w-xs mx-auto">
+                    Send a message to spark banter, gossip, or plan an outing with everyone in the group.
+                  </p>
+                </div>
+              )}
+
+              {activeGroup.messages.map((m) => {
+                const isUser = m.senderId === 'user';
+                const senderChar = !isUser ? CHARACTER_BY_ID[m.senderId] : undefined;
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col animate-post-reveal ${
+                      isUser ? 'items-end' : 'items-start'
+                    }`}
+                  >
+                    {!isUser && senderChar && (
+                      <span className="ml-8 mb-0.5 text-[11px] font-semibold text-[#536471] dark:text-[#8B98A5]">
+                        {senderChar.name}
+                      </span>
+                    )}
+                    <div
+                      className={`flex items-end gap-2 max-w-[88%] ${
+                        isUser ? 'flex-row-reverse' : 'flex-row'
+                      }`}
+                    >
+                      {!isUser && senderChar && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectCharacterProfile(senderChar.id)}
+                          className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
+                        >
+                          <CharacterAvatar
+                            character={senderChar}
+                            portraitStyle={getPortraitStyle(senderChar.id)}
+                            size="xs"
+                          />
+                        </button>
+                      )}
+                      <div
+                        className={`px-3.5 py-2 text-[14px] leading-snug break-words rounded-2xl ${
+                          isUser
+                            ? 'bg-[#1D9BF0] text-white rounded-br-sm'
+                            : 'bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-bl-sm'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {sendingGroupId === activeGroup.id && (
+                <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] pl-1">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
+                  <span>Members are typing...</span>
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* Group Mood & Bond Delta Strip */}
+            {(activeGroup.lastMoodSummary || (activeGroup.lastDeltas?.length ?? 0) > 0) && (
+              <div className="px-4 py-2 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] space-y-1 shrink-0">
+                {activeGroup.lastMoodSummary && (
+                  <div className="text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] truncate">
+                    {activeGroup.lastMoodSummary}
+                  </div>
+                )}
+                {activeGroup.lastDeltas && activeGroup.lastDeltas.length > 0 && (
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {activeGroup.lastDeltas.map((d) => {
+                      const mc = CHARACTER_BY_ID[d.charId];
+                      if (!mc) return null;
+                      return (
+                        <span
+                          key={d.charId}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F1419] dark:text-[#E7E9EA]"
+                          title={d.reason || d.mood}
+                        >
+                          <span className="truncate max-w-[90px]">
+                            {mc.name.split(' ')[0]}
+                          </span>
+                          <span
+                            className={`tabular-nums ${
+                              d.delta > 0
+                                ? 'text-emerald-600 dark:text-[#22C55E]'
+                                : d.delta < 0
+                                  ? 'text-rose-600 dark:text-[#F43F5E]'
+                                  : 'text-[#536471]'
+                            }`}
+                          >
+                            {formatBondDelta(d.delta)}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSubmit}
+              className="p-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 shrink-0 bg-white dark:bg-black"
+            >
+              <input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={`Message ${activeGroup.name}...`}
+                className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim() || Boolean(sendingGroupId)}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
+                aria-label="Send group message"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </>
+        ) : !activeChar ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
             <p className="font-bold text-lg text-[#0F1419] dark:text-[#E7E9EA]">
               Select a conversation
             </p>
             <p className="mt-1 text-[14px] text-[#536471] dark:text-[#71767B] max-w-xs">
-              Text 1-on-1 with any of the 175 Umamusume characters naturally — no forced plans.
+              Chat 1-on-1 with any of the 175 characters or start a multi-Uma group chat.
             </p>
-            <button
-              type="button"
-              onClick={() => setShowPicker(true)}
-              className="mt-4 px-5 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[14px] font-bold transition-colors"
-            >
-              New message
-            </button>
+            <div className="mt-4 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPickerMode('dm')}
+                className="px-4 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold transition-colors"
+              >
+                New message
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickerMode('group')}
+                className="px-4 py-2 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#0F1419] dark:text-[#E7E9EA] text-[13px] font-bold hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors"
+              >
+                New group
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -358,7 +764,6 @@ export function MessagesView({
                           type="button"
                           onClick={() => onSelectCharacterProfile(activeChar.id)}
                           className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
-                          title={`View ${activeChar.name}`}
                         >
                           <CharacterAvatar
                             character={activeChar}
@@ -368,51 +773,47 @@ export function MessagesView({
                         </button>
                       )}
                       <div
-                        className={`flex flex-col space-y-1 min-w-0 ${
+                        className={`flex flex-col gap-1 ${
                           isUser ? 'items-end' : 'items-start'
                         }`}
                       >
-                        {group.messages.map((msg, idx) => {
-                          const isFirst = idx === 0;
+                        {group.messages.map((m, idx) => {
                           const isLast = idx === group.messages.length - 1;
-                          const bubbleRadius = isUser
-                            ? `${isFirst ? 'rounded-tr-2xl' : 'rounded-tr-md'} ${
-                                isLast ? 'rounded-br-sm' : 'rounded-br-md'
-                              } rounded-l-2xl`
-                            : `${isFirst ? 'rounded-tl-2xl' : 'rounded-tl-md'} ${
-                                isLast ? 'rounded-bl-sm' : 'rounded-bl-md'
-                              } rounded-r-2xl`;
                           return (
                             <div
-                              key={msg.id}
-                              className={`px-3.5 py-2 text-[14px] leading-snug break-words ${bubbleRadius} ${
+                              key={m.id}
+                              className={`px-3.5 py-2 text-[14px] leading-snug break-words ${
                                 isUser
-                                  ? 'bg-[#1D9BF0] text-white'
-                                  : 'bg-[#EFF3F4] dark:bg-[#24272B] text-[#0F1419] dark:text-[#E7E9EA]'
+                                  ? `bg-[#1D9BF0] text-white rounded-2xl ${
+                                      isLast ? 'rounded-br-sm' : ''
+                                    }`
+                                  : `bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-2xl ${
+                                      isLast ? 'rounded-bl-sm' : ''
+                                    }`
                               }`}
                             >
-                              {msg.text}
+                              {m.text}
                             </div>
                           );
                         })}
                       </div>
                     </div>
 
-                    {/* Plan card ONLY if explicitly suggested */}
                     {activityRef && (
                       <button
                         type="button"
                         onClick={() => onPlanActivityFromDm(activeChar.id, activityRef)}
-                        className="mt-1.5 ml-8 max-w-[78%] text-left px-3.5 py-2 rounded-xl border border-[#1D9BF0]/40 bg-[#1D9BF0]/8 hover:bg-[#1D9BF0]/15 transition-colors flex items-center gap-2.5"
+                        className="mt-2 ml-8 max-w-[82%] p-3 rounded-2xl border border-[#1D9BF0]/30 bg-[#1D9BF0]/5 hover:bg-[#1D9BF0]/10 text-left transition-colors"
                       >
-                        <CalendarHeart className="w-4 h-4 text-[#1D9BF0] shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                            Plan: {activityRef.title}
-                          </div>
-                          <div className="text-[11px] text-[#536471] dark:text-[#8B98A5] truncate">
-                            {activityRef.location} · Tap to start
-                          </div>
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1D9BF0] uppercase tracking-wider">
+                          <CalendarHeart className="w-3.5 h-3.5" />
+                          Suggested plan
+                        </div>
+                        <div className="mt-0.5 text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                          {activityRef.title}
+                        </div>
+                        <div className="text-[12px] text-[#536471] dark:text-[#8B98A5]">
+                          {activityRef.location} · {activityRef.vibe}
                         </div>
                       </button>
                     )}

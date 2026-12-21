@@ -1,5 +1,9 @@
 import { UMAMUSUME_CHARACTERS } from './characters';
 import { MEDIA_SEED_POSTS } from './mediaAccounts';
+import {
+  buildRandomizedStarterPosts,
+  buildRandomizedStarterTrends,
+} from './starterFeedPool';
 import type {
   ActivityVibe,
   CharacterRelation,
@@ -775,10 +779,11 @@ export function createInitialWorldState(
     savedPersonas: [],
     portraitStyle: 'racing',
     characterPortraits: {},
-    posts: INITIAL_POSTS,
+    posts: buildRandomizedStarterPosts(),
     dms: {},
+    groupChats: [],
     relations: buildInitialRelations(starterCharId),
-    trends: INITIAL_TRENDS,
+    trends: buildRandomizedStarterTrends(),
     events: [
       {
         id: 'ev-seed-1',

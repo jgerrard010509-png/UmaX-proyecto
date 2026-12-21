@@ -26,6 +26,7 @@ import {
   createInitialWorldState,
   getStatusLabelForAffinity,
 } from './data/initialWorld';
+import { pickRandomScenarios, type QuickScenarioDef } from './data/starterFeedPool';
 import type {
   ActiveTab,
   ActivityLogChange,
@@ -34,6 +35,9 @@ import type {
   ActivityTurn,
   ActivityVibe,
   DirectMessage,
+  GroupChat,
+  GroupChatDelta,
+  GroupChatMessage,
   InteractiveEventTurn,
   PortraitStyle,
   PostItem,
@@ -49,10 +53,12 @@ import {
   apiActivityTurn,
   apiExpandReplies,
   apiGenerateFeedWave,
+  apiGenerateScenarios,
   apiInteractiveEventTurn,
   apiReactToPost,
   apiReplyInThread,
   apiSendDirectMessage,
+  apiSendGroupChatMessage,
   apiStarterWelcomeDm,
   apiSuggestIdea,
   apiTriggerEvent,
@@ -188,6 +194,7 @@ function loadSavedState(): WorldState {
       activities: Array.isArray(parsed.activities) ? parsed.activities : base.activities,
       activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : [],
       events: Array.isArray(parsed.events) ? parsed.events : base.events,
+      groupChats: Array.isArray(parsed.groupChats) ? parsed.groupChats : [],
       relations: { ...base.relations, ...(parsed.relations || {}) },
     };
   } catch {
@@ -213,6 +220,9 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [activeDmCharId, setActiveDmCharId] = useState<string | null>(null);
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [sendingGroupId, setSendingGroupId] = useState<string | null>(null);
+  const [eventPrefillCast, setEventPrefillCast] = useState<string[] | null>(null);
   const [activityDraftCharId, setActivityDraftCharId] = useState<string | null>(null);
   const needsStarterPicker = Boolean(
     state.personaConfigured &&
@@ -1644,6 +1654,174 @@ export default function App() {
     }
   };
 
+  // Multi-Uma Group Chats
+  const handleCreateGroupChat = (name: string, memberIds: string[]) => {
+    const cleanMembers = Array.from(
+      new Set(memberIds.filter((id) => Boolean(CHARACTER_BY_ID[id])))
+    ).slice(0, 5);
+    if (cleanMembers.length < 2) return;
+    const defaultName = cleanMembers
+      .slice(0, 3)
+      .map((id) => CHARACTER_BY_ID[id]?.name.split(' ')[0] ?? id)
+      .join(', ');
+    const newGroup: GroupChat = {
+      id: createId('grp'),
+      name: name.trim() || defaultName,
+      memberIds: cleanMembers,
+      messages: [],
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      groupChats: [newGroup, ...(prev.groupChats || [])],
+    }));
+    setActiveDmCharId(null);
+    setActiveGroupId(newGroup.id);
+    setActiveTab('messages');
+    showToast(`Created group "${newGroup.name}"`);
+  };
+
+  const handleSendGroupMessage = async (groupId: string, text: string) => {
+    const group = (state.groupChats || []).find((g) => g.id === groupId);
+    if (!group || sendingGroupId) return;
+    const members = group.memberIds
+      .map((id) => CHARACTER_BY_ID[id])
+      .filter((c): c is UmamusumeCharacter => Boolean(c));
+    if (members.length < 2) return;
+
+    setErrorMsg(null);
+    setSendingGroupId(groupId);
+
+    const userMsg: GroupChatMessage = {
+      id: createId('gmsg'),
+      senderId: 'user',
+      text,
+      createdAt: new Date().toISOString(),
+    };
+
+    const existingMsgs = group.messages || [];
+    setState((prev) => ({
+      ...prev,
+      groupChats: (prev.groupChats || []).map((g) =>
+        g.id === groupId ? { ...g, messages: [...g.messages, userMsg] } : g
+      ),
+      totalActions: prev.totalActions + 1,
+    }));
+
+    try {
+      const historyForApi = [...existingMsgs, userMsg].slice(-16).map((m) => ({
+        sender:
+          m.senderId === 'user'
+            ? state.persona.displayName
+            : CHARACTER_BY_ID[m.senderId]?.name ?? m.senderId,
+        text: m.text,
+      }));
+
+      const res = await apiSendGroupChatMessage({
+        world: state.world,
+        persona: state.persona,
+        groupName: group.name,
+        members,
+        relations: state.relations,
+        messages: historyForApi,
+        userMessage: text,
+      });
+
+      const baseMs = Date.now();
+      const replyMsgs: GroupChatMessage[] = (res.replies || [])
+        .filter((r) => r.text && CHARACTER_BY_ID[r.charId])
+        .map((r, idx) => ({
+          id: createId('gmsg'),
+          senderId: r.charId,
+          text: r.text,
+          createdAt: new Date(baseMs + idx * 900).toISOString(),
+        }));
+
+      const deltas: GroupChatDelta[] = (res.updates || [])
+        .filter((u) => Boolean(CHARACTER_BY_ID[u.charId]))
+        .map((u) => ({
+          charId: u.charId,
+          delta: roundBond(u.affinityDelta ?? 0),
+          mood: u.mood,
+          reason: u.reason,
+        }));
+
+      setState((prev) => {
+        const applied = applyRelationUpdates(
+          prev.relations,
+          (res.updates || [])
+            .filter((u) => Boolean(CHARACTER_BY_ID[u.charId]))
+            .map((u) => ({
+              authorId: u.charId,
+              affinityDelta: u.affinityDelta,
+              mood: u.mood,
+              reason: u.reason,
+            }))
+        );
+        return {
+          ...prev,
+          groupChats: (prev.groupChats || []).map((g) =>
+            g.id === groupId
+              ? {
+                  ...g,
+                  messages: [...g.messages, ...replyMsgs],
+                  lastMoodSummary: res.moodSummary || g.lastMoodSummary,
+                  lastDeltas: deltas.length > 0 ? deltas : g.lastDeltas,
+                }
+              : g
+          ),
+          relations: applied.relations,
+          activityLog:
+            applied.changes.length > 0
+              ? prependActivityLog(prev.activityLog, {
+                  kind: 'dm',
+                  title: `Group: ${group.name}`,
+                  summary: res.moodSummary || `Chatted in ${group.name}.`,
+                  dayNumber: prev.dayNumber,
+                  changes: applied.changes,
+                })
+              : prev.activityLog,
+        };
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to send group chat message.'
+      );
+    } finally {
+      setSendingGroupId(null);
+    }
+  };
+
+  const handlePlanEventFromGroup = (memberIds: string[]) => {
+    setEventPrefillCast(memberIds.slice(0, 4));
+    setActiveTab('events');
+  };
+
+  const handleGenerateScenarios = async (
+    excludeTitles: string[],
+    count = 4
+  ): Promise<QuickScenarioDef[]> => {
+    try {
+      const candidates = pickCandidateCharacters({
+        count: 18,
+        relations: state.relations,
+      });
+      const res = await apiGenerateScenarios({
+        world: state.world,
+        excludeTitles,
+        candidates,
+        relations: state.relations,
+        count,
+      });
+      if (Array.isArray(res.scenarios) && res.scenarios.length > 0) {
+        return res.scenarios.slice(0, count);
+      }
+      return pickRandomScenarios(excludeTitles, count);
+    } catch {
+      return pickRandomScenarios(excludeTitles, count);
+    }
+  };
+
   // Activities / 1-on-1 Plans
   const runActivityTurnInternal = async (
     activity: ActivityPlan,
@@ -1984,6 +2162,7 @@ export default function App() {
             starterCharId,
             relations: buildInitialRelations(starterCharId),
             dms: {},
+            groupChats: [],
             activities: [],
             activityLog: [],
             notifications: [
@@ -2148,6 +2327,7 @@ export default function App() {
       starterCharId: undefined,
       relations: buildInitialRelations(undefined),
       dms: {},
+      groupChats: [],
       activities: [],
       activityLog: [],
       notifications: [],
@@ -2157,14 +2337,17 @@ export default function App() {
     setSelectedPostId(null);
     setSelectedCharId(null);
     setActiveDmCharId(null);
+    setActiveGroupId(null);
+    setEventPrefillCast(null);
     setActiveTab('feed');
     setPersonaModalMode('starter');
     setShowPersonaModal(true);
-    showToast('Timeline reset — pick your Day 1 Uma!');
+    showToast('Timeline reset — fresh feed & pick your Day 1 Uma!');
   };
 
   const openDmWith = (charId: string) => {
     setSelectedCharId(null);
+    setActiveGroupId(null);
     setActiveDmCharId(charId);
     setActiveTab('messages');
   };
@@ -2850,14 +3033,21 @@ export default function App() {
           {!selectedPostId && activeTab === 'messages' && (
             <MessagesView
               dms={state.dms}
+              groupChats={state.groupChats || []}
               relations={state.relations}
               activeCharId={activeDmCharId}
+              activeGroupId={activeGroupId}
               getPortraitStyle={getPortraitStyle}
               onSelectActiveChar={setActiveDmCharId}
+              onSelectActiveGroup={setActiveGroupId}
               onSendDm={handleSendDm}
+              onCreateGroupChat={handleCreateGroupChat}
+              onSendGroupMessage={handleSendGroupMessage}
               onSelectCharacterProfile={setSelectedCharId}
               onPlanActivityFromDm={handlePlanActivityFromDm}
+              onPlanEventFromGroup={handlePlanEventFromGroup}
               sendingCharId={sendingDmCharId}
+              sendingGroupId={sendingGroupId}
             />
           )}
 
@@ -2884,6 +3074,8 @@ export default function App() {
               currentWorld={state.world}
               events={state.events}
               userPersona={state.persona}
+              prefillCastIds={eventPrefillCast}
+              onClearPrefillCast={() => setEventPrefillCast(null)}
               getPortraitStyle={getPortraitStyle}
               onSwitchWorld={handleSwitchWorld}
               onTriggerEvent={handleTriggerEvent}
@@ -2896,6 +3088,7 @@ export default function App() {
                 setActiveTab('feed');
               }}
               onSuggestIdea={handleSuggestEventIdea}
+              onGenerateScenarios={handleGenerateScenarios}
               isTriggering={isTriggeringEvent}
               isPlayingEvent={isPlayingEvent}
             />

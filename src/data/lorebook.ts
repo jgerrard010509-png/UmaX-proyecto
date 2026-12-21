@@ -65,7 +65,6 @@ export function buildDynamicLorebookContext(options: {
   const sections: string[] = [CORE_COMPACT_WORLD];
 
   const includeWorld =
-    options.mode === 'feed' ||
     options.mode === 'event' ||
     options.mode === 'activity' ||
     /\b(ear|tail|shoe|cleat|carrot|cafeteria|food|parfait|lane|festival|goddess|shrine|umasta|umax|medical|diet|phone|train)\b/.test(
@@ -75,7 +74,6 @@ export function buildDynamicLorebookContext(options: {
 
   const includeRacecourses =
     options.mode === 'event' ||
-    options.mode === 'feed' ||
     options.mode === 'activity' ||
     /\b(g1|g2|g3|race|derby|arima|tenno|kikuka|satsuki|oka|oaks|shuka|japan cup|takarazuka|arc|longchamp|meydan|dubai|sha tin|breeders|turf|dirt|track|winning live|concert|gym|pool|curfew|campus|stump|summer camp|sprint|closer|surger|pace|front)\b/.test(
       haystack
@@ -87,7 +85,6 @@ export function buildDynamicLorebookContext(options: {
     options.mode === 'welcome' ||
     options.mode === 'activity' ||
     options.mode === 'event' ||
-    options.mode === 'feed' ||
     /\b(dorm|room|roommate|ritto|miho|gold|mejiro|spica|bnw|canopus|v-sister|sisters|family|rival|team|friend|club)\b/.test(
       haystack
     );

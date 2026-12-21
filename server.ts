@@ -22,9 +22,9 @@ const ai = new GoogleGenAI({
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
 
-// Free-tier low-latency primary model (avoids heavy traffic timeouts on gemini-helium)
+// Proven fast free-tier model: gemini-3.5-flash-lite with minimal thinking responds in ~0.5-3s
+// (gemini-helium and gemini-4-hydrogen frequently stall/timeout on the free tier).
 const MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODEL = 'gemini-helium';
 
 function isRetryableGeminiError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
@@ -57,12 +57,12 @@ async function callGeminiInteraction(params: {
   };
   timeoutMs?: number;
 }): Promise<{ output_text?: string }> {
-  const attempts: Array<{ model: string; thinking: 'low' | 'minimal'; delayMs: number }> = [
-    { model: MODEL, thinking: 'minimal', delayMs: 0 },
-    { model: MODEL, thinking: 'low', delayMs: 350 },
-    { model: FALLBACK_MODEL, thinking: 'minimal', delayMs: 600 },
+  const baseTimeout = params.timeoutMs ?? 20_000;
+  const attempts: Array<{ model: string; thinking: 'minimal'; delayMs: number; timeoutMs: number }> = [
+    { model: MODEL, thinking: 'minimal', delayMs: 0, timeoutMs: baseTimeout },
+    { model: MODEL, thinking: 'minimal', delayMs: 450, timeoutMs: baseTimeout + 4_000 },
+    { model: MODEL, thinking: 'minimal', delayMs: 950, timeoutMs: baseTimeout + 8_000 },
   ];
-  const timeoutMs = params.timeoutMs ?? 22_000;
 
   let lastErr: unknown;
   for (let i = 0; i < attempts.length; i++) {
@@ -83,7 +83,7 @@ async function callGeminiInteraction(params: {
           >[0]['response_format'],
         }),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Request timed out due to heavy traffic')), timeoutMs)
+          setTimeout(() => reject(new Error('Request timed out due to heavy traffic')), attempt.timeoutMs)
         ),
       ]);
       if (!interaction.output_text || !interaction.output_text.trim()) {
@@ -605,7 +605,7 @@ Style rules:
   * Friends / Close Friends / Besties: joke around, tag them, share inside jokes.
   * Mentor / Mentee: post training pride, shoutouts, or advice.
   Mix normal daily posts with 1–2 posts subtly or directly reflecting these bonds!
-- For EVERY post, generate 5 to 8 lively replies mixing real Umamusume characters (1–3) AND ordinary fans / spectators / classmates / bloggers (isNpc: true, authorId: "npc", invented casual names like "daiki", "yumi_coffee", "turfwatcher99", "haru fan #1") so comment sections feel immediately full.
+- For EVERY post, generate 3 to 5 lively replies mixing Umamusume characters (1–2) AND ordinary fans (isNpc: true, authorId: "npc", casual names like "daiki", "yumi_coffee", "turfwatcher99") so comment sections feel bustling without bloating latency.
 - READ-ONLY MEDIA BROADCASTS: Include EXACTLY 1 post written as a broadcast account using one of these exact handles (authorId: "npc", isNpc: true, npcHandle set to one of these):
   * ESPNTurf ("ESPN Turf" — breaking training splits, G1 race times, form headlines)
   * SkySportsRacing ("Sky Sports Racing" — paddock analysis, overseas challengers, race previews)
@@ -625,19 +625,19 @@ ${topicHint ? `Focus topic / trend: ${topicHint}` : ''}
 
 Recent timeline context (don't repeat these exact jokes):
 ${recentPosts
-  .slice(0, 8)
+  .slice(0, 6)
   .map((p) => `- ${p.authorName}: ${p.content}`)
   .join('\n') || '(empty)'}
 
 Candidate Umamusume characters (exact IDs & current relations with ${persona.displayName}):
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate 4 fresh timeline posts (3 from Umamusume — mixing daily life + posts shaped by strong relationships with ${persona.displayName} — PLUS 1 read-only sports/gossip/lore broadcast post using one of the exact media handles above!) each with 5 to 8 instant replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
+Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts shaped by strong relationships with ${persona.displayName} — PLUS 1 read-only sports/gossip/lore broadcast post using one of the exact media handles above!) each with 3 to 5 instant replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
-      timeoutMs: 30_000,
+      timeoutMs: 22_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -1930,6 +1930,240 @@ ${shouldConclude ? 'Wrap up this hangout memorably with a rich, lingering closin
       memory: data.memory?.trim() || undefined,
       outcomeSummary: data.outcomeSummary?.trim() || undefined,
       postCaption: data.postCaption?.trim() || undefined,
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 8. Generate fresh lore-grounded Quick Scenarios for Events
+app.post('/api/social/generate-scenarios', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const { world, excludeTitles, candidateCharacters, count = 4 } = req.body as {
+      world: { name: string; premise: string; tone: string };
+      excludeTitles?: string[];
+      candidateCharacters: CharacterBrief[];
+      count?: number;
+    };
+
+    const desired = Math.max(1, Math.min(6, Number(count) || 4));
+    const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'event',
+      characterNames: candidateCharacters.map((c) => c.name),
+      characterIds: candidateCharacters.map((c) => c.id),
+      topicText: 'tracen campus festival dorm racecourse overseas shrine hot spring',
+    });
+
+    const systemInstruction = `You invent vivid, fresh, non-repetitive Umamusume: Pretty Derby interactive Quick Scenarios grounded in official Tracen Academy lore.
+${loreContext}
+Rules:
+- Generate EXACTLY ${desired} distinct, memorable event hooks mixing tones (hype, chaos, wholesome, drama, spicy, slice).
+- Use real Tracen spots & lore (Ritto/Miho dorms, hollow stump, cafeteria parfaits, Fleetfoot/Shuntaisai festivals, Lab 302, Longchamp/Meydan/Fuchu, Yukoma Hot Springs, Winning Live studios, Sasami/Beauty Anshinzawa, gym "Catastrophe" rack, etc.).
+- Assign 2 to 4 fitting castIds ONLY from the provided candidate character IDs.`;
+
+    const prompt = `World: ${world.name} (${world.tone})
+Avoid repeating these titles: ${(excludeTitles || []).slice(0, 20).join(' | ') || '(none)'}
+
+Available cast IDs:
+${candidateCharacters.map((c) => `- ${c.id} (${c.name}, ${c.dorm}): ${c.personality}`).join('\n')}
+
+Generate ${desired} fresh Quick Scenarios.`;
+
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      timeoutMs: 18_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            scenarios: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  tone: { type: 'string' },
+                  suggestedCast: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['title', 'description', 'tone', 'suggestedCast'],
+              },
+            },
+          },
+          required: ['scenarios'],
+        },
+      },
+    });
+
+    const data = extractJson<{
+      scenarios: Array<{
+        title: string;
+        description: string;
+        tone: string;
+        suggestedCast: string[];
+      }>;
+    }>(interaction.output_text, 'Could not parse generated scenarios.');
+
+    const allowedTones = new Set(['chaos', 'hype', 'wholesome', 'drama', 'slice', 'spicy']);
+    const fallbackIds = candidateCharacters.slice(0, 3).map((c) => c.id);
+    res.json({
+      scenarios: (data.scenarios || []).slice(0, desired).map((s) => {
+        const cleanCast = (s.suggestedCast || []).filter((id) => validSet.has(id)).slice(0, 4);
+        return {
+          title: (s.title || 'Tracen Surprise').slice(0, 60),
+          description: (s.description || 'Something unexpected is brewing on campus.').slice(0, 200),
+          tone: (allowedTones.has(s.tone) ? s.tone : 'slice') as
+            | 'chaos'
+            | 'hype'
+            | 'wholesome'
+            | 'drama'
+            | 'slice'
+            | 'spicy',
+          suggestedCast: cleanCast.length >= 2 ? cleanCast : fallbackIds,
+        };
+      }),
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 9. Multi-Uma Group Chat (2-5 characters bantering together with per-member decimal bond deltas!)
+app.post('/api/social/group-chat', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const { world, persona, groupName, members, messages, userMessage } = req.body as {
+      world: { name: string; tone: string; activeEvent?: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
+      groupName: string;
+      members: CharacterBrief[];
+      messages: Array<{ sender: string; text: string }>;
+      userMessage: string;
+    };
+
+    const validSet = new Set(members.map((m) => m.id));
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: members.map((m) => m.name),
+      characterIds: members.map((m) => m.id),
+      topicText: `${groupName} ${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
+    });
+
+    const memberRules = members
+      .map((m) => {
+        const bp = getBondProfileForCharacter({
+          id: m.id,
+          personality: m.personality,
+          statusLabel: m.statusLabel,
+          mood: m.mood,
+          affinity: m.affinity,
+        });
+        const stage = getBondStageInstruction({
+          affinity: m.affinity,
+          statusLabel: m.statusLabel,
+          mood: m.mood,
+        });
+        return `- ${m.id} (${m.name}): ${m.statusLabel || 'Online Strangers'} (${(m.affinity ?? 0).toFixed(1)}/100) | mood: ${m.mood || 'neutral'} | tier: ${bp.label} (${bp.gainRange} / ${bp.lossRange}) | ${stage}`;
+      })
+      .join('\n');
+
+    const systemInstruction = `You run a lively private UmaX GROUP CHAT called "${groupName}" (Status AI style) with ${members.map((m) => m.name).join(', ')} and ${persona.displayName} (@${persona.handle}).
+${loreContext}
+
+Roster & Bond Status:
+${formatCharacterRoster(members)}
+
+Per-member bond calibration:
+${memberRules}
+
+Rules:
+- "replies": Generate 3 to 5 punchy, natural texting bubbles across the group! Have 2 to ${Math.min(4, members.length)} distinct members jump in — reacting BOTH to ${persona.displayName} AND to each other's messages (teasing, arguing, laughing, agreeing, dorm inside jokes, roommate chemistry!). Use ONLY exact member IDs in "charId".
+- "updates": Return a realistic decimal bond shift ("affinityDelta" strictly -1.5 to +1.5) for EVERY member who reacted, plus a short 1–2 word "mood" and concise 1-line "reason". Hard/tsundere characters are harder to gain bond with unless softened!
+- "moodSummary": short 1-line group vibe summary (e.g. "Chaos erupting over rooftop yakisoba plans").`;
+
+    const prompt = `World: ${world.name} (${world.tone})
+Group: "${groupName}"
+User: ${formatPersonaLine(persona)}
+
+Recent group history:
+${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join('\n') || '(group chat just opened!)'}
+
+${persona.displayName}: "${userMessage}"
+
+Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`;
+
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      timeoutMs: 22_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            replies: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  charId: { type: 'string' },
+                  text: { type: 'string' },
+                },
+                required: ['charId', 'text'],
+              },
+            },
+            updates: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  charId: { type: 'string' },
+                  affinityDelta: { type: 'number' },
+                  mood: { type: 'string' },
+                  reason: { type: 'string' },
+                },
+                required: ['charId', 'affinityDelta'],
+              },
+            },
+            moodSummary: { type: 'string' },
+          },
+          required: ['replies', 'updates'],
+        },
+      },
+    });
+
+    const data = extractJson<{
+      replies: Array<{ charId: string; text: string }>;
+      updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
+      moodSummary?: string;
+    }>(interaction.output_text, 'Could not parse group chat reply.');
+
+    const cleanReplies = (data.replies || [])
+      .filter((r) => validSet.has(r.charId) && String(r.text || '').trim())
+      .map((r) => ({ charId: r.charId, text: String(r.text).trim() }))
+      .slice(0, 6);
+
+    const cleanUpdates = (data.updates || [])
+      .filter((u) => validSet.has(u.charId))
+      .map((u) => ({
+        charId: u.charId,
+        affinityDelta: roundBond(Math.max(-1.5, Math.min(1.5, u.affinityDelta ?? 0))),
+        mood: u.mood?.trim().slice(0, 32) || undefined,
+        reason: u.reason?.trim().slice(0, 100) || undefined,
+      }));
+
+    res.json({
+      replies: cleanReplies,
+      updates: cleanUpdates,
+      moodSummary: data.moodSummary?.trim().slice(0, 110) || undefined,
     });
   } catch (err) {
     const e = formatUpstreamError(err);

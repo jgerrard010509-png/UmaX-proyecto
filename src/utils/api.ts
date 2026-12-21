@@ -329,3 +329,51 @@ export async function apiActivityTurn(params: {
     shouldConclude: params.shouldConclude,
   });
 }
+
+export async function apiGenerateScenarios(params: {
+  world: WorldPreset;
+  excludeTitles: string[];
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+  count?: number;
+}) {
+  return postJson<{
+    scenarios: Array<{
+      title: string;
+      description: string;
+      tone: 'chaos' | 'hype' | 'wholesome' | 'drama' | 'slice' | 'spicy';
+      suggestedCast: string[];
+    }>;
+  }>('/api/social/generate-scenarios', {
+    world: params.world,
+    excludeTitles: params.excludeTitles,
+    count: params.count ?? 4,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiSendGroupChatMessage(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  groupName: string;
+  members: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+  messages: Array<{ sender: string; text: string }>;
+  userMessage: string;
+}) {
+  return postJson<{
+    replies: Array<{ charId: string; text: string }>;
+    updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
+    moodSummary?: string;
+  }>('/api/social/group-chat', {
+    world: params.world,
+    persona: params.persona,
+    groupName: params.groupName,
+    members: params.members.map((m) => serializeCharacterBrief(m, params.relations[m.id])),
+    messages: params.messages,
+    userMessage: params.userMessage,
+  });
+}
+
