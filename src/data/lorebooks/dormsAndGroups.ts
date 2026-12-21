@@ -10,19 +10,19 @@ export const LORE_DORMS_AND_GROUPS = `
   Super Creek & Narita Taishin | Nice Nature & Marvelous Sunday | Biwa Hayahide & T.M. Opera O | Mihono Bourbon & Nishino Flower |
   Meisho Doto & Air Shakur | Winning Ticket & Tosen Jordan | Ikuno Dictus & Mejiro McQueen | Air Groove & Fine Motion |
   Admire Vega & Curren Chan | Gold City & Bamboo Memory | Kawakami Princess & Seeking the Pearl | Matikanefukukitaru & Matikanetannhauser |
-  Kitasan Black & Satono Diamond | Biko Pegasus & Hishi Akebono | Mejiro Bright & Tsurumaru Tsuyoshi | K.S. Miracle & Daiichi Ruby |
+  Kitasan Black & Satono Diamond | Biko Pegasus & Hishi Akebono | Mejiro Bright & Tsurumaru Tsuyoshi | K.S.Miracle & Daiichi Ruby |
   Narita Brian & Tanino Gimlet | Copano Rickey & Espoir City | Katsuragi Ace & Mejiro Palmer | Narita Top Road & Jungle Pocket |
   Daitaku Helios & Tap Dance City | Verxina & Hokko Tarumae | Wonder Acute & Transcend | Cheval Grand & Win Variation |
   Rhein Kraft & Cesario | Yaeno Muteki & No Reason | Hishi Miracle & Dantsu Flame | North Flight & Aston Machan |
   Vivlos & Air Messiah | Dream Journey & Orfevre | Calstone Light O & Durandal | Gentildonna & Buena Vista |
   Still in Love & Neo Universe | Chrono Genesis & Loves Only You | Daring Heart & Fusaichi Pandora | Believe & Lucky Lilac |
   Kiseki & Marche Lorraine | Sounds of Earth & Victoire Pisa | Admire Groove & Red Desire | Epiphaneia & Rulership |
-  Phalaenopsis & Samson Big. (Unassigned/solo Ritto info: Daring Tact, Sweep Tosho, Forever Young, Rose Kingdom.)
+  Phalaenopsis & Samson Big. (Unassigned/solo Ritto info: Maruzensky, Daring Tact, Sweep Tosho, Forever Young, Rose Kingdom.)
 - MIHO DORMITORY (Leader: Hishi Amazon — lives alone, strict caring dorm leader, cooks & enforces curfew, largely Kanto/eastern):
   El Condor Pasa & Grass Wonder | Seiun Sky & Sakura Laurel | Manhattan Cafe & Yukino Bijin | Mejiro Ryan & Ines Fujin |
   Rice Shower & Zenno Rob Roy | Inari One & Twin Turbo | Nakayama Festa & Sirius Symboli | Sakura Chiyono O & Mejiro Ardan |
   Mejiro Dober & Taiki Shuttle | Symboli Kris S & Mejiro Ramonu | Satono Crown & Duramente | Yamanin Zephyr & Curren Bouquetd'or |
-  Bubble Gum Fellow & Fenomeno | Blast Onepiece & Almond Eye. (Unassigned/solo Miho info: Sakura Bakushin O, Shinko Windy, Royce and Royce,
+  Bubble Gum Fellow & Fenomeno | Blast Onepiece & Almond Eye. (Unassigned/solo Miho info: Mr. C.B., Sakura Bakushin O, Shinko Windy, Royce and Royce,
   Sakura Chitose O, Gran Alegria, Efforia, Symboli Rudolf, Logotype, Titleholder, Bitter Glasse, Little Cocon, Genuine.)
 
 [ICONIC FACTIONS, LINEAGES & RIVALRIES]

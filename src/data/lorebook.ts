@@ -10,7 +10,9 @@ import { LORE_TRACEN_AND_RACECOURSES } from './lorebooks/tracenAndRacecourses.js
 import { LORE_DORMS_AND_GROUPS } from './lorebooks/dormsAndGroups.js';
 import { LORE_STAFF_AND_NPCS } from './lorebooks/staffAndNpcQuirks.js';
 import {
-  LORE_SPEECH_QUIRKS,
+  SPEECH_QUIRKS_BY_ID,
+  getSpeechQuirkForCharacter,
+  getSpeechQuirksForGroup,
   getBondProfileForCharacter,
   getBondStageInstruction,
   type BondProfile,
@@ -22,21 +24,22 @@ export {
   LORE_TRACEN_AND_RACECOURSES,
   LORE_DORMS_AND_GROUPS,
   LORE_STAFF_AND_NPCS,
-  LORE_SPEECH_QUIRKS,
+  SPEECH_QUIRKS_BY_ID,
+  getSpeechQuirkForCharacter,
+  getSpeechQuirksForGroup,
   getBondProfileForCharacter,
   getBondStageInstruction,
   type BondProfile,
   type BondTemperament,
 };
 
-/** Full combined lorebook (kept for reference or full-world event scenes). */
+/** Combined world lorebook (without giant 175-char quirk dump — quirks are injected per-ID!). */
 export const TRACEN_WORLD_LOREBOOK = [
   '=== TRACEN ACADEMY WORLD LOREBOOK (modular edition, inspired by @uma_enjoyer) ===',
   LORE_WORLD_AND_DAILY_LIFE,
   LORE_TRACEN_AND_RACECOURSES,
   LORE_DORMS_AND_GROUPS,
   LORE_STAFF_AND_NPCS,
-  LORE_SPEECH_QUIRKS,
 ].join('\n\n');
 
 const CORE_COMPACT_WORLD = `=== TRACEN ACADEMY CORE LORE (inspired by @uma_enjoyer) ===
@@ -46,7 +49,8 @@ const CORE_COMPACT_WORLD = `=== TRACEN ACADEMY CORE LORE (inspired by @uma_enjoy
 
 /**
  * Dynamically builds a lean, high-signal lorebook slice tailored to the current route,
- * active characters, and topic text — maximizing accuracy while keeping Gemini fast & snappy.
+ * active characters, and topic text — injecting ONLY participating character quirks via
+ * SPEECH_QUIRKS_BY_ID to cut prompt tokens drastically while keeping full character accuracy.
  */
 export function buildDynamicLorebookContext(options: {
   mode: 'feed' | 'reply' | 'dm' | 'welcome' | 'event' | 'activity' | 'suggest';
@@ -112,30 +116,17 @@ export function buildDynamicLorebookContext(options: {
     sections.push(LORE_STAFF_AND_NPCS);
   }
 
-  const includeSpeech =
-    options.mode === 'dm' ||
-    options.mode === 'welcome' ||
-    options.mode === 'feed' ||
-    options.mode === 'reply' ||
-    options.mode === 'activity' ||
-    options.mode === 'event';
-  if (includeSpeech) {
-    const matchKeys = Array.from(
-      new Set([
-        ...(options.characterNames || []).map((n) => n.toLowerCase().trim()),
-        ...(options.characterIds || []).map((id) => id.toLowerCase().replace(/-/g, ' ').trim()),
-      ])
-    ).filter((k) => k.length >= 3);
-
-    if (matchKeys.length > 0) {
-      const matchingLines = LORE_SPEECH_QUIRKS.split('\n').filter((line) => {
-        if (!line.startsWith('- ')) return false;
-        const head = line.slice(2).split(':')[0].toLowerCase();
-        return matchKeys.some((k) => head.includes(k) || k.includes(head));
-      });
-      if (matchingLines.length > 0) {
-        sections.push(`[CHARACTER SPEECH QUIRKS]\n${matchingLines.join('\n')}`);
-      }
+  // Token-lean O(1) speech quirk injection using exact character IDs
+  const ids = options.characterIds || [];
+  if (options.mode === 'dm' || options.mode === 'welcome' || options.mode === 'activity') {
+    const primaryQuirk = ids[0] ? getSpeechQuirkForCharacter(ids[0]) : '';
+    if (primaryQuirk) {
+      sections.push(`[CHARACTER SPEECH QUIRK]\n- ${primaryQuirk}`);
+    }
+  } else if (ids.length > 0 && (options.mode === 'feed' || options.mode === 'reply' || options.mode === 'event')) {
+    const groupQuirks = getSpeechQuirksForGroup(ids, options.mode === 'feed' ? 12 : 8);
+    if (groupQuirks) {
+      sections.push(groupQuirks);
     }
   }
 
