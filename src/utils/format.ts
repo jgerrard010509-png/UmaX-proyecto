@@ -8,6 +8,10 @@ export function formatCompactCount(n: number): string {
   return String(Math.max(0, Math.round(n)));
 }
 
+export function roundBond(n: number): number {
+  return Math.round((Number(n) || 0) * 10) / 10;
+}
+
 export function formatRelativeTime(iso: string): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return 'now';
@@ -260,8 +264,8 @@ export function serializeCharacterBrief(
     catchphrase: lore?.selfIntro ? lore.selfIntro.slice(0, 140) : c.catchphrase,
     closeFriends: c.closeFriends,
     loreFacts: facts.join(' | '),
-    affinity: relation?.affinity ?? 0,
-    statusLabel: relation?.statusLabel ?? 'Acquaintance',
+    affinity: roundBond(relation?.affinity ?? 0),
+    statusLabel: relation?.statusLabel ?? 'Online Strangers',
     memories: relation?.memories?.slice(-8) ?? [],
   };
 }

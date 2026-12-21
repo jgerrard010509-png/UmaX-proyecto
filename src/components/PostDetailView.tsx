@@ -11,8 +11,9 @@ import {
   Send,
 } from 'lucide-react';
 import { CHARACTER_BY_ID } from '../data/characters';
+import { getMediaBadgeMeta } from '../data/mediaAccounts';
 import type { PortraitStyle, PostItem, UserPersona } from '../types/social';
-import { formatCompactCount, formatRelativeTime } from '../utils/format';
+import { formatCompactCount } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 
@@ -81,17 +82,6 @@ function renderRichText(
   });
 }
 
-function formatFullTimestamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  const date = d.toLocaleDateString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-    year: '2-digit',
-  });
-  return `${time} · ${date}`;
-}
 
 export function PostDetailView({
   post,
@@ -115,24 +105,17 @@ export function PostDetailView({
   const [imgError, setImgError] = useState(false);
   const [isPortraitImg, setIsPortraitImg] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const autoExpandedPostRef = useRef<string | null>(null);
 
   useEffect(() => {
     setImgError(false);
     setIsPortraitImg(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-    if (
-      autoExpandedPostRef.current !== post.id &&
-      post.replies.length < 16 &&
-      !isExpandingReplies
-    ) {
-      autoExpandedPostRef.current = post.id;
-      onExpandReplies(post.id);
-    }
-  }, [post.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [post.id]);
 
   const isUserPost = post.authorId === 'user';
   const isNpcPost = post.authorId === 'npc';
+  const isMediaPost = Boolean(isNpcPost && post.npcAuthor?.isReadOnly);
+  const mediaBadge = isMediaPost ? getMediaBadgeMeta(post.npcAuthor?.mediaCategory) : null;
   const author = !isUserPost && !isNpcPost ? CHARACTER_BY_ID[post.authorId] : undefined;
   const displayName = isUserPost
     ? userPersona.displayName
@@ -173,7 +156,7 @@ export function PostDetailView({
   };
 
   return (
-    <div className="pb-28 lg:pb-16 min-h-[calc(100vh-53px)] flex flex-col">
+    <div className="pb-20 lg:pb-12 flex flex-col">
       {/* Sticky Sub-Header */}
       <div className="sticky top-[53px] z-20 px-4 py-2.5 bg-white/90 dark:bg-black/85 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-4">
         <button
@@ -223,8 +206,15 @@ export function PostDetailView({
               >
                 {displayName}
               </button>
-              {author?.verified && (
+              {(author?.verified || isMediaPost) && (
                 <BadgeCheck className="w-[17px] h-[17px] text-[#1D9BF0] shrink-0" />
+              )}
+              {mediaBadge && (
+                <span
+                  className={`ml-0.5 px-1.5 py-0.5 rounded text-[11px] font-bold border leading-none ${mediaBadge.className}`}
+                >
+                  {mediaBadge.label}
+                </span>
               )}
             </div>
             <div className="text-[14px] text-[#536471] dark:text-[#71767B] truncate">
@@ -312,9 +302,9 @@ export function PostDetailView({
           </div>
         )}
 
-        {/* Timestamp & Views */}
+        {/* Day & Views */}
         <div className="mt-3.5 text-[14px] text-[#536471] dark:text-[#71767B] flex items-center gap-1.5 flex-wrap">
-          <span>{formatFullTimestamp(post.createdAt)}</span>
+          <span>Day {post.dayPosted || 1}</span>
           <span aria-hidden="true">·</span>
           <span>
             <strong className="text-[#0F1419] dark:text-[#E7E9EA] tabular-nums">
@@ -326,14 +316,16 @@ export function PostDetailView({
 
         {/* Status AI–style Action Row */}
         <div className="mt-3 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.focus()}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold transition-colors"
-          >
-            <MessageCircle className="w-4 h-4" />
-            Reply
-          </button>
+          {!isMediaPost && (
+            <button
+              type="button"
+              onClick={() => inputRef.current?.focus()}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Reply
+            </button>
+          )}
 
           <button
             type="button"
@@ -361,15 +353,17 @@ export function PostDetailView({
             {formatCompactCount(post.likes)}
           </button>
 
-          <button
-            type="button"
-            onClick={() => onStartQuote(post)}
-            className="p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
-            title="Quote post"
-            aria-label="Quote post"
-          >
-            <Quote className="w-4 h-4" />
-          </button>
+          {!isMediaPost && (
+            <button
+              type="button"
+              onClick={() => onStartQuote(post)}
+              className="p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
+              title="Quote post"
+              aria-label="Quote post"
+            >
+              <Quote className="w-4 h-4" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -386,36 +380,48 @@ export function PostDetailView({
         </div>
       </article>
 
-      {/* Inline Reply Composer */}
-      <form
-        onSubmit={handleReplySubmit}
-        className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2.5 bg-white dark:bg-black"
-      >
-        <CharacterAvatar userPersona={userPersona} size="sm" />
-        <input
-          ref={inputRef}
-          type="text"
-          value={replyText}
-          onChange={(e) => setReplyText(e.target.value)}
-          placeholder={`Reply to @${handle}...`}
-          className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-        />
-        <button
-          type="submit"
-          disabled={!replyText.trim() || isReplying}
-          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold disabled:opacity-40 whitespace-nowrap"
+      {/* Inline Reply Composer (disabled on read-only media broadcast accounts) */}
+      {isMediaPost ? (
+        <div className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] text-[13px] text-[#536471] dark:text-[#8B98A5]">
+          Read-only broadcast · you can&apos;t reply directly to media accounts.
+        </div>
+      ) : (
+        <form
+          onSubmit={handleReplySubmit}
+          className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2.5 bg-white dark:bg-black"
         >
-          {isReplying ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Send className="w-3.5 h-3.5" />
-          )}
-          Reply
-        </button>
-      </form>
+          <CharacterAvatar userPersona={userPersona} size="sm" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={replyText}
+            onChange={(e) => setReplyText(e.target.value)}
+            placeholder={`Reply to @${handle}...`}
+            className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+          />
+          <button
+            type="submit"
+            disabled={!replyText.trim() || isReplying}
+            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold disabled:opacity-40 whitespace-nowrap"
+          >
+            {isReplying ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Send className="w-3.5 h-3.5" />
+            )}
+            Reply
+          </button>
+        </form>
+      )}
+      {isReplying && (
+        <div className="px-4 py-2 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#1D9BF0]/5 flex items-center gap-2 text-[12px] text-[#1D9BF0] font-medium">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <span>Getting reactions...</span>
+        </div>
+      )}
 
       {/* Full Comment Thread */}
-      <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336] flex-1">
+      <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
         {post.replies.map((reply) => {
           const isUserReply = reply.authorId === 'user';
           const isNpcReply = reply.authorId === 'npc';
@@ -466,12 +472,6 @@ export function PostDetailView({
                   <span className="text-[#536471] dark:text-[#71767B] text-[13px]">
                     @{rHandle}
                   </span>
-                  <span className="text-[#536471] dark:text-[#71767B] text-[13px]" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="text-[#536471] dark:text-[#71767B] text-[12px]">
-                    {formatRelativeTime(reply.createdAt)}
-                  </span>
                 </div>
                 <p className="mt-1 text-[15px] text-[#0F1419] dark:text-[#E7E9EA] leading-snug whitespace-pre-wrap break-words">
                   {renderRichText(reply.content, onSelectTag, onSelectCharacter)}
@@ -492,41 +492,24 @@ export function PostDetailView({
                     />
                     <span>{formatCompactCount(reply.likes)}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => prefillMention(rHandle)}
-                    className="hover:text-[#1D9BF0] font-medium transition-colors"
-                  >
-                    Reply
-                  </button>
+                  {!isMediaPost && (
+                    <button
+                      type="button"
+                      onClick={() => prefillMention(rHandle)}
+                      className="hover:text-[#1D9BF0] font-medium transition-colors"
+                    >
+                      Reply
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
           );
         })}
 
-        {isExpandingReplies && (
-          <div className="px-4 py-5 flex items-center justify-center gap-2 text-[13px] text-[#1D9BF0]">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Loading replies...</span>
-          </div>
-        )}
-
-        {!isExpandingReplies && post.replies.length === 0 && (
-          <div className="px-4 py-10 text-center text-[14px] text-[#536471] dark:text-[#71767B]">
+        {post.replies.length === 0 && (
+          <div className="px-4 py-8 text-center text-[14px] text-[#536471] dark:text-[#71767B]">
             No replies yet. Be the first to comment!
-          </div>
-        )}
-
-        {!isExpandingReplies && (
-          <div className="px-4 py-4 text-center">
-            <button
-              type="button"
-              onClick={() => onExpandReplies(post.id)}
-              className="text-[13px] font-semibold text-[#1D9BF0] hover:underline"
-            >
-              Load more comments
-            </button>
           </div>
         )}
       </div>

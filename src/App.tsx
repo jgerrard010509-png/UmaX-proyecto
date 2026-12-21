@@ -22,14 +22,18 @@ import {
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from './data/characters';
 import {
+  buildInitialRelations,
   createInitialWorldState,
   getStatusLabelForAffinity,
 } from './data/initialWorld';
 import type {
   ActiveTab,
+  ActivityLogChange,
+  ActivityLogItem,
   ActivityPlan,
   ActivityTurn,
   ActivityVibe,
+  DirectMessage,
   InteractiveEventTurn,
   PortraitStyle,
   PostItem,
@@ -49,6 +53,7 @@ import {
   apiReactToPost,
   apiReplyInThread,
   apiSendDirectMessage,
+  apiStarterWelcomeDm,
   apiSuggestIdea,
   apiTriggerEvent,
 } from './utils/api';
@@ -58,6 +63,7 @@ import {
   extractHashtags,
   formatCompactCount,
   pickCandidateCharacters,
+  roundBond,
 } from './utils/format';
 import { ActivitiesView } from './components/ActivitiesView';
 import { CharacterAvatar } from './components/CharacterAvatar';
@@ -170,11 +176,17 @@ function loadSavedState(): WorldState {
       ...base,
       ...parsed,
       posts: sanitizeLoadedPosts(parsed.posts),
+      persona: {
+        ...base.persona,
+        ...parsed.persona,
+        description: parsed.persona.description || '',
+      },
       personaConfigured: inferredConfigured,
       savedPersonas,
       portraitStyle: parsed.portraitStyle || 'racing',
       characterPortraits: parsed.characterPortraits || {},
       activities: Array.isArray(parsed.activities) ? parsed.activities : base.activities,
+      activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : [],
       events: Array.isArray(parsed.events) ? parsed.events : base.events,
       relations: { ...base.relations, ...(parsed.relations || {}) },
     };
@@ -202,7 +214,17 @@ export default function App() {
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [activeDmCharId, setActiveDmCharId] = useState<string | null>(null);
   const [activityDraftCharId, setActivityDraftCharId] = useState<string | null>(null);
-  const [showPersonaModal, setShowPersonaModal] = useState<boolean>(() => !state.personaConfigured);
+  const needsStarterPicker = Boolean(
+    state.personaConfigured &&
+      !state.starterCharId &&
+      Object.keys(state.dms || {}).length === 0
+  );
+  const [personaModalMode, setPersonaModalMode] = useState<'full' | 'starter'>(() =>
+    !state.personaConfigured ? 'full' : needsStarterPicker ? 'starter' : 'full'
+  );
+  const [showPersonaModal, setShowPersonaModal] = useState<boolean>(
+    () => !state.personaConfigured || needsStarterPicker
+  );
   const [lightboxImage, setLightboxImage] = useState<LightboxImageData | null>(null);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [showSkipMenu, setShowSkipMenu] = useState(false);
@@ -320,43 +342,49 @@ export default function App() {
 
   const visiblePosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return state.posts.filter((p) => {
-      if (feedFilter === 'following' && p.authorId !== 'user') {
-        if (p.authorId === 'npc') return false;
-        if (!state.relations[p.authorId]?.following) return false;
-      }
-      if (tagFilter) {
-        const cleanTag = tagFilter.replace(/^#/, '').toLowerCase();
-        const inContent = p.content.toLowerCase().includes(cleanTag);
-        const inTags = p.hashtags.some((h) => h.toLowerCase() === cleanTag);
-        if (!inContent && !inTags) return false;
-      }
-      if (q) {
-        const author =
-          p.authorId === 'user' || p.authorId === 'npc'
-            ? null
-            : CHARACTER_BY_ID[p.authorId];
-        const npcMatch =
-          p.npcAuthor &&
-          (p.npcAuthor.name.toLowerCase().includes(q) ||
-            p.npcAuthor.handle.toLowerCase().includes(q));
-        const match =
-          p.content.toLowerCase().includes(q) ||
-          (author?.name.toLowerCase().includes(q) ?? false) ||
-          (author?.handle.toLowerCase().includes(q) ?? false) ||
-          Boolean(npcMatch) ||
-          p.replies.some(
-            (r) =>
-              r.content.toLowerCase().includes(q) ||
-              (r.npcAuthor?.name.toLowerCase().includes(q) ?? false)
-          );
-        if (!match) return false;
-      }
-      return true;
-    });
+    return state.posts
+      .filter((p) => {
+        if (feedFilter === 'following' && p.authorId !== 'user') {
+          if (p.authorId === 'npc') return false;
+          if (!state.relations[p.authorId]?.following) return false;
+        }
+        if (tagFilter) {
+          const cleanTag = tagFilter.replace(/^#/, '').toLowerCase();
+          const inContent = p.content.toLowerCase().includes(cleanTag);
+          const inTags = p.hashtags.some((h) => h.toLowerCase() === cleanTag);
+          if (!inContent && !inTags) return false;
+        }
+        if (q) {
+          const author =
+            p.authorId === 'user' || p.authorId === 'npc'
+              ? null
+              : CHARACTER_BY_ID[p.authorId];
+          const npcMatch =
+            p.npcAuthor &&
+            (p.npcAuthor.name.toLowerCase().includes(q) ||
+              p.npcAuthor.handle.toLowerCase().includes(q));
+          const match =
+            p.content.toLowerCase().includes(q) ||
+            (author?.name.toLowerCase().includes(q) ?? false) ||
+            (author?.handle.toLowerCase().includes(q) ?? false) ||
+            Boolean(npcMatch) ||
+            p.replies.some(
+              (r) =>
+                r.content.toLowerCase().includes(q) ||
+                (r.npcAuthor?.name.toLowerCase().includes(q) ?? false)
+            );
+          if (!match) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const dayDiff = (b.dayPosted ?? 1) - (a.dayPosted ?? 1);
+        if (dayDiff !== 0) return dayDiff;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
   }, [state.posts, state.relations, feedFilter, tagFilter, searchQuery]);
 
-  // Helper to apply relation updates cleanly (ignores NPC fan accounts)
+  // Helper to apply decimal relation updates cleanly (ignores NPC fan accounts)
   const applyRelationUpdates = (
     prevRelations: WorldState['relations'],
     updates: Array<{
@@ -365,42 +393,92 @@ export default function App() {
       relationshipTag?: string;
       mood?: string;
       memory?: string;
+      reason?: string;
+      followsUser?: boolean;
     }>
-  ) => {
+  ): {
+    relations: WorldState['relations'];
+    changes: ActivityLogChange[];
+    newFollowers: string[];
+  } => {
     const next = { ...prevRelations };
+    const changes: ActivityLogChange[] = [];
+    const newFollowers: string[] = [];
     for (const u of updates) {
       if (u.authorId === 'npc' || !CHARACTER_BY_ID[u.authorId]) continue;
       const cur = next[u.authorId] || {
         affinity: 0,
-        statusLabel: 'Acquaintance',
-        mood: 'Motivated',
+        statusLabel: 'Online Strangers',
+        mood: 'Neutral',
         following: false,
+        followsUser: false,
         memories: [],
       };
-      const affinity = Math.max(-100, Math.min(100, cur.affinity + (u.affinityDelta ?? 0)));
+      const delta = roundBond(u.affinityDelta ?? 0);
+      const affinity = roundBond(Math.max(-100, Math.min(100, cur.affinity + delta)));
       const memories =
         u.memory && !cur.memories.includes(u.memory)
           ? [...cur.memories, u.memory].slice(-12)
           : cur.memories;
+      const nowFollows = Boolean(cur.followsUser || u.followsUser);
+      if (nowFollows && !cur.followsUser) {
+        newFollowers.push(u.authorId);
+      }
+      const nextStatus =
+        u.relationshipTag || getStatusLabelForAffinity(affinity, cur.statusLabel);
       next[u.authorId] = {
         ...cur,
         affinity,
-        statusLabel: u.relationshipTag || getStatusLabelForAffinity(affinity, cur.statusLabel),
+        statusLabel: nextStatus,
         mood: u.mood || cur.mood,
+        followsUser: nowFollows,
+        lastDelta: delta !== 0 ? delta : cur.lastDelta,
+        lastReason: u.reason || cur.lastReason,
         memories,
         lastInteractedAt: new Date().toISOString(),
       };
+      if (delta !== 0 || u.reason) {
+        changes.push({
+          charId: u.authorId,
+          delta,
+          reason: u.reason,
+          statusLabel: u.relationshipTag,
+        });
+      }
     }
-    return next;
+    return { relations: next, changes, newFollowers };
   };
+
+  const prependActivityLog = (
+    prevLog: ActivityLogItem[] | undefined,
+    entry: Omit<ActivityLogItem, 'id' | 'createdAt'>
+  ): ActivityLogItem[] => [
+    {
+      ...entry,
+      id: createId('log'),
+      createdAt: new Date().toISOString(),
+    },
+    ...(prevLog || []),
+  ].slice(0, 60);
+
+  const makeFollowNotifs = (charIds: string[]) =>
+    charIds.map((cid) => ({
+      id: createId('notif'),
+      type: 'follow' as const,
+      actorId: cid,
+      text: 'started following you back!',
+      createdAt: new Date().toISOString(),
+      read: false,
+    }));
 
   const handleChangeRelationshipLabel = (charId: string, label: string) => {
     setState((prev) => {
       const cur = prev.relations[charId] || {
         affinity: 0,
-        statusLabel: 'Acquaintance',
-        mood: 'Motivated',
+        statusLabel: 'Online Strangers',
+        mood: 'Neutral',
         following: false,
+        followsUser: false,
         memories: [],
       };
       return {
@@ -425,13 +503,16 @@ export default function App() {
     setState((prev) => {
       const cur = prev.relations[charId] || {
         affinity: 0,
-        statusLabel: 'Acquaintance',
-        mood: 'Motivated',
+        statusLabel: 'Online Strangers',
+        mood: 'Neutral',
         following: false,
+        followsUser: false,
         memories: [],
       };
       const nextFollow = !cur.following;
-      const affinity = Math.max(-100, Math.min(100, cur.affinity + (nextFollow ? 3 : -1)));
+      const affinity = roundBond(
+        Math.max(-100, Math.min(100, cur.affinity + (nextFollow ? 0.5 : -0.2)))
+      );
       return {
         ...prev,
         relations: {
@@ -534,21 +615,6 @@ export default function App() {
 
     const attachedImage = composerImage.trim() || undefined;
     const newPostId = createId('post');
-    const newPost: PostItem = {
-      id: newPostId,
-      authorId: 'user',
-      content: text,
-      imageUrl: attachedImage,
-      createdAt: new Date().toISOString(),
-      likes: 0,
-      reposts: 0,
-      likedByUser: false,
-      repostedByUser: false,
-      bookmarkedByUser: false,
-      hashtags: extractHashtags(text),
-      replies: [],
-      quotedPost: quoteSnapshot,
-    };
 
     // Every 2 user posts automatically advances 1 full day!
     const prevPostsToward = state.postsTowardNextDay ?? 0;
@@ -564,6 +630,23 @@ export default function App() {
           timeOfDayHour: ((state.timeOfDayHour ?? 9) + 6) % 24,
           postsTowardNextDay: prevPostsToward + 1,
         };
+
+    const newPost: PostItem = {
+      id: newPostId,
+      authorId: 'user',
+      content: text,
+      imageUrl: attachedImage,
+      createdAt: new Date().toISOString(),
+      dayPosted: nextClock.dayNumber,
+      likes: 0,
+      reposts: 0,
+      likedByUser: false,
+      repostedByUser: false,
+      bookmarkedByUser: false,
+      hashtags: extractHashtags(text),
+      replies: [],
+      quotedPost: quoteSnapshot,
+    };
 
     // Optimistically place the user's post at the top of the feed
     setState((prev) => ({
@@ -624,16 +707,20 @@ export default function App() {
       }));
 
       setState((prev) => {
-        const nextNotifs = res.replies.map((r) => ({
-          id: createId('notif'),
-          type: 'reply' as const,
-          actorId: r.authorId,
-          npcAuthor: r.npcAuthor,
-          text: `replied to your post: "${r.content.slice(0, 60)}${r.content.length > 60 ? '…' : ''}"`,
-          postId: newPostId,
-          createdAt: new Date().toISOString(),
-          read: false,
-        }));
+        const applied = applyRelationUpdates(prev.relations, res.replies);
+        const nextNotifs = [
+          ...makeFollowNotifs(applied.newFollowers),
+          ...res.replies.map((r) => ({
+            id: createId('notif'),
+            type: 'reply' as const,
+            actorId: r.authorId,
+            npcAuthor: r.npcAuthor,
+            text: `replied to your post: "${r.content.slice(0, 60)}${r.content.length > 60 ? '…' : ''}"`,
+            postId: newPostId,
+            createdAt: new Date().toISOString(),
+            read: false,
+          })),
+        ];
 
         return {
           ...prev,
@@ -650,13 +737,27 @@ export default function App() {
           persona: {
             ...prev.persona,
             followers: Math.max(100, prev.persona.followers + res.followerDelta),
+            lastFollowerDelta: res.followerDelta,
+            lastFollowerReason: res.followerReason || prev.persona.lastFollowerReason,
           },
-          relations: applyRelationUpdates(prev.relations, res.replies),
+          relations: applied.relations,
+          activityLog: prependActivityLog(prev.activityLog, {
+            kind: 'post',
+            title: text.slice(0, 56) + (text.length > 56 ? '…' : ''),
+            summary: res.outcomeSummary || `Your post pulled ${formatCompactCount(res.likes)} likes.`,
+            followerDelta: res.followerDelta,
+            followerReason: res.followerReason,
+            dayNumber: prev.dayNumber,
+            changes: applied.changes,
+          }),
           notifications: [...nextNotifs, ...prev.notifications].slice(0, 50),
         };
       });
 
-      const deltaText = res.followerDelta >= 0 ? `+${res.followerDelta}` : `${res.followerDelta}`;
+      const deltaText =
+        res.followerDelta >= 0
+          ? `+${formatCompactCount(res.followerDelta)}`
+          : formatCompactCount(res.followerDelta);
       showToast(
         `${res.replies.length} new ${res.replies.length === 1 ? 'reply' : 'replies'} (${deltaText} followers)`
       );
@@ -749,7 +850,10 @@ export default function App() {
 
         return {
           ...prev,
-          posts: [...createdPosts, ...prev.posts].slice(0, 80),
+          posts: [
+            ...createdPosts.map((p) => ({ ...p, dayPosted: prev.dayNumber })),
+            ...prev.posts,
+          ].slice(0, 80),
           trends: nextTrends,
           dayNumber: prev.totalActions > 0 && prev.totalActions % 6 === 0 ? prev.dayNumber + 1 : prev.dayNumber,
           totalActions: prev.totalActions + 1,
@@ -768,17 +872,25 @@ export default function App() {
   // Reply inside a post thread
   const handleReplyInThread = async (postId: string, content: string) => {
     const targetPost = state.posts.find((p) => p.id === postId);
-    if (!targetPost) return;
+    if (!targetPost || targetPost.npcAuthor?.isReadOnly) return;
 
     setErrorMsg(null);
     setReplyingPostId(postId);
+
+    const optimisticReplyLikes = Math.max(
+      40,
+      Math.min(
+        25000,
+        Math.round(Math.max(10000, targetPost.likes) * (0.004 + Math.random() * 0.008))
+      )
+    );
 
     const userReplyItem: ReplyItem = {
       id: createId('reply'),
       authorId: 'user',
       content,
       createdAt: new Date().toISOString(),
-      likes: 1,
+      likes: optimisticReplyLikes,
       likedByUser: false,
     };
 
@@ -842,22 +954,57 @@ export default function App() {
         likedByUser: false,
       }));
 
-      setState((prev) => ({
-        ...prev,
-        posts: prev.posts.map((p) =>
-          p.id === postId
-            ? {
-                ...p,
-                replies: [...p.replies, ...followUps],
-                totalReplies: Math.max(
-                  p.totalReplies || 0,
-                  p.replies.length + followUps.length
-                ) + followUps.length,
-              }
-            : p
-        ),
-        relations: applyRelationUpdates(prev.relations, res.replies),
-      }));
+      setState((prev) => {
+        const applied = applyRelationUpdates(prev.relations, res.replies);
+        const fDelta = res.followerDelta ?? 0;
+        const replyLikes = Math.max(1, res.userReplyLikes ?? 1);
+        return {
+          ...prev,
+          posts: prev.posts.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  replies: [
+                    ...p.replies.map((r) =>
+                      r.id === userReplyItem.id ? { ...r, likes: replyLikes } : r
+                    ),
+                    ...followUps,
+                  ],
+                  totalReplies: Math.max(
+                    p.totalReplies || 0,
+                    p.replies.length + followUps.length
+                  ),
+                }
+              : p
+          ),
+          persona:
+            fDelta !== 0
+              ? {
+                  ...prev.persona,
+                  followers: Math.max(100, prev.persona.followers + fDelta),
+                  lastFollowerDelta: fDelta,
+                  lastFollowerReason: res.followerReason || prev.persona.lastFollowerReason,
+                }
+              : prev.persona,
+          relations: applied.relations,
+          activityLog:
+            applied.changes.length > 0 || fDelta !== 0
+              ? prependActivityLog(prev.activityLog, {
+                  kind: 'reply',
+                  title: `Replied: "${content.slice(0, 44)}${content.length > 44 ? '…' : ''}"`,
+                  summary: `Your reply drew ${formatCompactCount(replyLikes)} likes.`,
+                  followerDelta: fDelta || undefined,
+                  followerReason: res.followerReason,
+                  dayNumber: prev.dayNumber,
+                  changes: applied.changes,
+                })
+              : prev.activityLog,
+          notifications:
+            applied.newFollowers.length > 0
+              ? [...makeFollowNotifs(applied.newFollowers), ...prev.notifications].slice(0, 50)
+              : prev.notifications,
+        };
+      });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to generate thread reply.');
     } finally {
@@ -1056,10 +1203,15 @@ export default function App() {
       };
 
       const leadEventPost = eventPosts[0];
-      setState((prev) => ({
+      setState((prev) => {
+        const nextEventDay = prev.dayNumber + 1;
+        return {
         ...prev,
         world: { ...prev.world, activeEvent: params.title },
-        posts: [...eventPosts, ...prev.posts].slice(0, 80),
+        posts: [
+          ...eventPosts.map((p) => ({ ...p, dayPosted: nextEventDay })),
+          ...prev.posts,
+        ].slice(0, 80),
         events: [newEventItem, ...prev.events].slice(0, 20),
         trends: [
           ...res.trends.map((t) => ({
@@ -1071,7 +1223,7 @@ export default function App() {
           })),
           ...prev.trends,
         ].slice(0, 6),
-        dayNumber: prev.dayNumber + 1,
+        dayNumber: nextEventDay,
         totalActions: prev.totalActions + 1,
         notifications: [
           {
@@ -1085,7 +1237,8 @@ export default function App() {
           },
           ...prev.notifications,
         ].slice(0, 50),
-      }));
+      };
+      });
 
       setTagFilter(null);
       setActiveTab('feed');
@@ -1160,6 +1313,7 @@ export default function App() {
             authorId: res.timelinePost.charId,
             content: res.timelinePost.content,
             createdAt: now,
+            dayPosted: state.dayNumber,
             likes: Math.floor(40 + Math.random() * 180),
             reposts: Math.floor(5 + Math.random() * 40),
             likedByUser: false,
@@ -1171,12 +1325,8 @@ export default function App() {
           }
         : null;
 
-      setState((prev) => ({
-        ...prev,
-        world: { ...prev.world, activeEvent: params.title },
-        events: [newEvent, ...prev.events].slice(0, 20),
-        posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
-        relations: applyRelationUpdates(
+      setState((prev) => {
+        const applied = applyRelationUpdates(
           prev.relations,
           res.updates.map((u) => ({
             authorId: u.charId,
@@ -1184,10 +1334,40 @@ export default function App() {
             relationshipTag: u.relationshipTag,
             mood: u.mood,
             memory: u.memory,
+            reason: u.reason,
           }))
-        ),
-        totalActions: prev.totalActions + 1,
-      }));
+        );
+        const fDelta = res.followerDelta ?? 0;
+        return {
+          ...prev,
+          world: { ...prev.world, activeEvent: params.title },
+          events: [newEvent, ...prev.events].slice(0, 20),
+          posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
+          persona:
+            fDelta !== 0
+              ? {
+                  ...prev.persona,
+                  followers: Math.max(100, prev.persona.followers + fDelta),
+                  lastFollowerDelta: fDelta,
+                  lastFollowerReason: res.followerReason || prev.persona.lastFollowerReason,
+                }
+              : prev.persona,
+          relations: applied.relations,
+          activityLog:
+            applied.changes.length > 0 || fDelta !== 0
+              ? prependActivityLog(prev.activityLog, {
+                  kind: 'event',
+                  title: params.title,
+                  summary: res.narration?.slice(0, 140) || `Event scene beat in "${params.title}".`,
+                  followerDelta: fDelta || undefined,
+                  followerReason: res.followerReason,
+                  dayNumber: prev.dayNumber,
+                  changes: applied.changes,
+                })
+              : prev.activityLog,
+          totalActions: prev.totalActions + 1,
+        };
+      });
       showToast(`Scene started: ${params.title}`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to start scene.');
@@ -1263,6 +1443,7 @@ export default function App() {
             authorId: res.timelinePost.charId,
             content: res.timelinePost.content,
             createdAt: now,
+            dayPosted: state.dayNumber,
             likes: Math.floor(45 + Math.random() * 210),
             reposts: Math.floor(6 + Math.random() * 45),
             likedByUser: false,
@@ -1274,19 +1455,8 @@ export default function App() {
           }
         : null;
 
-      setState((prev) => ({
-        ...prev,
-        events: prev.events.map((e) =>
-          e.id === eventId
-            ? {
-                ...e,
-                turns: [...(e.turns || []), ...addedTurns],
-                suggestedActions: res.choices,
-              }
-            : e
-        ),
-        posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
-        relations: applyRelationUpdates(
+      setState((prev) => {
+        const applied = applyRelationUpdates(
           prev.relations,
           res.updates.map((u) => ({
             authorId: u.charId,
@@ -1294,13 +1464,57 @@ export default function App() {
             relationshipTag: u.relationshipTag,
             mood: u.mood,
             memory: u.memory,
+            reason: u.reason,
           }))
-        ),
-      }));
+        );
+        const fDelta = res.followerDelta ?? 0;
+        return {
+          ...prev,
+          events: prev.events.map((e) =>
+            e.id === eventId
+              ? {
+                  ...e,
+                  turns: [...(e.turns || []), ...addedTurns],
+                  suggestedActions: res.choices,
+                }
+              : e
+          ),
+          posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
+          persona:
+            fDelta !== 0
+              ? {
+                  ...prev.persona,
+                  followers: Math.max(100, prev.persona.followers + fDelta),
+                  lastFollowerDelta: fDelta,
+                  lastFollowerReason: res.followerReason || prev.persona.lastFollowerReason,
+                }
+              : prev.persona,
+          relations: applied.relations,
+          activityLog:
+            applied.changes.length > 0 || fDelta !== 0
+              ? prependActivityLog(prev.activityLog, {
+                  kind: 'event',
+                  title: target.title,
+                  summary: res.narration?.slice(0, 140) || `Event scene beat in "${target.title}".`,
+                  followerDelta: fDelta || undefined,
+                  followerReason: res.followerReason,
+                  dayNumber: prev.dayNumber,
+                  changes: applied.changes,
+                })
+              : prev.activityLog,
+        };
+      });
       if (timelinePost) {
         showToast('Scene rippled onto your timeline');
       }
     } catch (err) {
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.map((e) =>
+          e.id === eventId ? { ...e, turns: existingTurns } : e
+        ),
+        totalActions: Math.max(0, prev.totalActions - 1),
+      }));
       setErrorMsg(err instanceof Error ? err.message : 'Failed to continue scene.');
     } finally {
       setIsPlayingEvent(false);
@@ -1361,31 +1575,65 @@ export default function App() {
         userMessage: text,
       });
 
-      const replyMsg = {
-        id: createId('dm'),
-        senderId: charId,
-        text: res.reply,
-        createdAt: new Date().toISOString(),
-        mood: res.mood,
-        suggestedActivity: res.suggestedActivity,
-      };
+      const groupId = createId('dmg');
+      const bubbles = (
+        res.replies && res.replies.length > 0 ? res.replies : [res.reply]
+      ).filter(Boolean);
+      const baseMs = Date.now();
+      const replyMsgs: DirectMessage[] = bubbles.map((bubbleText, idx) => {
+        const isLast = idx === bubbles.length - 1;
+        return {
+          id: createId('dm'),
+          groupId,
+          senderId: charId,
+          text: bubbleText,
+          createdAt: new Date(baseMs + idx * 1200).toISOString(),
+          ...(isLast
+            ? {
+                mood: res.mood,
+                delta: roundBond(res.affinityDelta ?? 0),
+                deltaReason: res.reason || res.moodDetail,
+                suggestedActivity: res.suggestedActivity,
+              }
+            : {}),
+        };
+      });
 
-      setState((prev) => ({
-        ...prev,
-        dms: {
-          ...prev.dms,
-          [charId]: [...(prev.dms[charId] || []), replyMsg],
-        },
-        relations: applyRelationUpdates(prev.relations, [
+      setState((prev) => {
+        const applied = applyRelationUpdates(prev.relations, [
           {
             authorId: charId,
             affinityDelta: res.affinityDelta,
             relationshipTag: res.relationshipTag,
             mood: res.mood,
             memory: res.newMemory,
+            reason: res.reason || res.moodDetail,
+            followsUser: res.followsUser,
           },
-        ]),
-      }));
+        ]);
+        return {
+          ...prev,
+          dms: {
+            ...prev.dms,
+            [charId]: [...(prev.dms[charId] || []), ...replyMsgs],
+          },
+          relations: applied.relations,
+          activityLog:
+            applied.changes.length > 0
+              ? prependActivityLog(prev.activityLog, {
+                  kind: 'dm',
+                  title: `DM with ${character.name}`,
+                  summary: res.moodDetail || res.reason || `Exchanged messages with ${character.name}.`,
+                  dayNumber: prev.dayNumber,
+                  changes: applied.changes,
+                })
+              : prev.activityLog,
+          notifications:
+            applied.newFollowers.length > 0
+              ? [...makeFollowNotifs(applied.newFollowers), ...prev.notifications].slice(0, 50)
+              : prev.notifications,
+        };
+      });
       if (res.relationshipTag) {
         showToast(`${character.name}: now ${res.relationshipTag}`);
       }
@@ -1465,6 +1713,7 @@ export default function App() {
               authorId: character.id,
               content: res.postCaption,
               createdAt: now,
+              dayPosted: state.dayNumber,
               likes: Math.floor(60 + Math.random() * 240),
               reposts: Math.floor(8 + Math.random() * 55),
               likedByUser: false,
@@ -1476,16 +1725,17 @@ export default function App() {
           : null;
 
       setState((prev) => {
-        const nextRelations = applyRelationUpdates(prev.relations, [
+        const applied = applyRelationUpdates(prev.relations, [
           {
             authorId: character.id,
             affinityDelta: res.affinityDelta,
             relationshipTag: res.relationshipTag,
             mood: res.mood,
             memory: res.memory,
+            reason: res.reason || res.outcomeSummary,
           },
         ]);
-        const newAffinity = nextRelations[character.id]?.affinity ?? 0;
+        const newAffinity = roundBond(applied.relations[character.id]?.affinity ?? 0);
 
         return {
           ...prev,
@@ -1493,8 +1743,8 @@ export default function App() {
             if (a.id !== activity.id) return a;
             const startAff =
               typeof a.startingAffinity === 'number'
-                ? a.startingAffinity
-                : prev.relations[character.id]?.affinity ?? 0;
+                ? roundBond(a.startingAffinity)
+                : roundBond(prev.relations[character.id]?.affinity ?? 0);
             return {
               ...a,
               status: shouldConclude ? 'completed' : 'active',
@@ -1504,12 +1754,22 @@ export default function App() {
               relationshipShift: res.relationshipTag || a.relationshipShift,
               startingAffinity: startAff,
               endingAffinity: newAffinity,
-              bondDelta: newAffinity - startAff,
+              bondDelta: roundBond(newAffinity - startAff),
               completedAt: shouldConclude ? now : a.completedAt,
             };
           }),
           posts: captionPost ? [captionPost, ...prev.posts].slice(0, 80) : prev.posts,
-          relations: nextRelations,
+          relations: applied.relations,
+          activityLog:
+            shouldConclude || (res.affinityDelta ?? 0) !== 0
+              ? prependActivityLog(prev.activityLog, {
+                  kind: 'plan',
+                  title: activity.title,
+                  summary: res.outcomeSummary || `Spent time with ${character.name} at ${activity.location}.`,
+                  dayNumber: prev.dayNumber,
+                  changes: applied.changes,
+                })
+              : prev.activityLog,
           notifications: shouldConclude
             ? [
                 {
@@ -1532,6 +1792,15 @@ export default function App() {
         showToast(`${character.name}: ${res.relationshipTag}`);
       }
     } catch (err) {
+      if (userInput) {
+        setState((prev) => ({
+          ...prev,
+          activities: prev.activities.map((a) =>
+            a.id === activity.id ? { ...a, turns: existingTurns } : a
+          ),
+          totalActions: Math.max(0, prev.totalActions - 1),
+        }));
+      }
       setErrorMsg(err instanceof Error ? err.message : 'Failed to run activity turn.');
     } finally {
       setBusyActivityId(null);
@@ -1699,15 +1968,132 @@ export default function App() {
     showToast('Profile saved');
   };
 
-  const handleSavePersonaFromModal = (persona: UserPersona) => {
+  const handleSavePersonaFromModal = (persona: UserPersona, starterCharId?: string) => {
+    const isOnboarding = Boolean(starterCharId);
+    const starterChar = starterCharId ? CHARACTER_BY_ID[starterCharId] : undefined;
+
     setState((prev) => ({
       ...prev,
-      persona,
+      persona: isOnboarding
+        ? { ...persona, followers: 10000, lastFollowerDelta: 0, lastFollowerReason: '' }
+        : persona,
       personaConfigured: true,
       savedPersonas: upsertSavedPersona(prev.savedPersonas || [], persona),
+      ...(isOnboarding && starterCharId
+        ? {
+            starterCharId,
+            relations: buildInitialRelations(starterCharId),
+            dms: {},
+            activities: [],
+            activityLog: [],
+            notifications: [
+              {
+                id: createId('notif'),
+                type: 'follow' as const,
+                actorId: starterCharId,
+                text: 'started following you on Day 1!',
+                createdAt: new Date().toISOString(),
+                read: false,
+              },
+            ],
+          }
+        : {}),
     }));
     setShowPersonaModal(false);
-    showToast(`Signed in as ${persona.displayName}`);
+
+    if (isOnboarding && starterChar) {
+      showToast(`${starterChar.name} followed you!`);
+      setSendingDmCharId(starterChar.id);
+      // Immediately deliver natural 2–4 welcome bubbles (zero forced plan card)
+      apiStarterWelcomeDm({
+        world: state.world,
+        persona,
+        character: starterChar,
+      })
+        .then((res) => {
+          const groupId = createId('dmg');
+          const baseMs = Date.now();
+          const bubbles = res.replies.filter(Boolean);
+          const welcomeMsgs: DirectMessage[] = bubbles.map((txt, idx) => ({
+            id: createId('dm'),
+            groupId,
+            senderId: starterChar.id,
+            text: txt,
+            createdAt: new Date(baseMs + idx * 1200).toISOString(),
+            ...(idx === bubbles.length - 1
+              ? {
+                  mood: res.mood || 'Curious',
+                  delta: 0,
+                  deltaReason: `First from Tracen to follow @${persona.handle}.`,
+                }
+              : {}),
+          }));
+          setState((prev) => ({
+            ...prev,
+            dms: {
+              ...prev.dms,
+              [starterChar.id]: welcomeMsgs,
+            },
+            notifications: [
+              {
+                id: createId('notif'),
+                type: 'dm' as const,
+                actorId: starterChar.id,
+                text: `sent you a message: "${bubbles[0]?.slice(0, 60) || 'Hey!'}"`,
+                createdAt: new Date().toISOString(),
+                read: false,
+              },
+              ...prev.notifications,
+            ].slice(0, 50),
+          }));
+          showToast(`New message from ${starterChar.name}`);
+        })
+        .catch(() => {
+          // Graceful in-character fallback welcome bubbles if API is briefly busy
+          const groupId = createId('dmg');
+          const fallback = [
+            `hey @${persona.handle}! welcome to UmaX.`,
+            `looks like i'm the first one from Tracen to hit follow on you — let's see what you post!`,
+          ];
+          setState((prev) => ({
+            ...prev,
+            dms: {
+              ...prev.dms,
+              [starterChar.id]: fallback.map((txt, idx) => ({
+                id: createId('dm'),
+                groupId,
+                senderId: starterChar.id,
+                text: txt,
+                createdAt: new Date(Date.now() + idx * 1200).toISOString(),
+                ...(idx === fallback.length - 1
+                  ? {
+                      mood: 'Friendly',
+                      delta: 0,
+                      deltaReason: `First from Tracen to follow @${persona.handle}.`,
+                    }
+                  : {}),
+              })),
+            },
+            notifications: [
+              {
+                id: createId('notif'),
+                type: 'dm' as const,
+                actorId: starterChar.id,
+                text: `sent you a message: "${fallback[0]}"`,
+                createdAt: new Date().toISOString(),
+                read: false,
+              },
+              ...prev.notifications,
+            ].slice(0, 50),
+          }));
+          showToast(`New message from ${starterChar.name}`);
+        })
+        .finally(() => {
+          setSendingDmCharId((cur) => (cur === starterChar.id ? null : cur));
+        });
+    } else {
+      showToast(`Signed in as ${persona.displayName}`);
+    }
   };
 
   const handleExportSave = () => {
@@ -1748,17 +2134,33 @@ export default function App() {
   };
 
   const handleResetWorld = () => {
-    const fresh = createInitialWorldState(state.world);
+    const fresh = createInitialWorldState(state.world, undefined);
     setState({
       ...fresh,
-      persona: state.persona,
-      personaConfigured: state.personaConfigured,
+      persona: {
+        ...state.persona,
+        followers: 10000,
+        lastFollowerDelta: 0,
+        lastFollowerReason: '',
+      },
+      personaConfigured: true,
       savedPersonas: state.savedPersonas,
+      starterCharId: undefined,
+      relations: buildInitialRelations(undefined),
+      dms: {},
+      activities: [],
+      activityLog: [],
+      notifications: [],
     });
     setTagFilter(null);
     setSearchQuery('');
+    setSelectedPostId(null);
+    setSelectedCharId(null);
     setActiveDmCharId(null);
-    showToast('Timeline reset');
+    setActiveTab('feed');
+    setPersonaModalMode('starter');
+    setShowPersonaModal(true);
+    showToast('Timeline reset — pick your Day 1 Uma!');
   };
 
   const openDmWith = (charId: string) => {
@@ -2472,6 +2874,7 @@ export default function App() {
               onSendActivityTurn={handleSendActivityTurn}
               onSuggestIdea={handleSuggestActivityIdea}
               onSelectCharacter={setSelectedCharId}
+              onExitToMain={() => setActiveTab('feed')}
               busyActivityId={busyActivityId}
             />
           )}
@@ -2480,12 +2883,18 @@ export default function App() {
             <EventsView
               currentWorld={state.world}
               events={state.events}
+              userPersona={state.persona}
               getPortraitStyle={getPortraitStyle}
               onSwitchWorld={handleSwitchWorld}
               onTriggerEvent={handleTriggerEvent}
               onStartInteractiveEvent={handleStartInteractiveEvent}
               onSendInteractiveEventAction={handleSendInteractiveEventAction}
               onCloseInteractiveEvent={handleCloseInteractiveEvent}
+              onExitToMain={() => {
+                const activeEv = state.events.find((e) => e.active);
+                if (activeEv) handleCloseInteractiveEvent(activeEv.id);
+                setActiveTab('feed');
+              }}
               onSuggestIdea={handleSuggestEventIdea}
               isTriggering={isTriggeringEvent}
               isPlayingEvent={isPlayingEvent}
@@ -2511,11 +2920,16 @@ export default function App() {
             <ProfileView
               persona={state.persona}
               posts={state.posts}
+              relations={state.relations}
+              activityLog={state.activityLog || []}
               followingCount={followingCount}
               dayNumber={state.dayNumber}
               getPortraitStyle={getPortraitStyle}
               onUpdatePersona={handleUpdatePersona}
-              onOpenPersonaSetup={() => setShowPersonaModal(true)}
+              onOpenPersonaSetup={() => {
+                setPersonaModalMode('full');
+                setShowPersonaModal(true);
+              }}
               onExportSave={handleExportSave}
               onImportSave={handleImportSave}
               onResetWorld={handleResetWorld}
@@ -2794,9 +3208,10 @@ export default function App() {
           relation={
             state.relations[selectedCharacter.id] || {
               affinity: 0,
-              statusLabel: 'Acquaintance',
-              mood: 'Motivated',
+              statusLabel: 'Online Strangers',
+              mood: 'Neutral',
               following: false,
+              followsUser: false,
               memories: [],
             }
           }
@@ -2826,12 +3241,15 @@ export default function App() {
         />
       )}
 
-      {/* First-Visit & Edit/Switch Persona Modal */}
+      {/* First-Visit, Day-1 Starter Picker & Edit/Switch Persona Modal */}
       {showPersonaModal && (
         <PersonaSetupModal
+          key={personaModalMode}
           initialPersona={state.persona}
           savedPersonas={state.savedPersonas || []}
-          canClose={Boolean(state.personaConfigured)}
+          initialStep={personaModalMode === 'starter' ? 'starter' : 'profile'}
+          starterOnly={personaModalMode === 'starter'}
+          canClose={personaModalMode === 'starter' ? false : Boolean(state.personaConfigured)}
           onSavePersona={handleSavePersonaFromModal}
           onClose={() => setShowPersonaModal(false)}
         />

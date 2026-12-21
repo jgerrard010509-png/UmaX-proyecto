@@ -1,7 +1,31 @@
-import { useRef, useState } from 'react';
-import { Camera, Download, Link2, RotateCcw, Save, Upload } from 'lucide-react';
-import type { PortraitStyle, PostItem, UserPersona } from '../types/social';
-import { formatCompactCount } from '../utils/format';
+import { useMemo, useRef, useState } from 'react';
+import {
+  BadgeCheck,
+  BookOpen,
+  Camera,
+  Download,
+  Link2,
+  Lock,
+  RotateCcw,
+  Save,
+  Upload,
+  X,
+} from 'lucide-react';
+import { CHARACTER_BY_ID } from '../data/characters';
+import {
+  formatBondDelta,
+  formatBondPercent,
+  getBondBarColor,
+  getRelationshipBadgeClass,
+} from '../data/initialWorld';
+import type {
+  ActivityLogItem,
+  CharacterRelation,
+  PortraitStyle,
+  PostItem,
+  UserPersona,
+} from '../types/social';
+import { formatCompactCount, formatRelativeTime } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 import { PostCard } from './PostCard';
@@ -9,6 +33,8 @@ import { PostCard } from './PostCard';
 interface ProfileViewProps {
   persona: UserPersona;
   posts: PostItem[];
+  relations: Record<string, CharacterRelation>;
+  activityLog: ActivityLogItem[];
   followingCount: number;
   dayNumber: number;
   getPortraitStyle: (charId: string) => PortraitStyle;
@@ -52,7 +78,6 @@ async function resizeImageToDataUrl(
           resolve(String(reader.result));
           return;
         }
-        // Center-crop to match target aspect ratio
         const targetRatio = targetW / targetH;
         const srcRatio = img.width / img.height;
         let sx = 0;
@@ -80,6 +105,8 @@ async function resizeImageToDataUrl(
 export function ProfileView({
   persona,
   posts,
+  relations,
+  activityLog,
   followingCount,
   dayNumber,
   getPortraitStyle,
@@ -103,7 +130,10 @@ export function ProfileView({
   expandingPostId,
 }: ProfileViewProps) {
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<'posts' | 'bookmarks'>('posts');
+  const [tab, setTab] = useState<'overview' | 'posts' | 'bookmarks'>('overview');
+  const [relSort, setRelSort] = useState<'bond' | 'az'>('bond');
+  const [showActivityLog, setShowActivityLog] = useState(false);
+  const [logFilter, setLogFilter] = useState<'all' | 'post' | 'dm' | 'plan' | 'event'>('all');
   const [form, setForm] = useState<UserPersona>(persona);
   const [avatarUrlDraft, setAvatarUrlDraft] = useState('');
   const [bannerUrlDraft, setBannerUrlDraft] = useState('');
@@ -117,6 +147,36 @@ export function ProfileView({
   const bookmarkedPosts = posts.filter((p) => p.bookmarkedByUser);
   const shownPosts = tab === 'posts' ? userPosts : bookmarkedPosts;
   const activeBanner = (editing ? form.bannerUrl : persona.bannerUrl) || '';
+
+  const activeRelationships = useMemo(() => {
+    const entries = Object.entries(relations)
+      .filter(([id, rel]) => {
+        if (!CHARACTER_BY_ID[id]) return false;
+        return (
+          rel.affinity !== 0 ||
+          Boolean(rel.followsUser) ||
+          Boolean(rel.following) ||
+          Boolean(rel.lastInteractedAt)
+        );
+      })
+      .map(([id, rel]) => ({
+        char: CHARACTER_BY_ID[id],
+        rel,
+      }));
+    return entries.sort((a, b) =>
+      relSort === 'az'
+        ? a.char.name.localeCompare(b.char.name)
+        : Math.abs(b.rel.affinity) - Math.abs(a.rel.affinity) ||
+          b.rel.affinity - a.rel.affinity ||
+          a.char.name.localeCompare(b.char.name)
+    );
+  }, [relations, relSort]);
+
+  const filteredLog = useMemo(() => {
+    if (logFilter === 'all') return activityLog;
+    if (logFilter === 'post') return activityLog.filter((i) => i.kind === 'post' || i.kind === 'reply');
+    return activityLog.filter((i) => i.kind === logFilter);
+  }, [activityLog, logFilter]);
 
   const handleAvatarFile = async (file: File) => {
     setUploadErr(null);
@@ -166,13 +226,16 @@ export function ProfileView({
       ...form,
       displayName: form.displayName.trim() || persona.displayName,
       handle: form.handle.trim().replace(/[^A-Za-z0-9_]/g, '') || persona.handle,
+      description: (form.description || '').trim().slice(0, 800),
     });
     setEditing(false);
   };
 
+  const followerDelta = persona.lastFollowerDelta ?? 0;
+
   return (
     <div className="pb-20 lg:pb-10">
-      {/* User Profile Banner (supports uploaded image or URL!) */}
+      {/* Banner */}
       <div
         className="h-40 sm:h-48 overflow-hidden relative border-b border-[#EFF3F4] dark:border-[#2F3336] group"
         style={{
@@ -197,7 +260,6 @@ export function ProfileView({
         </button>
       </div>
 
-      {/* Hidden Avatar & Banner File Pickers */}
       <input
         ref={avatarFileRef}
         type="file"
@@ -238,6 +300,14 @@ export function ProfileView({
           </button>
 
           <div className="flex items-center gap-2 pt-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowActivityLog(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#1D9BF0]" />
+              Activity Log
+            </button>
             {onOpenPersonaSetup && (
               <button
                 type="button"
@@ -247,13 +317,6 @@ export function ProfileView({
                 Switch persona
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => avatarFileRef.current?.click()}
-              className="px-3.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
-            >
-              Change photo
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -283,23 +346,40 @@ export function ProfileView({
               <span aria-hidden="true">·</span>
               <span>Day {dayNumber}</span>
             </div>
+            {/* Public Bio ONLY — private description is NEVER rendered here! */}
             <p className="mt-2.5 text-[15px] text-[#0F1419] dark:text-[#E7E9EA] max-w-xl leading-snug">
               {persona.bio}
             </p>
-            <div className="mt-3 flex items-center gap-5 text-[14px] text-[#536471] dark:text-[#71767B]">
+            <div className="mt-3 flex items-center gap-5 text-[14px] text-[#536471] dark:text-[#71767B] flex-wrap">
               <span>
                 <strong className="tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
                   {formatCompactCount(followingCount)}
                 </strong>{' '}
                 Following
               </span>
-              <span>
+              <span className="inline-flex items-center gap-1.5">
                 <strong className="tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
                   {formatCompactCount(persona.followers)}
                 </strong>{' '}
                 Followers
+                {followerDelta !== 0 && (
+                  <span
+                    className={`text-[12px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${
+                      followerDelta > 0
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                        : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    {followerDelta > 0 ? `+${formatCompactCount(followerDelta)}` : formatCompactCount(followerDelta)}
+                  </span>
+                )}
               </span>
             </div>
+            {followerDelta !== 0 && persona.lastFollowerReason && (
+              <p className="mt-1.5 text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                {persona.lastFollowerReason}
+              </p>
+            )}
           </div>
         ) : (
           <form onSubmit={handleSave} className="mt-4 space-y-3 max-w-lg">
@@ -423,12 +503,28 @@ export function ProfileView({
               />
             </label>
             <label className="block text-xs font-semibold text-[#536471] dark:text-[#8B98A5]">
-              Bio
+              Public Bio
               <textarea
                 rows={2}
                 value={form.bio}
                 onChange={(e) => setForm({ ...form, bio: e.target.value })}
                 className="mt-1 w-full px-3 py-2 rounded-lg bg-[#EFF3F4] dark:bg-[#202327] text-sm text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] resize-none"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-[#536471] dark:text-[#8B98A5]">
+              <span className="inline-flex items-center gap-1.5 text-[#0F1419] dark:text-[#E7E9EA]">
+                <Lock className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                Description (private — AI context only)
+              </span>
+              <span className="block text-[11px] font-normal text-[#536471] dark:text-[#71767B] mt-0.5">
+                Never shown on your public profile. Umas use this to naturally know your tastes, background, and personality.
+              </span>
+              <textarea
+                rows={3}
+                value={form.description || ''}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Likes, origin, hobbies, quirks..."
+                className="mt-1.5 w-full px-3 py-2 rounded-lg bg-[#EFF3F4] dark:bg-[#202327] text-sm text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] resize-none"
               />
             </label>
             <div className="flex items-center gap-2">
@@ -498,25 +594,151 @@ export function ProfileView({
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Status AI Profile Tabs: Overview | Posts | Bookmarks */}
       <div className="flex border-b border-[#EFF3F4] dark:border-[#2F3336]">
-        {(['posts', 'bookmarks'] as const).map((t) => (
+        {(
+          [
+            { id: 'overview', label: 'Overview' },
+            { id: 'posts', label: `Posts (${userPosts.length})` },
+            { id: 'bookmarks', label: `Bookmarks (${bookmarkedPosts.length})` },
+          ] as const
+        ).map((t) => (
           <button
-            key={t}
+            key={t.id}
             type="button"
-            onClick={() => setTab(t)}
-            className={`flex-1 py-3 text-[14px] font-bold border-b-[3px] transition-colors capitalize ${
-              tab === t
+            onClick={() => setTab(t.id)}
+            className={`flex-1 py-3 text-[14px] font-bold border-b-[3px] transition-colors whitespace-nowrap ${
+              tab === t.id
                 ? 'border-[#1D9BF0] text-[#0F1419] dark:text-[#E7E9EA]'
                 : 'border-transparent text-[#536471] dark:text-[#71767B] hover:bg-[#F7F9F9] dark:hover:bg-[#16181C]'
             }`}
           >
-            {t} ({t === 'posts' ? userPosts.length : bookmarkedPosts.length})
+            {t.label}
           </button>
         ))}
       </div>
 
-      {shownPosts.length === 0 ? (
+      {tab === 'overview' ? (
+        <div className="px-4 py-4 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[16px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
+              Relationships ({activeRelationships.length})
+            </h3>
+            <div className="inline-flex p-0.5 rounded-lg bg-[#EFF3F4] dark:bg-[#16181C]">
+              {(
+                [
+                  { id: 'bond', label: 'Bond' },
+                  { id: 'az', label: 'A–Z' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRelSort(opt.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                    relSort === opt.id
+                      ? 'bg-white dark:bg-[#2F3336] text-[#0F1419] dark:text-white shadow-xs'
+                      : 'text-[#536471] dark:text-[#71767B]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {activeRelationships.length === 0 ? (
+            <div className="p-8 rounded-2xl border border-dashed border-[#CFD9DE] dark:border-[#2F3336] text-center text-[13px] text-[#536471] dark:text-[#71767B]">
+              Post, reply, or message Umas to start building relationships.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {activeRelationships.map(({ char, rel }) => {
+                const barWidth = Math.max(2, Math.min(100, Math.abs(rel.affinity)));
+                const barColor = getBondBarColor(rel.affinity);
+                return (
+                  <button
+                    key={char.id}
+                    type="button"
+                    onClick={() => onSelectCharacter(char.id)}
+                    className="w-full text-left p-3.5 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#14161A] hover:border-[#1D9BF0]/50 transition-colors space-y-2"
+                  >
+                    <div className="flex items-start gap-3">
+                      <CharacterAvatar
+                        character={char}
+                        portraitStyle={getPortraitStyle(char.id)}
+                        size="md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                              {char.name}
+                            </span>
+                            {char.verified && (
+                              <BadgeCheck className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {typeof rel.lastDelta === 'number' && rel.lastDelta !== 0 && (
+                              <span
+                                className={`text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${
+                                  rel.lastDelta > 0
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                                }`}
+                              >
+                                {formatBondDelta(rel.lastDelta)}
+                              </span>
+                            )}
+                            <span className="text-[13px] font-extrabold tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
+                              {formatBondPercent(rel.affinity)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                          <span className="text-[12px] text-[#536471] dark:text-[#71767B]">
+                            @{char.handle}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                              rel.statusLabel
+                            )}`}
+                          >
+                            {rel.statusLabel}
+                          </span>
+                          {rel.followsUser && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EFF3F4] dark:bg-[#202327] text-[#536471] dark:text-[#8B98A5]">
+                              Follows you
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Yellow (<35%), Green (>=35%), Red (<0%) Bond Progress Bar */}
+                    <div className="h-2 rounded-full bg-[#E1E8ED] dark:bg-[#2A2E33] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${rel.affinity === 0 ? 0 : barWidth}%`,
+                          backgroundColor: barColor,
+                        }}
+                      />
+                    </div>
+
+                    {rel.lastReason && (
+                      <p className="text-[12px] text-[#536471] dark:text-[#9CA3AF] leading-snug">
+                        {rel.lastReason}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : shownPosts.length === 0 ? (
         <div className="px-6 py-14 text-center text-sm text-[#536471] dark:text-[#71767B]">
           {tab === 'posts' ? 'You have not posted yet.' : 'No bookmarked posts yet.'}
         </div>
@@ -542,6 +764,174 @@ export function ProfileView({
             isExpandingReplies={expandingPostId === post.id}
           />
         ))
+      )}
+
+      {/* Status AI Activity Log Modal */}
+      {showActivityLog && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => setShowActivityLog(false)}
+        >
+          <div
+            className="w-full sm:max-w-[600px] max-h-[88vh] bg-white dark:bg-[#0B0D10] sm:rounded-3xl rounded-t-3xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-[18px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
+                  Activity Log
+                </h3>
+                <p className="text-[12px] text-[#536471] dark:text-[#71767B]">
+                  Follower swings, relationship changes, and why they happened.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowActivityLog(false)}
+                className="p-2 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] text-[#536471]"
+                aria-label="Close activity log"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Filter Pills */}
+            <div className="px-5 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-1.5 overflow-x-auto">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'post', label: 'Posts' },
+                  { id: 'dm', label: 'DMs' },
+                  { id: 'plan', label: 'Plans' },
+                  { id: 'event', label: 'Events' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setLogFilter(f.id)}
+                  className={`px-3 py-1 rounded-full text-[12px] font-bold transition-colors whitespace-nowrap ${
+                    logFilter === f.id
+                      ? 'bg-[#1D9BF0] text-white'
+                      : 'bg-[#EFF3F4] dark:bg-[#16181C] text-[#536471] dark:text-[#8B98A5]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3">
+              {filteredLog.length === 0 ? (
+                <div className="py-12 text-center text-[13px] text-[#536471] dark:text-[#71767B]">
+                  No activity logged yet. Post, text, or hang out with an Uma to see outcomes here.
+                </div>
+              ) : (
+                filteredLog.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#14161A] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#1D9BF0]/12 text-[#1D9BF0]">
+                            {item.kind}
+                          </span>
+                          <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                            {item.title}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#536471] dark:text-[#71767B] mt-0.5">
+                          Day {item.dayNumber} · {formatRelativeTime(item.createdAt)}
+                        </div>
+                      </div>
+                      {typeof item.followerDelta === 'number' && item.followerDelta !== 0 && (
+                        <span
+                          className={`shrink-0 text-[12px] font-extrabold tabular-nums px-2 py-0.5 rounded-full ${
+                            item.followerDelta > 0
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                          }`}
+                        >
+                          {item.followerDelta > 0
+                            ? `+${formatCompactCount(item.followerDelta)}`
+                            : formatCompactCount(item.followerDelta)}{' '}
+                          followers
+                        </span>
+                      )}
+                    </div>
+
+                    {item.summary && (
+                      <p className="text-[13px] text-[#0F1419] dark:text-[#D9DEE3] leading-snug">
+                        {item.summary}
+                      </p>
+                    )}
+
+                    {item.followerReason && (
+                      <p className="text-[12px] text-[#536471] dark:text-[#8B98A5] italic">
+                        {item.followerReason}
+                      </p>
+                    )}
+
+                    {item.changes.length > 0 && (
+                      <div className="pt-2 border-t border-[#EFF3F4] dark:border-[#2A2E33] space-y-2">
+                        {item.changes.map((chg, idx) => {
+                          const c = CHARACTER_BY_ID[chg.charId];
+                          if (!c) return null;
+                          return (
+                            <button
+                              key={`${chg.charId}-${idx}`}
+                              type="button"
+                              onClick={() => {
+                                setShowActivityLog(false);
+                                onSelectCharacter(c.id);
+                              }}
+                              className="w-full flex items-start gap-2.5 text-left hover:opacity-90"
+                            >
+                              <CharacterAvatar
+                                character={c}
+                                portraitStyle={getPortraitStyle(c.id)}
+                                size="xs"
+                                className="mt-0.5"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                                    {c.name}{' '}
+                                    <span className="font-normal text-[#536471] dark:text-[#71767B]">
+                                      @{c.handle}
+                                    </span>
+                                  </span>
+                                  <span
+                                    className={`shrink-0 text-[12px] font-extrabold tabular-nums ${
+                                      chg.delta > 0
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : chg.delta < 0
+                                          ? 'text-rose-600 dark:text-rose-400'
+                                          : 'text-[#536471]'
+                                    }`}
+                                  >
+                                    {formatBondDelta(chg.delta)}
+                                  </span>
+                                </div>
+                                {chg.reason && (
+                                  <p className="text-[11px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                                    {chg.reason}
+                                  </p>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

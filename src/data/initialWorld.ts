@@ -1,4 +1,5 @@
 import { UMAMUSUME_CHARACTERS } from './characters';
+import { MEDIA_SEED_POSTS } from './mediaAccounts';
 import type {
   ActivityVibe,
   CharacterRelation,
@@ -29,25 +30,43 @@ export const RELATIONSHIP_TAGS: RelationshipTag[] = [
 
 export function getRelationshipBadgeClass(label: string): string {
   const l = label.toLowerCase();
-  if (l.includes('lover') || l.includes('crush')) {
+  if (l.includes('lover') || l.includes('crush') || l.includes('smitten') || l.includes('romance')) {
     return 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25';
   }
-  if (l.includes('spicy')) {
+  if (l.includes('spicy') || l.includes('tension') || l.includes('flirt')) {
     return 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-500/25';
   }
-  if (l.includes('enem')) {
+  if (l.includes('enem') || l.includes('nemesis') || l.includes('hostile')) {
     return 'bg-red-600/15 text-red-700 dark:text-red-400 border-red-600/25';
   }
-  if (l.includes('rival')) {
+  if (l.includes('rival') || l.includes('ally') || l.includes('allies') || l.includes('strategic')) {
     return 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25';
   }
   if (l.includes('mentor') || l.includes('mentee')) {
     return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/25';
   }
-  if (l.includes('bestie') || l.includes('close') || l.includes('friend')) {
+  if (l.includes('bestie') || l.includes('close') || l.includes('friend') || l.includes('partner')) {
     return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25';
   }
   return 'bg-[#EFF3F4] dark:bg-[#1E2024] text-[#536471] dark:text-[#8B98A5] border-transparent';
+}
+
+export function getBondBarColor(affinity: number): string {
+  if (affinity < 0) return '#F4212E';
+  if (affinity >= 35) return '#22C55E';
+  return '#FACC15';
+}
+
+export function formatBondPercent(affinity: number): string {
+  const clamped = Math.max(-100, Math.min(100, Number(affinity) || 0));
+  return `${clamped.toFixed(1)}%`;
+}
+
+export function formatBondDelta(delta: number): string {
+  const rounded = Math.round((Number(delta) || 0) * 10) / 10;
+  if (rounded > 0) return `+${rounded.toFixed(1)}%`;
+  if (rounded < 0) return `${rounded.toFixed(1)}%`;
+  return '0.0%';
 }
 
 export const ACTIVITY_PRESETS: Array<{
@@ -142,15 +161,18 @@ export const WORLD_TEMPLATES: WorldPreset[] = [
   },
 ];
 
-// Neutral starting persona; first-visit setup modal lets the user choose their own name, handle, bio & avatar!
+// Neutral starting persona; first-visit setup modal lets the user choose their own name, handle, bio, hidden description & Day-1 Uma follower!
 export const DEFAULT_PERSONA: UserPersona = {
   displayName: 'New Member',
   handle: 'tracen_member',
   role: 'Tracen Trainer',
   bio: 'Just arrived at Tracen Academy.',
+  description: '',
   avatarUrl: '',
   avatarColor: '#1D9BF0',
-  followers: 1240,
+  followers: 10000,
+  lastFollowerDelta: 0,
+  lastFollowerReason: '',
   reputationTitle: 'Rising Member',
 };
 
@@ -207,14 +229,238 @@ const VEGA_POST_IMG = {
 };
 
 export const INITIAL_POSTS: PostItem[] = [
+  MEDIA_SEED_POSTS[0], // ESPN Turf breaking splits
+  {
+    id: 'post-seed-doto',
+    authorId: 'meisho-doto',
+    content:
+      'um... i think i accidentally mixed up my folders and now my history notes look like cooking recipes... i am so sorry...',
+    createdAt: minutesAgo(6),
+    dayPosted: 1,
+    likes: 252700,
+    reposts: 11300,
+    views: 940000,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ['TracenLife'],
+    totalReplies: 22,
+    replies: [
+      {
+        id: 'r-seed-doto-1',
+        authorId: 'tm-opera-o',
+        content:
+          'Fear not, Doto! Even culinary treatises become immortal epics when brushed by your earnest spirit!',
+        createdAt: minutesAgo(4),
+        likes: 41200,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-doto-2',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'Mika | Trackside',
+          handle: 'mika_carrotbun',
+          avatarColor: '#BE123C',
+        },
+        content: 'okay wait drop the accidental recipe tho i bet it actually slaps',
+        createdAt: minutesAgo(2),
+        likes: 8400,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-doto-3',
+        authorId: 'admire-vega',
+        content: '...don’t apologize. Just label the folders before exams next week.',
+        createdAt: minutesAgo(2),
+        likes: 19600,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-doto-4',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'sora_tracen',
+          handle: 'sora_notes',
+          avatarColor: '#0F766E',
+        },
+        content: 'the teacher reading "simmer Meiji restoration for 20 minutes" is gonna lose it',
+        createdAt: minutesAgo(1),
+        likes: 14800,
+        likedByUser: false,
+      },
+    ],
+  },
+  MEDIA_SEED_POSTS[1], // Tracen Tea gossip
+  {
+    id: 'post-seed-rulership',
+    authorId: 'rulership',
+    content:
+      'Analysis of the winter turf reveals a critical instability. I have already memorized the wind drift; the outcome is essentially decided.',
+    createdAt: minutesAgo(16),
+    dayPosted: 1,
+    likes: 8500,
+    reposts: 287,
+    views: 49200,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ['ArimaKinenPrep'],
+    totalReplies: 15,
+    replies: [
+      {
+        id: 'r-seed-rulership-1',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'Kenji | TurfStats',
+          handle: 'fuchu_turf_fan',
+          avatarColor: '#0369A1',
+        },
+        content: 'memorizing wind drift before morning stretch is insane aura ngl',
+        createdAt: minutesAgo(12),
+        likes: 1240,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-rulership-2',
+        authorId: 'air-groove',
+        content: 'Confidence is fine. Just do not skip the afternoon starting-gate drill again.',
+        createdAt: minutesAgo(11),
+        likes: 5820,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-rulership-3',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'ren_paddock',
+          handle: 'ren_splits',
+          avatarColor: '#4F46E5',
+        },
+        content: 'he really said "i read the air molecules" and everyone believed him',
+        createdAt: minutesAgo(10),
+        likes: 2310,
+        likedByUser: false,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-curren',
+    authorId: 'curren-chan',
+    content:
+      "these new faux-fur boots are absolute everything. honestly stay mad if you can't pull them off",
+    createdAt: minutesAgo(22),
+    dayPosted: 1,
+    likes: 792500,
+    reposts: 38400,
+    views: 2850000,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ['CurrenStyle'],
+    totalReplies: 23,
+    replies: [
+      {
+        id: 'r-seed-curren-1',
+        authorId: 'smart-falcon',
+        content: 'OMG CURREN drop the link right now!! Those would slay on stage!!',
+        createdAt: minutesAgo(19),
+        likes: 94100,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-curren-2',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'Haru Stan',
+          handle: 'umadol_daily',
+          avatarColor: '#7C3AED',
+        },
+        content: 'she really wakes up and clears every timeline without trying',
+        createdAt: minutesAgo(15),
+        likes: 22300,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-curren-3',
+        authorId: 'tosen-jordan',
+        content: 'fr tho where’d you grab those?! need them before the weekend',
+        createdAt: minutesAgo(14),
+        likes: 34500,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-curren-4',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'mina',
+          handle: 'mina_curren',
+          avatarColor: '#BE185D',
+        },
+        content: '3.2M followers and she still posts like it’s her private finsta i love her',
+        createdAt: minutesAgo(13),
+        likes: 18900,
+        likedByUser: false,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-akebono',
+    authorId: 'hishi-akebono',
+    content:
+      'I spent the evening crafting a dozen batches of beefy chanko stew! It is wonderful to see everyone eating together.',
+    createdAt: minutesAgo(31),
+    dayPosted: 1,
+    likes: 15000,
+    reposts: 620,
+    views: 74000,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ['RittoKitchen'],
+    totalReplies: 12,
+    replies: [
+      {
+        id: 'r-seed-akebono-1',
+        authorId: 'oguri-cap',
+        content: 'Are there seconds left? I am already halfway to the dorm dining hall.',
+        createdAt: minutesAgo(27),
+        likes: 18400,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-akebono-2',
+        authorId: 'tamamo-cross',
+        content: 'Save a bowl for me too!! Akebono’s broth hits ten times harder after hills!',
+        createdAt: minutesAgo(26),
+        likes: 7210,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-akebono-3',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'daiki',
+          handle: 'daiki_cafeteria',
+          avatarColor: '#D97706',
+        },
+        content: 'whoever lets Oguri near that pot first is asking for zero leftovers',
+        createdAt: minutesAgo(25),
+        likes: 3840,
+        likedByUser: false,
+      },
+    ],
+  },
   {
     id: 'post-seed-1',
     authorId: 'gold-ship',
     content:
       "Public service announcement: the yakisoba stall on the roof is 100% licensed by the President of Space. First 30 people get extra pickled ginger. Bring McQueen's lunch card, not mine.",
-    createdAt: minutesAgo(9),
-    likes: 4820,
-    reposts: 1290,
+    createdAt: minutesAgo(41),
+    dayPosted: 1,
+    likes: 128400,
+    reposts: 21400,
+    views: 680000,
     likedByUser: false,
     repostedByUser: false,
     bookmarkedByUser: false,
@@ -226,16 +472,16 @@ export const INITIAL_POSTS: PostItem[] = [
         authorId: 'mejiro-mcqueen',
         content:
           'Return my lunch card this instant, Gold Ship. And cease fabricating aerospace permits.',
-        createdAt: minutesAgo(7),
-        likes: 2110,
+        createdAt: minutesAgo(38),
+        likes: 64100,
         likedByUser: false,
       },
       {
         id: 'r-seed-1b',
         authorId: 'orfevre',
         content: 'Do not drag our bloodline into rooftop noodle smuggling.',
-        createdAt: minutesAgo(5),
-        likes: 3420,
+        createdAt: minutesAgo(35),
+        likes: 91200,
         likedByUser: false,
       },
       {
@@ -247,20 +493,31 @@ export const INITIAL_POSTS: PostItem[] = [
           avatarColor: '#0369A1',
         },
         content: 'bro why is the student council president of space running a yakisoba stand again',
-        createdAt: minutesAgo(2),
-        likes: 642,
+        createdAt: minutesAgo(33),
+        likes: 11400,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-1d',
+        authorId: 'air-groove',
+        content: 'I am already climbing the east stairwell. Put the griddle away.',
+        createdAt: minutesAgo(32),
+        likes: 48200,
         likedByUser: false,
       },
     ],
   },
+  MEDIA_SEED_POSTS[2], // Sky Sports Racing paddock bulletin
   {
     id: 'post-seed-2',
     authorId: 'oguri-cap',
     content:
       'They put a new carrot parfait tower in the cafeteria today. I only wanted one bite to taste-test it for the team. Now there are three empty glasses in front of me. It was very good.',
-    createdAt: minutesAgo(24),
-    likes: 6150,
-    reposts: 1620,
+    createdAt: minutesAgo(58),
+    dayPosted: 1,
+    likes: 194500,
+    reposts: 19200,
+    views: 810000,
     likedByUser: false,
     repostedByUser: false,
     bookmarkedByUser: false,
@@ -275,16 +532,16 @@ export const INITIAL_POSTS: PostItem[] = [
         id: 'r-seed-2a',
         authorId: 'tamamo-cross',
         content: 'OGURI!! THAT WAS SUPPOSED TO FEED THE WHOLE THIRD-YEAR TABLE!!',
-        createdAt: minutesAgo(21),
-        likes: 2940,
+        createdAt: minutesAgo(54),
+        likes: 72400,
         likedByUser: false,
       },
       {
         id: 'r-seed-2b',
         authorId: 'special-week',
         content: 'WAIT SAVE ONE FOR ME!! I am literally sprinting from the track right now!!',
-        createdAt: minutesAgo(18),
-        likes: 1580,
+        createdAt: minutesAgo(50),
+        likes: 34800,
         likedByUser: false,
       },
       {
@@ -296,8 +553,60 @@ export const INITIAL_POSTS: PostItem[] = [
           avatarColor: '#BE123C',
         },
         content: 'cafeteria staff definitely sweating right now seeing this quote tweet',
-        createdAt: minutesAgo(14),
-        likes: 418,
+        createdAt: minutesAgo(48),
+        likes: 7420,
+        likedByUser: false,
+      },
+    ],
+  },
+  {
+    id: 'post-seed-gentildonna',
+    authorId: 'gentildonna',
+    content:
+      'Emotions are a structural weakness. Those who let sentiment dictate their stride will never know the clarity of absolute dominance.',
+    createdAt: minutesAgo(74),
+    dayPosted: 1,
+    likes: 312000,
+    reposts: 44100,
+    views: 1320000,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ['ArimaKinenPrep'],
+    totalReplies: 52,
+    replies: [
+      {
+        id: 'r-seed-gentil-1',
+        authorId: 'orfevre',
+        content: 'Heh. Big talk for someone who still flinches at sharp feedback.',
+        createdAt: minutesAgo(70),
+        likes: 118000,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-gentil-2',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'yuta_g1',
+          handle: 'yuta_turf',
+          avatarColor: '#047857',
+        },
+        content: 'the tension between these two could power the whole Tokyo floodlight grid',
+        createdAt: minutesAgo(69),
+        likes: 29400,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-gentil-3',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'ao_chan',
+          handle: 'ao_tracen',
+          avatarColor: '#7C3AED',
+        },
+        content: 'every time Gentildonna tweets something intimidating Orfevre spawns within 60 seconds',
+        createdAt: minutesAgo(68),
+        likes: 19200,
         likedByUser: false,
       },
     ],
@@ -307,9 +616,11 @@ export const INITIAL_POSTS: PostItem[] = [
     authorId: 'admire-vega',
     content:
       'Finished evening strides alone after the clouds cleared. The stars are too bright tonight to sleep early anyway.',
-    createdAt: minutesAgo(42),
-    likes: 7840,
-    reposts: 1920,
+    createdAt: minutesAgo(88),
+    dayPosted: 1,
+    likes: 147800,
+    reposts: 16400,
+    views: 590000,
     likedByUser: false,
     repostedByUser: false,
     bookmarkedByUser: false,
@@ -323,28 +634,44 @@ export const INITIAL_POSTS: PostItem[] = [
         id: 'r-seed-3a',
         authorId: 'narita-top-road',
         content: 'Ayabe-san! Don’t forget to grab something warm to eat before bed!',
-        createdAt: minutesAgo(39),
-        likes: 1640,
+        createdAt: minutesAgo(82),
+        likes: 28600,
         likedByUser: false,
       },
       {
         id: 'r-seed-3b',
         authorId: 'tm-opera-o',
         content: 'Heh! A tragic nocturnal silhouette worthy of the Overlord’s grand stage!',
-        createdAt: minutesAgo(35),
-        likes: 2310,
+        createdAt: minutesAgo(79),
+        likes: 39100,
+        likedByUser: false,
+      },
+      {
+        id: 'r-seed-3c',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'rei_night',
+          handle: 'rei_stars',
+          avatarColor: '#1D4ED8',
+        },
+        content: 'Ayabe really has the prettiest late-night posts on this whole app',
+        createdAt: minutesAgo(78),
+        likes: 12400,
         likedByUser: false,
       },
     ],
   },
+  MEDIA_SEED_POSTS[3], // URA Official track conditions notice
   {
     id: 'post-seed-4',
     authorId: 'symboli-rudolf',
     content:
       'Why do track coaches never play hide and seek during G1 week? Because a good trainer is always hard to find on the straightaway. ...I will see myself back into the council office.',
-    createdAt: minutesAgo(68),
-    likes: 3890,
-    reposts: 940,
+    createdAt: minutesAgo(105),
+    dayPosted: 1,
+    likes: 88900,
+    reposts: 12400,
+    views: 410000,
     likedByUser: false,
     repostedByUser: false,
     bookmarkedByUser: false,
@@ -355,149 +682,102 @@ export const INITIAL_POSTS: PostItem[] = [
         id: 'r-seed-4a',
         authorId: 'air-groove',
         content: 'President. We have six budget forms waiting. Please step away from your phone.',
-        createdAt: minutesAgo(64),
-        likes: 4310,
+        createdAt: minutesAgo(100),
+        likes: 112300,
         likedByUser: false,
       },
       {
         id: 'r-seed-4b',
         authorId: 'tokai-teio',
         content: 'HAHAHA PREZ GOT EM!! 10/10 no notes!!',
-        createdAt: minutesAgo(60),
-        likes: 1720,
+        createdAt: minutesAgo(96),
+        likes: 43700,
         likedByUser: false,
       },
-    ],
-  },
-  {
-    id: 'post-seed-5',
-    authorId: 'vodka',
-    content:
-      'For the record, I did NOT trip over my own shoelace during morning sprints. That was a tactical low-center-of-gravity maneuver. Delete the video, Scarlet.',
-    createdAt: minutesAgo(95),
-    likes: 5390,
-    reposts: 1480,
-    likedByUser: false,
-    repostedByUser: false,
-    bookmarkedByUser: false,
-    hashtags: ['ArimaKinenPrep'],
-    totalReplies: 39,
-    replies: [
       {
-        id: 'r-seed-5a',
-        authorId: 'daiwa-scarlet',
-        content:
-          'I literally have it saved in 4K AND sent it to Tachyon. Maybe tie your laces next time, cool-guy!',
-        createdAt: minutesAgo(91),
-        likes: 3820,
+        id: 'r-seed-4c',
+        authorId: 'npc',
+        npcAuthor: {
+          name: 'kai',
+          handle: 'kai_council',
+          avatarColor: '#0369A1',
+        },
+        content: 'air groove’s ratio stays undefeated every single week',
+        createdAt: minutesAgo(94),
+        likes: 18500,
         likedByUser: false,
       },
     ],
   },
 ];
 
-export function buildInitialRelations(): Record<string, CharacterRelation> {
-  const starterFollowing = new Set([
-    'special-week',
-    'silence-suzuka',
-    'tokai-teio',
-    'oguri-cap',
-    'gold-ship',
-    'mejiro-mcqueen',
-    'admire-vega',
-    'vodka',
-    'daiwa-scarlet',
-    'symboli-rudolf',
-    'air-groove',
-    'rice-shower',
-    'agnes-tachyon',
-    'kitasan-black',
-    'satono-diamond',
-    'orfevre',
-    'gentildonna',
-    'almond-eye',
-    'admire-groove',
-    'lucky-lilac',
-    'believe',
-    'rulership',
-    'forever-young',
-  ]);
-
-  const seedLabels: Record<string, { label: string; affinity: number }> = {
-    'tokai-teio': { label: 'Friends', affinity: 38 },
-    'admire-vega': { label: 'Mentor', affinity: 28 },
-    'daiwa-scarlet': { label: 'Rivals', affinity: 22 },
-    'gold-ship': { label: 'Friends', affinity: 25 },
-    'rice-shower': { label: 'Close Friends', affinity: 46 },
-    'orfevre': { label: 'Rivals', affinity: 10 },
-  };
-
+export function buildInitialRelations(starterCharId?: string): Record<string, CharacterRelation> {
   const relations: Record<string, CharacterRelation> = {};
   for (const c of UMAMUSUME_CHARACTERS) {
-    const isStarter = starterFollowing.has(c.id);
-    const seed = seedLabels[c.id];
+    const isStarter = Boolean(starterCharId && c.id === starterCharId);
     relations[c.id] = {
-      affinity: seed?.affinity ?? (isStarter ? 15 : 0),
-      statusLabel: seed?.label ?? (isStarter ? 'Friends' : 'Acquaintance'),
-      mood: c.id === 'air-groove' ? 'Exasperated' : c.id === 'gold-ship' ? 'Scheming' : 'Motivated',
+      affinity: isStarter ? 2.5 : 0,
+      statusLabel: isStarter ? 'Acquaintance' : 'Online Strangers',
+      mood: isStarter
+        ? 'Curious'
+        : c.id === 'air-groove'
+          ? 'Exasperated'
+          : c.id === 'gold-ship'
+            ? 'Scheming'
+            : 'Motivated',
       following: isStarter,
+      followsUser: isStarter,
       memories: [],
+      lastDelta: isStarter ? 2.5 : undefined,
+      lastReason: isStarter ? 'Your very first follower on UmaX.' : undefined,
     };
   }
   return relations;
 }
 
+const GENERIC_TIERS = new Set([
+  '',
+  'online strangers',
+  'strangers',
+  'acquaintance',
+  'friends',
+  'close friends',
+  'besties',
+  'lovers',
+]);
+
 export function getStatusLabelForAffinity(affinity: number, existing?: string): string {
-  // Preserve expressive dynamic Status-AI labels if already earned or chosen
-  const keepTags = ['Rivals', 'Fierce Rivals', 'Enemies', 'Mentor', 'Mentee', 'Spicy', 'Crush', 'Lovers', 'Besties'];
-  if (existing && keepTags.includes(existing)) {
-    return existing;
+  // Preserve expressive dynamic Status-AI chemistry labels (e.g. "Secret Lovers and Rivals", "Strategic Allies with Tension")
+  const norm = (existing || '').trim().toLowerCase();
+  if (norm && !GENERIC_TIERS.has(norm)) {
+    return existing!.trim();
   }
   if (affinity >= 85) return 'Lovers';
   if (affinity >= 65) return 'Besties';
   if (affinity >= 45) return 'Close Friends';
   if (affinity >= 18) return 'Friends';
-  if (affinity >= -10) return 'Acquaintance';
+  if (affinity >= 5) return 'Acquaintance';
+  if (affinity >= -10) return 'Online Strangers';
   if (affinity >= -40) return 'Rivals';
   return 'Enemies';
 }
 
-export function createInitialWorldState(preset?: WorldPreset): WorldState {
+export function createInitialWorldState(
+  preset?: WorldPreset,
+  starterCharId?: string
+): WorldState {
   const world = preset || WORLD_TEMPLATES[0];
   return {
     world,
     persona: { ...DEFAULT_PERSONA },
     personaConfigured: false,
+    starterCharId,
     savedPersonas: [],
     portraitStyle: 'racing',
     characterPortraits: {},
     posts: INITIAL_POSTS,
-    dms: {
-      'tokai-teio': [
-        {
-          id: 'dm-seed-1',
-          senderId: 'tokai-teio',
-          text: "Yo Trainer! You see Prez's pun on UmaX today? Let's crush afternoon sprints—and maybe grab honey drinks after!",
-          createdAt: minutesAgo(32),
-          mood: 'Excited',
-          suggestedActivity: {
-            title: 'Honey drinks & afternoon sprints',
-            location: 'Tracen Main Track',
-            vibe: 'training',
-          },
-        },
-      ],
-      'rice-shower': [
-        {
-          id: 'dm-seed-2',
-          senderId: 'rice-shower',
-          text: 'Um… hello! I saw everyone posting about the cafeteria today. Hope your day is going okay so far!',
-          createdAt: minutesAgo(55),
-          mood: 'Shy',
-        },
-      ],
-    },
-    relations: buildInitialRelations(),
+    dms: {},
+    relations: buildInitialRelations(starterCharId),
     trends: INITIAL_TRENDS,
     events: [
       {
@@ -511,45 +791,9 @@ export function createInitialWorldState(preset?: WorldPreset): WorldState {
         active: false,
       },
     ],
-    activities: [
-      {
-        id: 'act-seed-1',
-        charId: 'admire-vega',
-        title: 'Late-night stargazing walk',
-        location: 'Ritto Dorm Roof',
-        vibe: 'deep',
-        status: 'planned',
-        turns: [],
-        createdAt: minutesAgo(15),
-      },
-    ],
-    notifications: [
-      {
-        id: 'n-seed-1',
-        type: 'follow',
-        actorId: 'tokai-teio',
-        text: 'started following you on UmaX',
-        createdAt: minutesAgo(45),
-        read: false,
-      },
-      {
-        id: 'n-seed-2',
-        type: 'like',
-        actorId: 'rice-shower',
-        text: 'sent you a direct message with a plan',
-        createdAt: minutesAgo(55),
-        read: false,
-      },
-      {
-        id: 'n-seed-3',
-        type: 'event',
-        actorId: 'oguri-cap',
-        text: 'triggered trending topic #CarrotParfaitCrisis',
-        createdAt: minutesAgo(24),
-        postId: 'post-seed-2',
-        read: true,
-      },
-    ],
+    activities: [],
+    activityLog: [],
+    notifications: [],
     dayNumber: 1,
     timeOfDayHour: 9,
     postsTowardNextDay: 0,

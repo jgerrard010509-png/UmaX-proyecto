@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CalendarHeart, CheckCheck, Loader2, Search, Send, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarHeart,
+  CheckCheck,
+  Loader2,
+  Search,
+  Send,
+  UserPlus,
+} from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
-import { getRelationshipBadgeClass } from '../data/initialWorld';
+import { formatBondDelta, getRelationshipBadgeClass } from '../data/initialWorld';
 import type {
   CharacterRelation,
   DirectMessage,
@@ -21,6 +29,34 @@ interface MessagesViewProps {
   onSelectCharacterProfile: (charId: string) => void;
   onPlanActivityFromDm: (charId: string, ref?: SuggestedActivityRef) => void;
   sendingCharId: string | null;
+}
+
+interface MessageGroup {
+  key: string;
+  senderId: string;
+  messages: DirectMessage[];
+}
+
+function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
+  const groups: MessageGroup[] = [];
+  for (const m of msgs) {
+    const prev = groups[groups.length - 1];
+    const sameGroup =
+      prev &&
+      prev.senderId === m.senderId &&
+      ((m.groupId && prev.messages[0]?.groupId === m.groupId) ||
+        (!m.groupId && !prev.messages[0]?.groupId &&
+          Math.abs(
+            new Date(m.createdAt).getTime() -
+              new Date(prev.messages[prev.messages.length - 1].createdAt).getTime()
+          ) < 60_000));
+    if (sameGroup) {
+      prev.messages.push(m);
+    } else {
+      groups.push({ key: m.groupId || m.id, senderId: m.senderId, messages: [m] });
+    }
+  }
+  return groups;
 }
 
 export function MessagesView({
@@ -56,12 +92,33 @@ export function MessagesView({
         c.name.toLowerCase().includes(q) ||
         c.handle.toLowerCase().includes(q) ||
         c.jpName.toLowerCase().includes(q)
-    ).slice(0, 60);
+    )
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 80);
   }, [search]);
 
   const activeChar = activeCharId ? CHARACTER_BY_ID[activeCharId] : undefined;
   const activeMessages = activeCharId ? dms[activeCharId] ?? [] : [];
   const activeRel = activeCharId ? relations[activeCharId] : undefined;
+  const groupedMessages = useMemo(() => groupMessages(activeMessages), [activeMessages]);
+
+  // Last character message with mood/delta metadata for Status AI bottom strip
+  const latestStatusMsg = useMemo(() => {
+    for (let i = activeMessages.length - 1; i >= 0; i--) {
+      const m = activeMessages[i];
+      if (m.senderId !== 'user' && (m.mood || typeof m.delta === 'number')) {
+        return m;
+      }
+    }
+    return null;
+  }, [activeMessages]);
+
+  const stripMood = latestStatusMsg?.mood || activeRel?.mood;
+  const stripReason = latestStatusMsg?.deltaReason || activeRel?.lastReason;
+  const stripDelta =
+    typeof latestStatusMsg?.delta === 'number'
+      ? latestStatusMsg.delta
+      : activeRel?.lastDelta;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -77,10 +134,11 @@ export function MessagesView({
 
   return (
     <div className="flex h-[calc(100vh-56px)] lg:h-[calc(100vh-57px)] overflow-hidden pb-14 lg:pb-0">
+      {/* Thread List / New DM Picker */}
       <div
         className={`${
           activeCharId ? 'hidden sm:flex' : 'flex'
-        } flex-col w-full sm:w-[240px] md:w-[260px] shrink-0 border-r border-[#EFF3F4] dark:border-[#2F3336]`}
+        } flex-col w-full sm:w-[235px] md:w-[255px] shrink-0 border-r border-[#EFF3F4] dark:border-[#2F3336]`}
       >
         <div className="p-3 border-b border-[#EFF3F4] dark:border-[#2F3336] space-y-2">
           <div className="flex items-center justify-between">
@@ -141,8 +199,8 @@ export function MessagesView({
               </button>
             ))
           ) : threadIds.length === 0 ? (
-            <div className="p-5 text-center text-xs text-[#536471] dark:text-[#71767B]">
-              No conversations yet. Click New to message anyone.
+            <div className="p-5 text-center text-xs text-[#536471] dark:text-[#71767B] leading-relaxed">
+              No messages yet. Tap <strong>New</strong> to start chatting with any Uma.
             </div>
           ) : (
             threadIds.map((id) => {
@@ -195,10 +253,10 @@ export function MessagesView({
         {!activeChar ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
             <p className="font-bold text-lg text-[#0F1419] dark:text-[#E7E9EA]">
-              Select a message
+              Select a conversation
             </p>
             <p className="mt-1 text-[14px] text-[#536471] dark:text-[#71767B] max-w-xs">
-              Chat 1-on-1 with any of the 175 Umamusume characters from GameTora.
+              Text 1-on-1 with any of the 175 Umamusume characters naturally — no forced plans.
             </p>
             <button
               type="button"
@@ -210,7 +268,8 @@ export function MessagesView({
           </div>
         ) : (
           <>
-            <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0">
+            {/* Compact Status AI Header */}
+            <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
               <button
                 type="button"
                 onClick={() => onSelectActiveChar(null)}
@@ -243,7 +302,7 @@ export function MessagesView({
                     )}
                   </div>
                   <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                    @{activeChar.handle} · {activeRel?.mood ?? 'Ready'}
+                    @{activeChar.handle}
                   </div>
                 </div>
               </button>
@@ -257,7 +316,8 @@ export function MessagesView({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-2.5">
+            {/* Grouped Multi-Bubble Chat Feed */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
               {activeMessages.length === 0 && (
                 <div className="py-10 text-center space-y-2">
                   <div className="flex justify-center">
@@ -276,57 +336,106 @@ export function MessagesView({
                 </div>
               )}
 
-              {activeMessages.map((msg) => {
-                const isUser = msg.senderId === 'user';
+              {groupedMessages.map((group) => {
+                const isUser = group.senderId === 'user';
+                const lastMsg = group.messages[group.messages.length - 1];
+                const activityRef = !isUser ? lastMsg?.suggestedActivity : undefined;
+
                 return (
                   <div
-                    key={msg.id}
+                    key={group.key}
                     className={`flex flex-col animate-post-reveal ${
                       isUser ? 'items-end' : 'items-start'
                     }`}
                   >
                     <div
-                      className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-[14px] leading-snug ${
-                        isUser
-                          ? 'bg-[#1D9BF0] text-white rounded-br-sm'
-                          : 'bg-[#EFF3F4] dark:bg-[#2F3336] text-[#0F1419] dark:text-[#E7E9EA] rounded-bl-sm'
+                      className={`flex items-end gap-2 max-w-[88%] ${
+                        isUser ? 'flex-row-reverse' : 'flex-row'
                       }`}
                     >
-                      {msg.text}
+                      {!isUser && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectCharacterProfile(activeChar.id)}
+                          className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
+                          title={`View ${activeChar.name}`}
+                        >
+                          <CharacterAvatar
+                            character={activeChar}
+                            portraitStyle={getPortraitStyle(activeChar.id)}
+                            size="xs"
+                          />
+                        </button>
+                      )}
+                      <div
+                        className={`flex flex-col space-y-1 min-w-0 ${
+                          isUser ? 'items-end' : 'items-start'
+                        }`}
+                      >
+                        {group.messages.map((msg, idx) => {
+                          const isFirst = idx === 0;
+                          const isLast = idx === group.messages.length - 1;
+                          const bubbleRadius = isUser
+                            ? `${isFirst ? 'rounded-tr-2xl' : 'rounded-tr-md'} ${
+                                isLast ? 'rounded-br-sm' : 'rounded-br-md'
+                              } rounded-l-2xl`
+                            : `${isFirst ? 'rounded-tl-2xl' : 'rounded-tl-md'} ${
+                                isLast ? 'rounded-bl-sm' : 'rounded-bl-md'
+                              } rounded-r-2xl`;
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`px-3.5 py-2 text-[14px] leading-snug break-words ${bubbleRadius} ${
+                                isUser
+                                  ? 'bg-[#1D9BF0] text-white'
+                                  : 'bg-[#EFF3F4] dark:bg-[#24272B] text-[#0F1419] dark:text-[#E7E9EA]'
+                              }`}
+                            >
+                              {msg.text}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                    {!isUser && msg.suggestedActivity && (
+
+                    {/* Plan card ONLY if explicitly suggested */}
+                    {activityRef && (
                       <button
                         type="button"
-                        onClick={() => onPlanActivityFromDm(activeChar.id, msg.suggestedActivity)}
-                        className="mt-1.5 max-w-[82%] text-left px-3.5 py-2 rounded-xl border border-[#1D9BF0]/40 bg-[#1D9BF0]/8 hover:bg-[#1D9BF0]/15 transition-colors flex items-center gap-2.5"
+                        onClick={() => onPlanActivityFromDm(activeChar.id, activityRef)}
+                        className="mt-1.5 ml-8 max-w-[78%] text-left px-3.5 py-2 rounded-xl border border-[#1D9BF0]/40 bg-[#1D9BF0]/8 hover:bg-[#1D9BF0]/15 transition-colors flex items-center gap-2.5"
                       >
                         <CalendarHeart className="w-4 h-4 text-[#1D9BF0] shrink-0" />
                         <div className="min-w-0">
                           <div className="text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                            Plan: {msg.suggestedActivity.title}
+                            Plan: {activityRef.title}
                           </div>
                           <div className="text-[11px] text-[#536471] dark:text-[#8B98A5] truncate">
-                            {msg.suggestedActivity.location} · Tap to start
+                            {activityRef.location} · Tap to start
                           </div>
                         </div>
                       </button>
                     )}
-                    <span className="mt-0.5 px-1 text-[11px] text-[#536471] dark:text-[#71767B] inline-flex items-center gap-1">
-                      {formatRelativeTime(msg.createdAt)}
+
+                    <span
+                      className={`mt-1 text-[11px] text-[#536471] dark:text-[#71767B] inline-flex items-center gap-1 ${
+                        isUser ? 'pr-1' : 'pl-8'
+                      }`}
+                    >
+                      {formatRelativeTime(lastMsg.createdAt)}
                       {isUser && (
                         <>
                           <CheckCheck className="w-3.5 h-3.5 text-[#1D9BF0]" />
                           <span className="text-[#1D9BF0]">Seen</span>
                         </>
                       )}
-                      {!isUser && msg.mood ? ` · ${msg.mood}` : ''}
                     </span>
                   </div>
                 );
               })}
 
               {sendingCharId === activeChar.id && (
-                <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] px-1">
+                <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] pl-1">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
                   <span>{activeChar.name} is typing...</span>
                 </div>
@@ -334,6 +443,42 @@ export function MessagesView({
               <div ref={bottomRef} />
             </div>
 
+            {/* Status AI Mood & Bond Delta Strip */}
+            {(stripMood || (typeof stripDelta === 'number' && stripDelta !== 0)) && (
+              <div className="px-4 py-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] flex items-center gap-3 shrink-0">
+                <CharacterAvatar
+                  character={activeChar}
+                  portraitStyle={getPortraitStyle(activeChar.id)}
+                  size="sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] leading-tight">
+                    Currently feeling{' '}
+                    <span className="text-[#1D9BF0]">
+                      {(stripMood || 'Neutral').toLowerCase()}
+                    </span>
+                  </div>
+                  {stripReason && (
+                    <div className="mt-0.5 text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug line-clamp-2">
+                      {stripReason}
+                    </div>
+                  )}
+                </div>
+                {typeof stripDelta === 'number' && stripDelta !== 0 && (
+                  <span
+                    className={`shrink-0 text-[13px] font-extrabold tabular-nums tracking-tight ${
+                      stripDelta > 0
+                        ? 'text-emerald-600 dark:text-[#22C55E]'
+                        : 'text-rose-600 dark:text-[#F43F5E]'
+                    }`}
+                  >
+                    {formatBondDelta(stripDelta)}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Input Bar */}
             <form
               onSubmit={handleSubmit}
               className="p-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 shrink-0 bg-white dark:bg-black"
@@ -342,7 +487,7 @@ export function MessagesView({
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Start a new message"
+                placeholder={`Message ${activeChar.name}...`}
                 className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
               />
               <button

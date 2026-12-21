@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CalendarHeart,
@@ -17,7 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
-import { ACTIVITY_PRESETS, getRelationshipBadgeClass } from '../data/initialWorld';
+import {
+  ACTIVITY_PRESETS,
+  formatBondDelta,
+  formatBondPercent,
+  getRelationshipBadgeClass,
+} from '../data/initialWorld';
 import type {
   ActivityPlan,
   ActivityVibe,
@@ -49,6 +54,7 @@ interface ActivitiesViewProps {
     vibe?: string;
   } | null>;
   onSelectCharacter: (charId: string) => void;
+  onExitToMain?: () => void;
   busyActivityId: string | null;
 }
 
@@ -73,9 +79,11 @@ export function ActivitiesView({
   onSendActivityTurn,
   onSuggestIdea,
   onSelectCharacter,
+  onExitToMain,
   busyActivityId,
 }: ActivitiesViewProps) {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+  const [browsingList, setBrowsingList] = useState<boolean>(Boolean(initialCharId));
   const [showCreator, setShowCreator] = useState<boolean>(Boolean(initialCharId));
   const [charQuery, setCharQuery] = useState('');
   const [chosenCharId, setChosenCharId] = useState<string>(initialCharId || 'admire-vega');
@@ -87,6 +95,15 @@ export function ActivitiesView({
   const [haveLastWord, setHaveLastWord] = useState(false);
   const [showChoices, setShowChoices] = useState(true);
   const [showCustomInput, setShowCustomInput] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (initialCharId) {
+      setChosenCharId(initialCharId);
+      setShowCreator(true);
+      setBrowsingList(true);
+    }
+  }, [initialCharId]);
 
   // Keep synced if user clicked "Plan" on a character profile
   const activeCharId = initialCharId || chosenCharId;
@@ -103,12 +120,47 @@ export function ActivitiesView({
     ).slice(0, 12);
   }, [charQuery]);
 
-  const activeActivity =
-    activities.find((a) => a.id === selectedActivityId) ||
-    activities.find((a) => a.status === 'active') ||
-    null;
+  const activeActivity = browsingList
+    ? null
+    : activities.find((a) => a.id === selectedActivityId) ||
+      activities.find((a) => a.status === 'active') ||
+      null;
 
   const isBusy = busyActivityId !== null;
+  const activeTurnCount = activeActivity?.turns?.length ?? 0;
+  const isActiveWorking = activeActivity ? busyActivityId === activeActivity.id : false;
+
+  const handleExitToMain = () => {
+    if (onExitToMain) {
+      onExitToMain();
+    } else {
+      setSelectedActivityId(null);
+      setBrowsingList(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeActivity) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleExitToMain();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(activeActivity), onExitToMain]);
+
+  useEffect(() => {
+    if (!activeActivity || activeTurnCount === 0) return;
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeActivity?.id, activeTurnCount, isActiveWorking]);
 
   const handlePlanSubmit = async (startNow: boolean) => {
     if (!title.trim() || isBusy) return;
@@ -122,6 +174,10 @@ export function ActivitiesView({
     setTitle('');
     setLocation('');
     setShowCreator(false);
+    if (startNow) {
+      setSelectedActivityId(null);
+      setBrowsingList(false);
+    }
     onClearInitialChar();
   };
 
@@ -133,295 +189,338 @@ export function ActivitiesView({
     const isPositiveBond = bondDelta >= 0;
 
     return (
-      <div className="pb-24 lg:pb-12 flex flex-col min-h-[calc(100vh-53px)]">
-        {/* Status AI–style Scene Header with Overlapping Avatars */}
-        <div className="sticky top-[53px] z-20 px-4 py-3 bg-white/90 dark:bg-black/90 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setSelectedActivityId(null)}
-            className="p-2 -ml-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] hover:opacity-80 shrink-0"
-            aria-label="Back to plans"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex flex-col items-center min-w-0 flex-1">
-            <div className="flex items-center -space-x-2.5">
-              <div className="ring-2 ring-white dark:ring-black rounded-full">
-                <CharacterAvatar userPersona={userPersona} size="sm" />
-              </div>
-              {char && (
-                <button
-                  type="button"
-                  onClick={() => onSelectCharacter(char.id)}
-                  className="ring-2 ring-white dark:ring-black rounded-full hover:scale-105 transition-transform"
-                  title={char.name}
-                >
-                  <CharacterAvatar
-                    character={char}
-                    portraitStyle={getPortraitStyle(char.id)}
-                    size="sm"
-                  />
-                </button>
-              )}
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 max-w-full">
-              <h2 className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                {activeActivity.title}
-              </h2>
-              {rel && (
-                <span
-                  className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${getRelationshipBadgeClass(
-                    rel.statusLabel
-                  )}`}
-                >
-                  {rel.statusLabel}
-                </span>
-              )}
-            </div>
-            <div className="text-[11px] text-[#536471] dark:text-[#71767B] flex items-center gap-1 truncate max-w-full">
-              <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">{activeActivity.location}</span>
-              <span>·</span>
-              <span className="capitalize">{activeActivity.vibe}</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setSelectedActivityId(null)}
-            className="p-2 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] text-[#536471] shrink-0"
-            aria-label="Close plan view"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Status AI–style Story Transcript (Blue = User, White = Character) */}
-        <div className="px-5 py-5 space-y-5 flex-1">
-          {activeActivity.turns.length === 0 ? (
-            <div className="py-12 text-center space-y-3">
-              <p className="text-[15px] text-[#536471] dark:text-[#8B98A5]">
-                Ready to meet <strong className="text-[#0F1419] dark:text-[#E7E9EA]">{char?.name}</strong> for &ldquo;{activeActivity.title}&rdquo;?
-              </p>
-              <button
-                type="button"
-                disabled={isWorking}
-                onClick={() => onStartActivity(activeActivity.id)}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[14px] font-bold disabled:opacity-50 transition-colors"
-              >
-                {isWorking ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Play className="w-4 h-4" />
-                )}
-                Start hangout
-              </button>
-            </div>
-          ) : (
-            activeActivity.turns.map((turn, idx) => {
-              if (turn.speaker === 'user') {
-                return (
-                  <div
-                    key={idx}
-                    className="border-l-2 border-[#3B82F6] pl-4 py-0.5 text-[15px] italic leading-relaxed text-[#2563EB] dark:text-[#60A5FA]"
-                  >
-                    {turn.text}
-                  </div>
-                );
-              }
-              if (turn.speaker === 'narrator') {
-                return (
-                  <p
-                    key={idx}
-                    className="text-[15px] leading-relaxed text-[#272C30] dark:text-[#E7E9EA]"
-                  >
-                    {turn.text}
-                  </p>
-                );
-              }
-              return (
-                <p
-                  key={idx}
-                  className="text-[15px] leading-relaxed text-[#0F1419] dark:text-white font-normal"
-                >
-                  &ldquo;{turn.text.replace(/^[“"]+|[”"]+$/g, '')}&rdquo;
-                </p>
-              );
-            })
-          )}
-
-          {isWorking && (
-            <div className="flex items-center gap-2 text-[13px] text-[#3B82F6] pt-1">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>{char?.name} is responding...</span>
-            </div>
-          )}
-
-          {/* Completed Bond Result Summary */}
-          {activeActivity.status === 'completed' && (
-            <div
-              className={`p-4 rounded-2xl border space-y-2 ${
-                isPositiveBond
-                  ? 'border-emerald-500/35 bg-emerald-500/10'
-                  : 'border-rose-500/35 bg-rose-500/10'
-              }`}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={activeActivity.title}
+        className="fixed inset-0 z-50 bg-white dark:bg-[#050608] flex flex-col overflow-hidden"
+      >
+        {/* Full-Screen Status AI–style Scene Header */}
+        <header className="shrink-0 px-4 sm:px-6 py-3 bg-white/95 dark:bg-[#050608]/95 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#23272D]">
+          <div className="max-w-3xl w-full mx-auto flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedActivityId(null);
+                setBrowsingList(true);
+              }}
+              className="p-2 rounded-full bg-[#EFF3F4] dark:bg-[#1B1F24] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#E1E8ED] dark:hover:bg-[#272C33] transition-colors shrink-0"
+              aria-label="Back to plans"
+              title="Back to plans"
             >
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div
-                  className={`font-bold text-[14px] flex items-center gap-1.5 ${
-                    isPositiveBond
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Plan completed
-                  {activeActivity.relationshipShift
-                    ? ` · ${activeActivity.relationshipShift}`
-                    : ''}
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+
+            <div className="flex flex-col items-center min-w-0 flex-1">
+              <div className="flex items-center -space-x-2.5">
+                <div className="ring-2 ring-white dark:ring-[#050608] rounded-full">
+                  <CharacterAvatar userPersona={userPersona} size="sm" />
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[13px] font-extrabold tabular-nums ${
-                    isPositiveBond
-                      ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
-                  }`}
-                >
-                  {isPositiveBond ? (
-                    <TrendingUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <TrendingDown className="w-3.5 h-3.5" />
-                  )}
-                  {isPositiveBond ? `+${bondDelta}%` : `${bondDelta}%`} bond
-                </span>
-              </div>
-
-              {typeof activeActivity.startingAffinity === 'number' &&
-                typeof activeActivity.endingAffinity === 'number' && (
-                  <div className="text-[12px] font-semibold text-[#536471] dark:text-[#A1A9B2] tabular-nums">
-                    {char?.name ?? 'Bond'}: {activeActivity.startingAffinity}% →{' '}
-                    <span className="text-[#0F1419] dark:text-white">
-                      {activeActivity.endingAffinity}%
-                    </span>
-                  </div>
-                )}
-
-              {activeActivity.outcomeSummary && (
-                <p className="text-[14px] text-[#0F1419] dark:text-[#E7E9EA] leading-snug">
-                  {activeActivity.outcomeSummary}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Status AI–style Action Dock */}
-        {activeActivity.status !== 'completed' && activeActivity.turns.length > 0 && (
-          <div className="sticky bottom-14 lg:bottom-0 z-10 px-4 pt-3 pb-4 bg-white/95 dark:bg-[#0B0D10]/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#2F3336] space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-                What do you do?
-              </span>
-              <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[13px] font-semibold text-[#3B82F6]">
-                  <span>Have the last word</span>
-                  <input
-                    type="checkbox"
-                    checked={haveLastWord}
-                    onChange={(e) => setHaveLastWord(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#3B82F6] cursor-pointer"
-                  />
-                </label>
-                {activeActivity.suggestedChoices && activeActivity.suggestedChoices.length > 0 && (
+                {char && (
                   <button
                     type="button"
-                    onClick={() => setShowChoices((s) => !s)}
-                    className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-white"
+                    onClick={() => {
+                      handleExitToMain();
+                      onSelectCharacter(char.id);
+                    }}
+                    className="ring-2 ring-white dark:ring-[#050608] rounded-full hover:scale-105 transition-transform"
+                    title={`View ${char.name}'s profile`}
                   >
-                    {showChoices ? 'Hide' : 'Show'}
-                    {showChoices ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
+                    <CharacterAvatar
+                      character={char}
+                      portraitStyle={getPortraitStyle(char.id)}
+                      size="sm"
+                    />
                   </button>
                 )}
               </div>
+              <div className="mt-1 flex items-center gap-1.5 max-w-full">
+                <h2 className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                  {activeActivity.title}
+                </h2>
+                {rel && (
+                  <span
+                    className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                      rel.statusLabel
+                    )}`}
+                  >
+                    {rel.statusLabel}
+                  </span>
+                )}
+              </div>
+              <div className="text-[12px] text-[#536471] dark:text-[#8B98A5] flex items-center gap-1 truncate max-w-full">
+                <MapPin className="w-3 h-3 shrink-0" />
+                <span className="truncate">{activeActivity.location}</span>
+                <span>·</span>
+                <span className="capitalize">{activeActivity.vibe}</span>
+              </div>
             </div>
 
-            {haveLastWord && (
-              <p className="text-[12px] text-[#3B82F6]/90 -mt-1.5">
-                Your next response ends this hangout and shows how much bond you won or lost.
-              </p>
+            <button
+              type="button"
+              onClick={handleExitToMain}
+              className="p-2 rounded-full bg-[#EFF3F4] dark:bg-[#1B1F24] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#E1E8ED] dark:hover:bg-[#272C33] transition-colors shrink-0"
+              aria-label="Exit to home"
+              title="Exit to main screen (Esc)"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Story Transcript */}
+        <main className="flex-1 overflow-y-auto custom-scrollbar">
+          <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 space-y-6">
+            {activeActivity.turns.length === 0 ? (
+              <div className="py-20 text-center space-y-4">
+                <p className="text-[16px] text-[#536471] dark:text-[#8B98A5]">
+                  Ready to meet{' '}
+                  <strong className="text-[#0F1419] dark:text-[#E7E9EA]">{char?.name}</strong> for
+                  &ldquo;{activeActivity.title}&rdquo;?
+                </p>
+                <button
+                  type="button"
+                  disabled={isWorking}
+                  onClick={() => onStartActivity(activeActivity.id)}
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[15px] font-bold disabled:opacity-50 transition-colors"
+                >
+                  {isWorking ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Play className="w-4 h-4" />
+                  )}
+                  Start hangout
+                </button>
+              </div>
+            ) : (
+              activeActivity.turns.map((turn, idx) => {
+                if (turn.speaker === 'user') {
+                  return (
+                    <div
+                      key={idx}
+                      className="border-l-2 border-[#3B82F6] pl-4 py-1 text-[16px] italic leading-[1.7] text-[#2563EB] dark:text-[#60A5FA] whitespace-pre-line"
+                    >
+                      {turn.text}
+                    </div>
+                  );
+                }
+                if (turn.speaker === 'narrator') {
+                  return (
+                    <p
+                      key={idx}
+                      className="text-[16px] leading-[1.75] text-[#272C30] dark:text-[#D9DEE3] whitespace-pre-line"
+                    >
+                      {turn.text}
+                    </p>
+                  );
+                }
+                return (
+                  <p
+                    key={idx}
+                    className="text-[16px] leading-[1.75] text-[#0F1419] dark:text-white font-normal whitespace-pre-line"
+                  >
+                    &ldquo;{turn.text.replace(/^[“"]+|[”"]+$/g, '')}&rdquo;
+                  </p>
+                );
+              })
             )}
 
-            {/* 3 Blue AI-Generated Action Cards */}
-            {showChoices &&
-              activeActivity.suggestedChoices &&
-              activeActivity.suggestedChoices.length > 0 && (
-                <div className="space-y-2">
-                  {activeActivity.suggestedChoices.map((choice, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={isWorking}
-                      onClick={() => {
-                        const finish = haveLastWord;
-                        setHaveLastWord(false);
-                        onSendActivityTurn(activeActivity.id, choice, finish);
-                      }}
-                      className="w-full text-left px-4 py-3 rounded-xl bg-[#2563EB]/90 hover:bg-[#1D4ED8] dark:bg-[#2F6690] dark:hover:bg-[#3A7CA5] text-white text-[14px] font-medium leading-snug disabled:opacity-50 transition-colors shadow-xs"
-                    >
-                      {choice}
-                    </button>
-                  ))}
+            {isWorking && (
+              <div className="flex items-center gap-2.5 text-[14px] text-[#3B82F6] pt-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{char?.name} is writing her response...</span>
+              </div>
+            )}
+
+            {/* Completed Bond Result Summary */}
+            {activeActivity.status === 'completed' && (
+              <div
+                className={`p-5 rounded-2xl border space-y-2.5 ${
+                  isPositiveBond
+                    ? 'border-emerald-500/35 bg-emerald-500/10'
+                    : 'border-rose-500/35 bg-rose-500/10'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div
+                    className={`font-bold text-[15px] flex items-center gap-1.5 ${
+                      isPositiveBond
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Plan completed
+                    {activeActivity.relationshipShift
+                      ? ` · ${activeActivity.relationshipShift}`
+                      : ''}
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[13px] font-extrabold tabular-nums ${
+                      isPositiveBond
+                        ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
+                    }`}
+                  >
+                    {isPositiveBond ? (
+                      <TrendingUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <TrendingDown className="w-3.5 h-3.5" />
+                    )}
+                    {formatBondDelta(bondDelta)} bond
+                  </span>
                 </div>
+
+                {typeof activeActivity.startingAffinity === 'number' &&
+                  typeof activeActivity.endingAffinity === 'number' && (
+                    <div className="text-[13px] font-semibold text-[#536471] dark:text-[#A1A9B2] tabular-nums">
+                      {char?.name ?? 'Bond'}: {formatBondPercent(activeActivity.startingAffinity)} →{' '}
+                      <span className="text-[#0F1419] dark:text-white">
+                        {formatBondPercent(activeActivity.endingAffinity)}
+                      </span>
+                    </div>
+                  )}
+
+                {activeActivity.outcomeSummary && (
+                  <p className="text-[15px] text-[#0F1419] dark:text-[#E7E9EA] leading-[1.65] whitespace-pre-line">
+                    {activeActivity.outcomeSummary}
+                  </p>
+                )}
+
+                <div className="pt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExitToMain}
+                    className="px-4 py-2 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold hover:opacity-90"
+                  >
+                    Back to feed
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedActivityId(null);
+                      setBrowsingList(true);
+                    }}
+                    className="px-4 py-2 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[13px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-black/5 dark:hover:bg-white/5"
+                  >
+                    All plans
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div ref={bottomRef} className="h-2" />
+          </div>
+        </main>
+
+        {/* Bottom Action Dock */}
+        {activeActivity.status !== 'completed' && activeActivity.turns.length > 0 && (
+          <footer className="shrink-0 bg-white/95 dark:bg-[#0B0D10]/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#23272D]">
+            <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-3.5 pb-5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                  What do you do?
+                </span>
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[13px] font-semibold text-[#3B82F6]">
+                    <span>Have the last word</span>
+                    <input
+                      type="checkbox"
+                      checked={haveLastWord}
+                      onChange={(e) => setHaveLastWord(e.target.checked)}
+                      className="w-4 h-4 rounded accent-[#3B82F6] cursor-pointer"
+                    />
+                  </label>
+                  {activeActivity.suggestedChoices && activeActivity.suggestedChoices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowChoices((s) => !s)}
+                      className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-white"
+                    >
+                      {showChoices ? 'Hide' : 'Show'}
+                      {showChoices ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {haveLastWord && (
+                <p className="text-[12px] text-[#3B82F6]/90 -mt-1.5">
+                  Your next response ends this hangout and shows how much bond you won or lost.
+                </p>
               )}
 
-            {/* Toggleable Custom Response Box */}
-            {showCustomInput ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const text = draft.trim();
-                  if (!text || isWorking) return;
-                  const finish = haveLastWord;
-                  setDraft('');
-                  setHaveLastWord(false);
-                  onSendActivityTurn(activeActivity.id, text, finish);
-                }}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  autoFocus
-                  placeholder={
-                    haveLastWord ? 'Write your final line...' : 'Write your own response...'
-                  }
-                  className="flex-1 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
-                />
-                <button
-                  type="submit"
-                  disabled={!draft.trim() || isWorking}
-                  className="p-2.5 rounded-full bg-[#3B82F6] text-white disabled:opacity-40"
-                  aria-label="Send response"
+              {/* 3 Blue AI-Generated Action Cards */}
+              {showChoices &&
+                activeActivity.suggestedChoices &&
+                activeActivity.suggestedChoices.length > 0 && (
+                  <div className="space-y-2">
+                    {activeActivity.suggestedChoices.map((choice, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={isWorking}
+                        onClick={() => {
+                          const finish = haveLastWord;
+                          setHaveLastWord(false);
+                          onSendActivityTurn(activeActivity.id, choice, finish);
+                        }}
+                        className="w-full text-left px-4 py-3 rounded-xl bg-[#2563EB]/90 hover:bg-[#1D4ED8] dark:bg-[#2F6690] dark:hover:bg-[#3A7CA5] text-white text-[14px] font-medium leading-snug disabled:opacity-50 transition-colors shadow-xs"
+                      >
+                        {choice}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+              {/* Toggleable Custom Response Box */}
+              {showCustomInput ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const text = draft.trim();
+                    if (!text || isWorking) return;
+                    const finish = haveLastWord;
+                    setDraft('');
+                    setHaveLastWord(false);
+                    onSendActivityTurn(activeActivity.id, text, finish);
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  <Send className="w-4 h-4" />
+                  <input
+                    type="text"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    autoFocus
+                    placeholder={
+                      haveLastWord ? 'Write your final line...' : 'Write your own response...'
+                    }
+                    className="flex-1 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!draft.trim() || isWorking}
+                    className="p-2.5 rounded-full bg-[#3B82F6] text-white disabled:opacity-40"
+                    aria-label="Send response"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowCustomInput(true)}
+                  className="w-full py-1.5 text-center text-[13px] font-bold text-[#3B82F6] hover:underline"
+                >
+                  Write my own response
                 </button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowCustomInput(true)}
-                className="w-full py-1.5 text-center text-[13px] font-bold text-[#3B82F6] hover:underline"
-              >
-                Write my own response
-              </button>
-            )}
-          </div>
+              )}
+            </div>
+          </footer>
         )}
       </div>
     );
@@ -664,6 +763,7 @@ export function ActivitiesView({
                 <button
                   type="button"
                   onClick={() => {
+                    setBrowsingList(false);
                     setSelectedActivityId(act.id);
                     if (act.status === 'planned' && act.turns.length === 0) {
                       onStartActivity(act.id);

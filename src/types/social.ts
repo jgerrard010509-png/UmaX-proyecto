@@ -59,6 +59,8 @@ export interface NpcAuthor {
   handle: string;
   avatarColor: string;
   bioTag?: string;
+  isReadOnly?: boolean;
+  mediaCategory?: 'sports' | 'gossip' | 'lore';
 }
 
 export interface ReplyItem {
@@ -98,6 +100,7 @@ export interface PostItem {
   imageCredit?: string;
   imageSourceUrl?: string;
   quotedPost?: QuotedPostRef;
+  dayPosted?: number;
 }
 
 export type ActivityVibe = 'chill' | 'training' | 'fun' | 'spicy' | 'deep' | 'rivalry';
@@ -116,15 +119,40 @@ export interface DirectMessage {
   mood?: string;
   readByChar?: boolean;
   suggestedActivity?: SuggestedActivityRef;
+  groupId?: string;
+  delta?: number;
+  deltaReason?: string;
 }
 
 export interface CharacterRelation {
-  affinity: number; // -100 to 100
-  statusLabel: string; // e.g. 'Friends', 'Rivals', 'Spicy', 'Lovers', 'Enemies', 'Mentor'
+  affinity: number; // -100.0 to 100.0 (supports decimals)
+  statusLabel: string; // Dynamic Status-AI chemistry label, e.g. 'Online Strangers', 'Strategic Allies with Tension', 'Secret Lovers and Rivals'
   mood: string;
-  following: boolean;
+  following: boolean; // user follows this character
+  followsUser?: boolean; // this character follows the user
   memories: string[];
+  lastDelta?: number;
+  lastReason?: string;
   lastInteractedAt?: string;
+}
+
+export interface ActivityLogChange {
+  charId: string;
+  delta: number;
+  reason?: string;
+  statusLabel?: string;
+}
+
+export interface ActivityLogItem {
+  id: string;
+  kind: 'post' | 'reply' | 'dm' | 'plan' | 'event';
+  title?: string;
+  summary: string;
+  followerDelta?: number;
+  followerReason?: string;
+  dayNumber?: number;
+  changes: ActivityLogChange[];
+  createdAt: string;
 }
 
 export interface TrendItem {
@@ -181,7 +209,7 @@ export interface ActivityPlan {
 
 export interface NotificationItem {
   id: string;
-  type: 'like' | 'reply' | 'repost' | 'follow' | 'event' | 'relation' | 'activity';
+  type: 'like' | 'reply' | 'repost' | 'follow' | 'event' | 'relation' | 'activity' | 'dm';
   actorId: string;
   npcAuthor?: NpcAuthor;
   text: string;
@@ -195,10 +223,13 @@ export interface UserPersona {
   handle: string;
   role: string;
   bio: string;
+  description?: string; // Hidden AI-only context (likes, origin, hobbies, personality) — never shown publicly on profile
   avatarUrl: string;
   bannerUrl?: string;
   avatarColor: string;
   followers: number;
+  lastFollowerDelta?: number;
+  lastFollowerReason?: string;
   reputationTitle: string;
 }
 
@@ -215,6 +246,7 @@ export interface WorldState {
   world: WorldPreset;
   persona: UserPersona;
   personaConfigured?: boolean;
+  starterCharId?: string;
   savedPersonas?: UserPersona[];
   portraitStyle: PortraitStyle;
   characterPortraits: Record<string, PortraitStyle>;
@@ -224,6 +256,7 @@ export interface WorldState {
   trends: TrendItem[];
   events: WorldEventItem[];
   activities: ActivityPlan[];
+  activityLog?: ActivityLogItem[];
   notifications: NotificationItem[];
   dayNumber: number;
   timeOfDayHour?: number;

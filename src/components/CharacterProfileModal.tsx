@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   CalendarHeart,
   ExternalLink,
+  HeartHandshake,
   MessageSquare,
   Plus,
   UserCheck,
@@ -11,7 +12,11 @@ import {
 } from 'lucide-react';
 import { CHARACTER_BY_ID } from '../data/characters';
 import { GAMETORA_META } from '../data/gametoraMeta';
+import { OFFICIAL_THREE_SIZES } from '../data/threeSizes';
 import {
+  formatBondDelta,
+  formatBondPercent,
+  getBondBarColor,
   getRelationshipBadgeClass,
   RELATIONSHIP_TAGS,
 } from '../data/initialWorld';
@@ -67,10 +72,13 @@ export function CharacterProfileModal({
   onGeneratePostAbout,
 }: CharacterProfileModalProps) {
   const [showFollowingList, setShowFollowingList] = useState(false);
+  const [editingChemistry, setEditingChemistry] = useState(false);
+  const [customChemistry, setCustomChemistry] = useState('');
   const charPosts = posts.filter((p) => p.authorId === character.id);
   const meta = GAMETORA_META[character.id];
   const lore = meta?.lore;
-  const affinityPct = Math.max(0, Math.min(100, Math.round((relation.affinity + 100) / 2)));
+  const bondBarWidth = Math.max(2, Math.min(100, Math.abs(relation.affinity)));
+  const barColor = getBondBarColor(relation.affinity);
   const bannerArt = meta?.supportArtUrls?.[0];
   const primaryCol = meta?.colorMain || character.primaryColor || '#1D9BF0';
   const secondaryCol = meta?.colorSub || '#64748B';
@@ -207,6 +215,11 @@ export function CharacterProfileModal({
               </div>
               <div className="text-[14px] text-[#536471] dark:text-[#71767B] flex items-center gap-1.5 flex-wrap">
                 <span>@{character.handle}</span>
+                {relation.followsUser && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#EFF3F4] dark:bg-[#202327] text-[#536471] dark:text-[#8B98A5]">
+                    Follows you
+                  </span>
+                )}
                 <span aria-hidden="true">·</span>
                 <span>{character.jpName}</span>
               </div>
@@ -217,6 +230,9 @@ export function CharacterProfileModal({
                 <span>{lore?.dorm || character.dorm}</span>
                 {lore?.class && <span>· {lore.class}</span>}
                 {meta?.height && <span>· {meta.height} cm</span>}
+                {OFFICIAL_THREE_SIZES[character.id] && (
+                  <span className="tabular-nums">· {OFFICIAL_THREE_SIZES[character.id]}</span>
+                )}
                 {prettyBirthday && <span>· Birthday {prettyBirthday}</span>}
                 {meta?.rlRecord && <span>· Record {meta.rlRecord}</span>}
               </div>
@@ -323,46 +339,121 @@ export function CharacterProfileModal({
               </div>
             </div>
 
-            {/* Relationship Status & Bond Controls */}
+            {/* Status AI–style "Your Relationship" Card */}
             <div className="mt-4 pt-4 border-t border-[#EFF3F4] dark:border-[#2F3336] space-y-2.5">
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-                  Relationship · {relation.mood}
-                </span>
-                <span className="font-mono text-[12px] tabular-nums text-[#536471] dark:text-[#71767B]">
-                  {relation.affinity >= 0 ? `+${relation.affinity}` : relation.affinity} / 100
+              <div className="flex items-center justify-between">
+                <h3 className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                  Your Relationship
+                </h3>
+                <span className="text-[12px] text-[#536471] dark:text-[#8B98A5]">
+                  Mood: {relation.mood}
                 </span>
               </div>
-              <div className="h-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#2F3336] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${affinityPct}%`,
-                    backgroundColor: relation.affinity >= 0 ? '#1D9BF0' : '#F4212E',
-                  }}
-                />
-              </div>
-              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                {RELATIONSHIP_TAGS.filter((t) =>
-                  ['Friends', 'Close Friends', 'Besties', 'Rivals', 'Enemies', 'Mentor', 'Spicy', 'Crush', 'Lovers'].includes(t)
-                ).map((tag) => {
-                  const selected = relation.statusLabel.toLowerCase() === tag.toLowerCase();
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => onChangeRelationshipLabel(character.id, tag)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
-                        selected
-                          ? getRelationshipBadgeClass(tag) + ' ring-1 ring-current'
-                          : 'border-[#EFF3F4] dark:border-[#2F3336] text-[#536471] dark:text-[#71767B] hover:text-[#0F1419] dark:hover:text-[#E7E9EA]'
-                      }`}
+
+              <div className="rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#16181C] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span
+                    className={`text-[13px] font-bold px-2.5 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                      relation.statusLabel
+                    )}`}
+                  >
+                    {relation.statusLabel}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {typeof relation.lastDelta === 'number' && relation.lastDelta !== 0 && (
+                      <span
+                        className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
+                          relation.lastDelta > 0
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                        }`}
+                      >
+                        {formatBondDelta(relation.lastDelta)}
+                      </span>
+                    )}
+                    <span className="text-[14px] font-extrabold tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
+                      {formatBondPercent(relation.affinity)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Yellow (<35%), Green (>=35%), Red (<0%) Bond Bar */}
+                <div className="h-2.5 rounded-full bg-[#E1E8ED] dark:bg-[#2F3336] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${relation.affinity === 0 ? 0 : bondBarWidth}%`,
+                      backgroundColor: barColor,
+                    }}
+                  />
+                </div>
+
+                {relation.lastReason && (
+                  <p className="text-[12px] text-[#536471] dark:text-[#A1A9B2] leading-snug">
+                    {relation.lastReason}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setEditingChemistry((v) => !v)}
+                  className="w-full mt-1 py-2 rounded-xl bg-white dark:bg-[#24272B] hover:bg-[#EFF3F4] dark:hover:bg-[#2F3336] border border-[#EFF3F4] dark:border-[#333639] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <HeartHandshake className="w-4 h-4 text-[#1D9BF0]" />
+                  {editingChemistry ? 'Done' : 'Change chemistry'}
+                </button>
+
+                {editingChemistry && (
+                  <div className="pt-2 space-y-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336]">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {RELATIONSHIP_TAGS.map((tag) => {
+                        const selected =
+                          relation.statusLabel.toLowerCase() === tag.toLowerCase();
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => onChangeRelationshipLabel(character.id, tag)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                              selected
+                                ? getRelationshipBadgeClass(tag) + ' ring-1 ring-current'
+                                : 'border-[#CFD9DE] dark:border-[#333639] bg-white dark:bg-black text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-[#E7E9EA]'
+                            }`}
+                          >
+                            {tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const clean = customChemistry.trim();
+                        if (!clean) return;
+                        onChangeRelationshipLabel(character.id, clean.slice(0, 42));
+                        setCustomChemistry('');
+                      }}
+                      className="flex items-center gap-2"
                     >
-                      {tag}
-                    </button>
-                  );
-                })}
+                      <input
+                        type="text"
+                        value={customChemistry}
+                        onChange={(e) => setCustomChemistry(e.target.value)}
+                        placeholder="Custom chemistry (e.g. Secret Lovers and Rivals)"
+                        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white dark:bg-black border border-[#CFD9DE] dark:border-[#333639] text-[12px] text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!customChemistry.trim()}
+                        className="px-3 py-1.5 rounded-xl bg-[#1D9BF0] text-white text-[12px] font-bold disabled:opacity-40"
+                      >
+                        Set
+                      </button>
+                    </form>
+                  </div>
+                )}
               </div>
+
               {relation.memories.length > 0 && (
                 <ul className="pt-1 space-y-1 text-[12px] text-[#536471] dark:text-[#8B98A5] list-disc pl-4">
                   {relation.memories.slice(-5).map((m, i) => (

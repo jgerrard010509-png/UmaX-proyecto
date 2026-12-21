@@ -3,7 +3,12 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import { NPC_COLOR_POOL, TRACEN_WORLD_LOREBOOK } from './src/data/lorebook.js';
+import {
+  NPC_COLOR_POOL,
+  buildDynamicLorebookContext,
+  getBondProfileForCharacter,
+} from './src/data/lorebook.js';
+import { MEDIA_ACCOUNT_BY_HANDLE } from './src/data/mediaAccounts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,8 +21,9 @@ const ai = new GoogleGenAI({
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
 
-const MODEL = 'gemini-helium';
-const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+// Free-tier low-latency primary model (avoids heavy traffic timeouts on gemini-helium)
+const MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-helium';
 
 function isRetryableGeminiError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
@@ -48,12 +54,14 @@ async function callGeminiInteraction(params: {
     mime_type: 'application/json';
     schema: Record<string, unknown>;
   };
+  timeoutMs?: number;
 }): Promise<{ output_text?: string }> {
   const attempts: Array<{ model: string; thinking: 'low' | 'minimal'; delayMs: number }> = [
-    { model: MODEL, thinking: 'low', delayMs: 0 },
-    { model: FALLBACK_MODEL, thinking: 'minimal', delayMs: 650 },
-    { model: MODEL, thinking: 'minimal', delayMs: 1200 },
+    { model: MODEL, thinking: 'minimal', delayMs: 0 },
+    { model: MODEL, thinking: 'low', delayMs: 350 },
+    { model: FALLBACK_MODEL, thinking: 'minimal', delayMs: 600 },
   ];
+  const timeoutMs = params.timeoutMs ?? 22_000;
 
   let lastErr: unknown;
   for (let i = 0; i < attempts.length; i++) {
@@ -74,7 +82,7 @@ async function callGeminiInteraction(params: {
           >[0]['response_format'],
         }),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Request timed out due to heavy traffic')), 28_000)
+          setTimeout(() => reject(new Error('Request timed out due to heavy traffic')), timeoutMs)
         ),
       ]);
       if (!interaction.output_text || !interaction.output_text.trim()) {
@@ -117,6 +125,12 @@ interface CharacterBrief {
   memories?: string[];
 }
 
+function roundBond(val: unknown, fallback = 0): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.round(num * 10) / 10;
+}
+
 interface RawReply {
   authorId: string;
   isNpc?: boolean;
@@ -125,8 +139,11 @@ interface RawReply {
   content: string;
   likes: number;
   affinityDelta?: number;
+  reason?: string;
+  relationshipTag?: string;
   mood?: string;
   memory?: string;
+  followsUser?: boolean;
 }
 
 function pickNpcColor(handle: string): string {
@@ -135,7 +152,7 @@ function pickNpcColor(handle: string): string {
   return NPC_COLOR_POOL[Math.abs(hash) % NPC_COLOR_POOL.length];
 }
 
-function normalizeReply(r: RawReply, validSet: Set<string>) {
+function normalizeReply(r: RawReply, validSet: Set<string>, scaleMax = 1.6) {
   if (r.isNpc || r.authorId === 'npc') {
     const cleanHandle = (r.npcHandle || 'tracen_fan_' + Math.floor(Math.random() * 999))
       .replace(/^@/, '')
@@ -150,23 +167,30 @@ function normalizeReply(r: RawReply, validSet: Set<string>) {
         avatarColor: pickNpcColor(cleanHandle),
       },
       content: r.content,
-      likes: Math.max(2, Math.min(4500, Math.round(r.likes || 38))),
+      likes: Math.max(85, Math.min(48000, Math.round(r.likes || 1200))),
       affinityDelta: 0,
+      reason: undefined,
+      relationshipTag: undefined,
       mood: undefined,
       memory: undefined,
+      followsUser: false,
     };
   }
   if (!validSet.has(r.authorId)) return null;
+  const clampedDelta =
+    typeof r.affinityDelta === 'number'
+      ? roundBond(Math.max(-scaleMax, Math.min(scaleMax, r.affinityDelta)))
+      : undefined;
   return {
     authorId: r.authorId,
     content: r.content,
-    likes: Math.max(12, Math.min(12000, Math.round(r.likes || 180))),
-    affinityDelta:
-      typeof r.affinityDelta === 'number'
-        ? Math.max(-20, Math.min(20, Math.round(r.affinityDelta)))
-        : undefined,
+    likes: Math.max(450, Math.min(280000, Math.round(r.likes || 6400))),
+    affinityDelta: clampedDelta,
+    reason: r.reason?.trim().slice(0, 120) || undefined,
+    relationshipTag: r.relationshipTag?.trim().slice(0, 48) || undefined,
     mood: r.mood,
     memory: r.memory,
+    followsUser: Boolean(r.followsUser),
   };
 }
 
@@ -240,10 +264,18 @@ function formatPersonaLine(persona: {
   handle: string;
   role: string;
   bio?: string;
+  description?: string;
+  followers?: number;
 }): string {
   const bioText = persona.bio?.trim();
-  return `${persona.displayName} (@${persona.handle}, ${persona.role})${
-    bioText ? ` — Bio: "${bioText.slice(0, 220)}"` : ''
+  const descText = persona.description?.trim();
+  const followers = typeof persona.followers === 'number' ? `, ${persona.followers.toLocaleString()} followers` : '';
+  return `${persona.displayName} (@${persona.handle}, ${persona.role}${followers})${
+    bioText ? ` — Public Bio: "${bioText.slice(0, 220)}"` : ''
+  }${
+    descText
+      ? ` — Private Character Background (you naturally know their likes/origin/vibe, never mention reading a hidden description): "${descText.slice(0, 480)}"`
+      : ''
   }`;
 }
 
@@ -323,18 +355,19 @@ function toSafebooruCharTag(charName: string): string {
 function extractSceneryQuery(postText: string): string | null {
   const lower = postText.toLowerCase();
   const rules: Array<[RegExp, string]> = [
-    [/parfait|dessert|cake|sweet|ice cream/, 'strawberry parfait dessert'],
-    [/ramen|noodle|udon|soba/, 'japanese ramen bowl'],
-    [/coffee|latte|cafe|espresso/, 'latte art cafe coffee'],
-    [/tea|matcha|barley tea/, 'japanese matcha tea'],
-    [/sunset|golden hour|evening sky/, 'sunset sky clouds'],
-    [/star|night sky|constellation|stargaz/, 'night sky stars japan'],
-    [/rain|umbrella|puddle|wet track/, 'rainy street japan'],
-    [/cherry|sakura|blossom/, 'cherry blossom japan'],
-    [/racecourse|stadium|turf|track|paddock|grandstand|derby/, 'Tokyo Racecourse'],
-    [/tokyo|shibuya|akihabara|station/, 'Tokyo street evening'],
-    [/park|courtyard|bench|campus/, 'japanese park trees'],
-    [/meal|lunch|dinner|feast|bento|rice ball|onigiri/, 'japanese bento lunch'],
+    [/\b(parfait|strawberry cake|shortcake|ice cream|sundae)\b/, 'strawberry parfait dessert'],
+    [/\b(ramen|udon|soba|tonkotsu)\b/, 'japanese ramen bowl'],
+    [/\b(coffee|latte|espresso|cappuccino|café)\b/, 'latte art cafe coffee'],
+    [/\b(matcha|green tea|barley tea)\b/, 'japanese matcha tea'],
+    [/\b(sunset|golden hour|evening sky)\b/, 'sunset sky clouds'],
+    [/\b(stars|night sky|constellation|stargaz\w*)\b/, 'night sky stars japan'],
+    [/\b(rain|raining|umbrella|puddle|downpour)\b/, 'rainy street japan'],
+    [/\b(sakura|cherry blossom)\b/, 'cherry blossom japan'],
+    [/\b(tokyo racecourse|grandstand|paddock|derby day)\b/, 'Tokyo Racecourse'],
+    [/\b(shibuya|akihabara|harajuku)\b/, 'Tokyo street evening'],
+    [/\b(bento|onigiri|rice ball)\b/, 'japanese bento lunch'],
+    [/\b(burger|hamburger)\b/, 'japanese burger lunch'],
+    [/\b(chanko|stew|hot pot)\b/, 'japanese hot pot stew'],
   ];
   for (const [re, query] of rules) {
     if (re.test(lower)) return query;
@@ -550,8 +583,14 @@ app.post('/api/social/feed-wave', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'feed',
+      characterNames: candidateCharacters.map((c) => c.name),
+      characterIds: candidateCharacters.map((c) => c.id),
+      topicText: `${world.activeEvent || ''} ${topicHint || ''} ${recentPosts.slice(0, 4).map((p) => p.content).join(' ')}`,
+    });
     const systemInstruction = `You run a realistic, unscripted Twitter/X timeline for "Umamusume: Pretty Derby" at Tracen Academy.
-${TRACEN_WORLD_LOREBOOK}
+${loreContext}
 
 Style rules:
 - Write like REAL people tweeting — natural lowercase moments, dry jokes, slang, drama, rivalry, trash talk, subtle flirting, teasing, venting, late-night thoughts, and unfiltered authentic personality. Do NOT sound polished, robotic, preachy, or sanitized.
@@ -564,7 +603,15 @@ Style rules:
   * Friends / Close Friends / Besties: joke around, tag them, share inside jokes.
   * Mentor / Mentee: post training pride, shoutouts, or advice.
   Mix normal daily posts with 1–2 posts subtly or directly reflecting these bonds!
-- For EVERY post, generate 4 to 6 lively replies mixing real Umamusume characters (1–2) AND ordinary fans / spectators / classmates / bloggers (isNpc: true, authorId: "npc", invented casual names like "daiki", "yumi_coffee", "turfwatcher99", "haru fan #1").
+- For EVERY post, generate 5 to 8 lively replies mixing real Umamusume characters (1–3) AND ordinary fans / spectators / classmates / bloggers (isNpc: true, authorId: "npc", invented casual names like "daiki", "yumi_coffee", "turfwatcher99", "haru fan #1") so comment sections feel immediately full.
+- READ-ONLY MEDIA BROADCASTS: Include EXACTLY 1 post written as a broadcast account using one of these exact handles (authorId: "npc", isNpc: true, npcHandle set to one of these):
+  * ESPNTurf ("ESPN Turf" — breaking training splits, G1 race times, form headlines)
+  * SkySportsRacing ("Sky Sports Racing" — paddock analysis, overseas challengers, race previews)
+  * TurfPulse ("Turf Pulse" — track metrics, closing split data, rising trainees)
+  * TracenTea ("Tracen Tea" — spicy dorm rumors, cafeteria sightings, drama gossip)
+  * SpottedFuchu ("Spotted at Fuchu" — anonymous sightings near Fuchu Station, rooftops, late cafes)
+  * URA_Press ("URA Official" — official Twinkle Series notices, track conditions, G1 entries)
+  * TracenAcademy ("Tracen Academy" — official Student Council / campus notices)
 - Only use exact candidate IDs for Umamusume posts/replies.`;
 
     const prompt = `World: ${world.name}
@@ -583,11 +630,12 @@ ${recentPosts
 Candidate Umamusume characters (exact IDs & current relations with ${persona.displayName}):
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate 3 fresh timeline posts (mix regular daily life + posts shaped by any strong relationship with ${persona.displayName}!) each with 4 to 6 replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
+Generate 4 fresh timeline posts (3 from Umamusume — mixing daily life + posts shaped by strong relationships with ${persona.displayName} — PLUS 1 read-only sports/gossip/lore broadcast post using one of the exact media handles above!) each with 5 to 8 instant replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
+      timeoutMs: 30_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -658,7 +706,13 @@ Generate 3 fresh timeline posts (mix regular daily life + posts shaped by any st
 
     const sanitizedPosts: Array<{
       authorId: string;
-      npcAuthor?: { name: string; handle: string; avatarColor: string };
+      npcAuthor?: {
+        name: string;
+        handle: string;
+        avatarColor: string;
+        isReadOnly?: boolean;
+        mediaCategory?: 'sports' | 'gossip' | 'lore';
+      };
       content: string;
       imageUrl?: string;
       imageCredit?: string;
@@ -675,42 +729,52 @@ Generate 3 fresh timeline posts (mix regular daily life + posts shaped by any st
           .replace(/^@/, '')
           .replace(/[^A-Za-z0-9_]/g, '')
           .slice(0, 20);
+        const mediaDef = isNpcPost ? MEDIA_ACCOUNT_BY_HANDLE[cleanHandle.toLowerCase()] : undefined;
         return {
           authorId: isNpcPost ? 'npc' : p.authorId,
           npcAuthor: isNpcPost
-            ? {
-                name: (p.npcName || cleanHandle || 'Spectator').slice(0, 28),
-                handle: cleanHandle || 'trackside_viewer',
-                avatarColor: pickNpcColor(cleanHandle || 'trackside_viewer'),
-              }
+            ? mediaDef
+              ? {
+                  name: mediaDef.name,
+                  handle: mediaDef.handle,
+                  avatarColor: mediaDef.avatarColor,
+                  isReadOnly: true,
+                  mediaCategory: mediaDef.mediaCategory,
+                }
+              : {
+                  name: (p.npcName || cleanHandle || 'Spectator').slice(0, 28),
+                  handle: cleanHandle || 'trackside_viewer',
+                  avatarColor: pickNpcColor(cleanHandle || 'trackside_viewer'),
+                }
             : undefined,
           content: p.content,
-          likes: Math.max(40, Math.min(28000, Math.round(p.likes || 850))),
-          reposts: Math.max(5, Math.min(8000, Math.round(p.reposts || 180))),
+          likes: Math.max(1800, Math.min(650000, Math.round(p.likes || 28000))),
+          reposts: Math.max(180, Math.min(85000, Math.round(p.reposts || 3400))),
           hashtags: (p.hashtags || []).map((h) => h.replace(/^#/, '')).slice(0, 3),
           replies: (p.replies || [])
             .map((r) => normalizeReply(r, validSet))
             .filter((r): r is NonNullable<typeof r> => Boolean(r) && (r!.authorId === 'npc' || r!.authorId !== p.authorId))
-            .slice(0, 6),
+            .slice(0, 8),
         };
       })
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
-    // Attach 1 verified safe web/fanart image (never GameTora avatars) to an Umamusume post
-    const charNameById = new Map(candidateCharacters.map((c) => [c.id, c.name]));
-    const visualCandidate = sanitizedPosts.find(
-      (p) => p.authorId !== 'npc' && extractSceneryQuery(p.content)
-    ) || sanitizedPosts.find((p) => p.authorId !== 'npc');
-    if (visualCandidate) {
-      const safeImg = await findSafePostImageFast(
-        charNameById.get(visualCandidate.authorId) || '',
-        visualCandidate.content,
-        3200
-      );
-      if (safeImg) {
-        visualCandidate.imageUrl = safeImg.url;
-        visualCandidate.imageCredit = safeImg.credit;
-        visualCandidate.imageSourceUrl = safeImg.sourceUrl;
+    // Only attach a scenery photo when the post explicitly mentions a concrete matching visual (never random unrelated art!)
+    const sceneryPost = sanitizedPosts.find(
+      (p) => p.authorId !== 'npc' && Boolean(extractSceneryQuery(p.content))
+    );
+    if (sceneryPost) {
+      const sceneryQuery = extractSceneryQuery(sceneryPost.content);
+      if (sceneryQuery) {
+        const safeImg = await Promise.race([
+          searchWikimediaImage(sceneryQuery),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2800)),
+        ]);
+        if (safeImg) {
+          sceneryPost.imageUrl = safeImg.url;
+          sceneryPost.imageCredit = safeImg.credit;
+          sceneryPost.imageSourceUrl = safeImg.sourceUrl;
+        }
       }
     }
 
@@ -742,11 +806,22 @@ app.post('/api/social/react-post', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set(candidateCharacters.map((c) => c.id));
-    const systemInstruction = `You power live Twitter/X reactions for an Umamusume: Pretty Derby social simulator.
-${TRACEN_WORLD_LOREBOOK}
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: candidateCharacters.map((c) => c.name),
+      characterIds: candidateCharacters.map((c) => c.id),
+      topicText: `${world.activeEvent || ''} ${postContent} ${quotedPost?.content || ''}`,
+    });
+    const systemInstruction = `You power live Twitter/X reactions for an Umamusume: Pretty Derby social simulator (Status AI style).
+${loreContext}
 
-The user just posted! Pick 2 to 3 relevant Umamusume characters from the candidate roster (prioritize anyone mentioned or connected to the topic), PLUS 1 random ordinary person/fan/student NPC (isNpc: true, authorId: "npc", realistic everyday name/handle!) reacting naturally like a real Twitter comment section.
-Keep replies natural, casual, short (1–2 sentences), non-robotic, and authentic to their lorebook personality.`;
+The user (${persona.displayName}, starting at 10,000+ followers!) just posted inside a massive, bustling UmaX community.
+Pick 2 to 4 relevant Umamusume characters from the candidate roster (prioritize anyone mentioned or connected to the topic), PLUS 1 random ordinary person/fan/student NPC (isNpc: true, authorId: "npc", realistic everyday name/handle!) reacting naturally like a real viral Twitter comment section.
+Rules:
+- Engagement scale: viral community! Post likes typically 1,200 to 65,000+ (higher if spicy/funny/dramatic/mentioning famous umas), reposts 150 to 9,500, followerDelta 120 to 3,200 (or negative if offensive/flop!). Include a witty 1-line "followerReason" (e.g. "The academy's racing fans are officially hooked.") and a short 1-2 sentence "outcomeSummary" for the Activity Log.
+- Realistic Status-AI DECIMAL bond shifts: for each Umamusume replying, set "affinityDelta" between -1.5 and +1.5 (e.g. 0.3, 0.7, 1.2, -0.5, -1.1 — NEVER huge jumps like +10 or +30!). Include a punchy 1-line "reason" explaining why (e.g. "Publicly acknowledging her strategy boosts her ego.").
+- Dynamic Chemistry labels: ONLY if the vibe strongly calls for an evolved/unique relationship label (like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Rivals", "Enemies", "Mentor"), set "relationshipTag". Otherwise omit it.
+- Set "followsUser": true if a character who wasn't close is impressed/intrigued enough to hit Follow.`;
 
     const prompt = `World: ${world.name} (${world.tone})
 ${world.activeEvent ? `Active Event: ${world.activeEvent}` : ''}
@@ -758,7 +833,7 @@ ${quotedPost ? `Quoting ${quotedPost.authorName}: "${quotedPost.content}"` : ''}
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
-Return 3 to 4 replies (2–3 candidate Umamusume + 1 random fan NPC), engagement counts, followerDelta, and affinity shifts for the Umamusume characters.`;
+Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big community likes/reposts, followerDelta, followerReason, outcomeSummary, and decimal affinityDelta (-1.5 to +1.5) + reason per Umamusume.`;
 
     let interactionInput:
       | string
@@ -785,6 +860,8 @@ Return 3 to 4 replies (2–3 candidate Umamusume + 1 random fan NPC), engagement
             likes: { type: 'integer' },
             reposts: { type: 'integer' },
             followerDelta: { type: 'integer' },
+            followerReason: { type: 'string' },
+            outcomeSummary: { type: 'string' },
             replies: {
               type: 'array',
               items: {
@@ -796,15 +873,18 @@ Return 3 to 4 replies (2–3 candidate Umamusume + 1 random fan NPC), engagement
                   npcHandle: { type: 'string' },
                   content: { type: 'string' },
                   likes: { type: 'integer' },
-                  affinityDelta: { type: 'integer' },
+                  affinityDelta: { type: 'number' },
+                  reason: { type: 'string' },
+                  relationshipTag: { type: 'string' },
                   mood: { type: 'string' },
                   memory: { type: 'string' },
+                  followsUser: { type: 'boolean' },
                 },
                 required: ['authorId', 'content', 'likes'],
               },
             },
           },
-          required: ['likes', 'reposts', 'followerDelta', 'replies'],
+          required: ['likes', 'reposts', 'followerDelta', 'followerReason', 'replies'],
         },
       },
     });
@@ -813,17 +893,22 @@ Return 3 to 4 replies (2–3 candidate Umamusume + 1 random fan NPC), engagement
       likes: number;
       reposts: number;
       followerDelta: number;
+      followerReason?: string;
+      outcomeSummary?: string;
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse reactions.');
 
     res.json({
-      likes: Math.max(8, Math.min(20000, Math.round(data.likes || 120))),
-      reposts: Math.max(0, Math.min(5000, Math.round(data.reposts || 18))),
-      followerDelta: Math.max(-50, Math.min(450, Math.round(data.followerDelta || 12))),
+      likes: Math.max(950, Math.min(120000, Math.round(data.likes || 8400))),
+      reposts: Math.max(90, Math.min(18000, Math.round(data.reposts || 620))),
+      followerDelta: Math.max(-450, Math.min(4200, Math.round(data.followerDelta || 480))),
+      followerReason:
+        data.followerReason?.trim().slice(0, 140) || 'Your latest post sparked chatter across Tracen.',
+      outcomeSummary: data.outcomeSummary?.trim().slice(0, 320) || undefined,
       replies: (data.replies || [])
-        .map((r) => normalizeReply(r, validSet))
+        .map((r) => normalizeReply(r, validSet, 1.5))
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
-        .slice(0, 4),
+        .slice(0, 5),
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -858,18 +943,25 @@ app.post('/api/social/reply-thread', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set(candidateCharacters.map((c) => c.id));
-    const desiredCount = Math.min(6, Math.max(3, (postLikes || 0) > 2500 ? 6 : (postLikes || 0) > 800 ? 5 : 4));
-    const systemInstruction = `You are continuing an unscripted Twitter/X comment thread inside UmaX (Umamusume: Pretty Derby).
-${TRACEN_WORLD_LOREBOOK}
+    const desiredCount = Math.min(6, Math.max(4, (postLikes || 0) > 25000 ? 6 : 5));
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: [postAuthorName, ...candidateCharacters.map((c) => c.name)],
+      characterIds: [postAuthorId, ...candidateCharacters.map((c) => c.id)],
+      topicText: `${postContent} ${userReply}`,
+    });
+    const systemInstruction = `You are continuing an unscripted viral Twitter/X comment thread inside UmaX (Umamusume: Pretty Derby).
+${loreContext}
 Rules:
 - Generate EXACTLY ${desiredCount} replies reacting to ${persona.displayName}'s comment!
 - ${postAuthorId !== 'user' && postAuthorId !== 'npc' ? `ALWAYS include a reply from the post owner "${postAuthorName}" (authorId="${postAuthorId}") reacting directly in her voice & relationship to ${persona.displayName}!` : 'Include direct reactions to the comment.'}
-- Include 1 to 2 OTHER Umamusume characters from the candidate roster jumping into the thread (teasing, defending, arguing, hyping, or reacting to the ship/drama/banter!).
+- Include 1 to 2 OTHER Umamusume characters from the candidate roster jumping into the thread (teasing, defending, arguing, hyping, or reacting to the chemistry/drama/banter!).
 - Fill the remaining replies with ordinary fan / student / spectator NPCs (isNpc: true, authorId: "npc", realistic everyday names & handles!) reacting like real Twitter comments.
-- Keep each reply snappy (1–2 sentences), bold, unfiltered, natural, and authentic to their relationships (sharp if enemies, flirty if crush/lovers, spicy if teasing, chaotic if friends).`;
+- BIG VIRAL LIKES: In Status AI, replies on famous Umas' posts blow up! Set "userReplyLikes" realistically between 1,200 and 190,000+ (scaled to the post's fame — ${postLikes || 12000} likes — and how witty/bold/flirty/chaotic ${persona.displayName}'s comment is!). Also set "followerDelta" (25 to 1,400) + short "followerReason".
+- Realistic DECIMAL bond shifts: for each Umamusume replying, set "affinityDelta" between -1.5 and +1.5 (e.g. 0.3, 0.8, 1.3, -0.6 — never huge +15 jumps!) with a crisp 1-line "reason". Optionally return a dynamic "relationshipTag" if the chemistry clearly evolved (e.g. "Strategic Allies with Tension", "Secret Lovers and Rivals", "Close Friends", "Crush", "Rivals", "Enemies"). Set "followsUser": true if impressed enough to follow!`;
 
     const prompt = `World: ${world.name} (${world.tone})
-Original post by ${postAuthorName} (id="${postAuthorId}", ${postLikes || 300} likes): "${postContent}"
+Original post by ${postAuthorName} (id="${postAuthorId}", ${postLikes || 12000} likes): "${postContent}"
 Thread so far:
 ${threadHistory.slice(-10).map((m) => `- ${m.authorName}: ${m.content}`).join('\n') || '(none)'}
 User ${formatPersonaLine(persona)} just commented: "${userReply}"
@@ -877,7 +969,7 @@ User ${formatPersonaLine(persona)} just commented: "${userReply}"
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate ${desiredCount} follow-up replies (always including ${postAuthorName} if she is an Umamusume, plus 1-2 other Umas, plus fan NPCs). Include affinityDelta (-18 to +18), optional relationshipTag shift, mood, and memory for Umamusume characters.`;
+Generate ${desiredCount} follow-up replies (always including ${postAuthorName} if she is an Umamusume, plus 1-2 other Umas, plus fan NPCs), viral userReplyLikes, followerDelta + followerReason, and decimal affinityDelta (-1.5 to +1.5) + reason.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
@@ -888,6 +980,9 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
         schema: {
           type: 'object',
           properties: {
+            userReplyLikes: { type: 'integer' },
+            followerDelta: { type: 'integer' },
+            followerReason: { type: 'string' },
             replies: {
               type: 'array',
               items: {
@@ -899,27 +994,40 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
                   npcHandle: { type: 'string' },
                   content: { type: 'string' },
                   likes: { type: 'integer' },
-                  affinityDelta: { type: 'integer' },
+                  affinityDelta: { type: 'number' },
+                  reason: { type: 'string' },
+                  relationshipTag: { type: 'string' },
                   mood: { type: 'string' },
                   memory: { type: 'string' },
+                  followsUser: { type: 'boolean' },
                 },
                 required: ['authorId', 'content', 'likes'],
               },
             },
           },
-          required: ['replies'],
+          required: ['userReplyLikes', 'replies'],
         },
       },
     });
 
-    const data = extractJson<{ replies: RawReply[] }>(
-      interaction.output_text,
-      'Could not parse thread replies.'
-    );
+    const data = extractJson<{
+      userReplyLikes?: number;
+      followerDelta?: number;
+      followerReason?: string;
+      replies: RawReply[];
+    }>(interaction.output_text, 'Could not parse thread replies.');
 
+    const baseFloor = Math.max(480, Math.round((postLikes || 10000) * 0.04));
     res.json({
+      userReplyLikes: Math.max(
+        baseFloor,
+        Math.min(450000, Math.round(data.userReplyLikes || baseFloor * 2.5))
+      ),
+      followerDelta: Math.max(-180, Math.min(1800, Math.round(data.followerDelta || 140))),
+      followerReason:
+        data.followerReason?.trim().slice(0, 120) || 'Your reply caught fire in the thread.',
       replies: (data.replies || [])
-        .map((r) => normalizeReply(r, validSet))
+        .map((r) => normalizeReply(r, validSet, 1.5))
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
         .slice(0, 6),
     });
@@ -955,8 +1063,14 @@ app.post('/api/social/expand-replies', async (req: Request, res: Response) => {
 
     const count = Math.max(10, Math.min(24, Number(targetCount) || 20));
     const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: [postAuthorName, ...candidateCharacters.map((c) => c.name)],
+      characterIds: [postAuthorId, ...candidateCharacters.map((c) => c.id)],
+      topicText: postContent,
+    });
     const systemInstruction = `You generate bustling, realistic Twitter/X comment sections for UmaX (Umamusume: Pretty Derby).
-${TRACEN_WORLD_LOREBOOK}
+${loreContext}
 Rules:
 - Generate EXACTLY ${count} distinct replies so the comment section feels genuinely alive and viral!
 - Most replies (about 75-85%) MUST be ordinary fans, spectators, students, racing nerds, meme accounts, or shipping/drama commenters (isNpc: true, authorId: "npc") with varied, authentic everyday names & handles (NO duplicate handles or repetitive templates — mix short reactions, funny observations, lowercase slang, questions, hype, teasing, mild skepticism, emojis, etc.).
@@ -977,6 +1091,7 @@ Generate ${count} diverse replies (mix ~80% ordinary fans/NPCs with isNpc: true 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
+      timeoutMs: 30_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -1104,9 +1219,19 @@ app.post('/api/social/trigger-event', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'event',
+      characterNames: candidateCharacters.map((c) => c.name),
+      characterIds: candidateCharacters.map((c) => c.id),
+      topicText: `${eventTitle} ${eventDescription}`,
+    });
     const systemInstruction = `You direct live breaking Twitter/X events for an Umamusume: Pretty Derby social simulator.
-${TRACEN_WORLD_LOREBOOK}
-Generate 4 lively, interconnected timeline posts reacting to the breaking campus event (3 from distinct Umamusume characters + 1 optional eyewitness student/reporter NPC with isNpc: true, or 4 Umamusume characters with random fan NPCs replying in threads!). Make it feel like a real trending moment exploding on Twitter.`;
+${loreContext}
+Generate 4 to 5 lively, interconnected timeline posts reacting to the breaking campus event:
+- 3 to 4 posts from distinct Umamusume characters reacting vividly in-character.
+- 1 breaking broadcast post (authorId: "npc", isNpc: true) using one of these exact handles: ESPNTurf, SkySportsRacing, TurfPulse, TracenTea, SpottedFuchu, URA_Press, or TracenAcademy.
+- For EVERY post, include 5 to 7 instant replies mixing Umamusume characters AND ordinary fans (isNpc: true) so comment threads feel immediately full.
+- Likes should match a viral community (1,800 to 450,000 likes).`;
 
     const prompt = `World: ${world.name} — ${world.premise}
 User: ${formatPersonaLine(persona)}
@@ -1117,11 +1242,12 @@ Event Tone: ${tone}
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate 4 event reaction posts with cross-character & NPC fan replies, plus 2 trending hashtags.`;
+Generate 4 to 5 event reaction posts (including 1 breaking broadcast post from ESPNTurf, SkySportsRacing, TracenTea, or URA_Press), each with 5 to 7 instant cross-character & NPC fan replies, plus 2 trending hashtags.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
+      timeoutMs: 30_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -1195,7 +1321,13 @@ Generate 4 event reaction posts with cross-character & NPC fan replies, plus 2 t
 
     const sanitizedPosts: Array<{
       authorId: string;
-      npcAuthor?: { name: string; handle: string; avatarColor: string };
+      npcAuthor?: {
+        name: string;
+        handle: string;
+        avatarColor: string;
+        isReadOnly?: boolean;
+        mediaCategory?: 'sports' | 'gossip' | 'lore';
+      };
       content: string;
       imageUrl?: string;
       imageCredit?: string;
@@ -1212,27 +1344,36 @@ Generate 4 event reaction posts with cross-character & NPC fan replies, plus 2 t
           .replace(/^@/, '')
           .replace(/[^A-Za-z0-9_]/g, '')
           .slice(0, 20);
+        const mediaDef = isNpcPost ? MEDIA_ACCOUNT_BY_HANDLE[cleanHandle.toLowerCase()] : undefined;
         return {
           authorId: isNpcPost ? 'npc' : p.authorId,
           npcAuthor: isNpcPost
-            ? {
-                name: (p.npcName || cleanHandle || 'Campus Eye').slice(0, 28),
-                handle: cleanHandle || 'tracen_witness',
-                avatarColor: pickNpcColor(cleanHandle || 'tracen_witness'),
-              }
+            ? mediaDef
+              ? {
+                  name: mediaDef.name,
+                  handle: mediaDef.handle,
+                  avatarColor: mediaDef.avatarColor,
+                  isReadOnly: true,
+                  mediaCategory: mediaDef.mediaCategory,
+                }
+              : {
+                  name: (p.npcName || cleanHandle || 'Campus Eye').slice(0, 28),
+                  handle: cleanHandle || 'tracen_witness',
+                  avatarColor: pickNpcColor(cleanHandle || 'tracen_witness'),
+                }
             : undefined,
           content: p.content,
-          likes: Math.max(400, Math.min(35000, Math.round(p.likes || 2200))),
-          reposts: Math.max(80, Math.min(12000, Math.round(p.reposts || 540))),
+          likes: Math.max(1800, Math.min(450000, Math.round(p.likes || 28000))),
+          reposts: Math.max(180, Math.min(65000, Math.round(p.reposts || 3400))),
           hashtags: (p.hashtags || []).map((h) => h.replace(/^#/, '')).slice(0, 3),
           replies: (p.replies || [])
             .map((r) => normalizeReply(r, validSet))
             .filter((r): r is NonNullable<typeof r> => Boolean(r) && (r!.authorId === 'npc' || r!.authorId !== p.authorId))
-            .slice(0, 3),
+            .slice(0, 7),
         };
       })
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .slice(0, 4);
+      .slice(0, 5);
 
     // Attach 1 verified safe image to the lead event post when available
     const charNameById = new Map(candidateCharacters.map((c) => [c.id, c.name]));
@@ -1260,7 +1401,7 @@ Generate 4 event reaction posts with cross-character & NPC fan replies, plus 2 t
   }
 });
 
-// 5. 1-on-1 Direct Message with official GameTora + world lorebook accuracy + Plan Detection + Relationship Tags
+// 5. 1-on-1 Direct Message (2-5 natural bubbles, decimal bond shifts, dynamic chemistry, plan ONLY when explicitly asked)
 app.post('/api/social/dm', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
@@ -1273,44 +1414,69 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       userMessage,
     } = req.body as {
       world: { name: string; premise: string; tone: string; activeEvent?: string };
-      persona: { displayName: string; handle: string; role: string; bio: string };
+      persona: { displayName: string; handle: string; role: string; bio: string; description?: string };
       character: CharacterBrief;
       messages: Array<{ sender: 'user' | 'character'; text: string }>;
       recentTimeline: Array<{ authorName: string; content: string }>;
       userMessage: string;
     };
 
-    const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat.
-${TRACEN_WORLD_LOREBOOK}
+    const latestCharMood = [...(messages || [])]
+      .reverse()
+      .find((m) => m.sender === 'character' && (m as { mood?: string }).mood) as
+      | { mood?: string }
+      | undefined;
+    const bondProfile = getBondProfileForCharacter({
+      id: character.id,
+      personality: character.personality,
+      statusLabel: character.statusLabel,
+      mood: latestCharMood?.mood || (character as { mood?: string }).mood,
+    });
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'dm',
+      characterNames: [character.name, ...(character.closeFriends || [])],
+      characterIds: [character.id],
+      topicText: `${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
+    });
+
+    const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat (Status AI style).
+${loreContext}
 
 Character Sheet:
 - Dorm & Era: ${character.dorm} · ${character.era}
 - Personality: ${character.personality}
 - Speaking voice: ${character.voiceStyle}
 - Official GameTora facts: ${character.loreFacts || 'See personality'}
-- Close circle/rivals: ${character.closeFriends.join(', ')}
-- Relationship with ${persona.displayName}: ${character.statusLabel || 'Acquaintance'} (affinity ${character.affinity ?? 0}/100)
+- Close circle/rivals: ${(character.closeFriends || []).join(', ') || 'Tracen trainees'}
+- Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (bond ${character.affinity ?? 0}/100)
+${latestCharMood?.mood ? `- Previous mood in chat: ${latestCharMood.mood}` : ''}
 ${character.memories?.length ? `- Things you remember:\n${character.memories.map((m) => `  * ${m}`).join('\n')}` : ''}
 
+${bondProfile.instruction}
+
 Rules:
-- Text like a real, unfiltered private DM: natural, sharp, unscripted, 1 to 3 concise sentences, never robotic, stiff, or preachy. Match her exact personality — teasing, fierce, flirty, argumentative, shy, proud, or affectionate depending on her bond with ${persona.displayName}.
-- Update mood (1 word) and affinityDelta (-20 to +20). Be honest: if ${persona.displayName} is rude, insulting, dismissive, creepy, or messes up, give a NEGATIVE affinityDelta (-4 to -20)! If they connect, joke well, or impress her, give a POSITIVE delta (+2 to +20).
-- ONLY if the relationship vibe meaningfully shifts based on what was said (e.g. flirting/chemistry -> "Spicy" or "Crush" or "Lovers"; rivalry/challenge -> "Rivals" or "Fierce Rivals"; hostility/arguments -> "Enemies"; coaching/guiding -> "Mentor" or "Mentee"; close bond -> "Friends" or "Close Friends" or "Besties"), return relationshipTag matching one of those exact labels. Otherwise omit it.
-- IMPORTANT: Most DMs are NORMAL back-and-forth conversations (joking, venting, teasing, flirting, arguing, gossiping about posts). Do NOT rush to end chats in a plan/activity! Set proposeActivity to false BY DEFAULT. ONLY set proposeActivity to true if ${persona.displayName} explicitly asks to meet up, hang out, eat together, train together, go on a date, or make a specific plan right now.`;
+- "replies": Send 2 to 5 expressive, natural texting bubbles — punchy yet rich with personality, reactions, ear/tail flavor where fitting, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2–5) to the emotional weight of ${persona.displayName}'s message.
+- "mood": 1–3 word mood tag (e.g. "flustered but smitten", "smug", "secretly pleased", "irritated", "curious", "warm").
+- "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist his teasing").
+- "affinityDelta": REALISTIC Status-AI DECIMAL bond shift strictly between -1.5 and +1.5 (single decimal like 0.2, 0.4, -0.2, -0.5, 0.0 — NEVER big +10/+20 jumps!). Strictly obey the BOND DIFFICULTY & MOOD/BOUNDARY rules above!
+- "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted (e.g. "Blushing hard and unable to resist the teasing").
+- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something distinct (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. Otherwise omit it.
+- "followsUser": true if she wants to start following ${persona.displayName} now.
+- IMPORTANT: Most DMs are NORMAL conversations. Set proposeActivity to false BY DEFAULT. ONLY set proposeActivity to true if ${persona.displayName} explicitly asks to meet up, hang out, eat together, train together, go on a date, or make a specific plan right now.`;
 
     const prompt = `World: ${world.name} (${world.tone})
 ${world.activeEvent ? `Current event: ${world.activeEvent}` : ''}
 User: ${formatPersonaLine(persona)}
 
 Recent timeline posts:
-${recentTimeline.slice(0, 5).map((p) => `- ${p.authorName}: ${p.content}`).join('\n') || '(quiet)'}
+${(recentTimeline || []).slice(0, 5).map((p) => `- ${p.authorName}: ${p.content}`).join('\n') || '(quiet)'}
 
 DM history:
-${messages.slice(-14).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(first message)'}
+${(messages || []).slice(-14).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(first message)'}
 
 Latest message from ${persona.displayName}: "${userMessage}"
 
-Reply directly as ${character.name}.`;
+Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
@@ -1321,32 +1487,49 @@ Reply directly as ${character.name}.`;
         schema: {
           type: 'object',
           properties: {
-            reply: { type: 'string' },
+            replies: { type: 'array', items: { type: 'string' } },
             mood: { type: 'string' },
-            affinityDelta: { type: 'integer' },
+            moodDetail: { type: 'string' },
+            affinityDelta: { type: 'number' },
+            reason: { type: 'string' },
             relationshipTag: { type: 'string' },
+            followsUser: { type: 'boolean' },
             newMemory: { type: 'string' },
             proposeActivity: { type: 'boolean' },
             activityTitle: { type: 'string' },
             activityLocation: { type: 'string' },
             activityVibe: { type: 'string' },
           },
-          required: ['reply', 'mood', 'affinityDelta', 'proposeActivity'],
+          required: ['replies', 'mood', 'moodDetail', 'affinityDelta', 'reason', 'proposeActivity'],
         },
       },
     });
 
     const data = extractJson<{
-      reply: string;
+      replies?: string[];
+      reply?: string;
       mood: string;
+      moodDetail?: string;
       affinityDelta: number;
+      reason?: string;
       relationshipTag?: string;
+      followsUser?: boolean;
       newMemory?: string;
       proposeActivity?: boolean;
       activityTitle?: string;
       activityLocation?: string;
       activityVibe?: string;
     }>(interaction.output_text, 'Could not parse DM reply.');
+
+    const cleanBubbles = (Array.isArray(data.replies) && data.replies.length > 0
+      ? data.replies
+      : data.reply
+        ? [data.reply]
+        : ['...']
+    )
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .slice(0, 5);
 
     // Only allow activity invite card when the user actually expresses meetup/plan intent
     const userAskedForPlan =
@@ -1367,12 +1550,91 @@ Reply directly as ${character.name}.`;
         : undefined;
 
     res.json({
-      reply: data.reply,
+      reply: cleanBubbles.join(' '),
+      replies: cleanBubbles,
       mood: data.mood || 'Engaged',
-      affinityDelta: Math.max(-20, Math.min(20, Math.round(data.affinityDelta ?? 0))),
-      relationshipTag: data.relationshipTag?.trim() || undefined,
+      moodDetail: data.moodDetail?.trim().slice(0, 120) || undefined,
+      affinityDelta: roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0))),
+      reason: data.reason?.trim().slice(0, 120) || undefined,
+      relationshipTag: data.relationshipTag?.trim().slice(0, 48) || undefined,
+      followsUser: Boolean(data.followsUser),
       newMemory: data.newMemory?.trim() || undefined,
       suggestedActivity,
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 5b. Day-1 Starter Follower Welcome DM (2-4 natural bubbles, zero forced plans)
+app.post('/api/social/welcome-dm', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const { world, persona, character } = req.body as {
+      world: { name: string; premise: string; tone: string };
+      persona: { displayName: string; handle: string; role: string; bio: string; description?: string };
+      character: CharacterBrief;
+    };
+
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'welcome',
+      characterNames: [character.name, ...(character.closeFriends || [])],
+      characterIds: [character.id],
+      topicText: persona.bio,
+    });
+    const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby.
+${loreContext}
+IMPORTANT CONTEXT:
+- You are ALREADY an established member on UmaX with your own followers (hundreds of thousands or millions if you're a famous Umamusume, or tens of thousands as Tracen staff/rival). NEVER say the user is "my first follower" or act like you just made your account!
+- Instead, YOU just hit Follow on ${persona.displayName} (@${persona.handle}) — you are the very first Umamusume / Tracen staff member to follow THEM and welcome THEM to UmaX!
+- Send a natural, in-character welcome DM in 2 to 4 short texting bubbles matching your exact personality, voice, speech quirks, and attitude (e.g. shy if shy, teasing/smug if fierce, chaotic if goofy, cool/guarded if aloof). React naturally to their display name, role, bio, or background hints. Do NOT mention plans, meetups, or reading a "description".`;
+
+    const prompt = `World: ${world.name}
+Brand-new user on UmaX: ${formatPersonaLine(persona)}
+Your character: ${character.name} (${character.personality} | voice: ${character.voiceStyle} | dorm/role: ${character.dorm} | facts: ${character.loreFacts || 'none'})
+Send 2 to 4 short natural welcome bubbles welcoming @${persona.handle} to UmaX as the first Uma/staff member following them (NEVER claim they are YOUR first follower!). Return replies, mood, and moodDetail.`;
+
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            replies: { type: 'array', items: { type: 'string' } },
+            mood: { type: 'string' },
+            moodDetail: { type: 'string' },
+          },
+          required: ['replies', 'mood', 'moodDetail'],
+        },
+      },
+    });
+
+    const data = extractJson<{
+      replies?: string[];
+      mood?: string;
+      moodDetail?: string;
+    }>(interaction.output_text, 'Could not parse welcome DM.');
+
+    const cleanBubbles = (data.replies || [])
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .slice(0, 4);
+
+    res.json({
+      replies:
+        cleanBubbles.length > 0
+          ? cleanBubbles
+          : [
+              `Hey @${persona.handle}! Welcome to UmaX.`,
+              `Looks like I'm the first one from Tracen to follow you — don't be a stranger.`,
+            ],
+      mood: data.mood || 'Curious',
+      moodDetail:
+        data.moodDetail?.trim().slice(0, 120) || 'Just followed you and welcoming you to UmaX',
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -1405,10 +1667,20 @@ app.post('/api/social/interactive-event', async (req: Request, res: Response) =>
     };
 
     const validSet = new Set(cast.map((c) => c.id));
-    const systemInstruction = `You direct interactive Status AI-style live scenes for UmaX (Umamusume: Pretty Derby).
-${TRACEN_WORLD_LOREBOOK}
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'event',
+      characterNames: cast.map((c) => c.name),
+      characterIds: cast.map((c) => c.id),
+      topicText: `${eventTitle} ${eventDescription} ${userAction || ''}`,
+    });
+    const systemInstruction = `You direct immersive, richly written interactive Status AI-style live scenes for UmaX (Umamusume: Pretty Derby).
+${loreContext}
 Bring each character in the cast vividly to life based strictly on her personality, speaking style, GameTora lore facts, and current relationship label (Friends, Rivals, Spicy, Lovers, Enemies, Mentor, etc.).
-Write punchy, readable scene beats: a short vivid narrator line (1-2 sentences) followed by 1-2 short natural in-character dialogue lines. Offer 3 crisp, distinct next-action choices for ${persona.displayName}. Update relationship affinity and optional relationshipTag for characters involved.`;
+Writing quality rules:
+- "narration": Write 2 full, descriptive paragraphs separated by a blank line ("\\n\\n"), roughly 4–7 rich sentences total. Ground the moment with sensory details (lighting, weather, ambient campus/crowd sounds, posture, ear and tail tells, shifting glances, tension or warmth, and group chemistry). Never rush or summarize in one short sentence.
+- "dialogue": Write 2–3 expressive, distinct dialogue turns across the cast reacting to both ${persona.displayName} and each other. Each character's "text" should be 2–5 natural, full sentences rich with voice, quirks, hesitation, banter, or emotion (no clipped one-liners).
+- "choices": Offer 3 vivid, distinct next-action choices (10–20 words each) strictly matched to the scene tone (${tone}) — vary the emotional angle (sincere/bold/teasing/tactical) without inserting goofy off-tone jokes during serious or dramatic moments.
+- Update relationship affinity and optional relationshipTag for characters involved.`;
 
     const prompt = `World: ${world.name} (${world.tone})
 Event: ${eventTitle} — ${eventDescription}
@@ -1419,13 +1691,14 @@ Cast:
 ${formatCharacterRoster(cast)}
 
 Scene so far:
-${history.slice(-10).map((h) => `${h.speaker}: ${h.text}`).join('\n') || '(Opening beat — start right in the middle of the moment!)'}
+${history.slice(-10).map((h) => `${h.speaker}: ${h.text}`).join('\n') || '(Opening beat — start right in the middle of the moment with vivid atmosphere!)'}
 
-${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"` : 'Open the scene with immediate hook & tension/charm.'}`;
+${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"\nReact directly and thoroughly to what ${persona.displayName} just said or did, moving the scene meaningfully forward.` : 'Open the scene with a vivid, memorable hook, sensory detail, and immediate character tension or charm.'}`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
+      timeoutMs: 28_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -1451,7 +1724,8 @@ ${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"` : 'Op
                 type: 'object',
                 properties: {
                   charId: { type: 'string' },
-                  affinityDelta: { type: 'integer' },
+                  affinityDelta: { type: 'number' },
+                  reason: { type: 'string' },
                   relationshipTag: { type: 'string' },
                   mood: { type: 'string' },
                   memory: { type: 'string' },
@@ -1459,6 +1733,8 @@ ${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"` : 'Op
                 required: ['charId', 'affinityDelta'],
               },
             },
+            followerDelta: { type: 'integer' },
+            followerReason: { type: 'string' },
             timelinePost: {
               type: 'object',
               properties: {
@@ -1479,10 +1755,13 @@ ${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"` : 'Op
       updates: Array<{
         charId: string;
         affinityDelta: number;
+        reason?: string;
         relationshipTag?: string;
         mood?: string;
         memory?: string;
       }>;
+      followerDelta?: number;
+      followerReason?: string;
       timelinePost?: { charId: string; content: string };
     }>(interaction.output_text, 'Could not parse interactive event beat.');
 
@@ -1490,7 +1769,18 @@ ${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"` : 'Op
       narration: data.narration,
       dialogue: (data.dialogue || []).filter((d) => validSet.has(d.charId)).slice(0, 3),
       choices: (data.choices || []).slice(0, 3),
-      updates: (data.updates || []).filter((u) => validSet.has(u.charId)),
+      updates: (data.updates || [])
+        .filter((u) => validSet.has(u.charId))
+        .map((u) => ({
+          ...u,
+          affinityDelta: roundBond(Math.max(-3.0, Math.min(3.0, u.affinityDelta ?? 0))),
+          reason: u.reason?.trim().slice(0, 120) || undefined,
+          relationshipTag: u.relationshipTag?.trim().slice(0, 48) || undefined,
+        })),
+      followerDelta: typeof data.followerDelta === 'number'
+        ? Math.max(-400, Math.min(2500, Math.round(data.followerDelta)))
+        : undefined,
+      followerReason: data.followerReason?.trim().slice(0, 120) || undefined,
       timelinePost:
         data.timelinePost && validSet.has(data.timelinePost.charId) && data.timelinePost.content
           ? data.timelinePost
@@ -1502,7 +1792,7 @@ ${userAction ? `${persona.displayName}'s action/dialogue: "${userAction}"` : 'Op
   }
 });
 
-// 7. 1-on-1 Activity / Plan interactive turn
+// 7. 1-on-1 Activity / Plan interactive turn (strict dynamic decimal bond math: ~3-7% across full plan, positive OR negative!)
 app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
@@ -1516,7 +1806,7 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
       shouldConclude,
     } = req.body as {
       world: { name: string; premise: string; tone: string };
-      persona: { displayName: string; handle: string; role: string; bio?: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
       character: CharacterBrief;
       activity: { title: string; location: string; vibe: string };
       history: Array<{ speaker: string; text: string }>;
@@ -1524,30 +1814,53 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
       shouldConclude?: boolean;
     };
 
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'activity',
+      characterNames: [character.name, ...(character.closeFriends || [])],
+      characterIds: [character.id],
+      topicText: `${activity.title} ${activity.location} ${activity.vibe} ${userInput || ''}`,
+    });
+    const bondProfile = getBondProfileForCharacter({
+      id: character.id,
+      personality: character.personality,
+      statusLabel: character.statusLabel,
+    });
     const systemInstruction = `You direct a 1-on-1 interactive outing/activity scene between ${persona.displayName} and ${character.name} from Umamusume: Pretty Derby.
-${TRACEN_WORLD_LOREBOOK}
+${loreContext}
+${bondProfile.instruction}
 User: ${formatPersonaLine(persona)}
 Character:
 - Name: ${character.name} (@${character.handle})
 - Personality: ${character.personality}
 - Voice: ${character.voiceStyle}
 - Official GameTora facts: ${character.loreFacts || 'See personality'}
-- Current relationship: ${character.statusLabel || 'Acquaintance'} (affinity ${character.affinity ?? 0}/100)
+- Current relationship: ${character.statusLabel || 'Online Strangers'} (bond ${character.affinity ?? 0}/100)
 ${character.memories?.length ? `- Memories: ${character.memories.join(' | ')}` : ''}
 
-Match the activity vibe (${activity.vibe}) authentically to ${character.name}'s personality (e.g., shy if shy, teasing if fiery, intense if rivalrous, tender if close/spicy). Keep narration vivid and concise (1-2 sentences) and her reply natural (1-3 sentences). Give 3 engaging next choices unless concluding.`;
+Match the activity vibe (${activity.vibe}) authentically to ${character.name}'s personality (e.g., quiet and guarded if reserved, teasing if fiery, intense if rivalrous, tender if close/spicy).
+Bond rule (CRITICAL — Status AI realism):
+- Activities do NOT award a fixed or guaranteed number of bond points; relationship changes are dynamically calculated based on ${persona.displayName}'s exact choices and words!
+- Return a DECIMAL "affinityDelta" for THIS turn ONLY between ${shouldConclude ? '-3.0 and +3.0' : '-2.2 and +2.2'} (e.g., 0.8, 1.4, -0.9, -1.7 — positive if heartfelt/clever/charming, negative if pushy/insensitive/rude/causes tension or an argument). A full 3–4 turn plan should total around 3–7% gained or lost — NEVER +30% or +37%!
+- Return a crisp 1-line "reason" explaining why the bond moved (or stayed flat).
+- Only set "relationshipTag" if the chemistry genuinely evolved into a distinct Status-AI label (e.g. "Strategic Allies with Tension", "Secret Lovers and Rivals", "Close Friends", "Crush", "Rivals", "Enemies", "Mentor").
+Writing quality rules:
+- "narration": Write 2 full, atmospheric paragraphs separated by a blank line ("\\n\\n"), roughly 4–7 descriptive sentences total. Include sensory details (lighting, weather, breeze, ambient sound, posture, ear and tail movements, eye contact, small physical tells, pacing, emotional subtext) and show her immediate physical reaction to ${persona.displayName}'s exact words or presence. Never compress into 1–2 short lines.
+- "reply": Write expressive, deeply in-character spoken dialogue of 3–6 full sentences — natural rhythm, pauses, personality quirks, honesty, teasing, vulnerability, or competitive fire shaped by her relationship (${character.statusLabel || 'Online Strangers'}). Keep it pure spoken dialogue.
+- "choices": Unless concluding, offer 3 vivid, natural next-action choices (10–20 words each) strictly respectful of the "${activity.vibe}" vibe. Do NOT generate random absurd or goofy jokes during serious, deep, romantic, or spicy scenes.
+- When concluding, write a memorable 2–3 sentence "outcomeSummary" capturing how the moment shifted your bond.`;
 
     const prompt = `Activity: "${activity.title}" at ${activity.location} (vibe: ${activity.vibe})
 World: ${world.name}
 
 History:
-${history.slice(-12).map((h) => `${h.speaker}: ${h.text}`).join('\n') || '(Just arriving! Set the scene immediately.)'}
+${history.slice(-12).map((h) => `${h.speaker}: ${h.text}`).join('\n') || '(Just arriving! Set the scene richly and immediately.)'}
 
-${shouldConclude ? 'Wrap up this hangout memorably with a strong closing beat, summary, affinityDelta, relationshipTag shift if earned, a short memory, and a realistic UmaX post she might make afterward!' : userInput ? `${persona.displayName}: "${userInput}"` : 'Start the activity right as you two meet up.'}`;
+${shouldConclude ? 'Wrap up this hangout memorably with a rich, lingering closing beat (2 narration paragraphs + full heartfelt closing dialogue), a 2–3 sentence outcomeSummary, decimal affinityDelta (-3.0 to +3.0), reason, relationshipTag shift if earned, a short memory, and a realistic UmaX post she might make afterward!' : userInput ? `${persona.displayName}: "${userInput}"\nRespond directly and deeply to what ${persona.displayName} just said or did, calculating a realistic decimal affinityDelta (-2.2 to +2.2) based on whether she genuinely appreciated or disliked it.` : 'Start the activity right as you two meet up, establishing the mood, setting, and her body language richly (small initial affinityDelta around 0.0 to 0.5).'}`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
+      timeoutMs: 28_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -1558,13 +1871,14 @@ ${shouldConclude ? 'Wrap up this hangout memorably with a strong closing beat, s
             reply: { type: 'string' },
             choices: { type: 'array', items: { type: 'string' } },
             mood: { type: 'string' },
-            affinityDelta: { type: 'integer' },
+            affinityDelta: { type: 'number' },
+            reason: { type: 'string' },
             relationshipTag: { type: 'string' },
             memory: { type: 'string' },
             outcomeSummary: { type: 'string' },
             postCaption: { type: 'string' },
           },
-          required: ['narration', 'reply', 'choices', 'mood', 'affinityDelta'],
+          required: ['narration', 'reply', 'choices', 'mood', 'affinityDelta', 'reason'],
         },
       },
     });
@@ -1575,19 +1889,24 @@ ${shouldConclude ? 'Wrap up this hangout memorably with a strong closing beat, s
       choices: string[];
       mood: string;
       affinityDelta: number;
+      reason?: string;
       relationshipTag?: string;
       memory?: string;
       outcomeSummary?: string;
       postCaption?: string;
     }>(interaction.output_text, 'Could not parse activity scene.');
 
+    const turnCap = shouldConclude ? 3.0 : 2.2;
     res.json({
       narration: data.narration,
       reply: data.reply,
       choices: (data.choices || []).slice(0, 3),
       mood: data.mood || 'Engaged',
-      affinityDelta: Math.max(-20, Math.min(25, Math.round(data.affinityDelta || 6))),
-      relationshipTag: data.relationshipTag?.trim() || undefined,
+      affinityDelta: roundBond(
+        Math.max(-turnCap, Math.min(turnCap, data.affinityDelta ?? (userInput ? 0.9 : 0.2)))
+      ),
+      reason: data.reason?.trim().slice(0, 120) || undefined,
+      relationshipTag: data.relationshipTag?.trim().slice(0, 48) || undefined,
       memory: data.memory?.trim() || undefined,
       outcomeSummary: data.outcomeSummary?.trim() || undefined,
       postCaption: data.postCaption?.trim() || undefined,

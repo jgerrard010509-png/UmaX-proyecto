@@ -30,9 +30,11 @@ export interface GeneratedReplyPayload {
   content: string;
   likes: number;
   affinityDelta?: number;
+  reason?: string;
   relationshipTag?: string;
   mood?: string;
   memory?: string;
+  followsUser?: boolean;
 }
 
 export interface GeneratedPostPayload {
@@ -89,6 +91,8 @@ export async function apiReactToPost(params: {
     likes: number;
     reposts: number;
     followerDelta: number;
+    followerReason?: string;
+    outcomeSummary?: string;
     replies: GeneratedReplyPayload[];
   }>('/api/social/react-post', {
     world: params.world,
@@ -113,6 +117,9 @@ export async function apiReplyInThread(params: {
   relations: Record<string, CharacterRelation>;
 }) {
   return postJson<{
+    userReplyLikes?: number;
+    followerDelta?: number;
+    followerReason?: string;
     replies: GeneratedReplyPayload[];
   }>('/api/social/reply-thread', {
     world: params.world,
@@ -214,9 +221,13 @@ export async function apiSendDirectMessage(params: {
 }) {
   return postJson<{
     reply: string;
+    replies?: string[];
     mood: string;
+    moodDetail?: string;
     affinityDelta: number;
+    reason?: string;
     relationshipTag?: string;
+    followsUser?: boolean;
     newMemory?: string;
     suggestedActivity?: SuggestedActivityRef;
   }>('/api/social/dm', {
@@ -226,9 +237,26 @@ export async function apiSendDirectMessage(params: {
     messages: params.messages.map((m) => ({
       sender: m.senderId === 'user' ? 'user' : 'character',
       text: m.text,
+      mood: m.mood,
     })),
     recentTimeline: params.recentTimeline,
     userMessage: params.userMessage,
+  });
+}
+
+export async function apiStarterWelcomeDm(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  character: UmamusumeCharacter;
+}) {
+  return postJson<{
+    replies: string[];
+    mood: string;
+    moodDetail?: string;
+  }>('/api/social/welcome-dm', {
+    world: params.world,
+    persona: params.persona,
+    character: serializeCharacterBrief(params.character),
   });
 }
 
@@ -250,10 +278,13 @@ export async function apiInteractiveEventTurn(params: {
     updates: Array<{
       charId: string;
       affinityDelta: number;
+      reason?: string;
       relationshipTag?: string;
       mood?: string;
       memory?: string;
     }>;
+    followerDelta?: number;
+    followerReason?: string;
     timelinePost?: { charId: string; content: string };
   }>('/api/social/interactive-event', {
     world: params.world,
@@ -283,6 +314,7 @@ export async function apiActivityTurn(params: {
     choices: string[];
     mood: string;
     affinityDelta: number;
+    reason?: string;
     relationshipTag?: string;
     memory?: string;
     outcomeSummary?: string;

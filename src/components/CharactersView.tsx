@@ -37,6 +37,7 @@ export function CharactersView({
   const [dormFilter, setDormFilter] = useState<'All' | 'Ritto Dorm' | 'Miho Dorm' | 'Tracen Campus'>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'playable' | 'upcoming' | 'npc'>('All');
   const [relFilter, setRelFilter] = useState<'All' | 'Friends' | 'Rivals' | 'Spicy' | 'Lovers' | 'Enemies' | 'Mentor'>('All');
+  const [sortBy, setSortBy] = useState<'default' | 'az' | 'bond' | 'followers'>('default');
   const [onlyFollowing, setOnlyFollowing] = useState(false);
 
   const filtered = useMemo(() => {
@@ -64,8 +65,17 @@ export function CharactersView({
         c.tags.some((t) => t.toLowerCase().includes(q)) ||
         c.personality.toLowerCase().includes(q)
       );
+    }).sort((a, b) => {
+      if (sortBy === 'az') return a.name.localeCompare(b.name);
+      if (sortBy === 'bond') {
+        const ab = relations[a.id]?.affinity ?? 0;
+        const bb = relations[b.id]?.affinity ?? 0;
+        return bb - ab || a.name.localeCompare(b.name);
+      }
+      if (sortBy === 'followers') return b.baseFollowers - a.baseFollowers;
+      return 0;
     });
-  }, [query, era, dormFilter, statusFilter, relFilter, onlyFollowing, relations]);
+  }, [query, era, dormFilter, statusFilter, relFilter, sortBy, onlyFollowing, relations]);
 
   const followedCount = useMemo(
     () => Object.values(relations).filter((r) => r.following).length,
@@ -174,9 +184,9 @@ export function CharactersView({
           ))}
         </div>
 
-        {/* Dorm & Following */}
-        <div className="flex items-center justify-between gap-2 text-[13px]">
-          <div className="flex items-center gap-4">
+        {/* Dorm, Sort & Following */}
+        <div className="flex items-center justify-between gap-2 text-[13px] flex-wrap">
+          <div className="flex items-center gap-3.5">
             {(['All', 'Ritto Dorm', 'Miho Dorm'] as const).map((d) => (
               <button
                 key={d}
@@ -192,15 +202,40 @@ export function CharactersView({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setOnlyFollowing((v) => !v)}
-            className={`text-[12px] font-semibold whitespace-nowrap ${
-              onlyFollowing ? 'text-[#1D9BF0]' : 'text-[#536471] dark:text-[#71767B] hover:underline'
-            }`}
-          >
-            {onlyFollowing ? 'Following only ✓' : 'Following only'}
-          </button>
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex p-0.5 rounded-lg bg-[#EFF3F4] dark:bg-[#16181C]">
+              {(
+                [
+                  { id: 'default', label: 'Default' },
+                  { id: 'az', label: 'A–Z' },
+                  { id: 'bond', label: 'Bond' },
+                  { id: 'followers', label: 'Top' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSortBy(opt.id)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors whitespace-nowrap ${
+                    sortBy === opt.id
+                      ? 'bg-white dark:bg-[#2F3336] text-[#0F1419] dark:text-white shadow-xs'
+                      : 'text-[#536471] dark:text-[#71767B]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setOnlyFollowing((v) => !v)}
+              className={`text-[12px] font-semibold whitespace-nowrap ${
+                onlyFollowing ? 'text-[#1D9BF0]' : 'text-[#536471] dark:text-[#71767B] hover:underline'
+              }`}
+            >
+              {onlyFollowing ? 'Following ✓' : 'Following'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -253,18 +288,25 @@ export function CharactersView({
                         {c.verified && (
                           <BadgeCheck className="w-4 h-4 text-[#1D9BF0] shrink-0" />
                         )}
-                        {rel?.statusLabel && rel.statusLabel !== 'Acquaintance' && (
-                          <span
-                            className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRelationshipBadgeClass(
-                              rel.statusLabel
-                            )}`}
-                          >
-                            {rel.statusLabel}
-                          </span>
-                        )}
+                        {rel?.statusLabel &&
+                          rel.statusLabel !== 'Online Strangers' &&
+                          rel.statusLabel !== 'Acquaintance' && (
+                            <span
+                              className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                                rel.statusLabel
+                              )}`}
+                            >
+                              {rel.statusLabel}
+                            </span>
+                          )}
                       </button>
                       <div className="text-[13px] text-[#536471] dark:text-[#71767B] flex items-center gap-1 flex-wrap">
                         <span>@{c.handle}</span>
+                        {rel?.followsUser && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EFF3F4] dark:bg-[#202327] text-[#536471] dark:text-[#8B98A5]">
+                            Follows you
+                          </span>
+                        )}
                         <span aria-hidden="true">·</span>
                         <span>{c.dorm}</span>
                         <span aria-hidden="true">·</span>

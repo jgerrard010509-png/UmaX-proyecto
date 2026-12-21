@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   Megaphone,
   Play,
@@ -12,6 +15,7 @@ import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { PRESET_EVENTS } from '../data/initialWorld';
 import type {
   PortraitStyle,
+  UserPersona,
   WorldEventItem,
   WorldPreset,
 } from '../types/social';
@@ -21,6 +25,7 @@ import { CharacterAvatar } from './CharacterAvatar';
 interface EventsViewProps {
   currentWorld: WorldPreset;
   events: WorldEventItem[];
+  userPersona?: UserPersona;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSwitchWorld: (world: WorldPreset) => void;
   onTriggerEvent: (params: {
@@ -37,6 +42,7 @@ interface EventsViewProps {
   }) => Promise<void>;
   onSendInteractiveEventAction: (eventId: string, actionText: string) => Promise<void>;
   onCloseInteractiveEvent: (eventId: string) => void;
+  onExitToMain?: () => void;
   onSuggestIdea: (castIds: string[]) => Promise<{
     title: string;
     description?: string;
@@ -58,12 +64,14 @@ const TONES: Array<{ id: WorldEventItem['tone']; label: string }> = [
 export function EventsView({
   currentWorld,
   events,
+  userPersona,
   getPortraitStyle,
   onSwitchWorld,
   onTriggerEvent,
   onStartInteractiveEvent,
   onSendInteractiveEventAction,
   onCloseInteractiveEvent,
+  onExitToMain,
   onSuggestIdea,
   isTriggering,
   isPlayingEvent,
@@ -75,8 +83,43 @@ export function EventsView({
   const [castQuery, setCastQuery] = useState('');
   const [actionDraft, setActionDraft] = useState('');
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [showChoices, setShowChoices] = useState(true);
+  const [showCustomInput, setShowCustomInput] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const activeInteractive = events.find((e) => e.active);
+  const activeTurnCount = activeInteractive?.turns?.length ?? 0;
+
+  const handleExitToMain = () => {
+    if (onExitToMain) {
+      onExitToMain();
+    } else if (activeInteractive) {
+      onCloseInteractiveEvent(activeInteractive.id);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeInteractive) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleExitToMain();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(activeInteractive), onExitToMain]);
+
+  useEffect(() => {
+    if (!activeInteractive || activeTurnCount === 0) return;
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeInteractive?.id, activeTurnCount, isPlayingEvent]);
 
   const castResults = useMemo(() => {
     const q = castQuery.trim().toLowerCase();
@@ -100,132 +143,209 @@ export function EventsView({
 
   if (activeInteractive) {
     return (
-      <div className="pb-24 lg:pb-12">
-        <div className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[16px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-              {activeInteractive.title}
-            </h2>
-            <div className="flex items-center gap-1.5 mt-1">
-              {(activeInteractive.castIds || []).map((id) => {
-                const c = CHARACTER_BY_ID[id];
-                if (!c) return null;
-                return (
-                  <CharacterAvatar
-                    key={id}
-                    character={c}
-                    portraitStyle={getPortraitStyle(id)}
-                    size="xs"
-                  />
-                );
-              })}
-              <span className="text-[12px] text-[#536471] dark:text-[#71767B] capitalize ml-1">
-                {activeInteractive.tone} scene
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={activeInteractive.title}
+        className="fixed inset-0 z-50 bg-white dark:bg-[#050608] flex flex-col overflow-hidden"
+      >
+        {/* Full-Screen Scene Header */}
+        <header className="shrink-0 px-4 sm:px-6 py-3 bg-white/95 dark:bg-[#050608]/95 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#23272D]">
+          <div className="max-w-3xl w-full mx-auto flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => onCloseInteractiveEvent(activeInteractive.id)}
+              className="p-2 rounded-full bg-[#EFF3F4] dark:bg-[#1B1F24] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#E1E8ED] dark:hover:bg-[#272C33] transition-colors shrink-0"
+              aria-label="Back to events"
+              title="Back to events"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+
+            <div className="flex flex-col items-center min-w-0 flex-1">
+              <div className="flex items-center -space-x-2">
+                {userPersona && (
+                  <div className="ring-2 ring-white dark:ring-[#050608] rounded-full">
+                    <CharacterAvatar userPersona={userPersona} size="xs" />
+                  </div>
+                )}
+                {(activeInteractive.castIds || []).map((id) => {
+                  const c = CHARACTER_BY_ID[id];
+                  if (!c) return null;
+                  return (
+                    <div
+                      key={id}
+                      className="ring-2 ring-white dark:ring-[#050608] rounded-full"
+                      title={c.name}
+                    >
+                      <CharacterAvatar
+                        character={c}
+                        portraitStyle={getPortraitStyle(id)}
+                        size="xs"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <h2 className="mt-1 text-[15px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA] truncate max-w-full">
+                {activeInteractive.title}
+              </h2>
+              <span className="text-[12px] text-[#536471] dark:text-[#8B98A5] capitalize">
+                {activeInteractive.tone} scene · {(activeInteractive.castIds || []).length} cast
               </span>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onCloseInteractiveEvent(activeInteractive.id)}
-            className="px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-semibold text-[#536471] hover:text-[#0F1419] dark:hover:text-white"
-          >
-            Exit
-          </button>
-        </div>
 
-        <div className="px-4 py-4 space-y-3 min-h-[260px]">
-          {(activeInteractive.turns || []).map((t, idx) => {
-            if (t.speaker === 'narrator') {
-              return (
-                <div
-                  key={idx}
-                  className="text-[13px] italic text-[#536471] dark:text-[#8B98A5] bg-[#F7F9F9] dark:bg-[#16181C] px-3.5 py-2.5 rounded-xl border border-[#EFF3F4] dark:border-[#2F3336]"
-                >
-                  {t.text}
-                </div>
-              );
-            }
-            if (t.speaker === 'user') {
-              return (
-                <div key={idx} className="flex justify-end">
-                  <div className="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-[#1D9BF0] text-white text-[14px]">
-                    {t.text}
-                  </div>
-                </div>
-              );
-            }
-            const ch = t.charId ? CHARACTER_BY_ID[t.charId] : undefined;
-            return (
-              <div key={idx} className="flex items-start gap-2.5">
-                {ch && (
-                  <CharacterAvatar
-                    character={ch}
-                    portraitStyle={getPortraitStyle(ch.id)}
-                    size="sm"
-                  />
-                )}
-                <div className="max-w-[82%]">
-                  <div className="text-[11px] font-bold text-[#536471] dark:text-[#8B98A5] mb-0.5">
-                    {ch?.name ?? 'Trainee'}
-                  </div>
-                  <div className="px-4 py-2.5 rounded-2xl rounded-tl-sm bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] text-[14px]">
-                    {t.text}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          {isPlayingEvent && (
-            <div className="flex items-center gap-2 text-[13px] text-[#1D9BF0]">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Directing next beat...</span>
-            </div>
-          )}
-        </div>
-
-        <div className="px-4 pt-3 pb-4 border-t border-[#EFF3F4] dark:border-[#2F3336] space-y-3">
-          {activeInteractive.suggestedActions && activeInteractive.suggestedActions.length > 0 && (
-            <div className="space-y-1.5">
-              {activeInteractive.suggestedActions.map((choice, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  disabled={isPlayingEvent}
-                  onClick={() => onSendInteractiveEventAction(activeInteractive.id, choice)}
-                  className="w-full text-left px-3.5 py-2 rounded-xl border border-[#CFD9DE] dark:border-[#333639] text-[13px] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#F7F9F9] dark:hover:bg-[#16181C] disabled:opacity-50"
-                >
-                  {choice}
-                </button>
-              ))}
-            </div>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const text = actionDraft.trim();
-              if (!text || isPlayingEvent) return;
-              setActionDraft('');
-              onSendInteractiveEventAction(activeInteractive.id, text);
-            }}
-            className="flex items-center gap-2"
-          >
-            <input
-              type="text"
-              value={actionDraft}
-              onChange={(e) => setActionDraft(e.target.value)}
-              placeholder="Write your own move or reply..."
-              className="flex-1 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
-            />
             <button
-              type="submit"
-              disabled={!actionDraft.trim() || isPlayingEvent}
-              className="p-2.5 rounded-full bg-[#1D9BF0] text-white disabled:opacity-40"
-              aria-label="Send action"
+              type="button"
+              onClick={handleExitToMain}
+              className="p-2 rounded-full bg-[#EFF3F4] dark:bg-[#1B1F24] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#E1E8ED] dark:hover:bg-[#272C33] transition-colors shrink-0"
+              aria-label="Exit to home"
+              title="Exit to main screen (Esc)"
             >
-              <Send className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
-          </form>
-        </div>
+          </div>
+        </header>
+
+        {/* Scrollable Story Transcript */}
+        <main className="flex-1 overflow-y-auto custom-scrollbar">
+          <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 space-y-6">
+            {(activeInteractive.turns || []).map((t, idx) => {
+              if (t.speaker === 'narrator') {
+                return (
+                  <p
+                    key={idx}
+                    className="text-[16px] leading-[1.75] text-[#272C30] dark:text-[#D9DEE3] whitespace-pre-line"
+                  >
+                    {t.text}
+                  </p>
+                );
+              }
+              if (t.speaker === 'user') {
+                return (
+                  <div
+                    key={idx}
+                    className="border-l-2 border-[#3B82F6] pl-4 py-1 text-[16px] italic leading-[1.7] text-[#2563EB] dark:text-[#60A5FA] whitespace-pre-line"
+                  >
+                    {t.text}
+                  </div>
+                );
+              }
+              const ch = t.charId ? CHARACTER_BY_ID[t.charId] : undefined;
+              return (
+                <div key={idx} className="flex items-start gap-3">
+                  {ch && (
+                    <div className="shrink-0 mt-0.5">
+                      <CharacterAvatar
+                        character={ch}
+                        portraitStyle={getPortraitStyle(ch.id)}
+                        size="sm"
+                      />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-[12px] font-bold text-[#536471] dark:text-[#8B98A5]">
+                      {ch?.name ?? 'Trainee'}
+                    </div>
+                    <p className="text-[16px] leading-[1.75] text-[#0F1419] dark:text-white whitespace-pre-line">
+                      &ldquo;{t.text.replace(/^[“"]+|[”"]+$/g, '')}&rdquo;
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+
+            {isPlayingEvent && (
+              <div className="flex items-center gap-2.5 text-[14px] text-[#3B82F6] pt-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Directing next beat...</span>
+              </div>
+            )}
+
+            <div ref={bottomRef} className="h-2" />
+          </div>
+        </main>
+
+        {/* Bottom Action Dock */}
+        <footer className="shrink-0 bg-white/95 dark:bg-[#0B0D10]/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#23272D]">
+          <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-3.5 pb-5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                What do you do?
+              </span>
+              {activeInteractive.suggestedActions && activeInteractive.suggestedActions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowChoices((s) => !s)}
+                  className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-white"
+                >
+                  {showChoices ? 'Hide' : 'Show'}
+                  {showChoices ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+
+            {showChoices &&
+              activeInteractive.suggestedActions &&
+              activeInteractive.suggestedActions.length > 0 && (
+                <div className="space-y-2">
+                  {activeInteractive.suggestedActions.map((choice, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={isPlayingEvent}
+                      onClick={() => onSendInteractiveEventAction(activeInteractive.id, choice)}
+                      className="w-full text-left px-4 py-3 rounded-xl bg-[#2563EB]/90 hover:bg-[#1D4ED8] dark:bg-[#2F6690] dark:hover:bg-[#3A7CA5] text-white text-[14px] font-medium leading-snug disabled:opacity-50 transition-colors shadow-xs"
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+            {showCustomInput ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const text = actionDraft.trim();
+                  if (!text || isPlayingEvent) return;
+                  setActionDraft('');
+                  onSendInteractiveEventAction(activeInteractive.id, text);
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={actionDraft}
+                  onChange={(e) => setActionDraft(e.target.value)}
+                  autoFocus
+                  placeholder="Write your own move or reply..."
+                  className="flex-1 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+                />
+                <button
+                  type="submit"
+                  disabled={!actionDraft.trim() || isPlayingEvent}
+                  className="p-2.5 rounded-full bg-[#3B82F6] text-white disabled:opacity-40"
+                  aria-label="Send action"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowCustomInput(true)}
+                className="w-full py-1.5 text-center text-[13px] font-bold text-[#3B82F6] hover:underline"
+              >
+                Write my own response
+              </button>
+            )}
+          </div>
+        </footer>
       </div>
     );
   }
@@ -233,14 +353,15 @@ export function EventsView({
   return (
     <div className="pb-24 lg:pb-12 divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
       {/* Event Director */}
-      <section className="px-4 py-5 space-y-4">
+      <section className="px-4 py-5">
+        <div className="rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#111316] p-4 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-[17px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
               Interactive Events
             </h2>
             <p className="text-[13px] text-[#536471] dark:text-[#71767B] mt-0.5">
-              Play live scenes with chosen characters based on their personalities, or broadcast a breaking event across UmaX.
+              Play live scenes tailored to each Uma’s personality, or drop a breaking event across UmaX.
             </p>
           </div>
           <button
@@ -262,14 +383,14 @@ export function EventsView({
                 setIsSuggesting(false);
               }
             }}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1D9BF0]/10 hover:bg-[#1D9BF0]/20 text-[#1D9BF0] text-[12px] font-bold disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1D9BF0]/15 hover:bg-[#1D9BF0]/25 text-[#1D9BF0] text-[12px] font-bold disabled:opacity-50 transition-colors whitespace-nowrap"
           >
             {isSuggesting ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            AI generate
+            AI Idea / Re-roll
           </button>
         </div>
 
@@ -398,6 +519,7 @@ export function EventsView({
               </button>
             </div>
           </div>
+        </div>
         </div>
       </section>
 

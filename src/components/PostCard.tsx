@@ -10,8 +10,9 @@ import {
   Send,
 } from 'lucide-react';
 import { CHARACTER_BY_ID } from '../data/characters';
+import { getMediaBadgeMeta } from '../data/mediaAccounts';
 import type { PortraitStyle, PostItem, UserPersona } from '../types/social';
-import { formatCompactCount, formatRelativeTime } from '../utils/format';
+import { formatCompactCount } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 
@@ -119,16 +120,15 @@ export function PostCard({
     }
     const next = !expanded;
     setExpanded(next);
-    if (next) {
+    if (next && !isMediaPost) {
       setShowReplyBox(true);
-      if (onExpandReplies && post.replies.length < 16 && !isExpandingReplies) {
-        onExpandReplies(post.id);
-      }
     }
   };
 
   const isUserPost = post.authorId === 'user';
   const isNpcPost = post.authorId === 'npc';
+  const isMediaPost = Boolean(isNpcPost && post.npcAuthor?.isReadOnly);
+  const mediaBadge = isMediaPost ? getMediaBadgeMeta(post.npcAuthor?.mediaCategory) : null;
   const author = !isUserPost && !isNpcPost ? CHARACTER_BY_ID[post.authorId] : undefined;
   const displayName = isUserPost
     ? userPersona.displayName
@@ -206,17 +206,24 @@ export function PostCard({
             >
               {displayName}
             </button>
-            {author?.verified && (
+            {(author?.verified || isMediaPost) && (
               <BadgeCheck className="w-[17px] h-[17px] text-[#1D9BF0] shrink-0" />
             )}
             <span className="text-[#536471] dark:text-[#71767B] text-[14px] truncate max-w-[140px] sm:max-w-none">
               @{handle}
             </span>
+            {mediaBadge && (
+              <span
+                className={`px-1.5 py-0.5 rounded text-[11px] font-bold border leading-none ${mediaBadge.className}`}
+              >
+                {mediaBadge.label}
+              </span>
+            )}
             <span className="text-[#536471] dark:text-[#71767B] text-[14px]" aria-hidden="true">
               ·
             </span>
             <time className="text-[#536471] dark:text-[#71767B] text-[14px] whitespace-nowrap">
-              {formatRelativeTime(post.createdAt)}
+              Day {post.dayPosted || 1}
             </time>
             {post.eventTitle && (
               <>
@@ -351,15 +358,17 @@ export function PostCard({
               <span>{formatCompactCount(post.likes)}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onStartQuote(post)}
-              className="flex items-center gap-1 text-[13px] py-1.5 px-2 rounded-full hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
-              title="Quote post"
-              aria-label="Quote post"
-            >
-              <Quote className="w-[16px] h-[16px]" />
-            </button>
+            {!isMediaPost && (
+              <button
+                type="button"
+                onClick={() => onStartQuote(post)}
+                className="flex items-center gap-1 text-[13px] py-1.5 px-2 rounded-full hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
+                title="Quote post"
+                aria-label="Quote post"
+              >
+                <Quote className="w-[16px] h-[16px]" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -443,10 +452,6 @@ export function PostCard({
                           <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
                         )}
                         <span className="text-[#536471] dark:text-[#71767B]">@{rHandle}</span>
-                        <span className="text-[#536471] dark:text-[#71767B]" aria-hidden="true">·</span>
-                        <span className="text-[#536471] dark:text-[#71767B] text-[12px]">
-                          {formatRelativeTime(reply.createdAt)}
-                        </span>
                       </div>
                       <p className="mt-0.5 text-[14px] text-[#0F1419] dark:text-[#E7E9EA] leading-snug">
                         {renderRichText(reply.content, onSelectTag, onSelectCharacter)}
@@ -470,28 +475,11 @@ export function PostCard({
                   </div>
                 );
               })}
-
-              {isExpandingReplies && (
-                <div className="flex items-center gap-2 text-[12px] text-[#1D9BF0] py-1">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Loading more comments...</span>
-                </div>
-              )}
-
-              {onExpandReplies && !isExpandingReplies && post.replies.length >= 16 && (
-                <button
-                  type="button"
-                  onClick={() => onExpandReplies(post.id)}
-                  className="text-[12px] font-semibold text-[#1D9BF0] hover:underline pt-1"
-                >
-                  Load more comments
-                </button>
-              )}
             </div>
           )}
 
           {/* Inline Reply Input */}
-          {showReplyBox && (
+          {showReplyBox && !isMediaPost && (
             <form onSubmit={handleReplySend} className="mt-3 flex items-center gap-2">
               <CharacterAvatar userPersona={userPersona} size="xs" />
               <input

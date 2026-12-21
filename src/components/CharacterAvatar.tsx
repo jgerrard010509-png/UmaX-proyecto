@@ -45,7 +45,7 @@ export function CharacterAvatar({
     setUserImgFailed(false);
   }, [userPersona?.avatarUrl]);
 
-  // 1. Random Fan / NPC Account Avatar
+  // 1. Read-Only Media / Gossip / Official Account OR Random Fan NPC Avatar
   if (npcAuthor) {
     const letters =
       npcAuthor.name
@@ -56,11 +56,12 @@ export function CharacterAvatar({
         .join('')
         .slice(0, 2)
         .toUpperCase() || npcAuthor.handle.slice(0, 2).toUpperCase();
+    const shapeCls = npcAuthor.isReadOnly ? 'rounded-xl font-extrabold tracking-tight' : 'rounded-full font-semibold';
     return (
       <div
-        className={`rounded-full shrink-0 flex items-center justify-center font-semibold text-white select-none ring-1 ring-black/5 dark:ring-white/10 ${sizeCls} ${className}`}
+        className={`${shapeCls} shrink-0 flex items-center justify-center text-white select-none ring-1 ring-black/10 dark:ring-white/15 ${sizeCls} ${className}`}
         style={{ backgroundColor: npcAuthor.avatarColor || '#64748B' }}
-        title={`${npcAuthor.name} (@${npcAuthor.handle})`}
+        title={`${npcAuthor.name} (@${npcAuthor.handle})${npcAuthor.isReadOnly ? ' · Broadcast' : ''}`}
       >
         {letters}
       </div>
