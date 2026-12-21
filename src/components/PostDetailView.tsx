@@ -420,6 +420,27 @@ export function PostDetailView({
         </div>
       )}
 
+      {/* Top Replies clarity bar */}
+      {post.replies.length > 0 && displayedReplyCount > post.replies.length && (
+        <div className="px-4 py-2 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#0D0F12] flex items-center justify-between gap-2 text-[12px] text-[#536471] dark:text-[#8B98A5]">
+          <span>
+            Top replies · Showing <strong className="text-[#0F1419] dark:text-[#E7E9EA] tabular-nums">{post.replies.length}</strong> of{' '}
+            <strong className="text-[#0F1419] dark:text-[#E7E9EA] tabular-nums">{formatCompactCount(displayedReplyCount)}</strong>
+          </span>
+          {!isMediaPost && (
+            <button
+              type="button"
+              onClick={() => onExpandReplies(post.id)}
+              disabled={isExpandingReplies}
+              className="inline-flex items-center gap-1 font-semibold text-[#1D9BF0] hover:underline disabled:opacity-50 whitespace-nowrap"
+            >
+              {isExpandingReplies && <Loader2 className="w-3 h-3 animate-spin" />}
+              {isExpandingReplies ? 'Loading…' : 'Show more'}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Full Comment Thread */}
       <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
         {post.replies.map((reply) => {

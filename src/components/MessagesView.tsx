@@ -98,17 +98,35 @@ export function MessagesView({
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const threadItems = useMemo(() => {
-    const dmEntries = Object.keys(dms)
-      .filter((id) => dms[id]?.length > 0)
+    const existingDmIds = new Set(
+      Object.keys(dms).filter((id) => (dms[id]?.length ?? 0) > 0)
+    );
+    const dmEntries = Array.from(existingDmIds).map((id) => {
+      const msgs = dms[id];
+      const last = msgs[msgs.length - 1];
+      return {
+        kind: 'dm' as const,
+        id,
+        lastAt: last ? new Date(last.createdAt).getTime() : 0,
+        preview: `${last?.senderId === 'user' ? 'You: ' : ''}${last?.text || ''}`,
+        createdAt: last?.createdAt || '',
+      };
+    });
+    const mutualEmptyEntries = Object.keys(relations)
+      .filter((id) => {
+        if (existingDmIds.has(id) || !CHARACTER_BY_ID[id]) return false;
+        const r = relations[id];
+        return Boolean(r?.following && r?.followsUser);
+      })
       .map((id) => {
-        const msgs = dms[id];
-        const last = msgs[msgs.length - 1];
+        const r = relations[id];
+        const ts = r?.lastInteractedAt ? new Date(r.lastInteractedAt).getTime() : 0;
         return {
           kind: 'dm' as const,
           id,
-          lastAt: last ? new Date(last.createdAt).getTime() : 0,
-          preview: `${last?.senderId === 'user' ? 'You: ' : ''}${last?.text || ''}`,
-          createdAt: last?.createdAt || '',
+          lastAt: ts > 0 ? Math.min(ts, Date.now() - 10_000) : 0,
+          preview: 'Mutuals · Say hi!',
+          createdAt: r?.lastInteractedAt || '',
         };
       });
     const gcEntries = groupChats.map((g) => {
@@ -128,8 +146,10 @@ export function MessagesView({
         createdAt: last?.createdAt || g.createdAt,
       };
     });
-    return [...dmEntries, ...gcEntries].sort((a, b) => b.lastAt - a.lastAt);
-  }, [dms, groupChats]);
+    return [...dmEntries, ...gcEntries, ...mutualEmptyEntries].sort(
+      (a, b) => b.lastAt - a.lastAt
+    );
+  }, [dms, groupChats, relations]);
 
   const pickerList = useMemo(() => {
     const q = search.trim().toLowerCase();

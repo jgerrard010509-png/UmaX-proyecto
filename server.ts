@@ -632,7 +632,7 @@ ${recentPosts
 Candidate Umamusume characters (exact IDs & current relations with ${persona.displayName}):
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts shaped by strong relationships with ${persona.displayName} — PLUS 1 read-only sports/gossip/lore broadcast post using one of the exact media handles above!) each with 3 to 5 instant replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
+Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts shaped by strong relationships with ${persona.displayName} — PLUS 1 read-only sports/gossip/lore broadcast post using one of the exact media handles above!) each with 4 to 6 instant replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
@@ -835,7 +835,7 @@ ${quotedPost ? `Quoting ${quotedPost.authorName}: "${quotedPost.content}"` : ''}
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
-Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big community likes/reposts, followerDelta, followerReason, outcomeSummary, and decimal affinityDelta (-1.5 to +1.5) + reason per Umamusume.`;
+Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big community likes/reposts, followerDelta, followerReason, outcomeSummary, humorDelta (-2.5 to +2.5) + humorReason (witty/funny/meme = +, awkward/flat = -), auraDelta (-2.5 to +2.5) + auraReason (bold/clutch/smooth main-character energy = +, getting roasted/fumble/cringe = -), and decimal affinityDelta (-1.5 to +1.5) + reason per Umamusume.`;
 
     let interactionInput:
       | string
@@ -863,6 +863,10 @@ Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big commun
             reposts: { type: 'integer' },
             followerDelta: { type: 'integer' },
             followerReason: { type: 'string' },
+            humorDelta: { type: 'number' },
+            humorReason: { type: 'string' },
+            auraDelta: { type: 'number' },
+            auraReason: { type: 'string' },
             outcomeSummary: { type: 'string' },
             replies: {
               type: 'array',
@@ -896,6 +900,10 @@ Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big commun
       reposts: number;
       followerDelta: number;
       followerReason?: string;
+      humorDelta?: number;
+      humorReason?: string;
+      auraDelta?: number;
+      auraReason?: string;
       outcomeSummary?: string;
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse reactions.');
@@ -906,6 +914,10 @@ Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big commun
       followerDelta: Math.max(-450, Math.min(4200, Math.round(data.followerDelta || 480))),
       followerReason:
         data.followerReason?.trim().slice(0, 140) || 'Your latest post sparked chatter across Tracen.',
+      humorDelta: roundBond(Math.max(-2.5, Math.min(2.5, Number(data.humorDelta) || 0))),
+      humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
+      auraDelta: roundBond(Math.max(-2.5, Math.min(2.5, Number(data.auraDelta) || 0))),
+      auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
       outcomeSummary: data.outcomeSummary?.trim().slice(0, 320) || undefined,
       replies: (data.replies || [])
         .map((r) => normalizeReply(r, validSet, 1.5))
@@ -960,7 +972,8 @@ Rules:
 - Include 1 to 2 OTHER Umamusume characters from the candidate roster jumping into the thread (teasing, defending, arguing, hyping, or reacting to the chemistry/drama/banter!).
 - Fill the remaining replies with ordinary fan / student / spectator NPCs (isNpc: true, authorId: "npc", realistic everyday names & handles!) reacting like real Twitter comments.
 - BIG VIRAL LIKES: In Status AI, replies on famous Umas' posts blow up! Set "userReplyLikes" realistically between 1,200 and 190,000+ (scaled to the post's fame — ${postLikes || 12000} likes — and how witty/bold/flirty/chaotic ${persona.displayName}'s comment is!). Also set "followerDelta" (25 to 1,400) + short "followerReason".
-- Realistic DECIMAL bond shifts: for each Umamusume replying, set "affinityDelta" between -1.5 and +1.5 (e.g. 0.3, 0.8, 1.3, -0.6 — never huge +15 jumps!) with a crisp 1-line "reason". Optionally return a dynamic "relationshipTag" if the chemistry clearly evolved (e.g. "Strategic Allies with Tension", "Secret Lovers and Rivals", "Close Friends", "Crush", "Rivals", "Enemies"). Set "followsUser": true if impressed enough to follow!`;
+- Realistic DECIMAL bond shifts: for each Umamusume replying, set "affinityDelta" between -1.5 and +1.5 (e.g. 0.3, 0.8, 1.3, -0.6 — never huge +15 jumps!) with a crisp 1-line "reason". Optionally return a dynamic "relationshipTag" if the chemistry clearly evolved (e.g. "Strategic Allies with Tension", "Secret Lovers and Rivals", "Close Friends", "Crush", "Rivals", "Enemies"). Set "followsUser": true if impressed enough to follow!
+- Also calculate "humorDelta" (-2.0 to +2.0) + short "humorReason" (witty banter/teasing/joke = +, flat/awkward = -) and "auraDelta" (-2.0 to +2.0) + short "auraReason" (smooth rizz/confident main-character reply = +, cringe/getting owned = -).`;
 
     const prompt = `World: ${world.name} (${world.tone})
 Original post by ${postAuthorName} (id="${postAuthorId}", ${postLikes || 12000} likes): "${postContent}"
@@ -971,7 +984,7 @@ User ${formatPersonaLine(persona)} just commented: "${userReply}"
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate ${desiredCount} follow-up replies (always including ${postAuthorName} if she is an Umamusume, plus 1-2 other Umas, plus fan NPCs), viral userReplyLikes, followerDelta + followerReason, and decimal affinityDelta (-1.5 to +1.5) + reason.`;
+Generate ${desiredCount} follow-up replies (always including ${postAuthorName} if she is an Umamusume, plus 1-2 other Umas, plus fan NPCs), viral userReplyLikes, followerDelta + followerReason, humorDelta + humorReason, auraDelta + auraReason, and decimal affinityDelta (-1.5 to +1.5) + reason.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
@@ -985,6 +998,10 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
             userReplyLikes: { type: 'integer' },
             followerDelta: { type: 'integer' },
             followerReason: { type: 'string' },
+            humorDelta: { type: 'number' },
+            humorReason: { type: 'string' },
+            auraDelta: { type: 'number' },
+            auraReason: { type: 'string' },
             replies: {
               type: 'array',
               items: {
@@ -1016,6 +1033,10 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       userReplyLikes?: number;
       followerDelta?: number;
       followerReason?: string;
+      humorDelta?: number;
+      humorReason?: string;
+      auraDelta?: number;
+      auraReason?: string;
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse thread replies.');
 
@@ -1028,6 +1049,10 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       followerDelta: Math.max(-180, Math.min(1800, Math.round(data.followerDelta || 140))),
       followerReason:
         data.followerReason?.trim().slice(0, 120) || 'Your reply caught fire in the thread.',
+      humorDelta: roundBond(Math.max(-2.0, Math.min(2.0, Number(data.humorDelta) || 0))),
+      humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
+      auraDelta: roundBond(Math.max(-2.0, Math.min(2.0, Number(data.auraDelta) || 0))),
+      auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
       replies: (data.replies || [])
         .map((r) => normalizeReply(r, validSet, 1.5))
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
@@ -1504,6 +1529,10 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
             moodDetail: { type: 'string' },
             affinityDelta: { type: 'number' },
             reason: { type: 'string' },
+            humorDelta: { type: 'number' },
+            humorReason: { type: 'string' },
+            auraDelta: { type: 'number' },
+            auraReason: { type: 'string' },
             relationshipTag: { type: 'string' },
             followsUser: { type: 'boolean' },
             newMemory: { type: 'string' },
@@ -1524,6 +1553,10 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       moodDetail?: string;
       affinityDelta: number;
       reason?: string;
+      humorDelta?: number;
+      humorReason?: string;
+      auraDelta?: number;
+      auraReason?: string;
       relationshipTag?: string;
       followsUser?: boolean;
       newMemory?: string;
@@ -1568,6 +1601,10 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       moodDetail: data.moodDetail?.trim().slice(0, 120) || undefined,
       affinityDelta: roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0))),
       reason: data.reason?.trim().slice(0, 120) || undefined,
+      humorDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
+      humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
+      auraDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
+      auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
       relationshipTag: data.relationshipTag?.trim().slice(0, 48) || undefined,
       followsUser: Boolean(data.followsUser),
       newMemory: data.newMemory?.trim() || undefined,

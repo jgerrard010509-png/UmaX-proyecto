@@ -92,6 +92,10 @@ export async function apiReactToPost(params: {
     reposts: number;
     followerDelta: number;
     followerReason?: string;
+    humorDelta?: number;
+    humorReason?: string;
+    auraDelta?: number;
+    auraReason?: string;
     outcomeSummary?: string;
     replies: GeneratedReplyPayload[];
   }>('/api/social/react-post', {
@@ -120,6 +124,10 @@ export async function apiReplyInThread(params: {
     userReplyLikes?: number;
     followerDelta?: number;
     followerReason?: string;
+    humorDelta?: number;
+    humorReason?: string;
+    auraDelta?: number;
+    auraReason?: string;
     replies: GeneratedReplyPayload[];
   }>('/api/social/reply-thread', {
     world: params.world,
@@ -226,6 +234,10 @@ export async function apiSendDirectMessage(params: {
     moodDetail?: string;
     affinityDelta: number;
     reason?: string;
+    humorDelta?: number;
+    humorReason?: string;
+    auraDelta?: number;
+    auraReason?: string;
     relationshipTag?: string;
     followsUser?: boolean;
     newMemory?: string;

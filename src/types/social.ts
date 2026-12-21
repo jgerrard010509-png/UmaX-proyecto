@@ -150,9 +150,25 @@ export interface ActivityLogItem {
   summary: string;
   followerDelta?: number;
   followerReason?: string;
+  humorDelta?: number;
+  humorReason?: string;
+  auraDelta?: number;
+  auraReason?: string;
   dayNumber?: number;
   changes: ActivityLogChange[];
   createdAt: string;
+}
+
+export interface OutcomePopupData {
+  id: string;
+  followerDelta?: number;
+  followerReason?: string;
+  humorDelta?: number;
+  humorReason?: string;
+  auraDelta?: number;
+  auraReason?: string;
+  changes: ActivityLogChange[];
+  summary?: string;
 }
 
 export interface TrendItem {
@@ -230,6 +246,12 @@ export interface UserPersona {
   followers: number;
   lastFollowerDelta?: number;
   lastFollowerReason?: string;
+  humor?: number; // 0.0 to 100.0
+  lastHumorDelta?: number;
+  lastHumorReason?: string;
+  aura?: number; // 0.0 to 100.0
+  lastAuraDelta?: number;
+  lastAuraReason?: string;
   reputationTitle: string;
 }
 

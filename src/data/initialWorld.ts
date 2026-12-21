@@ -177,6 +177,12 @@ export const DEFAULT_PERSONA: UserPersona = {
   followers: 10000,
   lastFollowerDelta: 0,
   lastFollowerReason: '',
+  humor: 50,
+  lastHumorDelta: 0,
+  lastHumorReason: '',
+  aura: 50,
+  lastAuraDelta: 0,
+  lastAuraReason: '',
   reputationTitle: 'Rising Member',
 };
 

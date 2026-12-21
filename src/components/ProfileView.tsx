@@ -1,9 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BadgeCheck,
   BookOpen,
   Camera,
   Download,
+  Flame,
+  Laugh,
   Link2,
   Lock,
   RotateCcw,
@@ -56,6 +60,8 @@ interface ProfileViewProps {
   onOpenPost?: (postId: string) => void;
   replyingPostId: string | null;
   expandingPostId?: string | null;
+  externalShowActivityLog?: boolean;
+  onCloseExternalActivityLog?: () => void;
 }
 
 const AVATAR_SWATCHES = ['#0F1419', '#1D9BF0', '#00BA7C', '#F91880', '#D97706', '#7C3AED'];
@@ -128,11 +134,18 @@ export function ProfileView({
   onOpenPost,
   replyingPostId,
   expandingPostId,
+  externalShowActivityLog,
+  onCloseExternalActivityLog,
 }: ProfileViewProps) {
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<'overview' | 'posts' | 'bookmarks'>('overview');
   const [relSort, setRelSort] = useState<'bond' | 'az'>('bond');
   const [showActivityLog, setShowActivityLog] = useState(false);
+  const isActivityLogOpen = showActivityLog || Boolean(externalShowActivityLog);
+  const closeActivityLog = () => {
+    setShowActivityLog(false);
+    onCloseExternalActivityLog?.();
+  };
   const [logFilter, setLogFilter] = useState<'all' | 'post' | 'dm' | 'plan' | 'event'>('all');
   const [form, setForm] = useState<UserPersona>(persona);
   const [avatarUrlDraft, setAvatarUrlDraft] = useState('');
@@ -619,7 +632,109 @@ export function ProfileView({
       </div>
 
       {tab === 'overview' ? (
-        <div className="px-4 py-4 space-y-3.5">
+        <div className="px-4 py-4 space-y-4">
+          {/* Status AI Social Media Presence: Humor & Aura */}
+          {(() => {
+            const humor = Math.max(0, Math.min(100, persona.humor ?? 50));
+            const aura = Math.max(0, Math.min(100, persona.aura ?? 50));
+            const hDelta = persona.lastHumorDelta ?? 0;
+            const aDelta = persona.lastAuraDelta ?? 0;
+            const barColorFor = (val: number) =>
+              val >= 65 ? '#22C55E' : val >= 35 ? '#FACC15' : '#F4212E';
+            return (
+              <div className="space-y-2.5">
+                <h3 className="text-[16px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
+                  Social Media Presence
+                </h3>
+                <div className="p-4 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#14161A] space-y-4">
+                  {/* Humor */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                        <Laugh className="w-4 h-4 text-yellow-500" />
+                        Humor
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {hDelta !== 0 && (
+                          <span
+                            className={`inline-flex items-center gap-0.5 text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-full ${
+                              hDelta > 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {hDelta > 0 ? (
+                              <ArrowUp className="w-3 h-3 stroke-[2.5]" />
+                            ) : (
+                              <ArrowDown className="w-3 h-3 stroke-[2.5]" />
+                            )}
+                            {Math.abs(hDelta).toFixed(1)}%
+                          </span>
+                        )}
+                        <span className="text-[13px] font-extrabold tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
+                          {humor.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#E1E8ED] dark:bg-[#2A2E33] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${Math.max(2, humor)}%`, backgroundColor: barColorFor(humor) }}
+                      />
+                    </div>
+                    {persona.lastHumorReason && (
+                      <p className="text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                        {persona.lastHumorReason}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Aura */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                        <Flame className="w-4 h-4 text-amber-500" />
+                        Aura
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {aDelta !== 0 && (
+                          <span
+                            className={`inline-flex items-center gap-0.5 text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-full ${
+                              aDelta > 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {aDelta > 0 ? (
+                              <ArrowUp className="w-3 h-3 stroke-[2.5]" />
+                            ) : (
+                              <ArrowDown className="w-3 h-3 stroke-[2.5]" />
+                            )}
+                            {Math.abs(aDelta).toFixed(1)}%
+                          </span>
+                        )}
+                        <span className="text-[13px] font-extrabold tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
+                          {aura.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#E1E8ED] dark:bg-[#2A2E33] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${Math.max(2, aura)}%`, backgroundColor: barColorFor(aura) }}
+                      />
+                    </div>
+                    {persona.lastAuraReason && (
+                      <p className="text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                        {persona.lastAuraReason}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[16px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
               Relationships ({activeRelationships.length})
@@ -767,10 +882,10 @@ export function ProfileView({
       )}
 
       {/* Status AI Activity Log Modal */}
-      {showActivityLog && (
+      {isActivityLogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4"
-          onClick={() => setShowActivityLog(false)}
+          onClick={closeActivityLog}
         >
           <div
             className="w-full sm:max-w-[600px] max-h-[88vh] bg-white dark:bg-[#0B0D10] sm:rounded-3xl rounded-t-3xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden flex flex-col shadow-2xl"
@@ -782,12 +897,12 @@ export function ProfileView({
                   Activity Log
                 </h3>
                 <p className="text-[12px] text-[#536471] dark:text-[#71767B]">
-                  Follower swings, relationship changes, and why they happened.
+                  Follower swings, Aura & Humor shifts, and relationship changes.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowActivityLog(false)}
+                onClick={closeActivityLog}
                 className="p-2 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] text-[#536471]"
                 aria-label="Close activity log"
               >
@@ -874,6 +989,35 @@ export function ProfileView({
                       </p>
                     )}
 
+                    {((item.humorDelta ?? 0) !== 0 || (item.auraDelta ?? 0) !== 0) && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {(item.auraDelta ?? 0) !== 0 && (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                              (item.auraDelta ?? 0) > 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                            }`}
+                            title={item.auraReason}
+                          >
+                            Aura {(item.auraDelta ?? 0) > 0 ? '↑' : '↓'} {Math.abs(item.auraDelta ?? 0).toFixed(1)}%
+                          </span>
+                        )}
+                        {(item.humorDelta ?? 0) !== 0 && (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                              (item.humorDelta ?? 0) > 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                            }`}
+                            title={item.humorReason}
+                          >
+                            Humor {(item.humorDelta ?? 0) > 0 ? '↑' : '↓'} {Math.abs(item.humorDelta ?? 0).toFixed(1)}%
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {item.changes.length > 0 && (
                       <div className="pt-2 border-t border-[#EFF3F4] dark:border-[#2A2E33] space-y-2">
                         {item.changes.map((chg, idx) => {
@@ -884,7 +1028,7 @@ export function ProfileView({
                               key={`${chg.charId}-${idx}`}
                               type="button"
                               onClick={() => {
-                                setShowActivityLog(false);
+                                closeActivityLog();
                                 onSelectCharacter(c.id);
                               }}
                               className="w-full flex items-start gap-2.5 text-left hover:opacity-90"
