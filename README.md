@@ -1,36 +1,147 @@
+# 🏇 UmaX — Tracen Academy AI Social Simulator
 
-🏇 UmaX — Tracen Academy AI Social Simulator
+**UmaX** is an AI-powered social media simulator set in the world of *Umamusume: Pretty Derby*.
 
-UmaX is an unrestricted, energy-free AI social media simulator set in the world of Umamusume: Pretty Derby.
-Inspired by Status AI, this project was created out of frustration with strict daily energy limits and arbitrary restrictions that lock players out for 24 hours. UmaX gives you a complete Tracen Academy social feed where you can post, reply, and build relationships with your favorite Umas freely—with zero energy limits and zero artificial restrictions.
+Inspired by **Status AI**, UmaX brings the social side of Tracen Academy to life. Create posts, reply to your favorite Umas, build friendships and rivalries, exchange messages, and take part in interactive campus moments—all through a living social feed with **no in-game energy or stamina limits**.
 
-✨ What It Does
+The project is focused on making character interactions feel personal and dynamic: each Uma has her own personality, speech style, relationships, memories, and place in the Tracen community.
 
-• 🚫 Zero Energy Limits: Interact with the timeline and message characters as much as you want without waiting 24 hours for stamina to recharge.
-• 🐎 Full 175-Character Roster: Features playable trainees, upcoming Umas, rivals, and Tracen Academy staff—each with custom handles, personalities, bios, speech quirks, and dynamic follower counts.
-• 👗 Outfit & Portrait Switcher: Swap character avatars between their Racing Outfit, Tracen Uniform, Casual Clothes, and Icon.
-• 📸 Interactive Stories & Thought Bubbles: View daily gradient text or verified fanart stories with free comments, floating inner-thought bubbles, and full-screen art links.
-• 💬 Personality-Driven DMs, Group Chats & Plans: Starter followers send custom welcome DMs tailored to their canon personality, Umas send autonomous check-in texts and fanart attachments, and you can create group chats with 2–5 Umas (or canon squads) and go on interactive Plans.
-• 🎭 Dynamic Regenerating Events: Play interactive scenes or trigger Post Waves across Tracen Academy, with AI-generated Quick Scenarios and mutual-based cast re-rolls for endless variety.
-• 📊 Outcome Cards, Humor/Aura & Bond-Gated Chemistry: Earn Status AI–style Outcome pop-ups, track Humor and Aura meters, and unlock deeper chemistry labels as bond rises—while keeping emergent AI-earned relationship titles.
-• 📖 Tracen World Lorebook: Uses modular world lore (dorm roommates, campus hangouts, race terminology, and rivalries) to keep posts and conversations immersive.
+---
 
-📚 Lore & Data Sources
+## ✨ What It Does
 
-All 175 characters, dorm pairings, speech patterns, and verified fanart links pull from community databases and open repositories:
-• GameTora: Supplies the full 175-character roster, profiles, trivia, and multi-outfit portraits.
-• Umamusu Wiki: Provides dorm roommate pairings, world terminology, and broader franchise lore.
-• TV Tropes: Covers character speech habits, running gags, and personality quirks.
-• LoreBary (@thesmleweeb): Shares public Umamusume lorebooks originally written by @uma_enjoyer.
-• Safebooru, Danbooru, Reddit (r/UmaMusume) & Zerochan: Supply verified, credited fanart for posts, Stories, and DM attachments.
+* **🚫 No In-Game Energy Limits:** Browse the timeline, interact with characters, send messages, and enjoy the available activities without waiting for a stamina system to recharge.
+* **🐎 175-Character Roster:** Meet trainees, rivals, legends, upcoming characters, and Tracen Academy staff. Each character has custom handles, profiles, personalities, speech quirks, dorm information, and follower data.
+* **📰 Living Social Timeline:** Browse the **For You** and **Following** feeds, publish posts, reply in threads, like, repost, bookmark, search, and explore conversations across Tracen Academy.
+* **👗 Outfit & Portrait Switcher:** Change character portraits between **Racing**, **Tracen Uniform**, **Casual 3D**, and **Icon** styles.
+* **📸 Stories & Interactive Comments:** View character stories, including visual and text-based posts, open full-screen artwork, publish your own story, and interact through comments.
+* **💬 Personality-Driven DMs:** Chat one-on-one with Umas, receive character-specific welcome messages, exchange image attachments, and let mutuals or contacts reach out through proactive messages.
+* **👥 Multi-Uma Group Chats:** Create group conversations with **2–5 Umas**, including character squads, and enjoy conversations shaped by each member's personality and relationships.
+* **🗓️ Plans & Activities:** Set up interactive one-on-one plans, make choices or write your own responses, and see how shared moments affect your relationship.
+* **🎭 Dynamic Events & Quick Scenarios:** Start campus events, generate scenario ideas, choose the cast, and play through multi-turn interactive scenes. Events can bring different characters together and create fresh social moments.
+* **❤️ Evolving Relationships:** Build affinity through posts, replies, DMs, group chats, and activities. Bond stages, relationship labels, character memories, and personality-based reactions help interactions develop over time.
+* **📊 Humor, Aura & Outcome Feedback:** Track social outcomes through Humor and Aura changes, relationship feedback, and Status AI–inspired outcome cards.
+* **🔔 Notifications & Activity Log:** Keep track of follows, replies, messages, relationship changes, and other events happening around your profile.
+* **👤 Custom Player Profile:** Set up your persona, customize your profile appearance and bio, and manage your in-game identity.
+* **📖 Tracen World Lorebook:** Modular lore covers dorm roommates, character groups, campus locations, racecourses, racing terminology, speech patterns, rivalries, and daily academy life.
+* **🖼️ Community Fanart Integration:** Character stories and social content can use artwork gathered through multi-source image lookup, with source and credit considerations built into the project.
 
-🛠️ Built With
+---
 
-• React + TypeScript + Vite
-• Node.js / Express
-• Google Gemini API
+## 🐎 Character Interactions & Relationship System
 
-⚠️ Disclaimer
+UmaX is designed around more than simple chatbot replies. Characters can react according to their established personalities, speech patterns, friendships, rivalries, and current relationship with the player.
 
-This is an unofficial fan project created for personal enjoyment. Umamusume: Pretty Derby and all related characters and assets belong to Cygames, Inc.
-I am building this project solo using multiple AI tools—especially Google AI Studio—and spending hours playtesting every update to catch bugs and fix anything that breaks immersion. Because I hit daily usage limits and can't grind nonstop, feel free to DM me on Instagram (@sahnenmannr) if you'd like to collaborate or share feedback toward hosting UmaX as a live public website!
+* Bond progression and relationship stages.
+* Character-specific speech quirks and personality profiles.
+* Memories and context that help conversations feel continuous.
+* Mutual follows and relationship-based social interactions.
+* Group dynamics, shared plans, and event casts.
+* Different reactions depending on the character and situation.
+
+---
+
+## 📚 Lore & Data Sources
+
+To keep the roster and Tracen Academy setting consistent, UmaX uses community references, character databases, and open lore resources:
+
+* **[GameTora](https://gametora.com):** Character roster references, profiles, trivia, and outfit/portrait references.
+* **[Umamusu Wiki](https://umamusu.wiki):** Dorm roommate pairings, world terminology, and broader *Umamusume* lore.
+* **[TV Tropes](https://tvtropes.org):** Additional references for character speech habits, running gags, and personality quirks.
+* **[LoreBary (@thesmleweeb)](https://lorebary.com/user/thesmleweeb):** Public *Umamusume* lorebooks originally written by `@uma_enjoyer` and shared with the community.
+* **[Safebooru](https://safebooru.org), [Danbooru](https://danbooru.donmai.us), [Reddit — r/UmaMusume](https://www.reddit.com/r/UmaMusume/), and [Zerochan](https://www.zerochan.net):** Community artwork references used for visual content where available.
+
+These sources are used as references for a fan-made project. Character data, artwork, and other third-party material remain the property of their respective owners and creators.
+
+---
+
+## 🛠️ Built With
+
+* **[React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/):** Frontend application and UI components.
+* **[Vite](https://vite.dev/):** Development server and frontend build tooling.
+* **[Node.js](https://nodejs.org/) + [Express](https://expressjs.com/):** Backend server and API routes.
+* **[Google Gemini API](https://ai.google.dev/):** AI-generated posts, replies, messages, stories, scenarios, and interactive character responses.
+* **[Tailwind CSS](https://tailwindcss.com/) + [Lucide](https://lucide.dev/):** Styling and interface icons.
+
+---
+
+## 🚀 Running Locally
+
+### Requirements
+
+* Node.js and npm.
+* A Google Gemini API key.
+
+### Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/jgerrard010509-png/UmaX-proyecto.git
+   cd UmaX-proyecto
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Create a `.env` file in the project root and add your Gemini API key:
+
+   ```env
+   GEMINI_API_KEY=your_gemini_api_key
+   ```
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+The development script starts the Express server through `tsx`. Keep your API key private and never commit your real `.env` file.
+
+---
+
+## 🧭 Project Structure
+
+```text
+UmaX-proyecto/
+├── public/
+│   └── assets/             # Public images and visual assets
+├── src/
+│   ├── components/         # Feed, roster, stories, messages, events, profile UI
+│   ├── data/               # Characters, lorebooks, media accounts, starter content
+│   ├── types/              # Shared TypeScript types
+│   ├── utils/              # API helpers and social/relationship utilities
+│   ├── App.tsx             # Main application and social systems
+│   └── main.tsx            # Frontend entry point
+├── server.ts               # Express server and Gemini-powered API
+├── server.js               # Bundled production server output
+├── package.json
+└── .env.example            # Environment variable template
+```
+
+---
+
+## 🛣️ Development
+
+UmaX is an ongoing personal project. The current focus is improving character consistency, expanding social interactions, polishing the interface, and testing changes to catch bugs or immersion-breaking inconsistencies.
+
+The long-term goal is to make UmaX available as a public website. Features and implementation may continue to change as development progresses.
+
+---
+
+## ⚠️ Disclaimer
+
+UmaX is an unofficial fan project made for personal entertainment and is not affiliated with, endorsed by, or sponsored by **Cygames, Inc.** *Umamusume: Pretty Derby*, its characters, names, and related intellectual property belong to their respective owners. Community artwork belongs to its original artists and sources.
+
+This project is developed independently by one person with help from multiple AI tools, especially **Google AI Studio**. A lot of time goes into testing updates, fixing bugs, and checking for inconsistencies that could affect the user experience.
+
+If you'd like to share feedback, help with the project, or discuss its future as a public website, feel free to contact me on Instagram: **[@sahnenmannr](https://www.instagram.com/sahnenmannr/)**.
+
+---
+
+<p align="center">
+  <i>Made with passion for the Umamusume community. See you at Tracen Academy! 🏇</i>
+</p>
