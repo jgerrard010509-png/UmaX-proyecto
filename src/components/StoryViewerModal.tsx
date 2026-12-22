@@ -21,8 +21,34 @@ import {
   formatCompactCount,
   formatRelativeTime,
   getContextAwareThought,
+  resolveCharacterFromMention,
 } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
+
+function renderStoryMentions(text: string, onSelectCharacter: (charId: string) => void) {
+  const tokens = text.split(/(@[A-Za-z0-9_]+)/g);
+  return tokens.map((tok, idx) => {
+    if (tok.startsWith('@') && tok.length > 1) {
+      const target = resolveCharacterFromMention(tok);
+      if (target) {
+        return (
+          <button
+            key={idx}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectCharacter(target.id);
+            }}
+            className="text-sky-300 hover:underline font-semibold"
+          >
+            @{target.handle}
+          </button>
+        );
+      }
+    }
+    return <span key={idx}>{tok}</span>;
+  });
+}
 import type { LightboxImageData } from './ImageViewerModal';
 
 interface StoryViewerModalProps {
@@ -212,12 +238,9 @@ export function StoryViewerModal({
           <button
             type="button"
             onClick={() => {
-              if (char) {
-                onClose();
-                onSelectCharacter(char.id);
-              }
+              if (char) onSelectCharacter(char.id);
             }}
-            className="flex items-center gap-2.5 min-w-0 text-left"
+            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-90 transition-opacity"
           >
             <CharacterAvatar
               character={char}
@@ -291,9 +314,9 @@ export function StoryViewerModal({
           {story.imageUrl ? (
             <div className="space-y-1.5 text-left">
               <h2 className="text-[20px] font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] leading-tight">
-                {story.headline}
+                {renderStoryMentions(story.headline, onSelectCharacter)}
               </h2>
-              {story.imageCredit && (
+              {story.imageCredit && story.imageCredit !== '__TEXT_ONLY__' && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {story.imageSourceUrl ? (
                     <a
@@ -364,24 +387,51 @@ export function StoryViewerModal({
                       : rc?.handle ?? 'uma';
                 return (
                   <>
-                    <CharacterAvatar
-                      character={rc}
-                      npcAuthor={topComment.authorId === 'npc' ? topComment.npcAuthor : undefined}
-                      userPersona={topComment.authorId === 'user' ? userPersona : undefined}
-                      portraitStyle={rc ? getPortraitStyle(rc.id) : 'racing'}
-                      size="sm"
-                      className="shrink-0 mt-0.5"
-                    />
+                    <span
+                      role={rc ? 'button' : undefined}
+                      tabIndex={rc ? 0 : undefined}
+                      onClick={(e) => {
+                        if (!rc) return;
+                        e.stopPropagation();
+                        onSelectCharacter(rc.id);
+                      }}
+                      className={rc ? 'shrink-0 mt-0.5 cursor-pointer hover:opacity-85' : 'shrink-0 mt-0.5'}
+                    >
+                      <CharacterAvatar
+                        character={rc}
+                        npcAuthor={topComment.authorId === 'npc' ? topComment.npcAuthor : undefined}
+                        userPersona={topComment.authorId === 'user' ? userPersona : undefined}
+                        portraitStyle={rc ? getPortraitStyle(rc.id) : 'racing'}
+                        size="sm"
+                      />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-bold text-white flex items-center gap-1">
-                        <span className="truncate">{rName}</span>
-                        {rc?.verified && (
-                          <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
+                        {rc ? (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectCharacter(rc.id);
+                            }}
+                            className="inline-flex items-center gap-1 min-w-0 hover:underline cursor-pointer"
+                          >
+                            <span className="truncate">{rName}</span>
+                            {rc.verified && (
+                              <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
+                            )}
+                            <span className="font-normal text-white/65 truncate">@{rHandle}</span>
+                          </span>
+                        ) : (
+                          <>
+                            <span className="truncate">{rName}</span>
+                            <span className="font-normal text-white/65 truncate">@{rHandle}</span>
+                          </>
                         )}
-                        <span className="font-normal text-white/65 truncate">@{rHandle}</span>
                       </div>
                       <p className="text-[13px] text-white/90 leading-snug line-clamp-2">
-                        {topComment.content}
+                        {renderStoryMentions(topComment.content, onSelectCharacter)}
                       </p>
                       <span className="inline-block mt-1 text-[12px] font-semibold text-white/75 group-hover:text-white">
                         {otherCommentCount > 0
@@ -512,22 +562,29 @@ export function StoryViewerModal({
               {/* Author Story Caption */}
               <div className="pb-3 border-b border-white/10 space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <CharacterAvatar
-                    character={char}
-                    userPersona={isUserStory ? userPersona : undefined}
-                    portraitStyle={char ? getPortraitStyle(char.id) : 'racing'}
-                    size="sm"
-                  />
-                  <div>
-                    <div className="text-[14px] font-bold text-white flex items-center gap-1">
-                      {authorName}
-                      {char?.verified && <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0]" />}
+                  <button
+                    type="button"
+                    disabled={!char}
+                    onClick={() => char && onSelectCharacter(char.id)}
+                    className={char ? 'flex items-center gap-2.5 text-left hover:opacity-85 transition-opacity' : 'flex items-center gap-2.5 text-left'}
+                  >
+                    <CharacterAvatar
+                      character={char}
+                      userPersona={isUserStory ? userPersona : undefined}
+                      portraitStyle={char ? getPortraitStyle(char.id) : 'racing'}
+                      size="sm"
+                    />
+                    <div>
+                      <div className="text-[14px] font-bold text-white flex items-center gap-1">
+                        <span className={char ? 'hover:underline' : ''}>{authorName}</span>
+                        {char?.verified && <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0]" />}
+                      </div>
+                      <div className="text-[12px] text-white/55 hover:underline">@{authorHandle}</div>
                     </div>
-                    <div className="text-[12px] text-white/55">@{authorHandle}</div>
-                  </div>
+                  </button>
                 </div>
                 <p className="text-[14px] font-semibold text-white leading-snug">
-                  {story.caption}
+                  {renderStoryMentions(story.caption, onSelectCharacter)}
                 </p>
               </div>
 
@@ -555,24 +612,43 @@ export function StoryViewerModal({
                         : rc?.handle ?? 'uma';
                   return (
                     <div key={cm.id} className="flex items-start gap-2.5">
-                      <CharacterAvatar
-                        character={rc}
-                        npcAuthor={cm.authorId === 'npc' ? cm.npcAuthor : undefined}
-                        userPersona={cm.authorId === 'user' ? userPersona : undefined}
-                        portraitStyle={rc ? getPortraitStyle(rc.id) : 'racing'}
-                        size="sm"
-                        className="shrink-0 mt-0.5"
-                      />
+                      <button
+                        type="button"
+                        disabled={!rc}
+                        onClick={() => rc && onSelectCharacter(rc.id)}
+                        className={rc ? 'shrink-0 mt-0.5 hover:opacity-85 transition-opacity' : 'shrink-0 mt-0.5'}
+                      >
+                        <CharacterAvatar
+                          character={rc}
+                          npcAuthor={cm.authorId === 'npc' ? cm.npcAuthor : undefined}
+                          userPersona={cm.authorId === 'user' ? userPersona : undefined}
+                          portraitStyle={rc ? getPortraitStyle(rc.id) : 'racing'}
+                          size="sm"
+                        />
+                      </button>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold text-white flex items-center gap-1 flex-wrap">
-                          <span>{rName}</span>
-                          {rc?.verified && (
-                            <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
+                          {rc ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectCharacter(rc.id)}
+                              className="inline-flex items-center gap-1 hover:underline text-left"
+                            >
+                              <span>{rName}</span>
+                              {rc.verified && (
+                                <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
+                              )}
+                              <span className="font-normal text-white/55">@{rHandle}</span>
+                            </button>
+                          ) : (
+                            <>
+                              <span>{rName}</span>
+                              <span className="font-normal text-white/55">@{rHandle}</span>
+                            </>
                           )}
-                          <span className="font-normal text-white/55">@{rHandle}</span>
                         </div>
                         <p className="text-[13.5px] text-white/90 leading-snug mt-0.5 break-words">
-                          {cm.content}
+                          {renderStoryMentions(cm.content, onSelectCharacter)}
                         </p>
                         {cm.imageUrl && (
                           <img

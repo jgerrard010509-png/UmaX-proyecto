@@ -15,6 +15,7 @@ import {
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { pickRandomScenarios, type QuickScenarioDef } from '../data/starterFeedPool';
 import type {
+  CharacterRelation,
   PortraitStyle,
   UserPersona,
   WorldEventItem,
@@ -23,10 +24,53 @@ import type {
 import { formatRelativeTime } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 
+function pickConnectedEventCast(
+  relations?: Record<string, CharacterRelation>,
+  starterCharId?: string,
+  excludeIds: string[] = []
+): string[] {
+  const rels = relations || {};
+  const mutualIds = Object.keys(rels).filter(
+    (id) => CHARACTER_BY_ID[id] && rels[id]?.following && rels[id]?.followsUser
+  );
+  const connectedIds = Object.keys(rels).filter(
+    (id) =>
+      CHARACTER_BY_ID[id] &&
+      (rels[id]?.following ||
+        rels[id]?.followsUser ||
+        (rels[id]?.affinity ?? 0) > 0 ||
+        (rels[id]?.memories?.length ?? 0) > 0)
+  );
+  const pool =
+    mutualIds.length > 0
+      ? mutualIds
+      : connectedIds.length > 0
+        ? connectedIds
+        : starterCharId && CHARACTER_BY_ID[starterCharId]
+          ? [starterCharId]
+          : [];
+
+  if (pool.length === 0) {
+    // Final fallback: 2 random characters from the 175 roster (never hardcoded trio)
+    return [...UMAMUSUME_CHARACTERS]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 2)
+      .map((c) => c.id);
+  }
+
+  const excludeSet = new Set(excludeIds);
+  const freshPool = pool.filter((id) => !excludeSet.has(id));
+  const source = freshPool.length > 0 ? freshPool : pool;
+  const targetCount = Math.min(source.length, Math.min(3, Math.max(1, source.length)));
+  return [...source].sort(() => Math.random() - 0.5).slice(0, targetCount);
+}
+
 interface EventsViewProps {
   currentWorld: WorldPreset;
   events: WorldEventItem[];
   userPersona?: UserPersona;
+  relations?: Record<string, CharacterRelation>;
+  starterCharId?: string;
   prefillCastIds?: string[] | null;
   onClearPrefillCast?: () => void;
   getPortraitStyle: (charId: string) => PortraitStyle;
@@ -69,6 +113,8 @@ export function EventsView({
   currentWorld,
   events,
   userPersona,
+  relations,
+  starterCharId,
   prefillCastIds,
   onClearPrefillCast,
   getPortraitStyle,
@@ -86,7 +132,9 @@ export function EventsView({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tone, setTone] = useState<WorldEventItem['tone']>('hype');
-  const [castIds, setCastIds] = useState<string[]>(['admire-vega', 'gold-ship', 'mejiro-mcqueen']);
+  const [castIds, setCastIds] = useState<string[]>(() =>
+    pickConnectedEventCast(relations, starterCharId)
+  );
   const [castQuery, setCastQuery] = useState('');
   const [actionDraft, setActionDraft] = useState('');
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -432,7 +480,10 @@ export function EventsView({
             onClick={async () => {
               setIsSuggesting(true);
               try {
-                const idea = await onSuggestIdea(castIds.length > 0 ? castIds : ['gold-ship', 'mejiro-mcqueen']);
+                const rolledCast = pickConnectedEventCast(relations, starterCharId, castIds);
+                const nextCast = rolledCast.length > 0 ? rolledCast : castIds;
+                setCastIds(nextCast);
+                const idea = await onSuggestIdea(nextCast);
                 if (idea) {
                   setTitle(idea.title || '');
                   if (idea.description) setDescription(idea.description);

@@ -77,11 +77,18 @@ import {
   createId,
   dedupeActivities,
   extractHashtags,
+  extractMentionedCharacterIds,
   formatCompactCount,
   getLiveFollowerCount,
   pickCandidateCharacters,
   roundBond,
 } from './utils/format';
+import {
+  computePlayerStoryCommentLikes,
+  extractImageDedupKey,
+  loadRecentImageIds,
+  rememberImageIds,
+} from './utils/storyLikes';
 import { ActivitiesView } from './components/ActivitiesView';
 import { ActivityLogModal } from './components/ActivityLogModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
@@ -320,12 +327,13 @@ export default function App() {
     }
   }, [state]);
 
-  // Attach real verified Safebooru fanart to starter stories missing imageUrl
+  // Attach real verified multi-source solo fanart to starter stories missing imageUrl (skipping text-only gradient stories)
   useEffect(() => {
     const missing = (state.stories || []).filter(
       (s) =>
         s.authorId !== 'user' &&
         !s.imageUrl &&
+        s.imageCredit !== '__TEXT_ONLY__' &&
         CHARACTER_BY_ID[s.authorId] &&
         !storyImagesAttemptedRef.current.has(s.id)
     );
@@ -338,10 +346,18 @@ export default function App() {
       id: s.id,
       name: CHARACTER_BY_ID[s.authorId].name,
     }));
+    const excludeIds = loadRecentImageIds();
 
-    apiFetchStoryImages(payload)
+    apiFetchStoryImages(payload, excludeIds)
       .then((res) => {
         if (!res?.images) return;
+        const newlyUsedIds: string[] = [];
+        for (const img of Object.values(res.images)) {
+          const key = img.imageId || extractImageDedupKey(img.url, img.credit);
+          if (key) newlyUsedIds.push(key);
+        }
+        if (newlyUsedIds.length > 0) rememberImageIds(newlyUsedIds);
+
         setState((prev) => ({
           ...prev,
           stories: (prev.stories || []).map((s) => {
@@ -352,12 +368,14 @@ export default function App() {
               imageUrl: img.url,
               imageCredit: img.credit,
               imageSourceUrl: img.sourceUrl,
+              headline: img.matchedHeadline || s.headline,
+              caption: img.matchedCaption || s.caption,
             };
           }),
         }));
       })
       .catch(() => {
-        // leave gradient fallback cleanly if Safebooru lookup fails
+        // leave gradient fallback cleanly if image lookup fails
       });
   }, [state.stories]);
 
@@ -979,7 +997,9 @@ export default function App() {
         hashtags: p.hashtags,
         totalReplies: computeInitialReplyCount(
           p.likes,
-          CHARACTER_BY_ID[p.authorId]?.baseFollowers ?? 0
+          p.authorId === 'npc'
+            ? 2_200_000
+            : getLiveFollowerCount(p.authorId, state.umaFollowerCounts)
         ),
         replies: p.replies.map((r, rIdx) => ({
           id: createId('reply'),
@@ -1079,6 +1099,8 @@ export default function App() {
         ...(targetPost.authorId !== 'user' && targetPost.authorId !== 'npc'
           ? [targetPost.authorId]
           : []),
+        ...extractMentionedCharacterIds(targetPost.content),
+        ...extractMentionedCharacterIds(content),
         ...targetPost.replies
           .map((r) => r.authorId)
           .filter((id) => id !== 'user' && id !== 'npc'),
@@ -1086,7 +1108,7 @@ export default function App() {
       const candidates = pickCandidateCharacters({
         count: 10,
         textHint: `${targetPost.content} ${content}`,
-        preferredIds,
+        preferredIds: Array.from(new Set(preferredIds)),
         relations: state.relations,
       });
 
@@ -1783,6 +1805,22 @@ export default function App() {
         res.replies && res.replies.length > 0 ? res.replies : [res.reply]
       ).filter(Boolean);
       const baseMs = Date.now();
+      const hasActivePlanWithChar = state.activities.some(
+        (a) => a.status === 'active' && a.charId === charId
+      );
+      const recentInviteMsgs = existingMsgs.slice(-10).filter((m) => m.suggestedActivity);
+      const isDuplicateInvite = Boolean(
+        res.suggestedActivity &&
+          (hasActivePlanWithChar ||
+            recentInviteMsgs.some(
+              (m) =>
+                m.suggestedActivity?.title.trim().toLowerCase() ===
+                res.suggestedActivity?.title.trim().toLowerCase()
+            ))
+      );
+      const safeSuggestedActivity =
+        res.suggestedActivity && !isDuplicateInvite ? res.suggestedActivity : undefined;
+
       const replyMsgs: DirectMessage[] = bubbles.map((bubbleText, idx) => {
         const isLast = idx === bubbles.length - 1;
         return {
@@ -1796,7 +1834,7 @@ export default function App() {
                 mood: res.mood,
                 delta: roundBond(res.affinityDelta ?? 0),
                 deltaReason: res.reason || res.moodDetail,
-                suggestedActivity: res.suggestedActivity,
+                suggestedActivity: safeSuggestedActivity,
                 ...(res.imageUrl
                   ? {
                       imageUrl: res.imageUrl,
@@ -2843,14 +2881,15 @@ export default function App() {
 
     const storyAuthorObj =
       targetStory.authorId !== 'user' ? CHARACTER_BY_ID[targetStory.authorId] : undefined;
-    const optimisticStoryLikes = computeRealisticCommentLikes({
+    const optimisticStoryLikes = computePlayerStoryCommentLikes({
       playerFollowers: state.persona.followers,
-      parentLikes: storyAuthorObj
-        ? Math.max(500, getLiveFollowerCount(storyAuthorObj.id, state.umaFollowerCounts) * 0.04)
-        : state.persona.followers * 0.05,
-      hasPopularReply: storyAuthorObj
-        ? getLiveFollowerCount(storyAuthorObj.id, state.umaFollowerCounts) >= 400_000
-        : false,
+      aura: state.persona.aura ?? 50,
+      humor: state.persona.humor ?? 50,
+      hasAuthorReply: Boolean(storyAuthorObj),
+      umaReplyCount: 1,
+      parentStoryAuthorFollowers: storyAuthorObj
+        ? getLiveFollowerCount(storyAuthorObj.id, state.umaFollowerCounts)
+        : 0,
     });
 
     const userComment: StoryComment = {
@@ -3048,11 +3087,21 @@ export default function App() {
     const now = Date.now();
     if (!force && now - lastAutoDmAtRef.current < 300_000) return;
 
+    // Block away-texts & invites from any Uma currently mid-Plan with the player
+    const activePlanCharIds = new Set(
+      (snap.activities || [])
+        .filter((a) => a.status === 'active')
+        .map((a) => a.charId)
+    );
+
     const dmIds = Object.keys(snap.dms || {}).filter(
-      (id) => Boolean(CHARACTER_BY_ID[id]) && (snap.dms[id]?.length ?? 0) > 0
+      (id) =>
+        Boolean(CHARACTER_BY_ID[id]) &&
+        !activePlanCharIds.has(id) &&
+        (snap.dms[id]?.length ?? 0) > 0
     );
     const mutualIds = Object.keys(snap.relations || {}).filter((id) => {
-      if (!CHARACTER_BY_ID[id]) return false;
+      if (!CHARACTER_BY_ID[id] || activePlanCharIds.has(id)) return false;
       const r = snap.relations[id];
       return Boolean(r?.following && r?.followsUser);
     });
@@ -3064,10 +3113,33 @@ export default function App() {
     const chosen = CHARACTER_BY_ID[chosenId];
     if (!chosen) return;
 
+    const existingDms = snap.dms[chosenId] || [];
+    const recentInviteTitles = new Set(
+      existingDms
+        .slice(-10)
+        .filter((m) => Boolean(m.suggestedActivity))
+        .map((m) => (m.suggestedActivity?.title || '').trim().toLowerCase())
+    );
+    const completedTitles = new Set(
+      (snap.activities || [])
+        .filter((a) => a.charId === chosenId)
+        .map((a) => a.title.trim().toLowerCase())
+    );
+    const hasPendingUnacceptedInvite = Array.from(recentInviteTitles).some(
+      (title) => title && !completedTitles.has(title)
+    );
+    const chosenAffinity = snap.relations[chosenId]?.affinity ?? 0;
+    // Keep away-texts mostly casual chat: only allow occasional Plan invites when warm & no pending invite card exists
+    const allowPlanInvite =
+      !hasPendingUnacceptedInvite &&
+      !activePlanCharIds.has(chosenId) &&
+      chosenAffinity >= 15 &&
+      Math.random() < 0.25;
+
     autoDmInFlightRef.current = true;
     lastAutoDmAtRef.current = now;
     try {
-      const history = (snap.dms[chosenId] || []).slice(-10).map((m) => ({
+      const history = existingDms.slice(-10).map((m) => ({
         sender: m.senderId === 'user' ? 'user' : 'character',
         text: m.text,
       }));
@@ -3089,10 +3161,27 @@ export default function App() {
         messages: history,
         recentTimeline,
         reason: reason || 'spontaneously thinking of something to text you',
+        allowPlanInvite,
       });
 
       const bubbles = (res.replies || []).filter(Boolean);
       if (bubbles.length === 0) return;
+
+      // Hard client-side guard against duplicate SUGGESTED PLAN cards or mid-plan invites
+      const latestActiveIds = new Set(
+        (stateRef.current.activities || [])
+          .filter((a) => a.status === 'active')
+          .map((a) => a.charId)
+      );
+      if (latestActiveIds.has(chosenId)) return;
+
+      const candidateInvite =
+        allowPlanInvite &&
+        res.suggestedActivity &&
+        !recentInviteTitles.has(res.suggestedActivity.title.trim().toLowerCase())
+          ? res.suggestedActivity
+          : undefined;
+
       const groupId = createId('dmg');
       const baseMs = Date.now();
       const addedMsgs: DirectMessage[] = bubbles.map((txt, idx) => ({
@@ -3106,7 +3195,7 @@ export default function App() {
               mood: res.mood,
               delta: 0,
               deltaReason: res.moodDetail || `Texted you first!`,
-              suggestedActivity: res.suggestedActivity,
+              suggestedActivity: candidateInvite,
               ...(res.imageUrl
                 ? {
                     imageUrl: res.imageUrl,
@@ -3136,8 +3225,8 @@ export default function App() {
             id: createId('notif'),
             type: 'dm' as const,
             actorId: chosenId,
-            text: res.suggestedActivity
-              ? `invited you to "${res.suggestedActivity.title}": "${bubbles[0].slice(0, 50)}"`
+            text: candidateInvite
+              ? `invited you to "${candidateInvite.title}": "${bubbles[0].slice(0, 50)}"`
               : `texted you: "${bubbles[0].slice(0, 60)}${bubbles[0].length > 60 ? '…' : ''}"`,
             createdAt: new Date().toISOString(),
             read: false,
@@ -3146,7 +3235,7 @@ export default function App() {
         ].slice(0, 50),
       }));
       showToast(
-        res.suggestedActivity
+        candidateInvite
           ? `${chosen.name} invited you to hang out!`
           : `New message from ${chosen.name}!`
       );
@@ -3910,6 +3999,8 @@ export default function App() {
               currentWorld={state.world}
               events={state.events}
               userPersona={state.persona}
+              relations={state.relations}
+              starterCharId={state.starterCharId}
               prefillCastIds={eventPrefillCast}
               onClearPrefillCast={() => setEventPrefillCast(null)}
               getPortraitStyle={getPortraitStyle}

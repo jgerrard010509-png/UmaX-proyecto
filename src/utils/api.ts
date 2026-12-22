@@ -475,11 +475,23 @@ export async function apiCommentOnStory(params: {
 }
 
 export async function apiFetchStoryImages(
-  characters: Array<{ id: string; name: string }>
+  characters: Array<{ id: string; name: string }>,
+  excludeIds?: string[]
 ) {
   return postJson<{
-    images: Record<string, { url: string; credit: string; sourceUrl: string }>;
-  }>('/api/social/story-images', { characters });
+    images: Record<
+      string,
+      {
+        url: string;
+        credit: string;
+        sourceUrl: string;
+        imageId?: string;
+        sceneHint?: string;
+        matchedHeadline?: string;
+        matchedCaption?: string;
+      }
+    >;
+  }>('/api/social/story-images', { characters, excludeIds });
 }
 
 export async function apiProactiveDm(params: {
@@ -490,6 +502,7 @@ export async function apiProactiveDm(params: {
   messages: Array<{ sender: string; text: string }>;
   recentTimeline?: Array<{ authorName: string; content: string }>;
   reason?: string;
+  allowPlanInvite?: boolean;
 }) {
   return postJson<{
     replies: string[];
@@ -507,6 +520,7 @@ export async function apiProactiveDm(params: {
     messages: params.messages,
     recentTimeline: params.recentTimeline,
     reason: params.reason,
+    allowPlanInvite: params.allowPlanInvite,
   });
 }
 

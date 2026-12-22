@@ -107,7 +107,7 @@ export const MEDIA_SEED_POSTS: PostItem[] = [
     authorId: 'npc',
     npcAuthor: MEDIA_ACCOUNTS[0], // ESPN Turf
     content:
-      'BREAKING: Morning turf splits at Tracen just lit up the radar. @symboli_rudolf clocked a razor-sharp final 600m under overcast skies, while @oguri_cap quietly posted an identical closing kick on the outer lane. Arima Kinen watch is officially ON.',
+      'BREAKING: Morning turf splits at Tracen just lit up the radar. @prez_rudolf clocked a razor-sharp final 600m under overcast skies, while @oguri_eats quietly posted an identical closing kick on the outer lane. Arima Kinen watch is officially ON.',
     createdAt: seedIso(11),
     dayPosted: 1,
     likes: 184200,
@@ -117,22 +117,38 @@ export const MEDIA_SEED_POSTS: PostItem[] = [
     repostedByUser: false,
     bookmarkedByUser: false,
     hashtags: ['ArimaKinenPrep', 'TwinkleSeries'],
-    totalReplies: 6,
+    totalReplies: 1840,
     replies: [
+      {
+        id: 'r-med-espn-rudolf',
+        authorId: 'symboli-rudolf',
+        content: 'A disciplined morning run is simply the foundation of a worthy autumn. @oguri_eats, I look forward to meeting your stride at Nakayama.',
+        createdAt: seedIso(10),
+        likes: 64200,
+        likedByUser: false,
+      },
+      {
+        id: 'r-med-espn-oguri',
+        authorId: 'oguri-cap',
+        content: 'Oh, they timed that? I was just hurrying back because the cafeteria opened a fresh tray of fried rice.',
+        createdAt: seedIso(9.5),
+        likes: 92800,
+        likedByUser: false,
+      },
       {
         id: 'r-med-espn-1',
         authorId: 'tamamo-cross',
         content: 'Wait Oguri ran THAT before breakfast?! Somebody hide the buffet trays.',
-        createdAt: seedIso(10),
-        likes: 41200,
+        createdAt: seedIso(9),
+        likes: 38200,
         likedByUser: false,
       },
       {
         id: 'r-med-espn-2',
         authorId: 'tokai-teio',
         content: 'Prez always makes morning warmups look effortless! Watch me beat that split tomorrow!',
-        createdAt: seedIso(9),
-        likes: 28900,
+        createdAt: seedIso(8.5),
+        likes: 41900,
         likedByUser: false,
       },
       {
@@ -230,7 +246,7 @@ export const MEDIA_SEED_POSTS: PostItem[] = [
     authorId: 'npc',
     npcAuthor: MEDIA_ACCOUNTS[1], // Sky Sports Racing
     content:
-      'Paddock Bulletin: Heavy winter air over Tokyo Racecourse means pace discipline will decide this weekend’s scrimmage. Analysts are watching @admire_vega and @gentildonna closely after back-to-back closed-door sessions. Full breakdown tonight.',
+      'Paddock Bulletin: Heavy winter air over Tokyo Racecourse means pace discipline will decide this weekend’s scrimmage. Analysts are watching @ayabe_stargaze and @gentil_ironlady closely after back-to-back closed-door sessions. Full breakdown tonight.',
     createdAt: seedIso(46),
     dayPosted: 1,
     likes: 62800,
@@ -240,14 +256,30 @@ export const MEDIA_SEED_POSTS: PostItem[] = [
     repostedByUser: false,
     bookmarkedByUser: false,
     hashtags: ['SkyRacing', 'TwinkleSeries'],
-    totalReplies: 5,
+    totalReplies: 685,
     replies: [
+      {
+        id: 'r-med-sky-gentil',
+        authorId: 'gentildonna',
+        content: 'Closed-door simply means fewer distractions. When the gates open, power speaks louder than paddock speculation.',
+        createdAt: seedIso(45),
+        likes: 34800,
+        likedByUser: false,
+      },
+      {
+        id: 'r-med-sky-ayabe',
+        authorId: 'admire-vega',
+        content: '...I just ran my usual evening sets. You don’t need to make a headline out of everything.',
+        createdAt: seedIso(44.5),
+        likes: 27400,
+        likedByUser: false,
+      },
       {
         id: 'r-med-sky-1',
         authorId: 'narita-top-road',
         content: 'Closed-door sessions sound so intense... I need to push even harder in morning drills!',
         createdAt: seedIso(44),
-        likes: 21400,
+        likes: 18400,
         likedByUser: false,
       },
       {

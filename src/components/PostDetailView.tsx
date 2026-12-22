@@ -13,7 +13,7 @@ import {
 import { CHARACTER_BY_ID } from '../data/characters';
 import { getMediaBadgeMeta } from '../data/mediaAccounts';
 import type { PortraitStyle, PostItem, UserPersona } from '../types/social';
-import { formatCompactCount } from '../utils/format';
+import { formatCompactCount, resolveCharacterFromMention } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 
@@ -56,10 +56,7 @@ function renderRichText(
       );
     }
     if (tok.startsWith('@') && tok.length > 1) {
-      const handle = tok.slice(1).toLowerCase();
-      const target = Object.values(CHARACTER_BY_ID).find(
-        (c) => c.handle.toLowerCase() === handle
-      );
+      const target = resolveCharacterFromMention(tok);
       if (target) {
         return (
           <button
@@ -68,7 +65,7 @@ function renderRichText(
             onClick={() => onSelectCharacter(target.id)}
             className="text-[#1D9BF0] hover:underline"
           >
-            {tok}
+            @{target.handle}
           </button>
         );
       }

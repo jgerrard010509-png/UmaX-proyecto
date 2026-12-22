@@ -8,8 +8,19 @@ import {
   buildDynamicLorebookContext,
   getBondProfileForCharacter,
   getBondStageInstruction,
+  getSpeechQuirkForCharacter,
 } from './src/data/lorebook.js';
+import { UMAMUSUME_CHARACTERS } from './src/data/characters.js';
 import { MEDIA_ACCOUNT_BY_HANDLE } from './src/data/mediaAccounts.js';
+import {
+  findSafeMultiSourceImage,
+  toBooruCharTag,
+  type SafePostImageResult,
+} from './server/imageFetcher.js';
+import {
+  computeNpcStoryCommentLikes,
+  computePlayerStoryCommentLikes,
+} from './src/utils/storyLikes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,6 +132,7 @@ interface CharacterBrief {
   catchphrase: string;
   closeFriends: string[];
   loreFacts?: string;
+  followers?: number;
   affinity?: number;
   statusLabel?: string;
   mood?: string;
@@ -157,7 +169,82 @@ function pickNpcColor(handle: string): string {
   return NPC_COLOR_POOL[Math.abs(hash) % NPC_COLOR_POOL.length];
 }
 
-function normalizeReply(r: RawReply, validSet: Set<string>, scaleMax = 1.6) {
+const SERVER_CHAR_BY_ID = new Map(UMAMUSUME_CHARACTERS.map((c) => [c.id, c]));
+const SERVER_MENTION_MAP = new Map<string, string>();
+for (const c of UMAMUSUME_CHARACTERS) {
+  const handle = c.handle;
+  SERVER_MENTION_MAP.set(c.handle.toLowerCase(), handle);
+  SERVER_MENTION_MAP.set(c.id.toLowerCase(), handle);
+  SERVER_MENTION_MAP.set(c.id.toLowerCase().replace(/-/g, '_'), handle);
+  SERVER_MENTION_MAP.set(c.name.toLowerCase().replace(/[^a-z0-9]/g, ''), handle);
+  SERVER_MENTION_MAP.set(c.name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''), handle);
+}
+
+function resolveMentionHandles(text: string): string {
+  if (!text || !text.includes('@')) return text;
+  return text.replace(/@([A-Za-z0-9_]+)/g, (full, raw: string) => {
+    const lower = raw.toLowerCase();
+    const mapped =
+      SERVER_MENTION_MAP.get(lower) ||
+      SERVER_MENTION_MAP.get(lower.replace(/_/g, '-')) ||
+      SERVER_MENTION_MAP.get(lower.replace(/[^a-z0-9]/g, ''));
+    return mapped ? `@${mapped}` : full;
+  });
+}
+
+function getCharacterFollowers(charId: string, overrideMap?: Map<string, number>): number {
+  const ov = overrideMap?.get(charId);
+  if (typeof ov === 'number' && ov > 0) return ov;
+  return SERVER_CHAR_BY_ID.get(charId)?.baseFollowers ?? 250_000;
+}
+
+function computeScaledPostMetrics(followers: number, isMediaPost: boolean): { likes: number; reposts: number } {
+  const effectiveFollowers = isMediaPost ? 2_200_000 : Math.max(25_000, followers);
+  const ratio = isMediaPost
+    ? 0.025 + Math.random() * 0.045
+    : 0.018 + Math.random() * 0.036;
+  const likes = Math.max(950, Math.min(480_000, Math.round(effectiveFollowers * ratio)));
+  const reposts = Math.max(85, Math.min(72_000, Math.round(likes * (0.09 + Math.random() * 0.11))));
+  return { likes, reposts };
+}
+
+function computeScaledReplyLikes(params: {
+  authorId: string;
+  isNpc: boolean;
+  parentPostLikes: number;
+  followerMap?: Map<string, number>;
+  isStory?: boolean;
+  userCommentLikes?: number;
+}): number {
+  const jitter = 0.78 + Math.random() * 0.44;
+  if (params.isNpc) {
+    if (params.isStory) {
+      return computeNpcStoryCommentLikes(params.userCommentLikes ?? 1_500);
+    }
+    const base = Math.max(18, Math.min(6_800, Math.round(params.parentPostLikes * (0.008 + Math.random() * 0.028))));
+    return Math.max(12, Math.round(base * jitter));
+  }
+  const f = getCharacterFollowers(params.authorId, params.followerMap);
+  // Power curve ensures megastars (3M+) reliably beat mid-tier (900K) and rookie (100K) Umas
+  const starPower = Math.pow(Math.max(30_000, f) / 1_000_000, 0.78);
+  const baseUma = params.isStory
+    ? Math.max(120, Math.round(starPower * 2_400 + (params.userCommentLikes ?? 0) * 1.1))
+    : Math.max(420, Math.round(starPower * 28_000 + params.parentPostLikes * 0.11));
+  return Math.max(60, Math.min(240_000, Math.round(baseUma * jitter)));
+}
+
+function normalizeReply(
+  r: RawReply,
+  validSet: Set<string>,
+  scaleMax = 1.6,
+  likeOpts?: {
+    parentPostLikes?: number;
+    followerMap?: Map<string, number>;
+    isStory?: boolean;
+    userCommentLikes?: number;
+  }
+) {
+  const parentLikes = likeOpts?.parentPostLikes ?? 32_000;
   if (r.isNpc || r.authorId === 'npc') {
     const cleanHandle = (r.npcHandle || 'tracen_fan_' + Math.floor(Math.random() * 999))
       .replace(/^@/, '')
@@ -171,8 +258,15 @@ function normalizeReply(r: RawReply, validSet: Set<string>, scaleMax = 1.6) {
         handle: cleanHandle,
         avatarColor: pickNpcColor(cleanHandle),
       },
-      content: r.content,
-      likes: Math.max(85, Math.min(48000, Math.round(r.likes || 1200))),
+      content: resolveMentionHandles(r.content),
+      likes: computeScaledReplyLikes({
+        authorId: 'npc',
+        isNpc: true,
+        parentPostLikes: parentLikes,
+        followerMap: likeOpts?.followerMap,
+        isStory: likeOpts?.isStory,
+        userCommentLikes: likeOpts?.userCommentLikes,
+      }),
       affinityDelta: 0,
       reason: undefined,
       relationshipTag: undefined,
@@ -188,8 +282,15 @@ function normalizeReply(r: RawReply, validSet: Set<string>, scaleMax = 1.6) {
       : undefined;
   return {
     authorId: r.authorId,
-    content: r.content,
-    likes: Math.max(450, Math.min(280000, Math.round(r.likes || 6400))),
+    content: resolveMentionHandles(r.content),
+    likes: computeScaledReplyLikes({
+      authorId: r.authorId,
+      isNpc: false,
+      parentPostLikes: parentLikes,
+      followerMap: likeOpts?.followerMap,
+      isStory: likeOpts?.isStory,
+      userCommentLikes: likeOpts?.userCommentLikes,
+    }),
     affinityDelta: clampedDelta,
     reason: r.reason?.trim().slice(0, 120) || undefined,
     relationshipTag: r.relationshipTag?.trim().slice(0, 48) || undefined,
@@ -295,275 +396,27 @@ function formatPersonaLine(
   }`;
 }
 
-interface SafePostImageResult {
-  url: string;
-  credit: string;
-  sourceUrl: string;
-}
-
-const IMAGE_CACHE = new Map<string, { value: SafePostImageResult | null; ts: number }>();
-const IMAGE_CACHE_TTL_MS = 1000 * 60 * 30;
-
-function stripHtmlTags(raw: string): string {
-  return raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function isAllowedPostImageUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (host.includes('gametora')) return false;
-    return (
-      host === 'safebooru.org' ||
-      host.endsWith('.safebooru.org') ||
-      host === 'upload.wikimedia.org'
-    );
-  } catch {
-    return false;
-  }
-}
-
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit = {},
-  timeoutMs = 2800
-): Promise<globalThis.Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function verifyImageUrl(url: string): Promise<boolean> {
-  if (!isAllowedPostImageUrl(url)) return false;
-  try {
-    const res = await fetchWithTimeout(
-      url,
-      {
-        method: 'HEAD',
-        headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
-      },
-      2200
-    );
-    if (!res.ok) return false;
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    return ct.startsWith('image/') && !ct.includes('svg');
-  } catch {
-    return false;
-  }
-}
-
-function toSafebooruCharTag(charName: string): string {
-  const cleaned = charName
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, '')
-    .replace(/[.'’]/g, '')
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .trim()
-    .replace(/\s+/g, '_');
-  return cleaned ? `${cleaned}_(umamusume)` : '';
-}
-
-function extractSceneryQuery(postText: string): string | null {
-  const lower = postText.toLowerCase();
-  const rules: Array<[RegExp, string]> = [
-    [/\b(parfait|strawberry cake|shortcake|ice cream|sundae)\b/, 'strawberry parfait dessert'],
-    [/\b(ramen|udon|soba|tonkotsu)\b/, 'japanese ramen bowl'],
-    [/\b(coffee|latte|espresso|cappuccino|café)\b/, 'latte art cafe coffee'],
-    [/\b(matcha|green tea|barley tea)\b/, 'japanese matcha tea'],
-    [/\b(sunset|golden hour|evening sky)\b/, 'sunset sky clouds'],
-    [/\b(stars|night sky|constellation|stargaz\w*)\b/, 'night sky stars japan'],
-    [/\b(rain|raining|umbrella|puddle|downpour)\b/, 'rainy street japan'],
-    [/\b(sakura|cherry blossom)\b/, 'cherry blossom japan'],
-    [/\b(tokyo racecourse|grandstand|paddock|derby day)\b/, 'Tokyo Racecourse'],
-    [/\b(shibuya|akihabara|harajuku)\b/, 'Tokyo street evening'],
-    [/\b(bento|onigiri|rice ball)\b/, 'japanese bento lunch'],
-    [/\b(burger|hamburger)\b/, 'japanese burger lunch'],
-    [/\b(chanko|stew|hot pot)\b/, 'japanese hot pot stew'],
-  ];
-  for (const [re, query] of rules) {
-    if (re.test(lower)) return query;
-  }
-  return null;
-}
-
-async function searchSafebooruImage(charName: string): Promise<SafePostImageResult | null> {
-  const charTag = toSafebooruCharTag(charName);
-  if (!charTag) return null;
-
-  const queries = [
-    `${charTag} solo rating:general -comic -4koma -manga -monochrome -text`,
-    `${charTag} rating:general -comic -4koma -manga -monochrome -text`,
-  ];
-
-  for (const tags of queries) {
-    const apiUrl = `https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=18&tags=${encodeURIComponent(tags)}`;
-    try {
-      const res = await fetchWithTimeout(apiUrl, {
-        headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
-      });
-      if (!res.ok) continue;
-      const text = await res.text();
-      if (!text.trim().startsWith('[')) continue;
-
-      const items = JSON.parse(text) as Array<{
-        id?: number;
-        rating?: string;
-        sample_url?: string;
-        file_url?: string;
-        width?: number;
-        height?: number;
-      }>;
-
-      const candidates = items
-        .filter((item) => {
-          if (item.rating && item.rating !== 'general' && item.rating !== 'g' && item.rating !== 'safe') {
-            return false;
-          }
-          const rawUrl = item.sample_url || item.file_url || '';
-          if (!rawUrl || /\.(webm|mp4|gif|zip)$/i.test(rawUrl)) return false;
-          if (item.width && item.height) {
-            const ratio = item.width / item.height;
-            if (ratio < 0.45 || ratio > 2.4) return false;
-          }
-          return true;
-        })
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 4);
-
-      for (const item of candidates) {
-        const candidateUrl = item.sample_url || item.file_url || '';
-        if (await verifyImageUrl(candidateUrl)) {
-          const postId = item.id ? `#${item.id}` : '';
-          return {
-            url: candidateUrl,
-            credit: `Fan art via Safebooru${postId ? ` (${postId})` : ''}`,
-            sourceUrl: item.id
-              ? `https://safebooru.org/index.php?page=post&s=view&id=${item.id}`
-              : 'https://safebooru.org/',
-          };
-        }
-      }
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
-
-async function searchWikimediaImage(query: string): Promise<SafePostImageResult | null> {
-  const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=1200&format=json&origin=*`;
-  try {
-    const res = await fetchWithTimeout(apiUrl, {
-      headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      query?: {
-        pages?: Record<
-          string,
-          {
-            title?: string;
-            imageinfo?: Array<{
-              url?: string;
-              thumburl?: string;
-              mime?: string;
-              descriptionurl?: string;
-              extmetadata?: {
-                Artist?: { value?: string };
-                LicenseShortName?: { value?: string };
-              };
-            }>;
-          }
-        >;
-      };
-    };
-
-    const pages = Object.values(data.query?.pages || {});
-    const candidates = pages
-      .map((p) => ({
-        title: p.title || '',
-        info: p.imageinfo?.[0],
-      }))
-      .filter((entry) => {
-        const mime = entry.info?.mime || '';
-        const candidateUrl = entry.info?.thumburl || entry.info?.url || '';
-        if (!candidateUrl) return false;
-        return mime === 'image/jpeg' || mime === 'image/png';
-      })
-      .slice(0, 4);
-
-    for (const entry of candidates) {
-      const info = entry.info!;
-      const imgUrl = info.thumburl || info.url || '';
-      if (await verifyImageUrl(imgUrl)) {
-        const artistRaw = info.extmetadata?.Artist?.value
-          ? stripHtmlTags(info.extmetadata.Artist.value).slice(0, 60)
-          : '';
-        const license = info.extmetadata?.LicenseShortName?.value
-          ? stripHtmlTags(info.extmetadata.LicenseShortName.value).slice(0, 40)
-          : '';
-        const creditParts = ['Photo via Wikimedia Commons'];
-        if (artistRaw) creditParts.push(artistRaw);
-        if (license) creditParts.push(license);
-        return {
-          url: imgUrl,
-          credit: creditParts.join(' · '),
-          sourceUrl: info.descriptionurl || 'https://commons.wikimedia.org/',
-        };
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-async function findSafePostImage(
-  charName: string,
-  postText: string
-): Promise<SafePostImageResult | null> {
-  const sceneryQuery = extractSceneryQuery(postText);
-  const cacheKey = `${charName.toLowerCase()}::${sceneryQuery || 'fanart'}`;
-  const cached = IMAGE_CACHE.get(cacheKey);
-  if (cached && Date.now() - cached.ts < IMAGE_CACHE_TTL_MS) {
-    return cached.value;
-  }
-
-  const preferScenery = Boolean(sceneryQuery && Math.random() < 0.45);
-  let result: SafePostImageResult | null = null;
-
-  if (preferScenery && sceneryQuery) {
-    result = await searchWikimediaImage(sceneryQuery);
-    if (!result && charName) {
-      result = await searchSafebooruImage(charName);
-    }
-  } else {
-    if (charName) {
-      result = await searchSafebooruImage(charName);
-    }
-    if (!result && sceneryQuery) {
-      result = await searchWikimediaImage(sceneryQuery);
-    }
-  }
-
-  IMAGE_CACHE.set(cacheKey, { value: result, ts: Date.now() });
-  return result;
-}
+const ALL_KNOWN_UMA_TAGS = new Set(
+  UMAMUSUME_CHARACTERS.map((c) => toBooruCharTag(c.name)).filter(Boolean)
+);
+const ALL_KNOWN_UMA_NAMES_LOWER = UMAMUSUME_CHARACTERS.map((c) =>
+  c.name.replace(/\([^)]*\)/g, '').trim().toLowerCase()
+).filter((n) => n.length >= 4);
 
 async function findSafePostImageFast(
   charName: string,
   postText: string,
-  timeoutMs = 3500
+  timeoutMs = 4200,
+  excludeIds?: string[]
 ): Promise<SafePostImageResult | null> {
-  return Promise.race([
-    findSafePostImage(charName, postText),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
-  ]);
+  return await findSafeMultiSourceImage({
+    charName,
+    postText,
+    allKnownUmaTags: ALL_KNOWN_UMA_TAGS,
+    allKnownUmaNamesLower: ALL_KNOWN_UMA_NAMES_LOWER,
+    excludeIds,
+    timeoutMs,
+  });
 }
 
 // Health endpoint
@@ -571,7 +424,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
 });
 
-// Safe general-audience post image lookup (strictly separate from GameTora avatars)
+// Safe general-audience multi-source post image lookup (strictly solo, hotlink-safe)
 app.get('/api/media/post-image', async (req: Request, res: Response) => {
   const charName = String(req.query.char || '').slice(0, 80);
   const text = String(req.query.text || '').slice(0, 300);
@@ -583,23 +436,81 @@ app.get('/api/media/post-image', async (req: Request, res: Response) => {
   res.json({ image });
 });
 
-// Batch verified Safebooru image lookup for starter Stories
+// Batch verified solo multi-source image lookup for starter Stories + photo-matched captions!
 app.post('/api/social/story-images', async (req: Request, res: Response) => {
   try {
-    const { characters } = req.body as {
+    const { characters, excludeIds } = req.body as {
       characters: Array<{ id: string; name: string }>;
+      excludeIds?: string[];
     };
     const list = (Array.isArray(characters) ? characters : []).slice(0, 8);
     const results = await Promise.all(
       list.map(async (c) => {
-        const img = await findSafePostImageFast(c.name, '', 4200);
-        return { id: c.id, image: img };
+        const img = await findSafePostImageFast(c.name, '', 4800, excludeIds);
+        return { id: c.id, name: c.name, image: img };
       })
     );
-    const images: Record<string, SafePostImageResult> = {};
+    const images: Record<
+      string,
+      SafePostImageResult & { matchedHeadline?: string; matchedCaption?: string }
+    > = {};
+    const taggedEntries: Array<{ id: string; name: string; sceneHint: string }> = [];
     for (const r of results) {
-      if (r.image) images[r.id] = r.image;
+      if (r.image) {
+        images[r.id] = r.image;
+        if (r.image.sceneHint) {
+          taggedEntries.push({ id: r.id, name: r.name, sceneHint: r.image.sceneHint });
+        }
+      }
     }
+
+    // Rewrite starter Story captions in ONE quick batched call so captions match the actual photo tags!
+    if (taggedEntries.length > 0 && process.env.GEMINI_API_KEY) {
+      try {
+        const interaction = await callGeminiInteraction({
+          timeoutMs: 10_000,
+          system_instruction:
+            'Write punchy, authentic, casual Umamusume Instagram Story headlines (3–7 words) and captions (1–2 sentences) that naturally match the visible tags in each photo. Stay in-character and never mention regular horses.',
+          input: `Generate photo-matched Story text for each entry:\n${taggedEntries
+            .map((t) => `- id="${t.id}" | ${t.name} | visible photo tags: [${t.sceneHint}]`)
+            .join('\n')}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                items: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      headline: { type: 'string' },
+                      caption: { type: 'string' },
+                    },
+                    required: ['id', 'headline', 'caption'],
+                  },
+                },
+              },
+              required: ['items'],
+            },
+          },
+        });
+        const parsed = extractJson<{
+          items?: Array<{ id: string; headline: string; caption: string }>;
+        }>(interaction.output_text, '');
+        for (const it of parsed.items || []) {
+          if (images[it.id] && it.headline && it.caption) {
+            images[it.id].matchedHeadline = resolveMentionHandles(it.headline.slice(0, 72));
+            images[it.id].matchedCaption = resolveMentionHandles(it.caption.slice(0, 200));
+          }
+        }
+      } catch {
+        // Leave original randomized starter Story text if caption rewrite is briefly busy
+      }
+    }
+
     res.json({ images });
   } catch {
     res.json({ images: {} });
@@ -625,6 +536,32 @@ app.post('/api/social/feed-wave', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const followerMap = new Map(
+      candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
+    );
+
+    // Pre-fetch verified Safebooru images + visual scene tags for 2 featured Uma authors so captions match their photos!
+    const preselectedChars = candidateCharacters.slice(0, 2);
+    const prefetchedImages = new Map<string, SafePostImageResult>();
+    await Promise.all(
+      preselectedChars.map(async (c, idx) => {
+        if (idx === 1 && Math.random() > 0.65) return;
+        const img = await findSafePostImageFast(c.name, topicHint || '', 3400);
+        if (img) prefetchedImages.set(c.id, img);
+      })
+    );
+    const photoHintsBlock =
+      prefetchedImages.size > 0
+        ? `\nPRE-ATTACHED PHOTOS (write each post so it naturally mentions/matches what is visible in her photo!):\n${Array.from(
+            prefetchedImages.entries()
+          )
+            .map(([id, img]) => {
+              const ch = candidateCharacters.find((c) => c.id === id);
+              return `- ${ch?.name || id} (id="${id}"): photo shows [${img.sceneHint || 'a candid portrait/scene'}]. Reference these exact visual details naturally in her caption!`;
+            })
+            .join('\n')}`
+        : '';
+
     const loreContext = buildDynamicLorebookContext({
       mode: 'feed',
       characterNames: candidateCharacters.map((c) => c.name),
@@ -637,6 +574,9 @@ ${loreContext}
 Style rules:
 - Write like REAL people tweeting — natural lowercase moments, dry jokes, slang, drama, rivalry, trash talk, subtle flirting, teasing, venting, late-night thoughts, and unfiltered authentic personality. Do NOT sound polished, robotic, preachy, or sanitized.
 - Stay accurate to each character's official GameTora facts, quirks, dorm, friends/rivals, and voice. Never mention regular horses (only Umamusume exist in this world).
+- EXACT @MENTIONS: Whenever a post or broadcast tags an Umamusume, use her EXACT @handle from the candidate list (NEVER guess @first_last slugs like @admire_vega or @gentildonna!).
+- TAGGED REPLIES: Whenever a post (especially a media broadcast!) tags any Umamusume, include at least one of those tagged Umamusume replying directly in its "replies" array!
+- PHOTO COHERENCE: If a character has a pre-attached photo listed below, her post text MUST naturally fit and mention what's in the photo (e.g., posing by a car -> mention the car; wearing a formal dress -> mention dressing up; dessert/coffee -> mention the snack).
 - RELATIONSHIP-AWARE POSTS: Check each character's "relation to user" and memories! If any candidate has a non-default relationship with ${persona.displayName} (@${persona.handle}):
   * Enemies / hostile: sometimes throw sharp shade, provoke them, subtweet complaints, or start petty arguments.
   * Rivals / Fierce Rivals: challenge them, brag about split times, dare them to beat her.
@@ -661,7 +601,7 @@ Premise: ${world.premise}
 Tone: ${world.tone}
 ${world.activeEvent ? `Active Event: ${world.activeEvent}` : ''}
 User persona: ${formatPersonaLine(persona)}
-${topicHint ? `Focus topic / trend: ${topicHint}` : ''}
+${topicHint ? `Focus topic / trend: ${topicHint}` : ''}${photoHintsBlock}
 
 Recent timeline context (don't repeat these exact jokes):
 ${recentPosts
@@ -669,10 +609,10 @@ ${recentPosts
   .map((p) => `- ${p.authorName}: ${p.content}`)
   .join('\n') || '(empty)'}
 
-Candidate Umamusume characters (exact IDs & current relations with ${persona.displayName}):
+Candidate Umamusume characters (exact IDs, EXACT @handles & current relations with ${persona.displayName}):
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts shaped by strong relationships with ${persona.displayName} — PLUS 1 read-only sports/gossip/lore broadcast post using one of the exact media handles above!) each with 4 to 6 instant replies (mix of Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
+Generate 3 fresh timeline posts (prefer writing the 2 Umamusume posts by ${preselectedChars.map((c) => `${c.name} (id="${c.id}")`).join(' and ')} so their pre-attached photos match naturally! PLUS 1 media broadcast post using one of the exact media handles above!) each with 4 to 6 instant replies (mix of tagged/related Umamusume + ordinary fans with isNpc: true). Also return 1 short trending hashtag.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
@@ -772,6 +712,11 @@ Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts 
           .replace(/[^A-Za-z0-9_]/g, '')
           .slice(0, 20);
         const mediaDef = isNpcPost ? MEDIA_ACCOUNT_BY_HANDLE[cleanHandle.toLowerCase()] : undefined;
+        const postFollowers = isNpcPost
+          ? 2_200_000
+          : getCharacterFollowers(p.authorId, followerMap);
+        const scaledMetrics = computeScaledPostMetrics(postFollowers, isNpcPost);
+        const attachedImg = !isNpcPost ? prefetchedImages.get(p.authorId) : undefined;
         return {
           authorId: isNpcPost ? 'npc' : p.authorId,
           npcAuthor: isNpcPost
@@ -789,35 +734,29 @@ Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts 
                   avatarColor: pickNpcColor(cleanHandle || 'trackside_viewer'),
                 }
             : undefined,
-          content: p.content,
-          likes: Math.max(1800, Math.min(650000, Math.round(p.likes || 28000))),
-          reposts: Math.max(180, Math.min(85000, Math.round(p.reposts || 3400))),
+          content: resolveMentionHandles(p.content),
+          ...(attachedImg
+            ? {
+                imageUrl: attachedImg.url,
+                imageCredit: attachedImg.credit,
+                imageSourceUrl: attachedImg.sourceUrl,
+              }
+            : {}),
+          likes: scaledMetrics.likes,
+          reposts: scaledMetrics.reposts,
           hashtags: (p.hashtags || []).map((h) => h.replace(/^#/, '')).slice(0, 3),
           replies: (p.replies || [])
-            .map((r) => normalizeReply(r, validSet))
+            .map((r) =>
+              normalizeReply(r, validSet, 1.6, {
+                parentPostLikes: scaledMetrics.likes,
+                followerMap,
+              })
+            )
             .filter((r): r is NonNullable<typeof r> => Boolean(r) && (r!.authorId === 'npc' || r!.authorId !== p.authorId))
             .slice(0, 8),
         };
       })
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
-
-    // Attach verified real Umamusume fanart (Safebooru) of the posting character OR matching scenery photos!
-    const umaPosts = sanitizedPosts.filter((p) => p.authorId !== 'npc');
-    const charByIdMap = new Map(candidateCharacters.map((c) => [c.id, c]));
-    await Promise.all(
-      umaPosts.slice(0, 2).map(async (post, idx) => {
-        // Attach art on the first Uma post always, and ~65% chance on the second so feeds feel visually lively
-        if (idx === 1 && Math.random() > 0.65) return;
-        const char = charByIdMap.get(post.authorId);
-        if (!char) return;
-        const safeImg = await findSafePostImageFast(char.name, post.content, 3600);
-        if (safeImg) {
-          post.imageUrl = safeImg.url;
-          post.imageCredit = safeImg.credit;
-          post.imageSourceUrl = safeImg.sourceUrl;
-        }
-      })
-    );
 
     res.json({ posts: sanitizedPosts, trend: data.trend });
   } catch (err) {
@@ -947,8 +886,12 @@ Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big commun
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse reactions.');
 
+    const reactFollowerMap = new Map(
+      candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
+    );
+    const reactPostLikes = Math.max(950, Math.min(120000, Math.round(data.likes || 8400)));
     res.json({
-      likes: Math.max(950, Math.min(120000, Math.round(data.likes || 8400))),
+      likes: reactPostLikes,
       reposts: Math.max(90, Math.min(18000, Math.round(data.reposts || 620))),
       followerDelta: Math.max(-450, Math.min(4200, Math.round(data.followerDelta || 480))),
       followerReason:
@@ -959,7 +902,12 @@ Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big commun
       auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
       outcomeSummary: data.outcomeSummary?.trim().slice(0, 320) || undefined,
       replies: (data.replies || [])
-        .map((r) => normalizeReply(r, validSet, 1.5))
+        .map((r) =>
+          normalizeReply(r, validSet, 1.5, {
+            parentPostLikes: reactPostLikes,
+            followerMap: reactFollowerMap,
+          })
+        )
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
         .slice(0, 5),
     });
@@ -1007,8 +955,8 @@ app.post('/api/social/reply-thread', async (req: Request, res: Response) => {
 ${loreContext}
 Rules:
 - Generate EXACTLY ${desiredCount} replies reacting to ${persona.displayName}'s comment!
-- ${postAuthorId !== 'user' && postAuthorId !== 'npc' ? `ALWAYS include a reply from the post owner "${postAuthorName}" (authorId="${postAuthorId}") reacting directly in her voice & relationship to ${persona.displayName}!` : 'Include direct reactions to the comment.'}
-- Include 1 to 2 OTHER Umamusume characters from the candidate roster jumping into the thread (teasing, defending, arguing, hyping, or reacting to the chemistry/drama/banter!).
+- ${postAuthorId !== 'user' && postAuthorId !== 'npc' ? `ALWAYS include a reply from the post owner "${postAuthorName}" (authorId="${postAuthorId}") reacting directly in her voice & relationship to ${persona.displayName}!` : 'If the original post tags any Umamusume, ALWAYS include at least one of those tagged Umamusume replying directly!'}
+- Include 1 to 2 OTHER Umamusume characters from the candidate roster jumping into the thread (use EXACT @handles when mentioning anyone!).
 - Fill the remaining replies with ordinary fan / student / spectator NPCs (isNpc: true, authorId: "npc", realistic everyday names & handles!) reacting like real Twitter comments.
 - BIG VIRAL LIKES: In Status AI, replies on famous Umas' posts blow up! Set "userReplyLikes" realistically between 1,200 and 190,000+ (scaled to the post's fame — ${postLikes || 12000} likes — and how witty/bold/flirty/chaotic ${persona.displayName}'s comment is!). Also set "followerDelta" (25 to 1,400) + short "followerReason".
 - Realistic DECIMAL bond shifts: for each Umamusume replying, set "affinityDelta" between -1.5 and +1.5 (e.g. 0.3, 0.8, 1.3, -0.6 — never huge +15 jumps!) with a crisp 1-line "reason". Optionally return a dynamic "relationshipTag" if the chemistry clearly evolved (e.g. "Strategic Allies with Tension", "Secret Lovers and Rivals", "Close Friends", "Crush", "Rivals", "Enemies"). Set "followsUser": true if impressed enough to follow!
@@ -1082,16 +1030,20 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse thread replies.');
 
+    const threadFollowerMap = new Map(
+      candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
+    );
     const pFollowers = (persona as { followers?: number }).followers ?? 10_000;
     const baseFloor = Math.max(
       24,
       Math.round(pFollowers * 0.002 + (postLikes || 10000) * 0.004)
     );
+    const finalUserReplyLikes = Math.max(
+      baseFloor,
+      Math.min(450000, Math.round(data.userReplyLikes || baseFloor * 2.5))
+    );
     res.json({
-      userReplyLikes: Math.max(
-        baseFloor,
-        Math.min(450000, Math.round(data.userReplyLikes || baseFloor * 2.5))
-      ),
+      userReplyLikes: finalUserReplyLikes,
       followerDelta: Math.max(-180, Math.min(1800, Math.round(data.followerDelta || 140))),
       followerReason:
         data.followerReason?.trim().slice(0, 120) || 'Your reply caught fire in the thread.',
@@ -1100,7 +1052,13 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       auraDelta: roundBond(Math.max(-2.0, Math.min(2.0, Number(data.auraDelta) || 0))),
       auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
       replies: (data.replies || [])
-        .map((r) => normalizeReply(r, validSet, 1.5))
+        .map((r) =>
+          normalizeReply(r, validSet, 1.5, {
+            parentPostLikes: postLikes || 24_000,
+            followerMap: threadFollowerMap,
+            userCommentLikes: finalUserReplyLikes,
+          })
+        )
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
         .slice(0, 6),
     });
@@ -1197,9 +1155,17 @@ Generate ${count} diverse replies (mix ~80% ordinary fans/NPCs with isNpc: true 
       'Could not parse comment section.'
     );
 
+    const expandFollowerMap = new Map(
+      candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
+    );
     res.json({
       replies: (data.replies || [])
-        .map((r) => normalizeReply(r, validSet))
+        .map((r) =>
+          normalizeReply(r, validSet, 1.6, {
+            parentPostLikes: 32_000,
+            followerMap: expandFollowerMap,
+          })
+        )
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
         .slice(0, 26),
     });
@@ -1418,6 +1384,11 @@ Generate 4 to 5 event reaction posts (including 1 breaking broadcast post from E
           .replace(/[^A-Za-z0-9_]/g, '')
           .slice(0, 20);
         const mediaDef = isNpcPost ? MEDIA_ACCOUNT_BY_HANDLE[cleanHandle.toLowerCase()] : undefined;
+        const evFollowerMap = new Map(
+          candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
+        );
+        const evFollowers = isNpcPost ? 2_200_000 : getCharacterFollowers(p.authorId, evFollowerMap);
+        const evMetrics = computeScaledPostMetrics(evFollowers, isNpcPost);
         return {
           authorId: isNpcPost ? 'npc' : p.authorId,
           npcAuthor: isNpcPost
@@ -1435,12 +1406,17 @@ Generate 4 to 5 event reaction posts (including 1 breaking broadcast post from E
                   avatarColor: pickNpcColor(cleanHandle || 'tracen_witness'),
                 }
             : undefined,
-          content: p.content,
-          likes: Math.max(1800, Math.min(450000, Math.round(p.likes || 28000))),
-          reposts: Math.max(180, Math.min(65000, Math.round(p.reposts || 3400))),
+          content: resolveMentionHandles(p.content),
+          likes: evMetrics.likes,
+          reposts: evMetrics.reposts,
           hashtags: (p.hashtags || []).map((h) => h.replace(/^#/, '')).slice(0, 3),
           replies: (p.replies || [])
-            .map((r) => normalizeReply(r, validSet))
+            .map((r) =>
+              normalizeReply(r, validSet, 1.6, {
+                parentPostLikes: evMetrics.likes,
+                followerMap: evFollowerMap,
+              })
+            )
             .filter((r): r is NonNullable<typeof r> => Boolean(r) && (r!.authorId === 'npc' || r!.authorId !== p.authorId))
             .slice(0, 7),
         };
@@ -1949,12 +1925,7 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
       shouldConclude?: boolean;
     };
 
-    const loreContext = buildDynamicLorebookContext({
-      mode: 'activity',
-      characterNames: [character.name, ...(character.closeFriends || [])],
-      characterIds: [character.id],
-      topicText: `${activity.title} ${activity.location} ${activity.vibe} ${userInput || ''}`,
-    });
+    const speechQuirk = getSpeechQuirkForCharacter(character.id);
     const bondProfile = getBondProfileForCharacter({
       id: character.id,
       personality: character.personality,
@@ -1967,43 +1938,32 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
       statusLabel: character.statusLabel,
       mood: character.mood,
     });
-    const systemInstruction = `You direct a 1-on-1 interactive outing/activity scene between ${persona.displayName} and ${character.name} from Umamusume: Pretty Derby.
-${loreContext}
+    const systemInstruction = `You direct a fast, vivid 1-on-1 interactive outing between ${persona.displayName} and ${character.name} (Umamusume).
 ${bondStageInstruction}
 ${bondProfile.instruction}
+${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
 User: ${formatPersonaLine(persona, Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25))}
-Character:
-- Name: ${character.name} (@${character.handle})
-- Personality: ${character.personality}
-- Voice: ${character.voiceStyle}
-- Official GameTora facts: ${character.loreFacts || 'See personality'}
-- Current relationship: ${character.statusLabel || 'Online Strangers'} (bond ${character.affinity ?? 0}/100)
-${character.memories?.length ? `- Memories: ${character.memories.join(' | ')}` : ''}
-
-Match the activity vibe (${activity.vibe}) authentically to ${character.name}'s personality (e.g., quiet and guarded if reserved, teasing if fiery, intense if rivalrous, tender if close/spicy).
-Bond rule (CRITICAL — Status AI realism):
-- Activities do NOT award a fixed or guaranteed number of bond points; relationship changes are dynamically calculated based on ${persona.displayName}'s exact choices and words!
-- Return a DECIMAL "affinityDelta" for THIS turn ONLY between ${shouldConclude ? '-3.0 and +3.0' : '-2.2 and +2.2'} (e.g., 0.8, 1.4, -0.9, -1.7 — positive if heartfelt/clever/charming, negative if pushy/insensitive/rude/causes tension or an argument). A full 3–4 turn plan should total around 3–7% gained or lost — NEVER +30% or +37%!
-- Return a crisp 1-line "reason" explaining why the bond moved (or stayed flat).
-- Only set "relationshipTag" if the chemistry genuinely evolved into a distinct Status-AI label (e.g. "Strategic Allies with Tension", "Secret Lovers and Rivals", "Close Friends", "Crush", "Rivals", "Enemies", "Mentor").
-Writing quality rules:
-- "narration": Write 2 full, atmospheric paragraphs separated by a blank line ("\\n\\n"), roughly 4–7 descriptive sentences total. Include sensory details (lighting, weather, breeze, ambient sound, posture, ear and tail movements, eye contact, small physical tells, pacing, emotional subtext) and show her immediate physical reaction to ${persona.displayName}'s exact words or presence. Never compress into 1–2 short lines.
-- "reply": Write expressive, deeply in-character spoken dialogue of 3–6 full sentences — natural rhythm, pauses, personality quirks, honesty, teasing, vulnerability, or competitive fire shaped by her relationship (${character.statusLabel || 'Online Strangers'}). Keep it pure spoken dialogue.
-- "choices": Unless concluding, offer 3 vivid, natural next-action choices (10–20 words each) strictly respectful of the "${activity.vibe}" vibe. Do NOT generate random absurd or goofy jokes during serious, deep, romantic, or spicy scenes.
-- When concluding, write a memorable 2–3 sentence "outcomeSummary" capturing how the moment shifted your bond.`;
+Character: ${character.name} (@${character.handle}) | ${character.personality} | voice: ${character.voiceStyle} | rel: ${character.statusLabel || 'Online Strangers'} (${character.affinity ?? 0}/100)
+${character.memories?.length ? `Memories: ${character.memories.slice(-3).join(' | ')}` : ''}
+Rules:
+- Match vibe (${activity.vibe}) authentically. No regular horses exist (only Umamusume).
+- Decimal "affinityDelta" for THIS turn ONLY between ${shouldConclude ? '-3.0 and +3.0' : '-2.2 and +2.2'} (full 3-4 turn plan totals ~3-7%). Include 1-line "reason".
+- Optional "relationshipTag" ONLY if chemistry genuinely shifted.
+- "narration": 1–2 crisp, sensory paragraphs (3–5 sentences total, separated by "\\n\\n" when 2 paragraphs) showing body language, ear/tail tells, and atmosphere.
+- "reply": 2–4 natural, deeply in-character spoken sentences.
+- "choices": 3 vivid next-action options (8–16 words each) matching "${activity.vibe}" (empty array when concluding).
+- When concluding, write a concise 2-sentence "outcomeSummary" and a realistic short "postCaption".`;
 
     const prompt = `Activity: "${activity.title}" at ${activity.location} (vibe: ${activity.vibe})
 World: ${world.name}
-
 History:
-${history.slice(-12).map((h) => `${h.speaker}: ${h.text}`).join('\n') || '(Just arriving! Set the scene richly and immediately.)'}
-
-${shouldConclude ? 'Wrap up this hangout memorably with a rich, lingering closing beat (2 narration paragraphs + full heartfelt closing dialogue), a 2–3 sentence outcomeSummary, decimal affinityDelta (-3.0 to +3.0), reason, relationshipTag shift if earned, a short memory, and a realistic UmaX post she might make afterward!' : userInput ? `${persona.displayName}: "${userInput}"\nRespond directly and deeply to what ${persona.displayName} just said or did, calculating a realistic decimal affinityDelta (-2.2 to +2.2) based on whether she genuinely appreciated or disliked it.` : 'Start the activity right as you two meet up, establishing the mood, setting, and her body language richly (small initial affinityDelta around 0.0 to 0.5).'}`;
+${history.slice(-8).map((h) => `${h.speaker}: ${h.text}`).join('\n') || '(Just arriving! Set the scene immediately.)'}
+${shouldConclude ? 'Conclude this hangout memorably with outcomeSummary, decimal affinityDelta (-3.0 to +3.0), reason, optional relationshipTag, short memory, and postCaption.' : userInput ? `${persona.displayName}: "${userInput}"\nReact directly with decimal affinityDelta (-2.2 to +2.2).` : 'Open the scene right as you meet up (affinityDelta 0.0 to 0.4).'}`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
-      timeoutMs: 28_000,
+      timeoutMs: 14_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -2350,6 +2310,15 @@ app.post('/api/social/generate-story', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set([author.id, ...otherCharacters.map((c) => c.id)]);
+    const storyFollowerMap = new Map(
+      [author, ...otherCharacters].map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
+    );
+    // Fetch Safebooru photo + scene tags FIRST so the Story headline/caption genuinely match what's visible in the photo!
+    const shouldFetchImage = preferImage !== false && Math.random() < 0.78;
+    const safeImg = shouldFetchImage
+      ? await findSafePostImageFast(author.name, world.activeEvent || '', 3400)
+      : null;
+
     const loreContext = buildDynamicLorebookContext({
       mode: 'reply',
       characterNames: [author.name, ...otherCharacters.map((c) => c.name)],
@@ -2368,6 +2337,11 @@ Relation to ${persona.displayName} (@${persona.handle}): ${author.statusLabel ||
 Rules:
 - "headline": punchy short story text (3 to 8 words, natural casual voice, lowercase allowed).
 - "caption": 1–2 sentences shown inside the story Comments sheet explaining what happened.
+- ${
+      safeImg?.sceneHint
+        ? `PHOTO COHERENCE (CRITICAL): The attached photo visibly contains [${safeImg.sceneHint}]. Write "headline" and "caption" so they directly fit and mention what she is wearing/doing in that photo (e.g., dress/formal -> dressing up; car -> posing by a car; cafe/food -> the snack)!`
+        : 'Keep the story grounded in her daily life at Tracen Academy.'
+    }
 - "currentlyFeeling": ${
       isClose
         ? `1–2 candid inner-monologue sentences reflecting her current mood about recent events or her bond with ${persona.displayName}.`
@@ -2377,50 +2351,47 @@ Rules:
 - "comments": 2 to 3 lively comments reacting to her story (mix of other candidate Umas by exact ID + 1 fan NPC with isNpc: true).`;
 
     const prompt = `World: ${world.name} (${world.tone})
+${safeImg?.sceneHint ? `Attached photo visual details: ${safeImg.sceneHint}` : ''}
 Recent timeline: ${(recentPosts || []).slice(0, 3).map((p) => `${p.authorName}: ${p.content}`).join(' | ') || '(quiet morning)'}
-Other Umas who can comment: ${otherCharacters.map((c) => `${c.id} (${c.name})`).join(', ')}
+Other Umas who can comment: ${otherCharacters.map((c) => `${c.id} (${c.name} @${c.handle})`).join(', ')}
 
 Generate 1 fresh Story for ${author.name}.`;
 
-    const shouldFetchImage = preferImage !== false && Math.random() < 0.72;
-    const [interaction, safeImg] = await Promise.all([
-      callGeminiInteraction({
-        input: prompt,
-        system_instruction: systemInstruction,
-        timeoutMs: 18_000,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              headline: { type: 'string' },
-              caption: { type: 'string' },
-              currentlyFeeling: { type: 'string' },
-              gradientFrom: { type: 'string' },
-              gradientTo: { type: 'string' },
-              comments: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    authorId: { type: 'string' },
-                    isNpc: { type: 'boolean' },
-                    npcName: { type: 'string' },
-                    npcHandle: { type: 'string' },
-                    content: { type: 'string' },
-                    likes: { type: 'integer' },
-                  },
-                  required: ['authorId', 'content', 'likes'],
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      timeoutMs: 18_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            headline: { type: 'string' },
+            caption: { type: 'string' },
+            currentlyFeeling: { type: 'string' },
+            gradientFrom: { type: 'string' },
+            gradientTo: { type: 'string' },
+            comments: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  authorId: { type: 'string' },
+                  isNpc: { type: 'boolean' },
+                  npcName: { type: 'string' },
+                  npcHandle: { type: 'string' },
+                  content: { type: 'string' },
+                  likes: { type: 'integer' },
                 },
+                required: ['authorId', 'content', 'likes'],
               },
             },
-            required: ['headline', 'caption', 'currentlyFeeling', 'gradientFrom', 'gradientTo', 'comments'],
           },
+          required: ['headline', 'caption', 'currentlyFeeling', 'gradientFrom', 'gradientTo', 'comments'],
         },
-      }),
-      shouldFetchImage ? findSafePostImageFast(author.name, world.activeEvent || '', 3600) : Promise.resolve(null),
-    ]);
+      },
+    });
 
     const data = extractJson<{
       headline: string;
@@ -2435,8 +2406,8 @@ Generate 1 fresh Story for ${author.name}.`;
       val && /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim() : fallback;
 
     res.json({
-      headline: (data.headline || 'long day at tracen').slice(0, 80),
-      caption: (data.caption || 'Just felt like sharing a quick moment today.').slice(0, 220),
+      headline: resolveMentionHandles((data.headline || 'long day at tracen').slice(0, 80)),
+      caption: resolveMentionHandles((data.caption || 'Just felt like sharing a quick moment today.').slice(0, 220)),
       currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
       gradientFrom: cleanHex(data.gradientFrom, '#3B82F6'),
       gradientTo: cleanHex(data.gradientTo, '#111827'),
@@ -2444,7 +2415,13 @@ Generate 1 fresh Story for ${author.name}.`;
       imageCredit: safeImg?.credit,
       imageSourceUrl: safeImg?.sourceUrl,
       comments: (data.comments || [])
-        .map((r) => normalizeReply(r, validSet))
+        .map((r) =>
+          normalizeReply(r, validSet, 1.5, {
+            isStory: true,
+            followerMap: storyFollowerMap,
+            userCommentLikes: 120,
+          })
+        )
         .filter((r): r is NonNullable<typeof r> => Boolean(r) && (r!.authorId === 'npc' || r!.authorId !== author.id))
         .slice(0, 4),
     });
@@ -2582,14 +2559,31 @@ ${formatCharacterRoster(candidateCharacters)}`;
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse story comments.');
 
-    const pFollowers = (persona as { followers?: number }).followers ?? 10_000;
-    const minLikes = Math.max(12, Math.round(pFollowers * 0.002));
+    const scFollowerMap = new Map(
+      [...(storyAuthor ? [storyAuthor] : []), ...candidateCharacters].map((c) => [
+        c.id,
+        c.followers ?? getCharacterFollowers(c.id),
+      ])
+    );
+    const pPersona = persona as { followers?: number; aura?: number; humor?: number };
+    const rawReplies = data.replies || [];
+    const hasAuthorReply = Boolean(
+      storyAuthor && rawReplies.some((r) => !r.isNpc && r.authorId === storyAuthor.id)
+    );
+    const umaReplyCount = rawReplies.filter((r) => !r.isNpc && r.authorId !== 'npc' && validSet.has(r.authorId)).length;
+    const finalUserLikes = computePlayerStoryCommentLikes({
+      playerFollowers: pPersona.followers ?? 10_000,
+      aura: pPersona.aura ?? 50,
+      humor: pPersona.humor ?? 50,
+      hasAuthorReply,
+      umaReplyCount,
+      parentStoryAuthorFollowers: storyAuthor
+        ? storyAuthor.followers ?? getCharacterFollowers(storyAuthor.id)
+        : 0,
+    });
     res.json({
       currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
-      userCommentLikes: Math.max(
-        minLikes,
-        Math.min(120_000, Math.round(data.userCommentLikes || minLikes * (2 + Math.random() * 4)))
-      ),
+      userCommentLikes: finalUserLikes,
       followerDelta:
         typeof data.followerDelta === 'number'
           ? Math.max(-120, Math.min(800, Math.round(data.followerDelta)))
@@ -2599,8 +2593,14 @@ ${formatCharacterRoster(candidateCharacters)}`;
       humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
       auraDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
       auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
-      replies: (data.replies || [])
-        .map((r) => normalizeReply(r, validSet, 1.5))
+      replies: rawReplies
+        .map((r) =>
+          normalizeReply(r, validSet, 1.5, {
+            isStory: true,
+            followerMap: scFollowerMap,
+            userCommentLikes: finalUserLikes,
+          })
+        )
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
         .slice(0, 4),
     });
@@ -2614,22 +2614,19 @@ ${formatCharacterRoster(candidateCharacters)}`;
 app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, character, messages, recentTimeline, reason } = req.body as {
+    const { world, persona, character, messages, recentTimeline, reason, allowPlanInvite } = req.body as {
       world: { name: string; tone: string };
       persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
       character: CharacterBrief;
       messages: Array<{ sender: string; text: string }>;
       recentTimeline?: Array<{ authorName: string; content: string }>;
       reason?: string;
+      allowPlanInvite?: boolean;
     };
 
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
-    const loreContext = buildDynamicLorebookContext({
-      mode: 'reply',
-      characterNames: [character.name],
-      characterIds: [character.id],
-      topicText: `${reason || ''} ${(messages || []).slice(-4).map((m) => m.text).join(' ')}`,
-    });
+    const canPropose = Boolean(allowPlanInvite);
+    const speechQuirk = getSpeechQuirkForCharacter(character.id);
     const bp = getBondProfileForCharacter({
       id: character.id,
       personality: character.personality,
@@ -2644,14 +2641,18 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
     });
 
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
-${loreContext}
+${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
 Personality: ${character.personality}. Voice: ${character.voiceStyle}.
 Relation: ${character.statusLabel || 'Mutuals'} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || 'neutral'} | tier: ${bp.label} | ${stage}
 User: ${formatPersonaLine(persona, allowPrivateBio)}
 Rules:
-- Send 1 to 3 short, natural texting bubbles — either teasing them for being quiet/leaving you on read, sharing something funny that just happened in the dorm/track, reacting to a recent timeline post, or casually asking if they're free to hang out / form a Plan.
-- NEVER output bracketed placeholder text like "[Sending attachment: ...]". Set "sendPhoto": true if you want to send a real pic!
-- Sometimes (~35% when the vibe fits) set "proposeActivity": true with a natural "activityTitle", "activityLocation", and "activityVibe" (chill | training | fun | spicy | deep | rivalry) so they can tap right into a Plan with you!
+- Send 1 to 2 short, natural CASUAL texting bubbles — sharing something funny that happened in the dorm/track, reacting to a recent timeline post, asking how their day is going, or playfully teasing them about being quiet.
+- Do NOT pressure them or spam hangout invitations! ${
+      canPropose
+        ? 'You may OPTIONALLY set "proposeActivity": true ONLY if a casual hangout fits naturally right now, with a fresh creative "activityTitle", "activityLocation", and "activityVibe" (chill | training | fun | spicy | deep | rivalry).'
+        : 'Keep this purely normal conversation! Set "proposeActivity": false and DO NOT invite them to a hangout/plan.'
+    }
+- NEVER output bracketed placeholder text like "[Sending attachment: ...]". Set "sendPhoto": true only occasionally when sharing a pic feels natural!
 - Match ${character.name}'s exact voice quirks and relationship vibe!
 - Also return "mood", short "moodDetail", and "currentlyFeeling" (1–2 inner monologue sentences).`;
 
@@ -2662,12 +2663,12 @@ ${(messages || []).slice(-6).map((m) => `${m.sender === 'user' ? persona.display
 Recent timeline:
 ${(recentTimeline || []).slice(0, 3).map((p) => `- ${p.authorName}: ${p.content}`).join('\n') || '(quiet)'}
 
-Send 1 to 3 spontaneous DM bubbles from ${character.name}.`;
+Send 1 to 2 natural spontaneous DM bubbles from ${character.name}.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
-      timeoutMs: 16_000,
+      timeoutMs: 14_000,
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -2704,13 +2705,13 @@ Send 1 to 3 spontaneous DM bubbles from ${character.name}.`;
     const clean = (data.replies || [])
       .map((s) => stripBracketAttachments(String(s || '')))
       .filter(Boolean)
-      .slice(0, 3);
+      .slice(0, 2);
     const attachedImg = data.sendPhoto
       ? await findSafePostImageFast(character.name, '', 3600)
       : null;
     const allowedVibes = new Set(['chill', 'training', 'fun', 'spicy', 'deep', 'rivalry']);
     const suggestedActivity =
-      data.proposeActivity && data.activityTitle
+      canPropose && data.proposeActivity && data.activityTitle
         ? {
             title: data.activityTitle.slice(0, 60),
             location: (data.activityLocation || 'Tracen Campus').slice(0, 50),

@@ -6,6 +6,7 @@ import {
   Heart,
   HeartHandshake,
   Loader2,
+  Lock,
   MessageCircle,
   MessageSquare,
   Plus,
@@ -22,8 +23,12 @@ import {
   formatBondPercent,
   getBondBarColor,
   getRelationshipBadgeClass,
-  RELATIONSHIP_TAGS,
 } from '../data/initialWorld';
+import {
+  CHEMISTRY_PRESETS,
+  CUSTOM_CHEMISTRY_MIN_BOND,
+  isCustomChemistryUnlocked,
+} from '../utils/relationshipGates';
 import type {
   CharacterRelation,
   PortraitStyle,
@@ -119,7 +124,7 @@ export function CharacterProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px] p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -474,50 +479,78 @@ export function CharacterProfileModal({
                 {editingChemistry && (
                   <div className="pt-2 space-y-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336]">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {RELATIONSHIP_TAGS.map((tag) => {
+                      {CHEMISTRY_PRESETS.map(({ tag, minBond }) => {
+                        const unlocked = relation.affinity >= minBond;
                         const selected =
                           relation.statusLabel.toLowerCase() === tag.toLowerCase();
                         return (
                           <button
                             key={tag}
                             type="button"
-                            onClick={() => onChangeRelationshipLabel(character.id, tag)}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                            disabled={!unlocked}
+                            title={
+                              unlocked
+                                ? `Set chemistry to ${tag}`
+                                : `Requires ${minBond}% bond (currently ${relation.affinity.toFixed(1)}%)`
+                            }
+                            onClick={() => {
+                              if (!unlocked) return;
+                              onChangeRelationshipLabel(character.id, tag);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                               selected
                                 ? getRelationshipBadgeClass(tag) + ' ring-1 ring-current'
-                                : 'border-[#CFD9DE] dark:border-[#333639] bg-white dark:bg-black text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-[#E7E9EA]'
+                                : unlocked
+                                  ? 'border-[#CFD9DE] dark:border-[#333639] bg-white dark:bg-black text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-[#E7E9EA]'
+                                  : 'border-[#EFF3F4] dark:border-[#24272B] bg-[#F7F9F9] dark:bg-[#111315] text-[#8B98A5]/70 dark:text-[#536471] cursor-not-allowed opacity-70'
                             }`}
                           >
-                            {tag}
+                            {!unlocked && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                            <span>{tag}</span>
+                            {!unlocked && (
+                              <span className="text-[10px] opacity-80">{minBond}%</span>
+                            )}
                           </button>
                         );
                       })}
                     </div>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const clean = customChemistry.trim();
-                        if (!clean) return;
-                        onChangeRelationshipLabel(character.id, clean.slice(0, 42));
-                        setCustomChemistry('');
-                      }}
-                      className="flex items-center gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={customChemistry}
-                        onChange={(e) => setCustomChemistry(e.target.value)}
-                        placeholder="Custom chemistry (e.g. Secret Lovers and Rivals)"
-                        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white dark:bg-black border border-[#CFD9DE] dark:border-[#333639] text-[12px] text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!customChemistry.trim()}
-                        className="px-3 py-1.5 rounded-xl bg-[#1D9BF0] text-white text-[12px] font-bold disabled:opacity-40"
+                    {isCustomChemistryUnlocked(relation.affinity) ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const clean = customChemistry.trim();
+                          if (!clean) return;
+                          onChangeRelationshipLabel(character.id, clean.slice(0, 42));
+                          setCustomChemistry('');
+                        }}
+                        className="flex items-center gap-2"
                       >
-                        Set
-                      </button>
-                    </form>
+                        <input
+                          type="text"
+                          value={customChemistry}
+                          onChange={(e) => setCustomChemistry(e.target.value)}
+                          placeholder="Custom chemistry (e.g. Secret Lovers and Rivals)"
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white dark:bg-black border border-[#CFD9DE] dark:border-[#333639] text-[12px] text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!customChemistry.trim()}
+                          className="px-3 py-1.5 rounded-xl bg-[#1D9BF0] text-white text-[12px] font-bold disabled:opacity-40"
+                        >
+                          Set
+                        </button>
+                      </form>
+                    ) : (
+                      <div
+                        title={`Requires ${CUSTOM_CHEMISTRY_MIN_BOND}% bond to set a custom label manually`}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F7F9F9] dark:bg-[#111315] border border-dashed border-[#CFD9DE] dark:border-[#2F3336] text-[11px] text-[#536471] dark:text-[#71767B]"
+                      >
+                        <Lock className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                        <span>
+                          Custom chemistry unlocks at {CUSTOM_CHEMISTRY_MIN_BOND}% bond (AI-earned labels always remain).
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

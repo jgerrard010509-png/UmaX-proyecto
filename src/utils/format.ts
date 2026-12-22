@@ -102,14 +102,43 @@ export function getCharacterFollowingList(c: UmamusumeCharacter): UmamusumeChara
 export function computeInitialReplyCount(likes: number, authorFollowers = 0): number {
   const fameBoost =
     authorFollowers >= 2_500_000
-      ? 140
-      : authorFollowers >= 1_000_000
-        ? 65
-        : authorFollowers >= 500_000
-          ? 34
-          : 18;
-  const fromLikes = Math.round(likes / 90);
-  return Math.max(20, Math.min(480, fameBoost + fromLikes));
+      ? 1250
+      : authorFollowers >= 1_500_000
+        ? 680
+        : authorFollowers >= 900_000
+          ? 340
+          : authorFollowers >= 400_000
+            ? 160
+            : authorFollowers >= 150_000
+              ? 68
+              : 24;
+  const fromLikes = Math.round(likes / 65);
+  const jitter = 0.85 + Math.random() * 0.35;
+  return Math.max(24, Math.min(8500, Math.round((fameBoost + fromLikes) * jitter)));
+}
+
+export function resolveCharacterFromMention(rawHandleOrSlug: string): UmamusumeCharacter | undefined {
+  const clean = rawHandleOrSlug.replace(/^@/, '').trim().toLowerCase();
+  if (!clean) return undefined;
+  const slug = clean.replace(/_/g, '-');
+  const spaced = clean.replace(/[_-]+/g, ' ');
+  return UMAMUSUME_CHARACTERS.find(
+    (c) =>
+      c.handle.toLowerCase() === clean ||
+      c.id.toLowerCase() === slug ||
+      c.name.toLowerCase() === spaced ||
+      c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === clean.replace(/[^a-z0-9]/g, '')
+  );
+}
+
+export function extractMentionedCharacterIds(text: string): string[] {
+  const matches = text.match(/@([A-Za-z0-9_]+)/g) || [];
+  const ids = new Set<string>();
+  for (const m of matches) {
+    const found = resolveCharacterFromMention(m);
+    if (found) ids.add(found.id);
+  }
+  return Array.from(ids);
 }
 
 export function getLiveFollowerCount(
@@ -371,7 +400,8 @@ export function pickCandidateCharacters(params: {
 
 export function serializeCharacterBrief(
   c: UmamusumeCharacter,
-  relation?: CharacterRelation
+  relation?: CharacterRelation,
+  liveFollowers?: number
 ) {
   const meta = GAMETORA_META[c.id];
   const lore = meta?.lore;
@@ -396,6 +426,7 @@ export function serializeCharacterBrief(
     catchphrase: lore?.selfIntro ? lore.selfIntro.slice(0, 140) : c.catchphrase,
     closeFriends: c.closeFriends,
     loreFacts: facts.join(' | '),
+    followers: liveFollowers ?? c.baseFollowers,
     affinity: roundBond(relation?.affinity ?? 0),
     statusLabel: relation?.statusLabel ?? 'Online Strangers',
     mood: relation?.mood,
