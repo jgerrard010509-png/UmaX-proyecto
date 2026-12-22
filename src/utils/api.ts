@@ -1,27 +1,145 @@
 import type {
   ActivityPlan,
+  AuthUser,
   CharacterRelation,
   DirectMessage,
   NpcAuthor,
   PostItem,
   SuggestedActivityRef,
   UmamusumeCharacter,
+  UniverseSummary,
   UserPersona,
   WorldPreset,
+  WorldState,
 } from '../types/social';
 import { serializeCharacterBrief } from './format';
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
+// Session token held ONLY in React/JS memory (never stored in localStorage/sessionStorage!)
+let inMemoryAuthToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  inMemoryAuthToken = token;
+}
+
+function buildApiHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    'X-Requested-With': 'UmaX',
+    ...(extra || {}),
+  };
+  if (inMemoryAuthToken) {
+    headers['Authorization'] = `Bearer ${inMemoryAuthToken}`;
+  }
+  return headers;
+}
+
+async function requestJson<T>(
+  url: string,
+  options: RequestInit = {}
+): Promise<T> {
   const res = await fetch(url, {
+    credentials: 'same-origin',
+    ...options,
+    headers: buildApiHeaders(
+      options.headers as Record<string, string> | undefined
+    ),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`) as Error & {
+      status?: number;
+      code?: string;
+      requiresConfirm?: boolean;
+    };
+    err.status = res.status;
+    err.code = data.code;
+    err.requiresConfirm = Boolean(data.requiresConfirm);
+    throw err;
+  }
+  return data as T;
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  return requestJson<T>(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
-  }
-  return data as T;
+}
+
+// --- AUTH API ---
+export async function apiRegister(params: {
+  username: string;
+  publicHandle: string;
+  password: string;
+}) {
+  return postJson<{
+    user: AuthUser;
+    token: string;
+    recoveryCode: string;
+  }>('/api/auth/register', params);
+}
+
+export async function apiLogin(params: { username: string; password: string }) {
+  return postJson<{ user: AuthUser; token: string }>('/api/auth/login', params);
+}
+
+export async function apiLogout() {
+  return postJson<{ ok: boolean }>('/api/auth/logout', {});
+}
+
+export async function apiGetMe() {
+  return requestJson<{ user: AuthUser | null }>('/api/auth/me', { method: 'GET' });
+}
+
+export async function apiRecoverAccount(params: {
+  username: string;
+  recoveryCode: string;
+  newPassword: string;
+}) {
+  return postJson<{
+    ok: boolean;
+    user: AuthUser;
+    nextRecoveryCode: string;
+  }>('/api/auth/recover', params);
+}
+
+// --- UNIVERSES API ---
+export async function apiListUniverses() {
+  return requestJson<{ universes: UniverseSummary[] }>('/api/universes', {
+    method: 'GET',
+  });
+}
+
+export async function apiCreateUniverse(params: { name: string; state: WorldState }) {
+  return postJson<{ universe: UniverseSummary; state: WorldState }>('/api/universes', params);
+}
+
+export async function apiGetUniverse(id: string) {
+  return requestJson<{ universe: UniverseSummary; state: WorldState }>(
+    `/api/universes/${encodeURIComponent(id)}`,
+    { method: 'GET' }
+  );
+}
+
+export async function apiSaveUniverse(
+  id: string,
+  patch: { name?: string; state?: WorldState }
+) {
+  return requestJson<{ universe: UniverseSummary }>(
+    `/api/universes/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }
+  );
+}
+
+export async function apiDeleteUniverse(id: string) {
+  return requestJson<{ ok: boolean }>(
+    `/api/universes/${encodeURIComponent(id)}`,
+    { method: 'DELETE' }
+  );
 }
 
 export interface GeneratedReplyPayload {
@@ -248,6 +366,12 @@ export async function apiSendDirectMessage(params: {
     imageUrl?: string;
     imageCredit?: string;
     imageSourceUrl?: string;
+    creatorStatus?: 'none' | 'verified_reveal' | 'already_known' | 'joke_claim' | 'fake_claim';
+    revealedCreator?: boolean;
+    impersonationStrikes?: number;
+    fakeCreatorPenalty?: number;
+    fakeCreatorReason?: string;
+    isSpecialEasterEgg?: boolean;
   }>('/api/social/dm', {
     world: params.world,
     persona: params.persona,

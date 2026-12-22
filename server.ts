@@ -22,6 +22,30 @@ import {
   computeNpcStoryCommentLikes,
   computePlayerStoryCommentLikes,
 } from './src/utils/storyLikes.js';
+import {
+  authenticateAccount,
+  createSessionForAccount,
+  createUniverseForAccount,
+  deleteSessionByToken,
+  deleteUniverseForAccount,
+  findAccountByToken,
+  getUniverseForAccount,
+  isAuthoritativeCreator,
+  listUniversesForAccount,
+  recoverAccountPassword,
+  registerAccount,
+  sanitizeUniverseHandle,
+  toPublicUser,
+  toUniverseSummary,
+  updateUniverseForAccount,
+  type AccountRecord,
+} from './server/db.js';
+import { evaluateCreatorRecognition } from './src/easter-eggs/CreatorRecognition.js';
+import {
+  getCreatorKnownContextLine,
+  getCreatorReactionSpec,
+} from './src/easter-eggs/creatorReactions.js';
+import { evaluateImpersonationPenalty } from './src/easter-eggs/FakeCreatorsRecognition.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -140,6 +164,8 @@ interface CharacterBrief {
   following?: boolean;
   followsUser?: boolean;
   knowsPrivateBio?: boolean;
+  knowsCreator?: boolean;
+  impersonationStrikes?: number;
   memories?: string[];
 }
 
@@ -364,7 +390,101 @@ function formatUpstreamError(err: unknown): { status: number; message: string } 
 }
 
 const app = express();
-app.use(express.json({ limit: '4mb' }));
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '12mb' }));
+
+const SESSION_COOKIE_NAME = 'umax_session';
+
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) out[key] = decodeURIComponent(val);
+  }
+  return out;
+}
+
+function extractSessionToken(req: Request): string | null {
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+    const t = auth.slice(7).trim();
+    if (t) return t;
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[SESSION_COOKIE_NAME] || null;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || proto === 'https';
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  const maxAgeSec = 60 * 60 * 24 * 30;
+  if (isHttpsRequest(req)) {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=None; Partitioned`
+    );
+  } else {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax`
+    );
+  }
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  if (isHttpsRequest(req)) {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None; Partitioned`
+    );
+  } else {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`
+    );
+  }
+}
+
+function getAuthenticatedAccount(req: Request): AccountRecord | null {
+  const token = extractSessionToken(req);
+  return findAccountByToken(token);
+}
+
+function verifyMutationOrigin(req: Request): boolean {
+  // Authorization Bearer header is inherently CSRF-resistant
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) return true;
+  if (req.headers['x-requested-with'] === 'UmaX') return true;
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+    return Boolean(expectedHost && originHost === expectedHost);
+  } catch {
+    return false;
+  }
+}
+
+function requireAuth(req: Request, res: Response): AccountRecord | null {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return null;
+  }
+  const account = getAuthenticatedAccount(req);
+  if (!account) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return null;
+  }
+  return account;
+}
 
 function stripBracketAttachments(text: string): string {
   return String(text || '')
@@ -423,6 +543,205 @@ async function findSafePostImageFast(
 // Health endpoint
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
+});
+
+// ============================================================
+// AUTHENTICATION & CREATOR RESERVATION ROUTES
+// ============================================================
+
+app.post('/api/auth/register', (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const { username, publicHandle, password } = (req.body || {}) as {
+    username?: string;
+    publicHandle?: string;
+    password?: string;
+  };
+  const result = registerAccount({
+    username: String(username || ''),
+    publicHandle: String(publicHandle || ''),
+    password: String(password || ''),
+  });
+  if (!result.ok) {
+    res.status(result.status).json({
+      code: result.code,
+      requiresConfirm: Boolean(result.requiresConfirm),
+      error: result.error,
+    });
+    return;
+  }
+  const session = createSessionForAccount(result.account.id);
+  setSessionCookie(req, res, session.token);
+  res.status(201).json({
+    user: toPublicUser(result.account),
+    token: session.token,
+    recoveryCode: result.recoveryCode,
+  });
+});
+
+app.post('/api/auth/login', (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const { username, password } = (req.body || {}) as {
+    username?: string;
+    password?: string;
+  };
+  const account = authenticateAccount(String(username || ''), String(password || ''));
+  if (!account) {
+    res.status(401).json({ error: 'Invalid username or password.' });
+    return;
+  }
+  const session = createSessionForAccount(account.id);
+  setSessionCookie(req, res, session.token);
+  res.json({
+    user: toPublicUser(account),
+    token: session.token,
+  });
+});
+
+app.post('/api/auth/logout', (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const token = extractSessionToken(req);
+  deleteSessionByToken(token);
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', (req: Request, res: Response) => {
+  const account = getAuthenticatedAccount(req);
+  if (!account) {
+    res.json({ user: null });
+    return;
+  }
+  res.json({ user: toPublicUser(account) });
+});
+
+app.post('/api/auth/recover', (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const { username, recoveryCode, newPassword } = (req.body || {}) as {
+    username?: string;
+    recoveryCode?: string;
+    newPassword?: string;
+  };
+  const result = recoverAccountPassword({
+    username: String(username || ''),
+    recoveryCode: String(recoveryCode || ''),
+    newPassword: String(newPassword || ''),
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  const session = createSessionForAccount(result.account.id);
+  setSessionCookie(req, res, session.token);
+  res.json({
+    ok: true,
+    user: toPublicUser(result.account),
+    token: session.token,
+    nextRecoveryCode: result.nextRecoveryCode,
+  });
+});
+
+// ============================================================
+// INDEPENDENT MULTI-UNIVERSE SAVE SLOT ROUTES (STRICT OWNERSHIP)
+// ============================================================
+
+app.get('/api/universes', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const list = listUniversesForAccount(account.id).map(toUniverseSummary);
+  res.json({ universes: list });
+});
+
+app.post('/api/universes', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const { name, state } = (req.body || {}) as {
+    name?: string;
+    state?: Record<string, unknown> & { persona?: { handle?: string } };
+  };
+  if (!state || typeof state !== 'object') {
+    res.status(400).json({ error: 'Universe state is required.' });
+    return;
+  }
+  const sanitizedState = structuredClone(state) as unknown as Parameters<typeof createUniverseForAccount>[2];
+  if (sanitizedState.persona?.handle) {
+    const check = sanitizeUniverseHandle(account, sanitizedState.persona.handle);
+    if (!check.ok) {
+      res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
+      return;
+    }
+    sanitizedState.persona.handle = check.handle;
+  } else if (sanitizedState.persona) {
+    sanitizedState.persona.handle = account.publicHandle;
+  }
+  const created = createUniverseForAccount(account, String(name || 'New Universe'), sanitizedState);
+  res.status(201).json({ universe: toUniverseSummary(created), state: created.state });
+});
+
+app.get('/api/universes/:id', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const found = getUniverseForAccount(account.id, String(req.params.id || ''));
+  if (!found) {
+    res.status(404).json({ error: 'Universe not found.' });
+    return;
+  }
+  res.json({ universe: toUniverseSummary(found), state: found.state });
+});
+
+app.put('/api/universes/:id', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const universeId = String(req.params.id || '');
+  const { name, state } = (req.body || {}) as {
+    name?: string;
+    state?: Record<string, unknown> & { persona?: { handle?: string } };
+  };
+
+  let safeState: Parameters<typeof updateUniverseForAccount>[2]['state'] = undefined;
+  if (state && typeof state === 'object') {
+    safeState = structuredClone(state) as unknown as Parameters<typeof updateUniverseForAccount>[2]['state'];
+    if (safeState?.persona?.handle) {
+      const check = sanitizeUniverseHandle(account, safeState.persona.handle);
+      if (!check.ok) {
+        res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
+        return;
+      }
+      safeState.persona.handle = check.handle;
+    }
+  }
+
+  const updated = updateUniverseForAccount(account, universeId, {
+    name: typeof name === 'string' ? name : undefined,
+    state: safeState,
+  });
+  if (!updated) {
+    res.status(404).json({ error: 'Universe not found.' });
+    return;
+  }
+  res.json({ universe: toUniverseSummary(updated) });
+});
+
+app.delete('/api/universes/:id', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const deleted = deleteUniverseForAccount(account.id, String(req.params.id || ''));
+  if (!deleted) {
+    res.status(404).json({ error: 'Universe not found.' });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 // Safe general-audience multi-source post image lookup (strictly solo)
@@ -1547,6 +1866,42 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
     };
 
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
+
+    // Server-authoritative creator check (NEVER trusts client flags, usernames, or DM claims!)
+    const authAccount = getAuthenticatedAccount(req);
+    const isVerifiedCreator = isAuthoritativeCreator(authAccount);
+    const creatorEval = evaluateCreatorRecognition({
+      messageText: userMessage,
+      isVerifiedCreator,
+      characterAlreadyKnowsCreator: Boolean(character.knowsCreator),
+    });
+    const impersonationEval = evaluateImpersonationPenalty({
+      charId: character.id,
+      charName: character.name,
+      isVerifiedCreator,
+      claimStatus:
+        creatorEval.status === 'joke_claim' || creatorEval.status === 'fake_claim'
+          ? creatorEval.status
+          : 'none',
+      previousStrikes: Number(character.impersonationStrikes) || 0,
+      currentAffinity: Number(character.affinity) || 0,
+    });
+
+    let creatorPromptSection = '';
+    let creatorMemoryToAdd: string | undefined;
+    let isSpecialEasterEgg = false;
+
+    if (creatorEval.status === 'verified_reveal') {
+      const spec = getCreatorReactionSpec(character.id);
+      creatorPromptSection = `\n\n${spec.promptDirective}\n`;
+      creatorMemoryToAdd = spec.memoryNote;
+      isSpecialEasterEgg = Boolean(spec.isSpecialEasterEgg);
+    } else if (creatorEval.status === 'already_known') {
+      creatorPromptSection = `\n\n${getCreatorKnownContextLine(character.id)}\n`;
+    } else if (impersonationEval.kind !== 'none') {
+      creatorPromptSection = `\n\n${impersonationEval.promptDirective}\n`;
+    }
+
     const latestCharMood = [...(messages || [])]
       .reverse()
       .find((m) => m.sender === 'character' && (m as { mood?: string }).mood) as
@@ -1584,11 +1939,11 @@ Character Sheet:
 - Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (bond ${(character.affinity ?? 0).toFixed(1)}/100)
 - Current mood entering this reply: ${activeMood || 'neutral'}
 - Bond temperament tier: ${bondProfile.label} (expected shift: ${bondProfile.gainRange} / ${bondProfile.lossRange})
-${character.memories?.length ? `- Things you remember:\n${character.memories.map((m) => `  * ${m}`).join('\n')}` : ''}
+${character.memories?.length ? `- Things you remember:\n${character.memories.slice(-14).map((m) => `  * ${m}`).join('\n')}` : ''}
 
 ${bondStageInstruction}
 
-${bondProfile.instruction}
+${bondProfile.instruction}${creatorPromptSection}
 
 Rules:
 - "replies": Send 2 to 5 expressive, natural texting bubbles — punchy yet rich with personality, reactions, ear/tail flavor where fitting, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2–5) to the emotional weight of ${persona.displayName}'s message.
@@ -1725,26 +2080,51 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
           }
         : undefined;
 
+    // Server-authoritative affinity calculation:
+    // - Never let AI override a deliberate fake-creator impersonation penalty.
+    // - Keep verified creator reveal warm & respectful without breaking bond boundaries.
+    const aiDelta = roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0)));
+    const finalAffinityDelta =
+      impersonationEval.kind === 'deliberate' && impersonationEval.bondPenalty < 0
+        ? impersonationEval.bondPenalty
+        : impersonationEval.kind === 'deliberate'
+          ? Math.min(0, aiDelta)
+          : aiDelta;
+
+    const finalReason =
+      impersonationEval.kind === 'deliberate' && impersonationEval.reason
+        ? impersonationEval.reason
+        : data.reason?.trim().slice(0, 120) || undefined;
+
     res.json({
       reply: cleanBubbles.join(' '),
       replies: cleanBubbles,
       mood: data.mood || 'Engaged',
       moodDetail: data.moodDetail?.trim().slice(0, 120) || undefined,
       currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
-      affinityDelta: roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0))),
-      reason: data.reason?.trim().slice(0, 120) || undefined,
+      affinityDelta: finalAffinityDelta,
+      reason: finalReason,
       humorDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
       humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
       auraDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
       auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
-      relationshipTag: data.relationshipTag?.trim().slice(0, 48) || undefined,
-      followsUser: Boolean(data.followsUser),
+      relationshipTag:
+        impersonationEval.kind === 'deliberate'
+          ? undefined
+          : data.relationshipTag?.trim().slice(0, 48) || undefined,
+      followsUser: impersonationEval.kind === 'deliberate' ? false : Boolean(data.followsUser),
       learnedPrivateBio: Boolean(data.learnedPrivateBio),
-      newMemory: data.newMemory?.trim() || undefined,
-      suggestedActivity,
+      newMemory: creatorMemoryToAdd || data.newMemory?.trim() || undefined,
+      suggestedActivity: impersonationEval.kind === 'deliberate' ? undefined : suggestedActivity,
       imageUrl: attachedImg?.url,
       imageCredit: attachedImg?.credit,
       imageSourceUrl: attachedImg?.sourceUrl,
+      creatorStatus: creatorEval.status,
+      revealedCreator: creatorEval.shouldMarkCharacterKnowsCreator,
+      impersonationStrikes: impersonationEval.strikeCountAfter,
+      fakeCreatorPenalty: impersonationEval.bondPenalty,
+      fakeCreatorReason: impersonationEval.kind !== 'none' ? impersonationEval.reason : undefined,
+      isSpecialEasterEgg,
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -2018,7 +2398,7 @@ ${bondProfile.instruction}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
 User: ${formatPersonaLine(persona, Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25))}
 Character: ${character.name} (@${character.handle}) | ${character.personality} | voice: ${character.voiceStyle} | rel: ${character.statusLabel || 'Online Strangers'} (${character.affinity ?? 0}/100)
-${character.memories?.length ? `Memories: ${character.memories.slice(-3).join(' | ')}` : ''}
+${character.memories?.length ? `Memories: ${character.memories.slice(-8).join(' | ')}` : ''}
 Rules:
 - Match vibe (${activity.vibe}) authentically. No regular horses exist (only Umamusume).
 - Decimal "affinityDelta" for THIS turn ONLY between ${shouldConclude ? '-3.0 and +3.0' : '-2.2 and +2.2'} (full 3-4 turn plan totals ~3-7%). Include 1-line "reason".
@@ -2207,7 +2587,8 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
     };
 
     const validSet = new Set(members.map((m) => m.id));
-    const anyKnowsPrivate = members.some((m) => m.knowsPrivateBio || (m.affinity ?? 0) >= 25);
+    // Strict per-member knowledge boundary: never leak private persona details or creator knowledge across Umas!
+    const allKnowPrivate = members.length > 0 && members.every((m) => m.knowsPrivateBio || (m.affinity ?? 0) >= 25);
     const loreContext = buildDynamicLorebookContext({
       mode: 'reply',
       characterNames: members.map((m) => m.name),
@@ -2229,7 +2610,14 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
           statusLabel: m.statusLabel,
           mood: m.mood,
         });
-        return `- ${m.id} (${m.name}): ${m.statusLabel || 'Online Strangers'} (${(m.affinity ?? 0).toFixed(1)}/100) | mood: ${m.mood || 'neutral'} | tier: ${bp.label} (${bp.gainRange} / ${bp.lossRange}) | ${stage}`;
+        const memNote = m.memories?.length
+          ? ` | her private memories: [${m.memories.slice(-6).join('; ')}]`
+          : '';
+        const bioNote =
+          m.knowsPrivateBio || (m.affinity ?? 0) >= 25
+            ? ' | knows user private details'
+            : ' | does NOT know user private details yet';
+        return `- ${m.id} (${m.name}): ${m.statusLabel || 'Online Strangers'} (${(m.affinity ?? 0).toFixed(1)}/100) | mood: ${m.mood || 'neutral'} | tier: ${bp.label} (${bp.gainRange} / ${bp.lossRange})${bioNote}${memNote} | ${stage}`;
       })
       .join('\n');
 
@@ -2239,10 +2627,11 @@ ${loreContext}
 Roster & Bond Status:
 ${formatCharacterRoster(members)}
 
-Per-member bond calibration:
+Per-member bond calibration & STRICT KNOWLEDGE BOUNDARIES:
 ${memberRules}
 
 Rules:
+- Knowledge boundaries: a member ONLY knows her own memories and facts shared in this group chat—NEVER let one Uma automatically know secrets learned only by another Uma!
 - "replies": Generate 3 to 5 punchy, natural texting bubbles across the group! Have 2 to ${Math.min(4, members.length)} distinct members jump in — reacting BOTH to ${persona.displayName} AND to each other's messages (teasing, arguing, laughing, agreeing, dorm inside jokes, roommate chemistry!). Use ONLY exact member IDs in "charId".
 - NEVER output bracketed placeholders like "[Sending attachment: ...]"! If a member wants to send a real photo/pic/selfie, set "attachPhotoCharId" to her exact member ID.
 - "updates": Return a realistic decimal bond shift ("affinityDelta" strictly -1.5 to +1.5) for EVERY member who reacted, plus a short 1–2 word "mood" and concise 1-line "reason". Hard/tsundere characters are harder to gain bond with unless softened!
@@ -2250,7 +2639,7 @@ Rules:
 
     const prompt = `World: ${world.name} (${world.tone})
 Group: "${groupName}"
-User: ${formatPersonaLine(persona, anyKnowsPrivate)}
+User: ${formatPersonaLine(persona, allKnowPrivate)}
 
 Recent group history:
 ${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join('\n') || '(group chat just opened!)'}

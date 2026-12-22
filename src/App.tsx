@@ -6,15 +6,18 @@ import {
   Compass,
   FastForward,
   Flame,
+  Globe,
   Home,
   ImagePlus,
   Link2,
   Loader2,
+  LogOut,
   MessageSquare,
   Moon,
   PenSquare,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sun,
   User,
   Users,
@@ -43,10 +46,12 @@ import type {
   PortraitStyle,
   PostItem,
   ReplyItem,
+  AuthUser,
   StoryComment,
   StoryItem,
   SuggestedActivityRef,
   UmamusumeCharacter,
+  UniverseSummary,
   UserPersona,
   WorldEventItem,
   WorldPreset,
@@ -55,21 +60,35 @@ import type {
 import {
   apiActivityTurn,
   apiCommentOnStory,
+  apiCreateUniverse,
+  apiDeleteUniverse,
   apiExpandReplies,
   apiFetchStoryImages,
   apiGenerateFeedWave,
   apiGenerateScenarios,
   apiGenerateStory,
+  apiGetMe,
+  apiGetUniverse,
   apiInteractiveEventTurn,
+  apiListUniverses,
+  apiLogout,
   apiProactiveDm,
   apiReactToPost,
   apiReplyInThread,
+  apiSaveUniverse,
   apiSendDirectMessage,
   apiSendGroupChatMessage,
   apiStarterWelcomeDm,
   apiSuggestIdea,
   apiTriggerEvent,
+  setAuthToken,
 } from './utils/api';
+import {
+  CREATOR_CANONICAL_HANDLE,
+  CREATOR_CANONICAL_USERNAME,
+  isReservedCreatorHandle,
+  normalizeIdentityToken,
+} from './easter-eggs/CreatorRecognition';
 import {
   bumpUmaFollowerCounts,
   computeInitialReplyCount,
@@ -91,6 +110,7 @@ import {
 } from './utils/storyLikes';
 import { ActivitiesView } from './components/ActivitiesView';
 import { ActivityLogModal } from './components/ActivityLogModal';
+import { AuthModal } from './components/AuthModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
 import { CharacterProfileModal } from './components/CharacterProfileModal';
 import { CharactersView } from './components/CharactersView';
@@ -105,6 +125,7 @@ import { PostDetailView } from './components/PostDetailView';
 import { ProfileView } from './components/ProfileView';
 import { StoriesBar } from './components/StoriesBar';
 import { CreateStoryModal, StoryViewerModal } from './components/StoryViewerModal';
+import { UniverseSwitcherModal } from './components/UniverseSwitcherModal';
 
 const STORAGE_KEY = 'umax_world_v1';
 const LEGACY_STORAGE_KEY = 'tracenwire_world_v1';
@@ -308,6 +329,137 @@ export default function App() {
   const stateRef = useRef<WorldState>(state);
   stateRef.current = state;
 
+  // Auth & Independent Multi-Universe Save Slots
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [universes, setUniverses] = useState<UniverseSummary[]>([]);
+  const [activeUniverseId, setActiveUniverseId] = useState<string | null>(null);
+  const [universeReady, setUniverseReady] = useState(false);
+  const [showUniverseModal, setShowUniverseModal] = useState(false);
+  const saveTimerRef = useRef<number | null>(null);
+  const suppressNextSaveRef = useRef<boolean>(false);
+
+  const hasLegacyLocalSave = useMemo(() => {
+    try {
+      return Boolean(
+        localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)
+      );
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const hydrateLoadedUniverse = (rawState: WorldState): WorldState => {
+    const base = createInitialWorldState(rawState.world, rawState.starterCharId);
+    const mergedOrder =
+      Array.isArray(rawState.whoToFollowOrder) && rawState.whoToFollowOrder.length > 0
+        ? rawState.whoToFollowOrder
+        : base.whoToFollowOrder;
+    return {
+      ...base,
+      ...rawState,
+      posts: sanitizeLoadedPosts(Array.isArray(rawState.posts) ? rawState.posts : base.posts),
+      persona: { ...base.persona, ...(rawState.persona || {}) },
+      activities: Array.isArray(rawState.activities) ? dedupeActivities(rawState.activities) : base.activities,
+      activityLog: Array.isArray(rawState.activityLog) ? rawState.activityLog : [],
+      events: Array.isArray(rawState.events) ? rawState.events : base.events,
+      groupChats: Array.isArray(rawState.groupChats) ? rawState.groupChats : [],
+      stories:
+        Array.isArray(rawState.stories) && rawState.stories.length > 0
+          ? rawState.stories
+          : base.stories,
+      umaFollowerCounts:
+        rawState.umaFollowerCounts && typeof rawState.umaFollowerCounts === 'object'
+          ? rawState.umaFollowerCounts
+          : {},
+      relations: { ...base.relations, ...(rawState.relations || {}) },
+      whoToFollowOrder: mergedOrder,
+    };
+  };
+
+  const loadAccountUniverses = async (
+    user: AuthUser,
+    options?: { importLegacyLocal?: boolean }
+  ) => {
+    setUniverseReady(false);
+    try {
+      const listRes = await apiListUniverses();
+      if (listRes.universes.length > 0) {
+        const first = listRes.universes[0];
+        const loaded = await apiGetUniverse(first.id);
+        const hydrated = hydrateLoadedUniverse(loaded.state);
+        suppressNextSaveRef.current = true;
+        setUniverses(listRes.universes);
+        setActiveUniverseId(first.id);
+        setState(hydrated);
+        if (hydrated.whoToFollowOrder) {
+          setWhoToFollowOrder(hydrated.whoToFollowOrder);
+        }
+        storyImagesAttemptedRef.current.clear();
+        setUniverseReady(true);
+        return;
+      }
+
+      // First time this account enters UmaX: create Universe 1 (optionally migrating local save!)
+      let initial: WorldState;
+      if (options?.importLegacyLocal && hasLegacyLocalSave) {
+        initial = hydrateLoadedUniverse(loadSavedState());
+        initial.persona = {
+          ...initial.persona,
+          handle: user.publicHandle,
+        };
+      } else {
+        initial = createInitialWorldState();
+        initial.persona = {
+          ...initial.persona,
+          displayName: user.username,
+          handle: user.publicHandle,
+        };
+        initial.personaConfigured = false;
+      }
+
+      const created = await apiCreateUniverse({
+        name: 'Universe 1',
+        state: initial,
+      });
+      const hydrated = hydrateLoadedUniverse(created.state);
+      suppressNextSaveRef.current = true;
+      setUniverses([created.universe]);
+      setActiveUniverseId(created.universe.id);
+      setState(hydrated);
+      if (hydrated.whoToFollowOrder) {
+        setWhoToFollowOrder(hydrated.whoToFollowOrder);
+      }
+      storyImagesAttemptedRef.current.clear();
+      setUniverseReady(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load universes.');
+      setUniverseReady(true);
+    }
+  };
+
+  // Bootstrap server-verified session on mount
+  useEffect(() => {
+    let cancelled = false;
+    apiGetMe()
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.user) {
+          setAuthUser(res.user);
+          await loadAccountUniverses(res.user);
+        }
+      })
+      .catch(() => {
+        // Not signed in
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Sync dark mode class on <html>
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -318,14 +470,33 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Persist world state to localStorage
+  // Persist active universe independently on the server (never mixes accounts or universes!)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore quota failure
+    if (!authUser || !activeUniverseId || !universeReady) return;
+    if (suppressNextSaveRef.current) {
+      suppressNextSaveRef.current = false;
+      return;
     }
-  }, [state]);
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    const targetUniverseId = activeUniverseId;
+    const snapshot = state;
+    saveTimerRef.current = window.setTimeout(() => {
+      apiSaveUniverse(targetUniverseId, { state: snapshot })
+        .then((res) => {
+          setUniverses((prev) =>
+            prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+          );
+        })
+        .catch(() => {
+          // Silent background sync retry happens on next edit
+        });
+    }, 800);
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [state, authUser, activeUniverseId, universeReady]);
 
   // Attach real verified multi-source solo fanart to starter stories missing imageUrl (skipping text-only gradient stories)
   useEffect(() => {
@@ -518,6 +689,8 @@ export default function App() {
       followsUser?: boolean;
       currentlyFeeling?: string;
       knowsPrivateBio?: boolean;
+      knowsCreator?: boolean;
+      impersonationStrikes?: number;
     }>
   ): {
     relations: WorldState['relations'];
@@ -541,7 +714,7 @@ export default function App() {
       const affinity = roundBond(Math.max(-100, Math.min(100, cur.affinity + delta)));
       const memories =
         u.memory && !cur.memories.includes(u.memory)
-          ? [...cur.memories, u.memory].slice(-12)
+          ? [...cur.memories, u.memory].slice(-24)
           : cur.memories;
       const nowFollows = Boolean(cur.followsUser || u.followsUser);
       if (nowFollows && !cur.followsUser) {
@@ -549,6 +722,11 @@ export default function App() {
       }
       const nextStatus =
         u.relationshipTag || getStatusLabelForAffinity(affinity, cur.statusLabel);
+      const nowKnowsCreator = Boolean(cur.knowsCreator || u.knowsCreator);
+      const nextStrikes =
+        typeof u.impersonationStrikes === 'number'
+          ? Math.max(cur.impersonationStrikes ?? 0, u.impersonationStrikes)
+          : cur.impersonationStrikes;
       next[u.authorId] = {
         ...cur,
         affinity,
@@ -556,6 +734,17 @@ export default function App() {
         mood: u.mood || cur.mood,
         followsUser: nowFollows,
         knowsPrivateBio: Boolean(cur.knowsPrivateBio || u.knowsPrivateBio),
+        knowsCreator: nowKnowsCreator,
+        creatorRevealedAt:
+          nowKnowsCreator && !cur.knowsCreator
+            ? new Date().toISOString()
+            : cur.creatorRevealedAt,
+        impersonationStrikes: nextStrikes,
+        lastImpersonationAt:
+          typeof u.impersonationStrikes === 'number' &&
+          u.impersonationStrikes > (cur.impersonationStrikes ?? 0)
+            ? new Date().toISOString()
+            : cur.lastImpersonationAt,
         lastDelta: delta !== 0 ? delta : cur.lastDelta,
         lastReason: u.reason || cur.lastReason,
         currentlyFeeling: u.currentlyFeeling || cur.currentlyFeeling,
@@ -1873,6 +2062,8 @@ export default function App() {
             followsUser: res.followsUser,
             currentlyFeeling: res.currentlyFeeling,
             knowsPrivateBio: res.learnedPrivateBio ? true : undefined,
+            knowsCreator: res.revealedCreator ? true : undefined,
+            impersonationStrikes: res.impersonationStrikes,
           },
         ]);
         dmChanges = applied.changes;
@@ -1919,7 +2110,13 @@ export default function App() {
         summary: res.reason || res.moodDetail,
         changes: dmChanges,
       });
-      if (res.relationshipTag) {
+      if (res.isSpecialEasterEgg) {
+        showToast('Special Easter Egg unlocked: Ikuno Dictus verified Developer-san!');
+      } else if (res.revealedCreator) {
+        showToast(`${character.name} recognized you as the verified UmaX creator!`);
+      } else if (res.creatorStatus === 'fake_claim' && (res.fakeCreatorPenalty ?? 0) < 0) {
+        showToast(`${character.name}: fake creator claim penalized (${res.fakeCreatorPenalty}%)`);
+      } else if (res.relationshipTag) {
         showToast(`${character.name}: now ${res.relationshipTag}`);
       }
     } catch (err) {
@@ -2496,6 +2693,14 @@ export default function App() {
   };
 
   const handleUpdatePersona = (persona: UserPersona) => {
+    if (
+      !authUser?.isCreator &&
+      (isReservedCreatorHandle(persona.handle) ||
+        normalizeIdentityToken(persona.handle) === CREATOR_CANONICAL_USERNAME)
+    ) {
+      showToast(`Are you sure? @${CREATOR_CANONICAL_HANDLE} is reserved for the verified creator.`);
+      return;
+    }
     setState((prev) => ({
       ...prev,
       persona,
@@ -2506,6 +2711,14 @@ export default function App() {
   };
 
   const handleSavePersonaFromModal = (persona: UserPersona, starterCharId?: string) => {
+    if (
+      !authUser?.isCreator &&
+      (isReservedCreatorHandle(persona.handle) ||
+        normalizeIdentityToken(persona.handle) === CREATOR_CANONICAL_USERNAME)
+    ) {
+      showToast(`Are you sure? @${CREATOR_CANONICAL_HANDLE} is reserved for the verified creator.`);
+      return;
+    }
     const isOnboarding = Boolean(starterCharId);
     const starterChar = starterCharId ? CHARACTER_BY_ID[starterCharId] : undefined;
 
@@ -2675,9 +2888,9 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  const handleResetWorld = () => {
+  const buildResetStateForActive = (): WorldState => {
     const fresh = createInitialWorldState(state.world, undefined);
-    setState({
+    return {
       ...fresh,
       persona: {
         ...state.persona,
@@ -2703,9 +2916,18 @@ export default function App() {
       activities: [],
       activityLog: [],
       notifications: [],
-    });
+    };
+  };
+
+  const handleResetWorld = () => {
+    const nextState = buildResetStateForActive();
+    setState(nextState);
+    if (nextState.whoToFollowOrder) {
+      setWhoToFollowOrder(nextState.whoToFollowOrder);
+    } else {
+      setWhoToFollowOrder(buildShuffledCharOrder());
+    }
     storyImagesAttemptedRef.current.clear();
-    setWhoToFollowOrder(buildShuffledCharOrder());
     setTagFilter(null);
     setSearchQuery('');
     setSelectedPostId(null);
@@ -2718,7 +2940,172 @@ export default function App() {
     setActiveTab('feed');
     setPersonaModalMode('starter');
     setShowPersonaModal(true);
-    showToast('Timeline reset — fresh feed & pick your Day 1 Uma!');
+    if (activeUniverseId) {
+      apiSaveUniverse(activeUniverseId, { state: nextState })
+        .then((res) =>
+          setUniverses((prev) =>
+            prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+          )
+        )
+        .catch(() => {});
+    }
+    showToast('Universe reset — fresh feed & pick your Day 1 Uma!');
+  };
+
+  // --- MULTI-UNIVERSE & ACCOUNT HANDLERS ---
+  const flushActiveUniverseSave = async () => {
+    if (!activeUniverseId || !authUser) return;
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    try {
+      const res = await apiSaveUniverse(activeUniverseId, { state: stateRef.current });
+      setUniverses((prev) =>
+        prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+      );
+    } catch {
+      // ignore flush errors
+    }
+  };
+
+  const handleSwitchUniverse = async (targetId: string) => {
+    if (targetId === activeUniverseId) {
+      setShowUniverseModal(false);
+      return;
+    }
+    await flushActiveUniverseSave();
+    try {
+      const loaded = await apiGetUniverse(targetId);
+      const hydrated = hydrateLoadedUniverse(loaded.state);
+      suppressNextSaveRef.current = true;
+      setActiveUniverseId(targetId);
+      setState(hydrated);
+      setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
+      storyImagesAttemptedRef.current.clear();
+      setSelectedPostId(null);
+      setSelectedCharId(null);
+      setActiveDmCharId(null);
+      setActiveGroupId(null);
+      setActiveStoryId(null);
+      setShowUniverseModal(false);
+      setActiveTab('feed');
+      showToast(`Switched to ${loaded.universe.name}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to switch universe.');
+    }
+  };
+
+  const handleCreateUniverse = async (name: string) => {
+    if (!authUser) return;
+    await flushActiveUniverseSave();
+    const fresh = createInitialWorldState();
+    fresh.persona = {
+      ...fresh.persona,
+      displayName: authUser.username,
+      handle: authUser.publicHandle,
+    };
+    fresh.personaConfigured = false;
+    try {
+      const created = await apiCreateUniverse({ name, state: fresh });
+      const hydrated = hydrateLoadedUniverse(created.state);
+      suppressNextSaveRef.current = true;
+      setUniverses((prev) => [created.universe, ...prev]);
+      setActiveUniverseId(created.universe.id);
+      setState(hydrated);
+      setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
+      storyImagesAttemptedRef.current.clear();
+      setSelectedPostId(null);
+      setSelectedCharId(null);
+      setActiveDmCharId(null);
+      setActiveGroupId(null);
+      setActiveStoryId(null);
+      setShowUniverseModal(false);
+      setActiveTab('feed');
+      setPersonaModalMode('full');
+      setShowPersonaModal(true);
+      showToast(`Created "${created.universe.name}"!`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to create universe.');
+    }
+  };
+
+  const handleRenameUniverse = async (id: string, name: string) => {
+    try {
+      const res = await apiSaveUniverse(id, { name });
+      setUniverses((prev) => prev.map((u) => (u.id === id ? res.universe : u)));
+      showToast(`Renamed to "${res.universe.name}"`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to rename universe.');
+    }
+  };
+
+  const handleResetSpecificUniverse = async (id: string) => {
+    if (id === activeUniverseId) {
+      setShowUniverseModal(false);
+      handleResetWorld();
+      return;
+    }
+    if (!authUser) return;
+    const fresh = createInitialWorldState();
+    fresh.persona = {
+      ...fresh.persona,
+      displayName: authUser.username,
+      handle: authUser.publicHandle,
+    };
+    fresh.personaConfigured = false;
+    try {
+      const res = await apiSaveUniverse(id, { state: fresh });
+      setUniverses((prev) => prev.map((u) => (u.id === id ? res.universe : u)));
+      showToast(`Reset "${res.universe.name}" to a fresh Day 1`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to reset universe.');
+    }
+  };
+
+  const handleDeleteUniverse = async (id: string) => {
+    if (universes.length <= 1) {
+      showToast('Keep at least one universe active.');
+      return;
+    }
+    try {
+      await apiDeleteUniverse(id);
+      const remaining = universes.filter((u) => u.id !== id);
+      setUniverses(remaining);
+      if (id === activeUniverseId && remaining.length > 0) {
+        const next = await apiGetUniverse(remaining[0].id);
+        const hydrated = hydrateLoadedUniverse(next.state);
+        suppressNextSaveRef.current = true;
+        setActiveUniverseId(remaining[0].id);
+        setState(hydrated);
+        setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
+      }
+      showToast('Universe deleted');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete universe.');
+    }
+  };
+
+  const handleLogout = async () => {
+    await flushActiveUniverseSave();
+    try {
+      await apiLogout();
+    } catch {
+      // clear local state regardless
+    }
+    setAuthToken(null);
+    setAuthUser(null);
+    setUniverses([]);
+    setActiveUniverseId(null);
+    setUniverseReady(false);
+    setSelectedPostId(null);
+    setSelectedCharId(null);
+    setActiveDmCharId(null);
+    setActiveGroupId(null);
+    setActiveStoryId(null);
+    setShowUniverseModal(false);
+    suppressNextSaveRef.current = true;
+    setState(createInitialWorldState());
   };
 
   // --- STORIES HANDLERS (UNLIMITED, ZERO ENERGY!) ---
@@ -3315,6 +3702,39 @@ export default function App() {
         : recentTimelineName(quotedPost.authorId)
     : '';
 
+  const activeUniverse = universes.find((u) => u.id === activeUniverseId);
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center">
+        <Loader2 className="w-7 h-7 animate-spin text-[#1D9BF0]" />
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <AuthModal
+        hasLegacyLocalSave={hasLegacyLocalSave}
+        onAuthenticated={async (user, options) => {
+          setAuthUser(user);
+          await loadAccountUniverses(user, {
+            importLegacyLocal: options?.importLegacyLocal,
+          });
+        }}
+      />
+    );
+  }
+
+  if (!universeReady) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-black flex flex-col items-center justify-center gap-3 text-[#536471] dark:text-[#8B98A5]">
+        <Loader2 className="w-7 h-7 animate-spin text-[#1D9BF0]" />
+        <p className="text-[13.5px] font-medium">Loading your universes...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]">
       <div className="max-w-[1265px] mx-auto flex min-h-screen">
@@ -3420,34 +3840,64 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bottom User Card & Theme Toggle */}
-          <div className="space-y-2 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336]">
+          {/* Bottom User Card, Universe Switcher & Theme Toggle */}
+          <div className="space-y-1.5 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336]">
+            <button
+              type="button"
+              onClick={() => setShowUniverseModal(true)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-full text-[13px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] bg-[#EFF3F4]/70 dark:bg-[#16181C] hover:bg-[#E1E8ED] dark:hover:bg-[#22252A] transition-colors"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Globe className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                <span className="truncate">{activeUniverse?.name || 'Universe 1'}</span>
+              </span>
+              <span className="text-[11px] text-[#536471] dark:text-[#8B98A5] shrink-0 ml-1">
+                {universes.length}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-full text-[13px] font-medium text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5 rounded-full text-[13px] font-medium text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors"
             >
               <span>{darkMode ? 'Light appearance' : 'Dark appearance'}</span>
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedPostId(null);
-                setActiveTab('profile');
-              }}
-              className="w-full flex items-center gap-2.5 p-2 rounded-full hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors text-left"
-            >
-              <CharacterAvatar userPersona={state.persona} size="sm" />
-              <div className="min-w-0 flex-1">
-                <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate leading-tight">
-                  {state.persona.displayName}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPostId(null);
+                  setActiveTab('profile');
+                }}
+                className="flex-1 min-w-0 flex items-center gap-2.5 p-2 rounded-full hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors text-left"
+              >
+                <CharacterAvatar userPersona={state.persona} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate leading-tight flex items-center gap-1">
+                    <span className="truncate">{state.persona.displayName}</span>
+                    {authUser.isCreator && (
+                      <ShieldCheck
+                        className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0"
+                        aria-label="Verified creator account"
+                      />
+                    )}
+                  </div>
+                  <div className="text-[13px] text-[#536471] dark:text-[#71767B] truncate leading-tight">
+                    @{state.persona.handle}
+                  </div>
                 </div>
-                <div className="text-[13px] text-[#536471] dark:text-[#71767B] truncate leading-tight">
-                  @{state.persona.handle}
-                </div>
-              </div>
-            </button>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-rose-500/10 hover:text-rose-500 transition-colors shrink-0"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </aside>
 
@@ -3468,6 +3918,24 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowUniverseModal(true)}
+                title={`Universes (${activeUniverse?.name || 'Universe 1'})`}
+                aria-label="Manage universes"
+                className="lg:hidden p-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
+              >
+                <Globe className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="lg:hidden p-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#536471] dark:text-[#8B98A5] hover:text-rose-500 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
               {activeTab === 'feed' && !selectedPostId && (
                 <>
                   <div className="relative">
@@ -4440,6 +4908,7 @@ export default function App() {
           savedPersonas={state.savedPersonas || []}
           initialStep={personaModalMode === 'starter' ? 'starter' : 'profile'}
           starterOnly={personaModalMode === 'starter'}
+          isVerifiedCreator={Boolean(authUser.isCreator)}
           canClose={personaModalMode === 'starter' ? false : Boolean(state.personaConfigured)}
           onSavePersona={handleSavePersonaFromModal}
           onClose={() => setShowPersonaModal(false)}
@@ -4466,6 +4935,20 @@ export default function App() {
           getPortraitStyle={getPortraitStyle}
           onSelectCharacter={setSelectedCharId}
           onClose={() => setShowActivityLogModal(false)}
+        />
+      )}
+
+      {/* Multi-Universe Save Slot Switcher */}
+      {showUniverseModal && (
+        <UniverseSwitcherModal
+          universes={universes}
+          activeUniverseId={activeUniverseId}
+          onSwitchUniverse={handleSwitchUniverse}
+          onCreateUniverse={handleCreateUniverse}
+          onRenameUniverse={handleRenameUniverse}
+          onResetUniverse={handleResetSpecificUniverse}
+          onDeleteUniverse={handleDeleteUniverse}
+          onClose={() => setShowUniverseModal(false)}
         />
       )}
 

@@ -17,12 +17,20 @@ import type { UserPersona } from '../types/social';
 import { formatCompactCount } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 
+import {
+  CREATOR_CANONICAL_HANDLE,
+  CREATOR_CANONICAL_USERNAME,
+  isReservedCreatorHandle,
+  normalizeIdentityToken,
+} from '../easter-eggs/CreatorRecognition';
+
 interface PersonaSetupModalProps {
   initialPersona: UserPersona;
   savedPersonas: UserPersona[];
   canClose: boolean;
   initialStep?: 'profile' | 'starter';
   starterOnly?: boolean;
+  isVerifiedCreator?: boolean;
   onSavePersona: (persona: UserPersona, starterCharId?: string) => void;
   onClose: () => void;
 }
@@ -86,6 +94,7 @@ export function PersonaSetupModal({
   canClose,
   initialStep = 'profile',
   starterOnly = false,
+  isVerifiedCreator = false,
   onSavePersona,
   onClose,
 }: PersonaSetupModalProps) {
@@ -160,6 +169,16 @@ export function PersonaSetupModal({
         .replace(/^_|_$/g, '')
         .slice(0, 18) ||
       'tracen_member';
+    if (
+      !isVerifiedCreator &&
+      (isReservedCreatorHandle(finalHandle) ||
+        normalizeIdentityToken(finalHandle) === CREATOR_CANONICAL_USERNAME)
+    ) {
+      setErr(
+        `Are you sure? @${CREATOR_CANONICAL_HANDLE} (and close spellings) is reserved exclusively for the verified UmaX creator account. Please pick a different handle.`
+      );
+      return null;
+    }
     return {
       ...initialPersona,
       displayName: cleanName.slice(0, 32),

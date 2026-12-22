@@ -139,6 +139,10 @@ export interface CharacterRelation {
   lastInteractedAt?: string;
   currentlyFeeling?: string; // Dynamic inner monologue shown in floating thought bubble
   knowsPrivateBio?: boolean; // True once Uma learns player's private bio via bond, mention, or rumor
+  knowsCreator?: boolean; // True ONLY after verified creator reveals identity to this specific character in this universe
+  creatorRevealedAt?: string;
+  impersonationStrikes?: number; // Deliberate fake-creator claim count for this character in this universe
+  lastImpersonationAt?: string;
 }
 
 export interface ActivityLogChange {
@@ -353,6 +357,27 @@ export interface WorldState {
   timeOfDayHour?: number;
   postsTowardNextDay?: number;
   totalActions: number;
+  whoToFollowOrder?: string[]; // Per-universe shuffled recommendation order across all 175 Umas
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  publicHandle: string;
+  isCreator: boolean;
+  createdAt: string;
+}
+
+export interface UniverseSummary {
+  id: string;
+  name: string;
+  dayNumber: number;
+  starterCharId?: string;
+  postCount: number;
+  dmThreadCount: number;
+  bondCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type ActiveTab =

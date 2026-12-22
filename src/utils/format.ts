@@ -437,6 +437,8 @@ export function serializeCharacterBrief(
         (relation?.affinity ?? 0) >= 25 ||
         /friend|bestie|crush|lover|spicy|mentor|mentee/.test((relation?.statusLabel || '').toLowerCase())
     ),
-    memories: relation?.memories?.slice(-8) ?? [],
+    knowsCreator: Boolean(relation?.knowsCreator),
+    impersonationStrikes: relation?.impersonationStrikes ?? 0,
+    memories: relation?.memories?.slice(-14) ?? [],
   };
 }
