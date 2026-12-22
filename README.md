@@ -2,9 +2,11 @@
 
 **UmaX** is an AI-powered social media simulator set in the world of *Umamusume: Pretty Derby*.
 
-Inspired by **Status AI**, UmaX brings the social side of Tracen Academy to life. Create posts, reply to your favorite Umas, build friendships and rivalries, exchange messages, and take part in interactive campus moments—all through a living social feed with **no in-game energy or stamina limits**.
+This project started out of genuine frustration with **Status AI's energy system**. I enjoyed the idea of interacting with characters through a social-media-style experience, but I got tired of daily energy limits and arbitrary cooldowns that could stop users from enjoying the app and force them to wait before continuing. I wanted to build the kind of experience I wished I could use: one where people can interact freely, without an energy bar deciding when they have had enough.
 
-The project is focused on making character interactions feel personal and dynamic: each Uma has her own personality, speech style, relationships, memories, and place in the Tracen community.
+Inspired by **Status AI**, UmaX brings the social side of Tracen Academy to life. Create posts, reply to your favorite Umas, build friendships and rivalries, exchange messages, and take part in interactive campus moments—all with **no in-game energy or stamina limits**.
+
+The goal is to make character interactions feel personal and dynamic: each Uma has her own personality, speech style, relationships, memories, and place in the Tracen community.
 
 ---
 
@@ -62,65 +64,6 @@ These sources are used as references for a fan-made project. Character data, art
 * **[Node.js](https://nodejs.org/) + [Express](https://expressjs.com/):** Backend server and API routes.
 * **[Google Gemini API](https://ai.google.dev/):** AI-generated posts, replies, messages, stories, scenarios, and interactive character responses.
 * **[Tailwind CSS](https://tailwindcss.com/) + [Lucide](https://lucide.dev/):** Styling and interface icons.
-
----
-
-## 🚀 Running Locally
-
-### Requirements
-
-* Node.js and npm.
-* A Google Gemini API key.
-
-### Installation
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/jgerrard010509-png/UmaX-proyecto.git
-   cd UmaX-proyecto
-   ```
-
-2. Install dependencies:
-
-   ```bash
-   npm install
-   ```
-
-3. Create a `.env` file in the project root and add your Gemini API key:
-
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key
-   ```
-
-4. Start the development server:
-
-   ```bash
-   npm run dev
-   ```
-
-The development script starts the Express server through `tsx`. Keep your API key private and never commit your real `.env` file.
-
----
-
-## 🧭 Project Structure
-
-```text
-UmaX-proyecto/
-├── public/
-│   └── assets/             # Public images and visual assets
-├── src/
-│   ├── components/         # Feed, roster, stories, messages, events, profile UI
-│   ├── data/               # Characters, lorebooks, media accounts, starter content
-│   ├── types/              # Shared TypeScript types
-│   ├── utils/              # API helpers and social/relationship utilities
-│   ├── App.tsx             # Main application and social systems
-│   └── main.tsx            # Frontend entry point
-├── server.ts               # Express server and Gemini-powered API
-├── server.js               # Bundled production server output
-├── package.json
-└── .env.example            # Environment variable template
-```
 
 ---
 
