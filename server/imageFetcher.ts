@@ -1,18 +1,17 @@
 /**
- * Multi-source verified general-audience Umamusume fanart & scenery fetcher.
- * Sources (all HEAD-verified, hotlink-safe, safe/general rating):
- *   1. Danbooru (safe rating:g + tag_count_character:1 -> guaranteed single solo subject!)
+ * Multi-source verified general-audience Umamusume fanart fetcher.
+ * Sources (all HEAD-verified, safe/general rating; hotlink-blocked CDNs proxied via /api/image-proxy):
+ *   1. Danbooru (safe rating:g + tag_count_character:1 -> guaranteed single solo subject, proxied)
  *   2. Safebooru (strict solo + randomized pid offset + primary-subject check rejecting cameos/plushies)
  *   3. Reddit r/UmaMusume (over_18:false direct i.redd.it art mentioning only target character)
- *   4. Zerochan (verified HEAD image fallback)
- *   5. Wikimedia Commons (verified scenery fallback for non-character queries)
+ *   4. Zerochan (verified HEAD image fallback, proxied)
  */
 
 export interface SafePostImageResult {
   url: string;
   credit: string;
   sourceUrl: string;
-  source?: 'safebooru' | 'danbooru' | 'reddit' | 'zerochan' | 'wikimedia';
+  source?: 'safebooru' | 'danbooru' | 'reddit' | 'zerochan';
   imageId?: string;
   sceneTags?: string[];
   sceneHint?: string;
@@ -28,7 +27,6 @@ const ALLOWED_IMAGE_HOSTS = [
   'cdn.donmai.us',
   'i.redd.it',
   'static.zerochan.net',
-  'upload.wikimedia.org',
 ];
 
 function rememberServerImageId(id?: string): void {
@@ -317,7 +315,7 @@ async function searchDanbooruSolo(
         rememberServerImageId(idStr);
         const { sceneTags, sceneHint } = extractVisualSceneTags(item.tag_string_general);
         return {
-          url: candidateUrl,
+          url: `/api/image-proxy?url=${encodeURIComponent(candidateUrl)}`,
           credit: `Fan art via Danbooru${item.id ? ` (#${item.id})` : ''}`,
           sourceUrl: item.id
             ? `https://danbooru.donmai.us/posts/${item.id}`
@@ -458,83 +456,13 @@ async function searchZerochanSolo(
         rememberServerImageId(idStr);
         const { sceneTags, sceneHint } = extractVisualSceneTags((it.tags || []).join(' '));
         return {
-          url: candidateUrl,
+          url: `/api/image-proxy?url=${encodeURIComponent(candidateUrl)}`,
           credit: `Fan art via Zerochan${it.id ? ` (#${it.id})` : ''}`,
           sourceUrl: it.id ? `https://www.zerochan.net/${it.id}` : 'https://www.zerochan.net/',
           source: 'zerochan',
           imageId: idStr,
           sceneTags,
           sceneHint,
-        };
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function extractSceneryQuery(postText: string): string | null {
-  const lower = postText.toLowerCase();
-  const rules: Array<[RegExp, string]> = [
-    [/\b(parfait|strawberry cake|shortcake|ice cream|sundae)\b/, 'strawberry parfait dessert'],
-    [/\b(ramen|udon|soba|tonkotsu)\b/, 'japanese ramen bowl'],
-    [/\b(coffee|latte|espresso|cappuccino|café)\b/, 'latte art cafe coffee'],
-    [/\b(matcha|green tea|barley tea)\b/, 'japanese matcha tea'],
-    [/\b(sunset|golden hour|evening sky)\b/, 'sunset sky clouds'],
-    [/\b(stars|night sky|constellation|stargaz\w*)\b/, 'night sky stars japan'],
-    [/\b(rain|raining|umbrella|puddle|downpour)\b/, 'rainy street japan'],
-    [/\b(sakura|cherry blossom)\b/, 'cherry blossom japan'],
-    [/\b(tokyo racecourse|grandstand|paddock|derby day)\b/, 'Tokyo Racecourse'],
-    [/\b(shibuya|akihabara|harajuku)\b/, 'Tokyo street evening'],
-    [/\b(bento|onigiri|rice ball)\b/, 'japanese bento lunch'],
-    [/\b(burger|hamburger)\b/, 'japanese burger lunch'],
-    [/\b(chanko|stew|hot pot)\b/, 'japanese hot pot stew'],
-  ];
-  for (const [re, query] of rules) {
-    if (re.test(lower)) return query;
-  }
-  return null;
-}
-
-async function searchWikimediaImage(query: string): Promise<SafePostImageResult | null> {
-  const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(
-    query
-  )}&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=1200&format=json&origin=*`;
-  try {
-    const res = await fetchWithTimeout(apiUrl, {
-      headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      query?: {
-        pages?: Record<
-          string,
-          {
-            title?: string;
-            imageinfo?: Array<{
-              url?: string;
-              thumburl?: string;
-              mime?: string;
-              descriptionurl?: string;
-            }>;
-          }
-        >;
-      };
-    };
-    const pages = Object.values(data.query?.pages || {}).sort(() => Math.random() - 0.5);
-    for (const page of pages.slice(0, 4)) {
-      const info = page.imageinfo?.[0];
-      if (!info) continue;
-      if (!info.mime || !['image/jpeg', 'image/png', 'image/webp'].includes(info.mime)) continue;
-      const url = info.thumburl || info.url || '';
-      if (await verifyImageUrl(url)) {
-        return {
-          url,
-          credit: `Photo via Wikimedia Commons`,
-          sourceUrl: info.descriptionurl || 'https://commons.wikimedia.org/',
-          source: 'wikimedia',
-          sceneHint: query,
         };
       }
     }
@@ -552,16 +480,11 @@ export async function findSafeMultiSourceImage(params: {
   excludeIds?: string[];
   timeoutMs?: number;
 }): Promise<SafePostImageResult | null> {
-  const { charName, postText = '', allKnownUmaTags, allKnownUmaNamesLower, excludeIds, timeoutMs = 4200 } = params;
+  const { charName, allKnownUmaTags, allKnownUmaNamesLower, excludeIds, timeoutMs = 4200 } = params;
+  if (!charName.trim()) return null;
   const excludeSet = buildExcludeSet(excludeIds);
 
-  // Scenery override only when user explicitly posts about scenery & no charName
-  const sceneryQuery = extractSceneryQuery(postText);
-  if (!charName && sceneryQuery) {
-    return await searchWikimediaImage(sceneryQuery);
-  }
-
-  // Shuffle source priority for genuine visual variety (Danbooru & Safebooru lead; Reddit & Zerochan diversify!)
+  // Shuffle source priority for genuine visual variety across Danbooru, Safebooru, Reddit, and Zerochan
   const primaryOrder: Array<'danbooru' | 'safebooru' | 'reddit' | 'zerochan'> =
     Math.random() < 0.48
       ? ['danbooru', 'safebooru', 'reddit', 'zerochan']
@@ -582,9 +505,6 @@ export async function findSafeMultiSourceImage(params: {
         result = await searchZerochanSolo(charName, excludeSet);
       }
       if (result) return result;
-    }
-    if (sceneryQuery) {
-      return await searchWikimediaImage(sceneryQuery);
     }
     return null;
   };

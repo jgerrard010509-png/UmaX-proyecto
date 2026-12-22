@@ -14,6 +14,7 @@ import { UMAMUSUME_CHARACTERS } from './src/data/characters.js';
 import { MEDIA_ACCOUNT_BY_HANDLE } from './src/data/mediaAccounts.js';
 import {
   findSafeMultiSourceImage,
+  isAllowedPostImageUrl,
   toBooruCharTag,
   type SafePostImageResult,
 } from './server/imageFetcher.js';
@@ -424,7 +425,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
 });
 
-// Safe general-audience multi-source post image lookup (strictly solo, hotlink-safe)
+// Safe general-audience multi-source post image lookup (strictly solo)
 app.get('/api/media/post-image', async (req: Request, res: Response) => {
   const charName = String(req.query.char || '').slice(0, 80);
   const text = String(req.query.text || '').slice(0, 300);
@@ -434,6 +435,79 @@ app.get('/api/media/post-image', async (req: Request, res: Response) => {
   }
   const image = await findSafePostImageFast(charName, text, 4500);
   res.json({ image });
+});
+
+// Strict allowlisted image proxy to avoid hotlink blocking on Danbooru & Zerochan CDNs
+const MAX_PROXIED_IMAGE_BYTES = 12 * 1024 * 1024;
+app.get('/api/image-proxy', async (req: Request, res: Response) => {
+  const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  if (!rawUrl || !isAllowedPostImageUrl(rawUrl)) {
+    res.status(403).send('Disallowed image URL');
+    return;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    let currentUrl = rawUrl;
+    let upstream: globalThis.Response | null = null;
+    for (let hops = 0; hops < 3; hops++) {
+      upstream = await fetch(currentUrl, {
+        headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = upstream.headers.get('location');
+        if (!location) {
+          res.status(502).send('Invalid redirect');
+          return;
+        }
+        const nextUrl = new URL(location, currentUrl).toString();
+        if (!isAllowedPostImageUrl(nextUrl)) {
+          res.status(403).send('Disallowed redirect host');
+          return;
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+      break;
+    }
+
+    if (!upstream || !upstream.ok) {
+      res.status(upstream?.status || 502).send('Upstream image fetch failed');
+      return;
+    }
+
+    const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+    if (!ct.startsWith('image/') || ct.includes('svg')) {
+      res.status(415).send('Unsupported content type');
+      return;
+    }
+
+    const declaredLength = Number(upstream.headers.get('content-length') || 0);
+    if (declaredLength > MAX_PROXIED_IMAGE_BYTES) {
+      res.status(413).send('Image too large');
+      return;
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    if (buffer.byteLength > MAX_PROXIED_IMAGE_BYTES) {
+      res.status(413).send('Image too large');
+      return;
+    }
+
+    res.setHeader('Content-Type', ct.split(';')[0].trim());
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(buffer);
+  } catch {
+    if (!res.headersSent) {
+      res.status(502).send('Image proxy error');
+    }
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 // Batch verified solo multi-source image lookup for starter Stories + photo-matched captions!

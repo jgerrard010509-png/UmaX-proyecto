@@ -122,8 +122,15 @@ export function StoryViewerModal({
   const [showCommentsSheet, setShowCommentsSheet] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [commentImg, setCommentImg] = useState<string | undefined>(undefined);
+  const [imgFailed, setImgFailed] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [story.id, story.imageUrl]);
+
+  const showStoryImage = Boolean(story.imageUrl && !imgFailed);
 
   const isUserStory = story.authorId === 'user';
   const char = !isUserStory ? CHARACTER_BY_ID[story.authorId] : undefined;
@@ -192,12 +199,13 @@ export function StoryViewerModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Background Real Fanart/Image if present */}
-        {story.imageUrl && (
+        {showStoryImage && (
           <>
             <img
               src={story.imageUrl}
               alt={story.headline}
               referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
               onClick={() =>
                 onOpenImage?.({
                   url: story.imageUrl!,
@@ -308,10 +316,10 @@ export function StoryViewerModal({
         {/* Center Content */}
         <div
           className={`relative z-10 flex-1 flex flex-col justify-center px-6 text-center ${
-            story.imageUrl ? 'justify-end pb-4' : 'items-center'
+            showStoryImage ? 'justify-end pb-4' : 'items-center'
           }`}
         >
-          {story.imageUrl ? (
+          {showStoryImage ? (
             <div className="space-y-1.5 text-left">
               <h2 className="text-[20px] font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] leading-tight">
                 {renderStoryMentions(story.headline, onSelectCharacter)}
@@ -363,10 +371,9 @@ export function StoryViewerModal({
         {/* Bottom Featured Comment Preview + Input Bar */}
         <div className="relative z-20 px-3.5 pb-4 pt-2 bg-gradient-to-t from-black/85 via-black/45 to-transparent space-y-2.5">
           {topComment && (
-            <button
-              type="button"
+            <div
               onClick={() => setShowCommentsSheet(true)}
-              className="w-full text-left flex items-start gap-2.5 group"
+              className="w-full text-left flex items-start gap-2.5 group cursor-pointer"
             >
               {(() => {
                 const rc =
@@ -387,30 +394,37 @@ export function StoryViewerModal({
                       : rc?.handle ?? 'uma';
                 return (
                   <>
-                    <span
-                      role={rc ? 'button' : undefined}
-                      tabIndex={rc ? 0 : undefined}
-                      onClick={(e) => {
-                        if (!rc) return;
-                        e.stopPropagation();
-                        onSelectCharacter(rc.id);
-                      }}
-                      className={rc ? 'shrink-0 mt-0.5 cursor-pointer hover:opacity-85' : 'shrink-0 mt-0.5'}
-                    >
-                      <CharacterAvatar
-                        character={rc}
-                        npcAuthor={topComment.authorId === 'npc' ? topComment.npcAuthor : undefined}
-                        userPersona={topComment.authorId === 'user' ? userPersona : undefined}
-                        portraitStyle={rc ? getPortraitStyle(rc.id) : 'racing'}
-                        size="sm"
-                      />
-                    </span>
+                    {rc ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectCharacter(rc.id);
+                        }}
+                        className="shrink-0 mt-0.5 cursor-pointer hover:opacity-85 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9BF0]"
+                        aria-label={`View ${rName}'s profile`}
+                      >
+                        <CharacterAvatar
+                          character={rc}
+                          portraitStyle={getPortraitStyle(rc.id)}
+                          size="sm"
+                        />
+                      </button>
+                    ) : (
+                      <span className="shrink-0 mt-0.5">
+                        <CharacterAvatar
+                          npcAuthor={topComment.authorId === 'npc' ? topComment.npcAuthor : undefined}
+                          userPersona={topComment.authorId === 'user' ? userPersona : undefined}
+                          portraitStyle="racing"
+                          size="sm"
+                        />
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-bold text-white flex items-center gap-1">
                         {rc ? (
-                          <span
-                            role="button"
-                            tabIndex={0}
+                          <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onSelectCharacter(rc.id);
@@ -422,7 +436,7 @@ export function StoryViewerModal({
                               <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
                             )}
                             <span className="font-normal text-white/65 truncate">@{rHandle}</span>
-                          </span>
+                          </button>
                         ) : (
                           <>
                             <span className="truncate">{rName}</span>
@@ -433,16 +447,23 @@ export function StoryViewerModal({
                       <p className="text-[13px] text-white/90 leading-snug line-clamp-2">
                         {renderStoryMentions(topComment.content, onSelectCharacter)}
                       </p>
-                      <span className="inline-block mt-1 text-[12px] font-semibold text-white/75 group-hover:text-white">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowCommentsSheet(true);
+                        }}
+                        className="inline-block mt-1 text-[12px] font-semibold text-white/75 group-hover:text-white hover:underline"
+                      >
                         {otherCommentCount > 0
                           ? `View other ${otherCommentCount} ${otherCommentCount === 1 ? 'comment' : 'comments'}`
                           : 'View comments'}
-                      </span>
+                      </button>
                     </div>
                   </>
                 );
               })()}
-            </button>
+            </div>
           )}
 
           {!topComment && (

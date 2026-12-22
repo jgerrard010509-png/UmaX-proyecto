@@ -415,16 +415,29 @@ export default function App() {
     [state.relations]
   );
 
+  const buildShuffledCharOrder = () => {
+    const ids = UMAMUSUME_CHARACTERS.map((c) => c.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids;
+  };
+
+  const [whoToFollowOrder, setWhoToFollowOrder] = useState<string[]>(() =>
+    buildShuffledCharOrder()
+  );
+
   const whoToFollow = useMemo(() => {
-    const unfollowed = UMAMUSUME_CHARACTERS.filter((c) => !state.relations[c.id]?.following);
-    // Deterministic-ish rotation based on dayNumber so it stays stable during clicks
-    const start = (state.dayNumber * 5) % Math.max(1, unfollowed.length);
     const list: UmamusumeCharacter[] = [];
-    for (let i = 0; i < Math.min(4, unfollowed.length); i++) {
-      list.push(unfollowed[(start + i * 7) % unfollowed.length]);
+    for (const id of whoToFollowOrder) {
+      if (list.length >= 4) break;
+      if (state.relations[id]?.following) continue;
+      const char = CHARACTER_BY_ID[id];
+      if (char) list.push(char);
     }
     return list;
-  }, [state.relations, state.dayNumber]);
+  }, [whoToFollowOrder, state.relations]);
 
   const getPortraitStyle = (charId: string): PortraitStyle =>
     state.characterPortraits?.[charId] || state.portraitStyle || 'racing';
@@ -2692,6 +2705,7 @@ export default function App() {
       notifications: [],
     });
     storyImagesAttemptedRef.current.clear();
+    setWhoToFollowOrder(buildShuffledCharOrder());
     setTagFilter(null);
     setSearchQuery('');
     setSelectedPostId(null);

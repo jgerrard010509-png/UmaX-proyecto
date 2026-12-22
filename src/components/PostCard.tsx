@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BadgeCheck,
   Bookmark,
@@ -108,6 +108,10 @@ export function PostCard({
   const [replyText, setReplyText] = useState('');
   const [imgError, setImgError] = useState(false);
   const [isPortraitImg, setIsPortraitImg] = useState(false);
+  useEffect(() => {
+    setImgError(false);
+    setIsPortraitImg(false);
+  }, [post.imageUrl]);
   const displayedReplyCount = Math.max(post.replies.length, post.totalReplies || 0);
 
   const toggleComments = () => {

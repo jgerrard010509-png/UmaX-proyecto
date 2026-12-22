@@ -1,10 +1,10 @@
 import { UMAMUSUME_CHARACTERS } from './characters';
 import { MEDIA_SEED_POSTS } from './mediaAccounts';
 import {
-  buildRandomizedStarterPosts,
   buildRandomizedStarterTrends,
 } from './starterFeedPool';
 import { buildRandomizedStarterStories } from '../utils/starterStories';
+import { buildRandomizedDayOnePosts } from '../utils/starterTimeline';
 import type {
   ActivityVibe,
   CharacterRelation,
@@ -786,7 +786,7 @@ export function createInitialWorldState(
     savedPersonas: [],
     portraitStyle: 'racing',
     characterPortraits: {},
-    posts: buildRandomizedStarterPosts(),
+    posts: buildRandomizedDayOnePosts(),
     stories: buildRandomizedStarterStories(5),
     autoDmsEnabled: true,
     dms: {},
