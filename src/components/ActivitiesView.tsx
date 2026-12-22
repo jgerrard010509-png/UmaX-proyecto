@@ -96,6 +96,7 @@ export function ActivitiesView({
   const [showChoices, setShowChoices] = useState(true);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const actionLockRef = useRef(false);
 
   useEffect(() => {
     if (initialCharId) {
@@ -163,22 +164,27 @@ export function ActivitiesView({
   }, [activeActivity?.id, activeTurnCount, isActiveWorking]);
 
   const handlePlanSubmit = async (startNow: boolean) => {
-    if (!title.trim() || isBusy) return;
-    await onCreateActivity({
-      charId: chosenChar.id,
-      title: title.trim(),
-      location: location.trim() || 'Tracen Campus',
-      vibe,
-      startNow,
-    });
-    setTitle('');
-    setLocation('');
-    setShowCreator(false);
-    if (startNow) {
-      setSelectedActivityId(null);
-      setBrowsingList(false);
+    if (!title.trim() || isBusy || actionLockRef.current) return;
+    actionLockRef.current = true;
+    try {
+      await onCreateActivity({
+        charId: chosenChar.id,
+        title: title.trim(),
+        location: location.trim() || 'Tracen Campus',
+        vibe,
+        startNow,
+      });
+      setTitle('');
+      setLocation('');
+      setShowCreator(false);
+      if (startNow) {
+        setSelectedActivityId(null);
+        setBrowsingList(false);
+      }
+      onClearInitialChar();
+    } finally {
+      actionLockRef.current = false;
     }
-    onClearInitialChar();
   };
 
   if (activeActivity) {
@@ -281,7 +287,15 @@ export function ActivitiesView({
                 <button
                   type="button"
                   disabled={isWorking}
-                  onClick={() => onStartActivity(activeActivity.id)}
+                  onClick={async () => {
+                    if (actionLockRef.current || isWorking) return;
+                    actionLockRef.current = true;
+                    try {
+                      await onStartActivity(activeActivity.id);
+                    } finally {
+                      actionLockRef.current = false;
+                    }
+                  }}
                   className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[15px] font-bold disabled:opacity-50 transition-colors"
                 >
                   {isWorking ? (
@@ -448,9 +462,13 @@ export function ActivitiesView({
                 </div>
               </div>
 
-              {haveLastWord && (
+              {haveLastWord ? (
                 <p className="text-[12px] text-[#3B82F6]/90 -mt-1.5">
-                  Your next response ends this hangout and shows how much bond you won or lost.
+                  Your next response ends this hangout and awards your final bond change.
+                </p>
+              ) : (
+                <p className="text-[11.5px] text-[#536471] dark:text-[#8B98A5] -mt-1.5">
+                  Bond changes are tallied silently and awarded once the hangout finishes.
                 </p>
               )}
 
@@ -464,10 +482,16 @@ export function ActivitiesView({
                         key={i}
                         type="button"
                         disabled={isWorking}
-                        onClick={() => {
+                        onClick={async () => {
+                          if (actionLockRef.current || isWorking) return;
+                          actionLockRef.current = true;
                           const finish = haveLastWord;
                           setHaveLastWord(false);
-                          onSendActivityTurn(activeActivity.id, choice, finish);
+                          try {
+                            await onSendActivityTurn(activeActivity.id, choice, finish);
+                          } finally {
+                            actionLockRef.current = false;
+                          }
                         }}
                         className="w-full text-left px-4 py-3 rounded-xl bg-[#2563EB]/90 hover:bg-[#1D4ED8] dark:bg-[#2F6690] dark:hover:bg-[#3A7CA5] text-white text-[14px] font-medium leading-snug disabled:opacity-50 transition-colors shadow-xs"
                       >
@@ -480,14 +504,19 @@ export function ActivitiesView({
               {/* Toggleable Custom Response Box */}
               {showCustomInput ? (
                 <form
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
                     const text = draft.trim();
-                    if (!text || isWorking) return;
+                    if (!text || isWorking || actionLockRef.current) return;
+                    actionLockRef.current = true;
                     const finish = haveLastWord;
                     setDraft('');
                     setHaveLastWord(false);
-                    onSendActivityTurn(activeActivity.id, text, finish);
+                    try {
+                      await onSendActivityTurn(activeActivity.id, text, finish);
+                    } finally {
+                      actionLockRef.current = false;
+                    }
                   }}
                   className="flex items-center gap-2"
                 >
@@ -762,14 +791,21 @@ export function ActivitiesView({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
+                  disabled={isBusy && act.status !== 'completed'}
+                  onClick={async () => {
                     setBrowsingList(false);
                     setSelectedActivityId(act.id);
                     if (act.status === 'planned' && act.turns.length === 0) {
-                      onStartActivity(act.id);
+                      if (actionLockRef.current || isBusy) return;
+                      actionLockRef.current = true;
+                      try {
+                        await onStartActivity(act.id);
+                      } finally {
+                        actionLockRef.current = false;
+                      }
                     }
                   }}
-                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap ${
+                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap disabled:opacity-50 ${
                     act.status === 'completed'
                       ? 'border border-[#CFD9DE] dark:border-[#333639] text-[#536471] dark:text-[#8B98A5]'
                       : 'bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419]'

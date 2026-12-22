@@ -120,7 +120,7 @@ export function PostCard({
     }
     const next = !expanded;
     setExpanded(next);
-    if (next && !isMediaPost) {
+    if (next) {
       setShowReplyBox(true);
     }
   };
@@ -358,17 +358,15 @@ export function PostCard({
               <span>{formatCompactCount(post.likes)}</span>
             </button>
 
-            {!isMediaPost && (
-              <button
-                type="button"
-                onClick={() => onStartQuote(post)}
-                className="flex items-center gap-1 text-[13px] py-1.5 px-2 rounded-full hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
-                title="Quote post"
-                aria-label="Quote post"
-              >
-                <Quote className="w-[16px] h-[16px]" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onStartQuote(post)}
+              className="flex items-center gap-1 text-[13px] py-1.5 px-2 rounded-full hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
+              title="Quote post"
+              aria-label="Quote post"
+            >
+              <Quote className="w-[16px] h-[16px]" />
+            </button>
 
             <button
               type="button"
@@ -479,7 +477,7 @@ export function PostCard({
           )}
 
           {/* Inline Reply Input */}
-          {showReplyBox && !isMediaPost && (
+          {showReplyBox && (
             <form onSubmit={handleReplySend} className="mt-3 flex items-center gap-2">
               <CharacterAvatar userPersona={userPersona} size="xs" />
               <input

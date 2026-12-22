@@ -1,6 +1,6 @@
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { GAMETORA_META } from '../data/gametoraMeta';
-import type { CharacterRelation, PortraitStyle, UmamusumeCharacter } from '../types/social';
+import type { ActivityPlan, CharacterRelation, PortraitStyle, UmamusumeCharacter } from '../types/social';
 
 export function formatCompactCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
@@ -110,6 +110,138 @@ export function computeInitialReplyCount(likes: number, authorFollowers = 0): nu
           : 18;
   const fromLikes = Math.round(likes / 90);
   return Math.max(20, Math.min(480, fameBoost + fromLikes));
+}
+
+export function getLiveFollowerCount(
+  charId: string,
+  umaFollowerCounts?: Record<string, number>
+): number {
+  const override = umaFollowerCounts?.[charId];
+  if (typeof override === 'number' && Number.isFinite(override) && override > 0) {
+    return Math.round(override);
+  }
+  return CHARACTER_BY_ID[charId]?.baseFollowers ?? 0;
+}
+
+export function bumpUmaFollowerCounts(
+  prevCounts: Record<string, number> | undefined,
+  options: {
+    daysPassed?: number;
+    featuredIds?: string[];
+    viralBoostIds?: string[];
+  } = {}
+): Record<string, number> {
+  const next: Record<string, number> = { ...(prevCounts || {}) };
+  const days = Math.max(0, options.daysPassed ?? 0);
+  const featured = new Set(options.featuredIds || []);
+  const viral = new Set(options.viralBoostIds || []);
+
+  for (const c of UMAMUSUME_CHARACTERS) {
+    const base = c.baseFollowers || 20_000;
+    const cur = next[c.id] && next[c.id] > 0 ? next[c.id] : base;
+    let delta = 0;
+
+    // Steady daily growth scaled naturally by popularity tier
+    if (days > 0) {
+      const rate =
+        base >= 2_500_000
+          ? 0.0022 + Math.random() * 0.0028
+          : base >= 1_000_000
+            ? 0.0018 + Math.random() * 0.0024
+            : base >= 400_000
+              ? 0.0014 + Math.random() * 0.0022
+              : 0.0009 + Math.random() * 0.0024;
+      delta += Math.round(cur * rate * days);
+    }
+
+    // Small bump for posting / refreshing / event spotlight
+    if (featured.has(c.id)) {
+      const rate = base >= 1_000_000 ? 0.0008 + Math.random() * 0.0015 : 0.0012 + Math.random() * 0.0028;
+      delta += Math.max(120, Math.round(cur * rate));
+    }
+
+    // Bigger surge for viral event posts (or occasional tiny dip)
+    if (viral.has(c.id)) {
+      delta += Math.max(450, Math.round(cur * (0.003 + Math.random() * 0.005)));
+    }
+
+    if (delta !== 0) {
+      next[c.id] = Math.max(Math.round(base * 0.95), cur + delta);
+    }
+  }
+  return next;
+}
+
+export function computeRealisticCommentLikes(params: {
+  playerFollowers: number;
+  parentLikes?: number;
+  isViral?: boolean;
+  hasPopularReply?: boolean;
+}): number {
+  const { playerFollowers, parentLikes = 1000, isViral = false, hasPopularReply = false } = params;
+  const fromFollowers = Math.max(4, playerFollowers * (0.0012 + Math.random() * 0.0028));
+  const fromParent = Math.max(6, parentLikes * (0.003 + Math.random() * 0.007));
+  const viralMult = isViral ? 1.8 + Math.random() * 1.4 : 1;
+  const replyBoost = hasPopularReply ? 1.5 + Math.random() * 1.2 : 1;
+  const raw = (fromFollowers * 0.45 + fromParent * 0.55) * viralMult * replyBoost;
+  return Math.max(8, Math.min(85_000, Math.round(raw)));
+}
+
+export function isCloseToPlayer(relation?: CharacterRelation): boolean {
+  if (!relation) return false;
+  if ((relation.affinity ?? 0) >= 12) return true;
+  if (relation.following && relation.followsUser) return true;
+  const lbl = (relation.statusLabel || '').toLowerCase();
+  return /friend|bestie|crush|lover|spicy|rival|mentor|mentee/.test(lbl);
+}
+
+export function getContextAwareThought(
+  char?: UmamusumeCharacter,
+  relation?: CharacterRelation,
+  storyThoughtText?: string
+): string | undefined {
+  if (!char) return undefined;
+  if (relation?.currentlyFeeling?.trim()) {
+    return relation.currentlyFeeling.trim();
+  }
+  if (storyThoughtText?.trim()) {
+    return storyThoughtText.trim();
+  }
+  if (isCloseToPlayer(relation) && relation?.lastReason?.trim()) {
+    return relation.lastReason.trim();
+  }
+  // Self-focused, character-appropriate thoughts when bond is low / stranger
+  const firstFriend = char.closeFriends?.[0] ? CHARACTER_BY_ID[char.closeFriends[0]]?.name : undefined;
+  const pool = [
+    `Need to tighten my final 400m split before the next turf trial.`,
+    firstFriend
+      ? `Wonder what ${firstFriend} is up to after afternoon cooldown...`
+      : `Still thinking about that new dessert special in the cafeteria.`,
+    `My legs feel light today — might sneak in one extra lap before sunset.`,
+    `Scrolling through race highlights instead of finishing my dorm worksheets.`,
+    `If the weather holds up tomorrow, morning practice is going to feel amazing.`,
+  ];
+  let hash = 0;
+  for (let i = 0; i < char.id.length; i++) hash = (hash * 31 + char.id.charCodeAt(i)) | 0;
+  return pool[Math.abs(hash) % pool.length];
+}
+
+export function dedupeActivities(list: ActivityPlan[]): ActivityPlan[] {
+  const seenIds = new Set<string>();
+  const seenCompletedKeys = new Set<string>();
+  const out: ActivityPlan[] = [];
+  for (const act of list) {
+    if (!act || !act.id || seenIds.has(act.id)) continue;
+    if (act.status === 'completed') {
+      const timeBucket = Math.floor(new Date(act.completedAt || act.createdAt || 0).getTime() / 60_000);
+      const compKey = `${act.charId}|${act.title.trim().toLowerCase()}|${timeBucket}`;
+      if (seenCompletedKeys.has(compKey)) continue;
+      seenCompletedKeys.add(compKey);
+    }
+    seenIds.add(act.id);
+    out.push(act);
+  }
+  return out;
 }
 
 export function createId(prefix: string): string {
@@ -267,6 +399,13 @@ export function serializeCharacterBrief(
     affinity: roundBond(relation?.affinity ?? 0),
     statusLabel: relation?.statusLabel ?? 'Online Strangers',
     mood: relation?.mood,
+    following: Boolean(relation?.following),
+    followsUser: Boolean(relation?.followsUser),
+    knowsPrivateBio: Boolean(
+      relation?.knowsPrivateBio ||
+        (relation?.affinity ?? 0) >= 25 ||
+        /friend|bestie|crush|lover|spicy|mentor|mentee/.test((relation?.statusLabel || '').toLowerCase())
+    ),
     memories: relation?.memories?.slice(-8) ?? [],
   };
 }

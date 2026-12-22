@@ -3,11 +3,12 @@ import { BadgeCheck, MessageSquare, Search, UserCheck, UserPlus } from 'lucide-r
 import { ALL_ERAS, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { getRelationshipBadgeClass } from '../data/initialWorld';
 import type { CharacterRelation, EraCategory, PortraitStyle } from '../types/social';
-import { formatCompactCount } from '../utils/format';
+import { formatCompactCount, getLiveFollowerCount } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 
 interface CharactersViewProps {
   relations: Record<string, CharacterRelation>;
+  umaFollowerCounts?: Record<string, number>;
   globalPortraitStyle: PortraitStyle;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onChangeGlobalPortrait: (style: PortraitStyle) => void;
@@ -25,6 +26,7 @@ const OUTFIT_TABS: Array<{ id: PortraitStyle; label: string }> = [
 
 export function CharactersView({
   relations,
+  umaFollowerCounts,
   globalPortraitStyle,
   getPortraitStyle,
   onChangeGlobalPortrait,
@@ -72,10 +74,12 @@ export function CharactersView({
         const bb = relations[b.id]?.affinity ?? 0;
         return bb - ab || a.name.localeCompare(b.name);
       }
-      if (sortBy === 'followers') return b.baseFollowers - a.baseFollowers;
+      if (sortBy === 'followers') {
+        return getLiveFollowerCount(b.id, umaFollowerCounts) - getLiveFollowerCount(a.id, umaFollowerCounts);
+      }
       return 0;
     });
-  }, [query, era, dormFilter, statusFilter, relFilter, sortBy, onlyFollowing, relations]);
+  }, [query, era, dormFilter, statusFilter, relFilter, sortBy, onlyFollowing, relations, umaFollowerCounts]);
 
   const followedCount = useMemo(
     () => Object.values(relations).filter((r) => r.following).length,
@@ -311,7 +315,7 @@ export function CharactersView({
                         <span>{c.dorm}</span>
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">
-                          {formatCompactCount(c.baseFollowers)}
+                          {formatCompactCount(getLiveFollowerCount(c.id, umaFollowerCounts))}
                         </span>
                       </div>
                     </div>

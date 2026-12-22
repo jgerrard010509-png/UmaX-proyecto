@@ -316,16 +316,14 @@ export function PostDetailView({
 
         {/* Status AI–style Action Row */}
         <div className="mt-3 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-2 flex-wrap">
-          {!isMediaPost && (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.focus()}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold transition-colors"
-            >
-              <MessageCircle className="w-4 h-4" />
-              Reply
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => inputRef.current?.focus()}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold transition-colors"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Reply
+          </button>
 
           <button
             type="button"
@@ -353,17 +351,15 @@ export function PostDetailView({
             {formatCompactCount(post.likes)}
           </button>
 
-          {!isMediaPost && (
-            <button
-              type="button"
-              onClick={() => onStartQuote(post)}
-              className="p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
-              title="Quote post"
-              aria-label="Quote post"
-            >
-              <Quote className="w-4 h-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onStartQuote(post)}
+            className="p-2 rounded-full text-[#536471] dark:text-[#71767B] hover:bg-[#1D9BF0]/10 hover:text-[#1D9BF0] transition-colors"
+            title="Quote post"
+            aria-label="Quote post"
+          >
+            <Quote className="w-4 h-4" />
+          </button>
 
           <button
             type="button"
@@ -380,39 +376,33 @@ export function PostDetailView({
         </div>
       </article>
 
-      {/* Inline Reply Composer (disabled on read-only media broadcast accounts) */}
-      {isMediaPost ? (
-        <div className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] text-[13px] text-[#536471] dark:text-[#8B98A5]">
-          Read-only broadcast · you can&apos;t reply directly to media accounts.
-        </div>
-      ) : (
-        <form
-          onSubmit={handleReplySubmit}
-          className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2.5 bg-white dark:bg-black"
+      {/* Inline Reply Composer */}
+      <form
+        onSubmit={handleReplySubmit}
+        className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2.5 bg-white dark:bg-black"
+      >
+        <CharacterAvatar userPersona={userPersona} size="sm" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={replyText}
+          onChange={(e) => setReplyText(e.target.value)}
+          placeholder={`Reply to @${handle}...`}
+          className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+        />
+        <button
+          type="submit"
+          disabled={!replyText.trim() || isReplying}
+          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold disabled:opacity-40 whitespace-nowrap"
         >
-          <CharacterAvatar userPersona={userPersona} size="sm" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={replyText}
-            onChange={(e) => setReplyText(e.target.value)}
-            placeholder={`Reply to @${handle}...`}
-            className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-          />
-          <button
-            type="submit"
-            disabled={!replyText.trim() || isReplying}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold disabled:opacity-40 whitespace-nowrap"
-          >
-            {isReplying ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Send className="w-3.5 h-3.5" />
-            )}
-            Reply
-          </button>
-        </form>
-      )}
+          {isReplying ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Send className="w-3.5 h-3.5" />
+          )}
+          Reply
+        </button>
+      </form>
       {isReplying && (
         <div className="px-4 py-2 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#1D9BF0]/5 flex items-center gap-2 text-[12px] text-[#1D9BF0] font-medium">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -427,17 +417,15 @@ export function PostDetailView({
             Top replies · Showing <strong className="text-[#0F1419] dark:text-[#E7E9EA] tabular-nums">{post.replies.length}</strong> of{' '}
             <strong className="text-[#0F1419] dark:text-[#E7E9EA] tabular-nums">{formatCompactCount(displayedReplyCount)}</strong>
           </span>
-          {!isMediaPost && (
-            <button
-              type="button"
-              onClick={() => onExpandReplies(post.id)}
-              disabled={isExpandingReplies}
-              className="inline-flex items-center gap-1 font-semibold text-[#1D9BF0] hover:underline disabled:opacity-50 whitespace-nowrap"
-            >
-              {isExpandingReplies && <Loader2 className="w-3 h-3 animate-spin" />}
-              {isExpandingReplies ? 'Loading…' : 'Show more'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onExpandReplies(post.id)}
+            disabled={isExpandingReplies}
+            className="inline-flex items-center gap-1 font-semibold text-[#1D9BF0] hover:underline disabled:opacity-50 whitespace-nowrap"
+          >
+            {isExpandingReplies && <Loader2 className="w-3 h-3 animate-spin" />}
+            {isExpandingReplies ? 'Loading…' : 'Show more'}
+          </button>
         </div>
       )}
 
@@ -513,15 +501,13 @@ export function PostDetailView({
                     />
                     <span>{formatCompactCount(reply.likes)}</span>
                   </button>
-                  {!isMediaPost && (
-                    <button
-                      type="button"
-                      onClick={() => prefillMention(rHandle)}
-                      className="hover:text-[#1D9BF0] font-medium transition-colors"
-                    >
-                      Reply
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => prefillMention(rHandle)}
+                    className="hover:text-[#1D9BF0] font-medium transition-colors"
+                  >
+                    Reply
+                  </button>
                 </div>
               </div>
             </div>

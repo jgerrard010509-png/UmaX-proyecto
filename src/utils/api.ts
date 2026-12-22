@@ -226,12 +226,14 @@ export async function apiSendDirectMessage(params: {
   messages: DirectMessage[];
   recentTimeline: Array<{ authorName: string; content: string }>;
   userMessage: string;
+  imageUrl?: string;
 }) {
   return postJson<{
     reply: string;
     replies?: string[];
     mood: string;
     moodDetail?: string;
+    currentlyFeeling?: string;
     affinityDelta: number;
     reason?: string;
     humorDelta?: number;
@@ -240,8 +242,12 @@ export async function apiSendDirectMessage(params: {
     auraReason?: string;
     relationshipTag?: string;
     followsUser?: boolean;
+    learnedPrivateBio?: boolean;
     newMemory?: string;
     suggestedActivity?: SuggestedActivityRef;
+    imageUrl?: string;
+    imageCredit?: string;
+    imageSourceUrl?: string;
   }>('/api/social/dm', {
     world: params.world,
     persona: params.persona,
@@ -253,6 +259,7 @@ export async function apiSendDirectMessage(params: {
     })),
     recentTimeline: params.recentTimeline,
     userMessage: params.userMessage,
+    imageUrl: params.imageUrl,
   });
 }
 
@@ -374,11 +381,18 @@ export async function apiSendGroupChatMessage(params: {
   relations: Record<string, CharacterRelation>;
   messages: Array<{ sender: string; text: string }>;
   userMessage: string;
+  imageUrl?: string;
 }) {
   return postJson<{
     replies: Array<{ charId: string; text: string }>;
     updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
     moodSummary?: string;
+    attachment?: {
+      charId: string;
+      imageUrl: string;
+      imageCredit?: string;
+      imageSourceUrl?: string;
+    };
   }>('/api/social/group-chat', {
     world: params.world,
     persona: params.persona,
@@ -386,6 +400,114 @@ export async function apiSendGroupChatMessage(params: {
     members: params.members.map((m) => serializeCharacterBrief(m, params.relations[m.id])),
     messages: params.messages,
     userMessage: params.userMessage,
+    imageUrl: params.imageUrl,
   });
 }
+
+export async function apiGenerateStory(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  author: UmamusumeCharacter;
+  otherCharacters: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+  recentPosts?: Array<{ authorName: string; content: string }>;
+  preferImage?: boolean;
+}) {
+  return postJson<{
+    headline: string;
+    caption: string;
+    currentlyFeeling?: string;
+    gradientFrom: string;
+    gradientTo: string;
+    imageUrl?: string;
+    imageCredit?: string;
+    imageSourceUrl?: string;
+    comments: GeneratedReplyPayload[];
+  }>('/api/social/generate-story', {
+    world: params.world,
+    persona: params.persona,
+    author: serializeCharacterBrief(params.author, params.relations[params.author.id]),
+    otherCharacters: params.otherCharacters.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+    recentPosts: params.recentPosts,
+    preferImage: params.preferImage,
+  });
+}
+
+export async function apiCommentOnStory(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  storyAuthor?: UmamusumeCharacter;
+  storyHeadline: string;
+  storyCaption: string;
+  existingComments: Array<{ authorName: string; content: string }>;
+  userComment: string;
+  imageUrl?: string;
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+}) {
+  return postJson<{
+    currentlyFeeling?: string;
+    userCommentLikes?: number;
+    followerDelta?: number;
+    followerReason?: string;
+    humorDelta?: number;
+    humorReason?: string;
+    auraDelta?: number;
+    auraReason?: string;
+    replies: GeneratedReplyPayload[];
+  }>('/api/social/story-comment', {
+    world: params.world,
+    persona: params.persona,
+    storyAuthor: params.storyAuthor
+      ? serializeCharacterBrief(params.storyAuthor, params.relations[params.storyAuthor.id])
+      : undefined,
+    storyHeadline: params.storyHeadline,
+    storyCaption: params.storyCaption,
+    existingComments: params.existingComments,
+    userComment: params.userComment,
+    imageUrl: params.imageUrl,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
+
+export async function apiFetchStoryImages(
+  characters: Array<{ id: string; name: string }>
+) {
+  return postJson<{
+    images: Record<string, { url: string; credit: string; sourceUrl: string }>;
+  }>('/api/social/story-images', { characters });
+}
+
+export async function apiProactiveDm(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  character: UmamusumeCharacter;
+  relation?: CharacterRelation;
+  messages: Array<{ sender: string; text: string }>;
+  recentTimeline?: Array<{ authorName: string; content: string }>;
+  reason?: string;
+}) {
+  return postJson<{
+    replies: string[];
+    mood: string;
+    moodDetail?: string;
+    currentlyFeeling?: string;
+    suggestedActivity?: SuggestedActivityRef;
+    imageUrl?: string;
+    imageCredit?: string;
+    imageSourceUrl?: string;
+  }>('/api/social/proactive-dm', {
+    world: params.world,
+    persona: params.persona,
+    character: serializeCharacterBrief(params.character, params.relation),
+    messages: params.messages,
+    recentTimeline: params.recentTimeline,
+    reason: params.reason,
+  });
+}
+
 

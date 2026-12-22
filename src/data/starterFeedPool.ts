@@ -1,4 +1,4 @@
-import type { PostItem, TrendItem, WorldEventItem } from '../types/social';
+import type { PostItem, StoryItem, TrendItem, WorldEventItem } from '../types/social';
 import { MEDIA_SEED_POSTS } from './mediaAccounts';
 
 const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
@@ -415,3 +415,120 @@ export const CANON_GROUP_PRESETS: Array<{
   { name: 'Vodka & Scarlet', memberIds: ['vodka', 'daiwa-scarlet'] },
   { name: 'Kitasan & Diamond', memberIds: ['kitasan-black', 'satono-diamond'] },
 ];
+
+const STARTER_STORY_POOL: Array<() => StoryItem> = [
+  () => ({
+    id: `story-curren-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    authorId: 'curren-chan',
+    headline: 'i finally found the perfect ribbon',
+    caption: 'Spent way too long picking the shade that matches the evening lights at Fuchu. Rate it honestly?',
+    thoughtText: 'Pretty sure this ribbon is going to double my Umasta engagement tonight~',
+    gradientFrom: '#F59BB4',
+    gradientTo: '#3D2430',
+    createdAt: ago(18),
+    dayPosted: 1,
+    seenByUser: false,
+    likedByUser: false,
+    totalComments: 6,
+    comments: [
+      { id: 'sc-c1', authorId: 'daitaku-helios', content: 'STOPPPP that color is literally a vibe!! we need a full mirror pic ASAP', createdAt: ago(14), likes: 4820, likedByUser: false },
+      { id: 'sc-c2', authorId: 'smart-falcon', content: 'So cute!! Teach me your lighting secret before my next idol stream please!', createdAt: ago(11), likes: 2140, likedByUser: false },
+      { id: 'sc-c3', authorId: 'npc', npcAuthor: { name: 'uma_glowup', handle: 'uma_glowup', avatarColor: '#84CC16' }, content: 'she literally never misses it is unfair', createdAt: ago(8), likes: 1390, likedByUser: false },
+    ],
+  }),
+  () => ({
+    id: `story-golshi-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    authorId: 'gold-ship',
+    headline: 'escape plan B is live',
+    caption: 'McQueen locked the pudding fridge again so I am testing pulley physics from the Ritto balcony.',
+    thoughtText: 'If this rope snaps I’m blaming gravity and the Student Council budget.',
+    gradientFrom: '#E11D48',
+    gradientTo: '#1F172A',
+    createdAt: ago(26),
+    dayPosted: 1,
+    seenByUser: false,
+    likedByUser: false,
+    totalComments: 5,
+    comments: [
+      { id: 'sc-g1', authorId: 'mejiro-mcqueen', content: 'Step AWAY from the balcony railing this instant, Gold Ship.', createdAt: ago(22), likes: 9410, likedByUser: false },
+      { id: 'sc-g2', authorId: 'npc', npcAuthor: { name: 'kenji_turf', handle: 'fuchu_turf_fan', avatarColor: '#0369A1' }, content: 'normal day at tracen academy', createdAt: ago(19), likes: 2880, likedByUser: false },
+    ],
+  }),
+  () => ({
+    id: `story-scarlet-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    authorId: 'daiwa-scarlet',
+    headline: 'NOT nervous for tomorrow’s split',
+    caption: 'Finished my evening stretches early and Vodka still hasn’t put her tools away. Honestly!',
+    thoughtText: 'My pacing felt sharper than last week — I’m not letting Vodka take the edge tomorrow.',
+    gradientFrom: '#DC2626',
+    gradientTo: '#27141A',
+    createdAt: ago(34),
+    dayPosted: 1,
+    seenByUser: false,
+    likedByUser: false,
+    totalComments: 4,
+    comments: [
+      { id: 'sc-d1', authorId: 'vodka', content: 'yeah yeah keep telling yourself that miss number one', createdAt: ago(30), likes: 5120, likedByUser: false },
+      { id: 'sc-d2', authorId: 'npc', npcAuthor: { name: 'hana', handle: 'hana_trackside', avatarColor: '#6D28D9' }, content: 'the classic vodka-scarlet story ping pong never gets old', createdAt: ago(27), likes: 1740, likedByUser: false },
+    ],
+  }),
+  () => ({
+    id: `story-vivlos-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    authorId: 'vivlos',
+    headline: 'who’s funding my parfait run?',
+    caption: 'Golden hour breeze feels way too pretty to spend it staring at math worksheets alone~',
+    thoughtText: 'Bet I can convince Verxina-nee to pay for the tall strawberry parfait if I finish two pages.',
+    gradientFrom: '#0EA5E9',
+    gradientTo: '#1E293B',
+    createdAt: ago(42),
+    dayPosted: 1,
+    seenByUser: false,
+    likedByUser: false,
+    totalComments: 5,
+    comments: [
+      { id: 'sc-v1', authorId: 'verxina', content: 'Finish your notes first, Vivlos. Then I will buy you a small one.', createdAt: ago(38), likes: 3860, likedByUser: false },
+      { id: 'sc-v2', authorId: 'cheval-grand', content: '...I can walk over after cooldown if you really want.', createdAt: ago(34), likes: 2450, likedByUser: false },
+    ],
+  }),
+  () => ({
+    id: `story-almond-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    authorId: 'almond-eye',
+    headline: 'final 200m felt unreal today',
+    caption: 'Track lights after sunset always make me want to run just one more lap. Who’s still awake?',
+    thoughtText: 'Stride cadence finally clicked near the bend. Gotta lock that feeling in before weekend trials.',
+    gradientFrom: '#2563EB',
+    gradientTo: '#0F172A',
+    createdAt: ago(48),
+    dayPosted: 1,
+    seenByUser: false,
+    likedByUser: false,
+    totalComments: 6,
+    comments: [
+      { id: 'sc-a1', authorId: 'gentildonna', content: 'Composure in the twilight is what separates champions from pretenders.', createdAt: ago(44), likes: 6200, likedByUser: false },
+      { id: 'sc-a2', authorId: 'npc', npcAuthor: { name: 'sora_bio', handle: 'sora_notes', avatarColor: '#0F766E' }, content: 'nine crowns energy straight through a phone screen', createdAt: ago(40), likes: 3110, likedByUser: false },
+    ],
+  }),
+  () => ({
+    id: `story-oguri-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    authorId: 'oguri-cap',
+    headline: 'cafeteria closed early...',
+    caption: 'Standing outside the kitchen window in silence. The melon bread tray looked so happy earlier.',
+    thoughtText: 'If I stand here very still maybe the lunch lady will notice me and open the shutter.',
+    gradientFrom: '#64748B',
+    gradientTo: '#0F172A',
+    createdAt: ago(55),
+    dayPosted: 1,
+    seenByUser: false,
+    likedByUser: false,
+    totalComments: 5,
+    comments: [
+      { id: 'sc-o1', authorId: 'tamamo-cross', content: 'STOP HAUNTING THE WINDOW LIKE A GHOST YA BIG IDIOT', createdAt: ago(50), likes: 8930, likedByUser: false },
+      { id: 'sc-o2', authorId: 'special-week', content: 'I have an extra emergency onigiri if you want it!', createdAt: ago(47), likes: 4410, likedByUser: false },
+    ],
+  }),
+];
+
+export function buildStarterStories(count = 4): StoryItem[] {
+  return shuffle(STARTER_STORY_POOL).slice(0, count).map((fn) => fn());
+}
+

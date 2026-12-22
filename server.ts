@@ -124,6 +124,9 @@ interface CharacterBrief {
   affinity?: number;
   statusLabel?: string;
   mood?: string;
+  following?: boolean;
+  followsUser?: boolean;
+  knowsPrivateBio?: boolean;
   memories?: string[];
 }
 
@@ -261,23 +264,34 @@ function formatUpstreamError(err: unknown): { status: number; message: string } 
 const app = express();
 app.use(express.json({ limit: '4mb' }));
 
-function formatPersonaLine(persona: {
-  displayName: string;
-  handle: string;
-  role: string;
-  bio?: string;
-  description?: string;
-  followers?: number;
-}): string {
+function stripBracketAttachments(text: string): string {
+  return String(text || '')
+    .replace(/\[\s*(?:sending|attached|attachment|image|photo|selfie|pic|video|sticker)[^\]]*\]/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function formatPersonaLine(
+  persona: {
+    displayName: string;
+    handle: string;
+    role: string;
+    bio?: string;
+    description?: string;
+    followers?: number;
+  },
+  allowPrivateBio = false
+): string {
   const bioText = persona.bio?.trim();
   const descText = persona.description?.trim();
-  const followers = typeof persona.followers === 'number' ? `, ${persona.followers.toLocaleString()} followers` : '';
+  const followers =
+    typeof persona.followers === 'number' ? `, ${persona.followers.toLocaleString()} followers` : '';
   return `${persona.displayName} (@${persona.handle}, ${persona.role}${followers})${
     bioText ? ` — Public Bio: "${bioText.slice(0, 220)}"` : ''
   }${
-    descText
-      ? ` — Private Character Background (you naturally know their likes/origin/vibe, never mention reading a hidden description): "${descText.slice(0, 480)}"`
-      : ''
+    allowPrivateBio && descText
+      ? ` — Known Personal Details (learned organically through friendship/mentions/rumors, never say you read a hidden bio): "${descText.slice(0, 480)}"`
+      : ` — PRIVACY RULE: Strangers and low-bond Umas do NOT know ${persona.displayName}'s hidden hobbies, hometown, favorite games, or secret background unless ${persona.displayName} explicitly shares them in this conversation or post.`
   }`;
 }
 
@@ -381,59 +395,62 @@ async function searchSafebooruImage(charName: string): Promise<SafePostImageResu
   const charTag = toSafebooruCharTag(charName);
   if (!charTag) return null;
 
-  const tags = `${charTag} rating:general -comic -4koma -manga -monochrome -text`;
-  const apiUrl = `https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=16&tags=${encodeURIComponent(tags)}`;
+  const queries = [
+    `${charTag} solo rating:general -comic -4koma -manga -monochrome -text`,
+    `${charTag} rating:general -comic -4koma -manga -monochrome -text`,
+  ];
 
-  try {
-    const res = await fetchWithTimeout(apiUrl, {
-      headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
-    });
-    if (!res.ok) return null;
-    const text = await res.text();
-    if (!text.trim().startsWith('[')) return null;
+  for (const tags of queries) {
+    const apiUrl = `https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=18&tags=${encodeURIComponent(tags)}`;
+    try {
+      const res = await fetchWithTimeout(apiUrl, {
+        headers: { 'User-Agent': 'UmaX-Social-App/1.0' },
+      });
+      if (!res.ok) continue;
+      const text = await res.text();
+      if (!text.trim().startsWith('[')) continue;
 
-    const items = JSON.parse(text) as Array<{
-      id?: number;
-      rating?: string;
-      sample_url?: string;
-      file_url?: string;
-      directory?: string;
-      image?: string;
-      width?: number;
-      height?: number;
-    }>;
+      const items = JSON.parse(text) as Array<{
+        id?: number;
+        rating?: string;
+        sample_url?: string;
+        file_url?: string;
+        width?: number;
+        height?: number;
+      }>;
 
-    const candidates = items
-      .filter((item) => {
-        if (item.rating && item.rating !== 'general' && item.rating !== 'g' && item.rating !== 'safe') {
-          return false;
+      const candidates = items
+        .filter((item) => {
+          if (item.rating && item.rating !== 'general' && item.rating !== 'g' && item.rating !== 'safe') {
+            return false;
+          }
+          const rawUrl = item.sample_url || item.file_url || '';
+          if (!rawUrl || /\.(webm|mp4|gif|zip)$/i.test(rawUrl)) return false;
+          if (item.width && item.height) {
+            const ratio = item.width / item.height;
+            if (ratio < 0.45 || ratio > 2.4) return false;
+          }
+          return true;
+        })
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 4);
+
+      for (const item of candidates) {
+        const candidateUrl = item.sample_url || item.file_url || '';
+        if (await verifyImageUrl(candidateUrl)) {
+          const postId = item.id ? `#${item.id}` : '';
+          return {
+            url: candidateUrl,
+            credit: `Fan art via Safebooru${postId ? ` (${postId})` : ''}`,
+            sourceUrl: item.id
+              ? `https://safebooru.org/index.php?page=post&s=view&id=${item.id}`
+              : 'https://safebooru.org/',
+          };
         }
-        const rawUrl = item.sample_url || item.file_url || '';
-        if (!rawUrl || /\.(webm|mp4|gif|zip)$/i.test(rawUrl)) return false;
-        if (item.width && item.height) {
-          const ratio = item.width / item.height;
-          if (ratio < 0.45 || ratio > 2.4) return false;
-        }
-        return true;
-      })
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 4);
-
-    for (const item of candidates) {
-      const candidateUrl = item.sample_url || item.file_url || '';
-      if (await verifyImageUrl(candidateUrl)) {
-        const postId = item.id ? `#${item.id}` : '';
-        return {
-          url: candidateUrl,
-          credit: `Fan art via Safebooru${postId ? ` (${postId})` : ''}`,
-          sourceUrl: item.id
-            ? `https://safebooru.org/index.php?page=post&s=view&id=${item.id}`
-            : 'https://safebooru.org/',
-        };
       }
+    } catch {
+      continue;
     }
-  } catch {
-    return null;
   }
   return null;
 }
@@ -564,6 +581,29 @@ app.get('/api/media/post-image', async (req: Request, res: Response) => {
   }
   const image = await findSafePostImageFast(charName, text, 4500);
   res.json({ image });
+});
+
+// Batch verified Safebooru image lookup for starter Stories
+app.post('/api/social/story-images', async (req: Request, res: Response) => {
+  try {
+    const { characters } = req.body as {
+      characters: Array<{ id: string; name: string }>;
+    };
+    const list = (Array.isArray(characters) ? characters : []).slice(0, 8);
+    const results = await Promise.all(
+      list.map(async (c) => {
+        const img = await findSafePostImageFast(c.name, '', 4200);
+        return { id: c.id, image: img };
+      })
+    );
+    const images: Record<string, SafePostImageResult> = {};
+    for (const r of results) {
+      if (r.image) images[r.id] = r.image;
+    }
+    res.json({ images });
+  } catch {
+    res.json({ images: {} });
+  }
 });
 
 // 1. Generate a fresh wave of timeline posts (mix of Umamusume + occasional random fan NPCs!)
@@ -761,24 +801,23 @@ Generate 3 fresh timeline posts (2 from Umamusume — mixing daily life + posts 
       })
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
-    // Only attach a scenery photo when the post explicitly mentions a concrete matching visual (never random unrelated art!)
-    const sceneryPost = sanitizedPosts.find(
-      (p) => p.authorId !== 'npc' && Boolean(extractSceneryQuery(p.content))
-    );
-    if (sceneryPost) {
-      const sceneryQuery = extractSceneryQuery(sceneryPost.content);
-      if (sceneryQuery) {
-        const safeImg = await Promise.race([
-          searchWikimediaImage(sceneryQuery),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2800)),
-        ]);
+    // Attach verified real Umamusume fanart (Safebooru) of the posting character OR matching scenery photos!
+    const umaPosts = sanitizedPosts.filter((p) => p.authorId !== 'npc');
+    const charByIdMap = new Map(candidateCharacters.map((c) => [c.id, c]));
+    await Promise.all(
+      umaPosts.slice(0, 2).map(async (post, idx) => {
+        // Attach art on the first Uma post always, and ~65% chance on the second so feeds feel visually lively
+        if (idx === 1 && Math.random() > 0.65) return;
+        const char = charByIdMap.get(post.authorId);
+        if (!char) return;
+        const safeImg = await findSafePostImageFast(char.name, post.content, 3600);
         if (safeImg) {
-          sceneryPost.imageUrl = safeImg.url;
-          sceneryPost.imageCredit = safeImg.credit;
-          sceneryPost.imageSourceUrl = safeImg.sourceUrl;
+          post.imageUrl = safeImg.url;
+          post.imageCredit = safeImg.credit;
+          post.imageSourceUrl = safeImg.sourceUrl;
         }
-      }
-    }
+      })
+    );
 
     res.json({ posts: sanitizedPosts, trend: data.trend });
   } catch (err) {
@@ -979,12 +1018,15 @@ Rules:
 Original post by ${postAuthorName} (id="${postAuthorId}", ${postLikes || 12000} likes): "${postContent}"
 Thread so far:
 ${threadHistory.slice(-10).map((m) => `- ${m.authorName}: ${m.content}`).join('\n') || '(none)'}
-User ${formatPersonaLine(persona)} just commented: "${userReply}"
+User ${formatPersonaLine(
+      persona,
+      candidateCharacters.some((c) => c.id === postAuthorId && (c.knowsPrivateBio || (c.affinity ?? 0) >= 25))
+    )} just commented: "${userReply}"
 
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
-Generate ${desiredCount} follow-up replies (always including ${postAuthorName} if she is an Umamusume, plus 1-2 other Umas, plus fan NPCs), viral userReplyLikes, followerDelta + followerReason, humorDelta + humorReason, auraDelta + auraReason, and decimal affinityDelta (-1.5 to +1.5) + reason.`;
+Generate ${desiredCount} follow-up replies (always including ${postAuthorName} if she is an Umamusume, plus 1-2 other Umas, plus fan NPCs — or lively sports/gossip reporters & fans if this is a media post!), realistic userReplyLikes scaled to the player's follower count and post virality, followerDelta + followerReason, humorDelta + humorReason, auraDelta + auraReason, and decimal affinityDelta (-1.5 to +1.5) + reason.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,
@@ -1040,7 +1082,11 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       replies: RawReply[];
     }>(interaction.output_text, 'Could not parse thread replies.');
 
-    const baseFloor = Math.max(480, Math.round((postLikes || 10000) * 0.04));
+    const pFollowers = (persona as { followers?: number }).followers ?? 10_000;
+    const baseFloor = Math.max(
+      24,
+      Math.round(pFollowers * 0.002 + (postLikes || 10000) * 0.004)
+    );
     res.json({
       userReplyLikes: Math.max(
         baseFloor,
@@ -1439,15 +1485,18 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       messages,
       recentTimeline,
       userMessage,
+      imageUrl,
     } = req.body as {
       world: { name: string; premise: string; tone: string; activeEvent?: string };
-      persona: { displayName: string; handle: string; role: string; bio: string; description?: string };
+      persona: { displayName: string; handle: string; role: string; bio: string; description?: string; followers?: number };
       character: CharacterBrief;
       messages: Array<{ sender: 'user' | 'character'; text: string }>;
       recentTimeline: Array<{ authorName: string; content: string }>;
       userMessage: string;
+      imageUrl?: string;
     };
 
+    const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
     const latestCharMood = [...(messages || [])]
       .reverse()
       .find((m) => m.sender === 'character' && (m as { mood?: string }).mood) as
@@ -1493,6 +1542,8 @@ ${bondProfile.instruction}
 
 Rules:
 - "replies": Send 2 to 5 expressive, natural texting bubbles — punchy yet rich with personality, reactions, ear/tail flavor where fitting, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2–5) to the emotional weight of ${persona.displayName}'s message.
+- NEVER output bracketed placeholder text like "[Sending attachment: ...]" or "[Image: ...]". If you want to share a photo/selfie/pic, set "sendPhoto": true instead and our app will attach a real verified image!
+- "learnedPrivateBio": set true ONLY if ${persona.displayName} explicitly shared personal facts about themselves (hobbies, hometown, favorites, origin, secrets) in this DM.
 - "mood": 1–3 word mood tag (e.g. "flustered but smitten", "smug", "secretly pleased", "irritated", "curious", "warm").
 - "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist his teasing").
 - "affinityDelta": REALISTIC Status-AI DECIMAL bond shift strictly between -1.5 and +1.5 (single decimal like 0.2, 0.4, -0.2, -0.5, 0.0 — NEVER big +10/+20 jumps!). Strictly obey the BOND DIFFICULTY & MOOD/BOUNDARY rules above!
@@ -1503,7 +1554,7 @@ Rules:
 
     const prompt = `World: ${world.name} (${world.tone})
 ${world.activeEvent ? `Current event: ${world.activeEvent}` : ''}
-User: ${formatPersonaLine(persona)}
+User: ${formatPersonaLine(persona, allowPrivateBio)}
 
 Recent timeline posts:
 ${(recentTimeline || []).slice(0, 5).map((p) => `- ${p.authorName}: ${p.content}`).join('\n') || '(quiet)'}
@@ -1512,11 +1563,30 @@ DM history:
 ${(messages || []).slice(-14).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(first message)'}
 
 Latest message from ${persona.displayName}: "${userMessage}"
+${imageUrl ? '(User attached a real photo/meme — react naturally to what you see in it!)' : ''}
 
 Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
 
+    let interactionInput:
+      | string
+      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> = prompt;
+    if (imageUrl && imageUrl.startsWith('data:image/')) {
+      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+      if (match) {
+        interactionInput = [
+          { type: 'image', mime_type: match[1], data: match[2] },
+          { type: 'text', text: prompt },
+        ];
+      }
+    }
+
+    const userAskedForPhoto =
+      /\b(send (a |me a )?(pic|photo|selfie|image)|show me|selfie|what do you look like|pic of you)\b/i.test(
+        userMessage
+      );
+
     const interaction = await callGeminiInteraction({
-      input: prompt,
+      input: interactionInput,
       system_instruction: systemInstruction,
       response_format: {
         type: 'text',
@@ -1527,6 +1597,7 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
             replies: { type: 'array', items: { type: 'string' } },
             mood: { type: 'string' },
             moodDetail: { type: 'string' },
+            currentlyFeeling: { type: 'string' },
             affinityDelta: { type: 'number' },
             reason: { type: 'string' },
             humorDelta: { type: 'number' },
@@ -1535,6 +1606,8 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
             auraReason: { type: 'string' },
             relationshipTag: { type: 'string' },
             followsUser: { type: 'boolean' },
+            learnedPrivateBio: { type: 'boolean' },
+            sendPhoto: { type: 'boolean' },
             newMemory: { type: 'string' },
             proposeActivity: { type: 'boolean' },
             activityTitle: { type: 'string' },
@@ -1551,6 +1624,7 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       reply?: string;
       mood: string;
       moodDetail?: string;
+      currentlyFeeling?: string;
       affinityDelta: number;
       reason?: string;
       humorDelta?: number;
@@ -1559,6 +1633,8 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       auraReason?: string;
       relationshipTag?: string;
       followsUser?: boolean;
+      learnedPrivateBio?: boolean;
+      sendPhoto?: boolean;
       newMemory?: string;
       proposeActivity?: boolean;
       activityTitle?: string;
@@ -1572,9 +1648,14 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
         ? [data.reply]
         : ['...']
     )
-      .map((s) => String(s || '').trim())
+      .map((s) => stripBracketAttachments(String(s || '')))
       .filter(Boolean)
       .slice(0, 5);
+
+    const attachedImg =
+      data.sendPhoto || userAskedForPhoto
+        ? await findSafePostImageFast(character.name, userMessage, 3800)
+        : null;
 
     // Only allow activity invite card when the user actually expresses meetup/plan intent
     const userAskedForPlan =
@@ -1599,6 +1680,7 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       replies: cleanBubbles,
       mood: data.mood || 'Engaged',
       moodDetail: data.moodDetail?.trim().slice(0, 120) || undefined,
+      currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
       affinityDelta: roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0))),
       reason: data.reason?.trim().slice(0, 120) || undefined,
       humorDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
@@ -1607,8 +1689,12 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
       relationshipTag: data.relationshipTag?.trim().slice(0, 48) || undefined,
       followsUser: Boolean(data.followsUser),
+      learnedPrivateBio: Boolean(data.learnedPrivateBio),
       newMemory: data.newMemory?.trim() || undefined,
       suggestedActivity,
+      imageUrl: attachedImg?.url,
+      imageCredit: attachedImg?.credit,
+      imageSourceUrl: attachedImg?.sourceUrl,
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -1885,7 +1971,7 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
 ${loreContext}
 ${bondStageInstruction}
 ${bondProfile.instruction}
-User: ${formatPersonaLine(persona)}
+User: ${formatPersonaLine(persona, Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25))}
 Character:
 - Name: ${character.name} (@${character.handle})
 - Personality: ${character.personality}
@@ -2076,16 +2162,18 @@ Generate ${desired} fresh Quick Scenarios.`;
 app.post('/api/social/group-chat', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, groupName, members, messages, userMessage } = req.body as {
+    const { world, persona, groupName, members, messages, userMessage, imageUrl } = req.body as {
       world: { name: string; tone: string; activeEvent?: string };
-      persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string; description?: string; followers?: number };
       groupName: string;
       members: CharacterBrief[];
       messages: Array<{ sender: string; text: string }>;
       userMessage: string;
+      imageUrl?: string;
     };
 
     const validSet = new Set(members.map((m) => m.id));
+    const anyKnowsPrivate = members.some((m) => m.knowsPrivateBio || (m.affinity ?? 0) >= 25);
     const loreContext = buildDynamicLorebookContext({
       mode: 'reply',
       characterNames: members.map((m) => m.name),
@@ -2122,22 +2210,40 @@ ${memberRules}
 
 Rules:
 - "replies": Generate 3 to 5 punchy, natural texting bubbles across the group! Have 2 to ${Math.min(4, members.length)} distinct members jump in — reacting BOTH to ${persona.displayName} AND to each other's messages (teasing, arguing, laughing, agreeing, dorm inside jokes, roommate chemistry!). Use ONLY exact member IDs in "charId".
+- NEVER output bracketed placeholders like "[Sending attachment: ...]"! If a member wants to send a real photo/pic/selfie, set "attachPhotoCharId" to her exact member ID.
 - "updates": Return a realistic decimal bond shift ("affinityDelta" strictly -1.5 to +1.5) for EVERY member who reacted, plus a short 1–2 word "mood" and concise 1-line "reason". Hard/tsundere characters are harder to gain bond with unless softened!
 - "moodSummary": short 1-line group vibe summary (e.g. "Chaos erupting over rooftop yakisoba plans").`;
 
     const prompt = `World: ${world.name} (${world.tone})
 Group: "${groupName}"
-User: ${formatPersonaLine(persona)}
+User: ${formatPersonaLine(persona, anyKnowsPrivate)}
 
 Recent group history:
 ${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join('\n') || '(group chat just opened!)'}
 
 ${persona.displayName}: "${userMessage}"
+${imageUrl ? '(User shared a real photo/meme in the group chat — react naturally to it!)' : ''}
 
 Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`;
 
+    let interactionInput:
+      | string
+      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> = prompt;
+    if (imageUrl && imageUrl.startsWith('data:image/')) {
+      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+      if (match) {
+        interactionInput = [
+          { type: 'image', mime_type: match[1], data: match[2] },
+          { type: 'text', text: prompt },
+        ];
+      }
+    }
+
+    const userAskedForPhoto =
+      /\b(send (a |me a )?(pic|photo|selfie|image)|show me|selfie)\b/i.test(userMessage);
+
     const interaction = await callGeminiInteraction({
-      input: prompt,
+      input: interactionInput,
       system_instruction: systemInstruction,
       timeoutMs: 22_000,
       response_format: {
@@ -2170,6 +2276,7 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
                 required: ['charId', 'affinityDelta'],
               },
             },
+            attachPhotoCharId: { type: 'string' },
             moodSummary: { type: 'string' },
           },
           required: ['replies', 'updates'],
@@ -2180,13 +2287,25 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
     const data = extractJson<{
       replies: Array<{ charId: string; text: string }>;
       updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
+      attachPhotoCharId?: string;
       moodSummary?: string;
     }>(interaction.output_text, 'Could not parse group chat reply.');
 
     const cleanReplies = (data.replies || [])
-      .filter((r) => validSet.has(r.charId) && String(r.text || '').trim())
-      .map((r) => ({ charId: r.charId, text: String(r.text).trim() }))
+      .filter((r) => validSet.has(r.charId) && stripBracketAttachments(r.text))
+      .map((r) => ({ charId: r.charId, text: stripBracketAttachments(r.text) }))
       .slice(0, 6);
+
+    const photoCharId =
+      (data.attachPhotoCharId && validSet.has(data.attachPhotoCharId)
+        ? data.attachPhotoCharId
+        : userAskedForPhoto
+          ? cleanReplies[0]?.charId
+          : undefined);
+    const photoChar = photoCharId ? members.find((m) => m.id === photoCharId) : undefined;
+    const attachedImg = photoChar
+      ? await findSafePostImageFast(photoChar.name, userMessage, 3800)
+      : null;
 
     const cleanUpdates = (data.updates || [])
       .filter((u) => validSet.has(u.charId))
@@ -2201,6 +2320,415 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
       replies: cleanReplies,
       updates: cleanUpdates,
       moodSummary: data.moodSummary?.trim().slice(0, 110) || undefined,
+      attachment:
+        attachedImg && photoCharId
+          ? {
+              charId: photoCharId,
+              imageUrl: attachedImg.url,
+              imageCredit: attachedImg.credit,
+              imageSourceUrl: attachedImg.sourceUrl,
+            }
+          : undefined,
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 10. Generate a fresh Uma Story (with optional real verified Safebooru fanart + starter comments + currentlyFeeling!)
+app.post('/api/social/generate-story', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const { world, persona, author, otherCharacters, recentPosts, preferImage } = req.body as {
+      world: { name: string; tone: string; activeEvent?: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string };
+      author: CharacterBrief;
+      otherCharacters: CharacterBrief[];
+      recentPosts?: Array<{ authorName: string; content: string }>;
+      preferImage?: boolean;
+    };
+
+    const validSet = new Set([author.id, ...otherCharacters.map((c) => c.id)]);
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: [author.name, ...otherCharacters.map((c) => c.name)],
+      characterIds: [author.id, ...otherCharacters.map((c) => c.id)],
+      topicText: `${world.activeEvent || ''} ${(recentPosts || []).slice(0, 3).map((p) => p.content).join(' ')}`,
+    });
+
+    const isClose =
+      (author.affinity ?? 0) >= 12 ||
+      Boolean(author.following && author.followsUser) ||
+      /friend|bestie|crush|lover|spicy|rival|mentor|mentee/.test((author.statusLabel || '').toLowerCase());
+    const systemInstruction = `You write authentic Instagram / Status AI–style Stories for ${author.name} (@${author.handle}) at Tracen Academy.
+${loreContext}
+Character: ${author.name} (${author.personality}, voice: ${author.voiceStyle}).
+Relation to ${persona.displayName} (@${persona.handle}): ${author.statusLabel || 'Online Strangers'} (${(author.affinity ?? 0).toFixed(1)}/100, mood: ${author.mood || 'neutral'}).
+Rules:
+- "headline": punchy short story text (3 to 8 words, natural casual voice, lowercase allowed).
+- "caption": 1–2 sentences shown inside the story Comments sheet explaining what happened.
+- "currentlyFeeling": ${
+      isClose
+        ? `1–2 candid inner-monologue sentences reflecting her current mood about recent events or her bond with ${persona.displayName}.`
+        : `1–2 candid inner-monologue sentences strictly about HER OWN life (training, roommates, snacks, upcoming races, dorm chaos, or fans). She does NOT know ${persona.displayName} well yet — DO NOT mention ${persona.displayName} or wonder if they will notice!`
+    }
+- "gradientFrom" / "gradientTo": two tasteful hex colors matching ${author.name}'s aesthetic (dark readable bottom).
+- "comments": 2 to 3 lively comments reacting to her story (mix of other candidate Umas by exact ID + 1 fan NPC with isNpc: true).`;
+
+    const prompt = `World: ${world.name} (${world.tone})
+Recent timeline: ${(recentPosts || []).slice(0, 3).map((p) => `${p.authorName}: ${p.content}`).join(' | ') || '(quiet morning)'}
+Other Umas who can comment: ${otherCharacters.map((c) => `${c.id} (${c.name})`).join(', ')}
+
+Generate 1 fresh Story for ${author.name}.`;
+
+    const shouldFetchImage = preferImage !== false && Math.random() < 0.72;
+    const [interaction, safeImg] = await Promise.all([
+      callGeminiInteraction({
+        input: prompt,
+        system_instruction: systemInstruction,
+        timeoutMs: 18_000,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              headline: { type: 'string' },
+              caption: { type: 'string' },
+              currentlyFeeling: { type: 'string' },
+              gradientFrom: { type: 'string' },
+              gradientTo: { type: 'string' },
+              comments: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    authorId: { type: 'string' },
+                    isNpc: { type: 'boolean' },
+                    npcName: { type: 'string' },
+                    npcHandle: { type: 'string' },
+                    content: { type: 'string' },
+                    likes: { type: 'integer' },
+                  },
+                  required: ['authorId', 'content', 'likes'],
+                },
+              },
+            },
+            required: ['headline', 'caption', 'currentlyFeeling', 'gradientFrom', 'gradientTo', 'comments'],
+          },
+        },
+      }),
+      shouldFetchImage ? findSafePostImageFast(author.name, world.activeEvent || '', 3600) : Promise.resolve(null),
+    ]);
+
+    const data = extractJson<{
+      headline: string;
+      caption: string;
+      currentlyFeeling?: string;
+      gradientFrom?: string;
+      gradientTo?: string;
+      comments?: RawReply[];
+    }>(interaction.output_text, 'Could not parse generated story.');
+
+    const cleanHex = (val: string | undefined, fallback: string) =>
+      val && /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim() : fallback;
+
+    res.json({
+      headline: (data.headline || 'long day at tracen').slice(0, 80),
+      caption: (data.caption || 'Just felt like sharing a quick moment today.').slice(0, 220),
+      currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
+      gradientFrom: cleanHex(data.gradientFrom, '#3B82F6'),
+      gradientTo: cleanHex(data.gradientTo, '#111827'),
+      imageUrl: safeImg?.url,
+      imageCredit: safeImg?.credit,
+      imageSourceUrl: safeImg?.sourceUrl,
+      comments: (data.comments || [])
+        .map((r) => normalizeReply(r, validSet))
+        .filter((r): r is NonNullable<typeof r> => Boolean(r) && (r!.authorId === 'npc' || r!.authorId !== author.id))
+        .slice(0, 4),
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 11. Reply / comment on a Story (zero energy, supports text + attached image!)
+app.post('/api/social/story-comment', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const {
+      world,
+      persona,
+      storyAuthor,
+      storyHeadline,
+      storyCaption,
+      existingComments,
+      userComment,
+      imageUrl,
+      candidateCharacters,
+    } = req.body as {
+      world: { name: string; tone: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string };
+      storyAuthor?: CharacterBrief;
+      storyHeadline: string;
+      storyCaption: string;
+      existingComments: Array<{ authorName: string; content: string }>;
+      userComment: string;
+      imageUrl?: string;
+      candidateCharacters: CharacterBrief[];
+    };
+
+    const validSet = new Set([
+      ...(storyAuthor ? [storyAuthor.id] : []),
+      ...candidateCharacters.map((c) => c.id),
+    ]);
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: [
+        ...(storyAuthor ? [storyAuthor.name] : []),
+        ...candidateCharacters.map((c) => c.name),
+      ],
+      characterIds: Array.from(validSet),
+      topicText: `${storyHeadline} ${storyCaption} ${userComment}`,
+    });
+
+    const systemInstruction = `You run live comments on a Status AI–style Umamusume Story (ZERO energy limits!).
+${loreContext}
+Rules:
+- Generate 2 to 4 lively replies! Always include the story owner (${storyAuthor?.name || 'an Uma'}) reacting personally to ${persona.displayName}, plus 1 other Uma or fan NPC.
+- Return decimal "affinityDelta" (-1.5 to +1.5) + short "reason" for each reacting Uma, plus optional "currentlyFeeling" (1–2 inner monologue sentences) for the story owner.
+- Calculate "followerDelta" (-100 to +600) + short "followerReason", "humorDelta" (-1.5 to +1.5) + "humorReason", "auraDelta" (-1.5 to +1.5) + "auraReason", and realistic "userCommentLikes" scaled to ${persona.displayName}'s follower count.`;
+
+    const prompt = `World: ${world.name} (${world.tone})
+Story by ${storyAuthor?.name || persona.displayName}: "${storyHeadline}" — ${storyCaption}
+Previous comments:
+${existingComments.slice(-6).map((c) => `- ${c.authorName}: ${c.content}`).join('\n') || '(none)'}
+User ${formatPersonaLine(
+      persona,
+      Boolean(storyAuthor && (storyAuthor.knowsPrivateBio || (storyAuthor.affinity ?? 0) >= 25))
+    )} commented: "${userComment}"
+${imageUrl ? '(User attached a photo/meme in their story comment — react naturally to it!)' : ''}
+
+Candidate Umas:
+${formatCharacterRoster(candidateCharacters)}`;
+
+    let interactionInput:
+      | string
+      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> = prompt;
+    if (imageUrl && imageUrl.startsWith('data:image/')) {
+      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+      if (match) {
+        interactionInput = [
+          { type: 'image', mime_type: match[1], data: match[2] },
+          { type: 'text', text: prompt },
+        ];
+      }
+    }
+
+    const interaction = await callGeminiInteraction({
+      input: interactionInput,
+      system_instruction: systemInstruction,
+      timeoutMs: 18_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            currentlyFeeling: { type: 'string' },
+            userCommentLikes: { type: 'integer' },
+            followerDelta: { type: 'integer' },
+            followerReason: { type: 'string' },
+            humorDelta: { type: 'number' },
+            humorReason: { type: 'string' },
+            auraDelta: { type: 'number' },
+            auraReason: { type: 'string' },
+            replies: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  authorId: { type: 'string' },
+                  isNpc: { type: 'boolean' },
+                  npcName: { type: 'string' },
+                  npcHandle: { type: 'string' },
+                  content: { type: 'string' },
+                  likes: { type: 'integer' },
+                  affinityDelta: { type: 'number' },
+                  reason: { type: 'string' },
+                  mood: { type: 'string' },
+                  relationshipTag: { type: 'string' },
+                },
+                required: ['authorId', 'content', 'likes'],
+              },
+            },
+          },
+          required: ['replies'],
+        },
+      },
+    });
+
+    const data = extractJson<{
+      currentlyFeeling?: string;
+      userCommentLikes?: number;
+      followerDelta?: number;
+      followerReason?: string;
+      humorDelta?: number;
+      humorReason?: string;
+      auraDelta?: number;
+      auraReason?: string;
+      replies: RawReply[];
+    }>(interaction.output_text, 'Could not parse story comments.');
+
+    const pFollowers = (persona as { followers?: number }).followers ?? 10_000;
+    const minLikes = Math.max(12, Math.round(pFollowers * 0.002));
+    res.json({
+      currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
+      userCommentLikes: Math.max(
+        minLikes,
+        Math.min(120_000, Math.round(data.userCommentLikes || minLikes * (2 + Math.random() * 4)))
+      ),
+      followerDelta:
+        typeof data.followerDelta === 'number'
+          ? Math.max(-120, Math.min(800, Math.round(data.followerDelta)))
+          : 0,
+      followerReason: data.followerReason?.trim().slice(0, 120) || undefined,
+      humorDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
+      humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
+      auraDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
+      auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
+      replies: (data.replies || [])
+        .map((r) => normalizeReply(r, validSet, 1.5))
+        .filter((r): r is NonNullable<typeof r> => Boolean(r))
+        .slice(0, 4),
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 12. Proactive Autonomous DM (Uma texts the user first, shares pics, OR invites to a Plan!)
+app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const { world, persona, character, messages, recentTimeline, reason } = req.body as {
+      world: { name: string; tone: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
+      character: CharacterBrief;
+      messages: Array<{ sender: string; text: string }>;
+      recentTimeline?: Array<{ authorName: string; content: string }>;
+      reason?: string;
+    };
+
+    const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'reply',
+      characterNames: [character.name],
+      characterIds: [character.id],
+      topicText: `${reason || ''} ${(messages || []).slice(-4).map((m) => m.text).join(' ')}`,
+    });
+    const bp = getBondProfileForCharacter({
+      id: character.id,
+      personality: character.personality,
+      statusLabel: character.statusLabel,
+      mood: character.mood,
+      affinity: character.affinity,
+    });
+    const stage = getBondStageInstruction({
+      affinity: character.affinity,
+      statusLabel: character.statusLabel,
+      mood: character.mood,
+    });
+
+    const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
+${loreContext}
+Personality: ${character.personality}. Voice: ${character.voiceStyle}.
+Relation: ${character.statusLabel || 'Mutuals'} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || 'neutral'} | tier: ${bp.label} | ${stage}
+User: ${formatPersonaLine(persona, allowPrivateBio)}
+Rules:
+- Send 1 to 3 short, natural texting bubbles — either teasing them for being quiet/leaving you on read, sharing something funny that just happened in the dorm/track, reacting to a recent timeline post, or casually asking if they're free to hang out / form a Plan.
+- NEVER output bracketed placeholder text like "[Sending attachment: ...]". Set "sendPhoto": true if you want to send a real pic!
+- Sometimes (~35% when the vibe fits) set "proposeActivity": true with a natural "activityTitle", "activityLocation", and "activityVibe" (chill | training | fun | spicy | deep | rivalry) so they can tap right into a Plan with you!
+- Match ${character.name}'s exact voice quirks and relationship vibe!
+- Also return "mood", short "moodDetail", and "currentlyFeeling" (1–2 inner monologue sentences).`;
+
+    const prompt = `World: ${world.name} (${world.tone})
+Context trigger: ${reason || 'Checking in spontaneously while browsing Tracen'}
+Recent DM history:
+${(messages || []).slice(-6).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(no prior messages yet — mutuals!)'}
+Recent timeline:
+${(recentTimeline || []).slice(0, 3).map((p) => `- ${p.authorName}: ${p.content}`).join('\n') || '(quiet)'}
+
+Send 1 to 3 spontaneous DM bubbles from ${character.name}.`;
+
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      timeoutMs: 16_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            replies: { type: 'array', items: { type: 'string' } },
+            mood: { type: 'string' },
+            moodDetail: { type: 'string' },
+            currentlyFeeling: { type: 'string' },
+            sendPhoto: { type: 'boolean' },
+            proposeActivity: { type: 'boolean' },
+            activityTitle: { type: 'string' },
+            activityLocation: { type: 'string' },
+            activityVibe: { type: 'string' },
+          },
+          required: ['replies', 'mood'],
+        },
+      },
+    });
+
+    const data = extractJson<{
+      replies?: string[];
+      mood?: string;
+      moodDetail?: string;
+      currentlyFeeling?: string;
+      sendPhoto?: boolean;
+      proposeActivity?: boolean;
+      activityTitle?: string;
+      activityLocation?: string;
+      activityVibe?: string;
+    }>(interaction.output_text, 'Could not parse proactive DM.');
+
+    const clean = (data.replies || [])
+      .map((s) => stripBracketAttachments(String(s || '')))
+      .filter(Boolean)
+      .slice(0, 3);
+    const attachedImg = data.sendPhoto
+      ? await findSafePostImageFast(character.name, '', 3600)
+      : null;
+    const allowedVibes = new Set(['chill', 'training', 'fun', 'spicy', 'deep', 'rivalry']);
+    const suggestedActivity =
+      data.proposeActivity && data.activityTitle
+        ? {
+            title: data.activityTitle.slice(0, 60),
+            location: (data.activityLocation || 'Tracen Campus').slice(0, 50),
+            vibe: (allowedVibes.has(data.activityVibe || '')
+              ? data.activityVibe
+              : 'chill') as 'chill' | 'training' | 'fun' | 'spicy' | 'deep' | 'rivalry',
+          }
+        : undefined;
+
+    res.json({
+      replies: clean.length > 0 ? clean : [`Hey ${persona.displayName}, what are you up to right now?`],
+      mood: data.mood?.trim().slice(0, 32) || 'Curious',
+      moodDetail: data.moodDetail?.trim().slice(0, 120) || 'Decided to text you out of the blue.',
+      currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
+      suggestedActivity,
+      imageUrl: attachedImg?.url,
+      imageCredit: attachedImg?.credit,
+      imageSourceUrl: attachedImg?.sourceUrl,
     });
   } catch (err) {
     const e = formatUpstreamError(err);

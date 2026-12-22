@@ -3,9 +3,13 @@ import {
   BadgeCheck,
   CalendarHeart,
   ExternalLink,
+  Heart,
   HeartHandshake,
+  Loader2,
+  MessageCircle,
   MessageSquare,
   Plus,
+  Repeat2,
   UserCheck,
   UserPlus,
   X,
@@ -24,6 +28,7 @@ import type {
   CharacterRelation,
   PortraitStyle,
   PostItem,
+  StoryItem,
   UmamusumeCharacter,
 } from '../types/social';
 import {
@@ -32,13 +37,17 @@ import {
   formatCompactCount,
   formatRelativeTime,
   getCharacterFollowingList,
+  getContextAwareThought,
 } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
+import type { LightboxImageData } from './ImageViewerModal';
 
 interface CharacterProfileModalProps {
   character: UmamusumeCharacter;
   relation: CharacterRelation;
   posts: PostItem[];
+  stories?: StoryItem[];
+  liveFollowers?: number;
   currentPortraitStyle: PortraitStyle;
   onChangeCharacterPortrait: (charId: string, style: PortraitStyle) => void;
   onChangeRelationshipLabel: (charId: string, label: string) => void;
@@ -48,6 +57,13 @@ interface CharacterProfileModalProps {
   onPlanActivity: (charId: string) => void;
   onSelectCharacter: (charId: string) => void;
   onGeneratePostAbout: (char: UmamusumeCharacter) => void;
+  onOpenStory?: (storyId: string) => void;
+  onGenerateStoryForChar?: (char: UmamusumeCharacter) => void;
+  isGeneratingStory?: boolean;
+  onLikePost?: (postId: string) => void;
+  onRepost?: (postId: string) => void;
+  onOpenPost?: (postId: string) => void;
+  onOpenImage?: (img: LightboxImageData) => void;
 }
 
 const PORTRAIT_OPTIONS: Array<{ id: PortraitStyle; label: string }> = [
@@ -61,6 +77,8 @@ export function CharacterProfileModal({
   character,
   relation,
   posts,
+  stories = [],
+  liveFollowers,
   currentPortraitStyle,
   onChangeCharacterPortrait,
   onChangeRelationshipLabel,
@@ -70,11 +88,24 @@ export function CharacterProfileModal({
   onPlanActivity,
   onSelectCharacter,
   onGeneratePostAbout,
+  onOpenStory,
+  onGenerateStoryForChar,
+  isGeneratingStory = false,
+  onLikePost,
+  onRepost,
+  onOpenPost,
+  onOpenImage,
 }: CharacterProfileModalProps) {
   const [showFollowingList, setShowFollowingList] = useState(false);
+  const [showFeelingCard, setShowFeelingCard] = useState(false);
   const [editingChemistry, setEditingChemistry] = useState(false);
   const [customChemistry, setCustomChemistry] = useState('');
   const charPosts = posts.filter((p) => p.authorId === character.id);
+  const charStories = stories
+    .filter((s) => s.authorId === character.id)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 3);
+  const currentThought = getContextAwareThought(character, relation);
   const meta = GAMETORA_META[character.id];
   const lore = meta?.lore;
   const bondBarWidth = Math.max(2, Math.min(100, Math.abs(relation.affinity)));
@@ -139,14 +170,29 @@ export function CharacterProfileModal({
           </div>
 
           <div className="px-5 pb-6">
-            {/* Avatar cleanly overlaps ON TOP of the banner with z-20 */}
+            {/* Avatar + Floating "Currently feeling" Thought Bubble cleanly overlapping banner */}
             <div className="relative z-20 flex items-end justify-between -mt-12 gap-3 flex-wrap">
-              <div className="rounded-full ring-4 ring-white dark:ring-black bg-white dark:bg-black shadow-md">
-                <CharacterAvatar
-                  character={character}
-                  portraitStyle={currentPortraitStyle}
-                  size="xl"
-                />
+              <div className="relative flex items-end gap-2">
+                <div className="rounded-full ring-4 ring-white dark:ring-black bg-white dark:bg-black shadow-md shrink-0">
+                  <CharacterAvatar
+                    character={character}
+                    portraitStyle={currentPortraitStyle}
+                    size="xl"
+                  />
+                </div>
+                {/* Clickable Floating Thought Bubble */}
+                <button
+                  type="button"
+                  onClick={() => setShowFeelingCard((v) => !v)}
+                  className="relative -ml-2 mb-12 sm:mb-14 max-w-[205px] sm:max-w-[240px] px-3 py-2 rounded-2xl bg-[#1A1D21]/92 hover:bg-[#24282E] text-white text-left shadow-xl border border-white/10 transition-transform active:scale-95"
+                  title="Tap to read full inner thoughts"
+                >
+                  <span className="absolute -left-2 bottom-2.5 w-2.5 h-2.5 rounded-full bg-[#1A1D21]/92 border border-white/10" />
+                  <span className="absolute -left-4 bottom-1 w-1.5 h-1.5 rounded-full bg-[#1A1D21]/92" />
+                  <p className="text-[12px] leading-snug line-clamp-2 font-medium text-white/95">
+                    {currentThought}
+                  </p>
+                </button>
               </div>
               <div className="flex items-center gap-2 pt-3 flex-wrap">
                 <button
@@ -188,6 +234,28 @@ export function CharacterProfileModal({
                 </button>
               </div>
             </div>
+
+            {/* Expanded "Currently feeling" Thought Card */}
+            {showFeelingCard && (
+              <div className="mt-3 p-4 rounded-2xl bg-[#1A1D21] dark:bg-[#1C1F24] border border-[#2F3336] text-white shadow-lg animate-post-reveal space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-white/60">
+                    Currently feeling
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowFeelingCard(false)}
+                    className="text-white/50 hover:text-white"
+                    aria-label="Hide thought bubble"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p className="text-[14px] leading-relaxed font-semibold text-white/95">
+                  {currentThought}
+                </p>
+              </div>
+            )}
 
             <div className="mt-3">
               <div className="flex items-center gap-2 flex-wrap">
@@ -251,7 +319,7 @@ export function CharacterProfileModal({
                 </button>
                 <span>
                   <strong className="tabular-nums text-[#0F1419] dark:text-[#E7E9EA]">
-                    {formatCompactCount(character.baseFollowers + (relation.following ? 1 : 0))}
+                    {formatCompactCount((liveFollowers ?? character.baseFollowers) + (relation.following ? 1 : 0))}
                   </strong>{' '}
                   Followers
                 </span>
@@ -463,6 +531,75 @@ export function CharacterProfileModal({
               )}
             </div>
 
+            {/* Status AI–style Stories Highlight Row (3 Cards) */}
+            <div className="mt-4 pt-4 border-t border-[#EFF3F4] dark:border-[#2F3336] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                  Stories
+                </h3>
+                {onGenerateStoryForChar && (
+                  <button
+                    type="button"
+                    disabled={isGeneratingStory}
+                    onClick={() => onGenerateStoryForChar(character)}
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline disabled:opacity-50"
+                  >
+                    {isGeneratingStory ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="w-3.5 h-3.5" />
+                    )}
+                    {isGeneratingStory ? 'Posting…' : 'New story'}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                {charStories.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => onOpenStory?.(st.id)}
+                    className="relative aspect-[3/4.1] rounded-2xl overflow-hidden text-left group border border-[#EFF3F4] dark:border-[#2F3336]"
+                    style={{
+                      background: `linear-gradient(180deg, ${st.gradientFrom} 0%, ${st.gradientTo} 100%)`,
+                    }}
+                  >
+                    {st.imageUrl && (
+                      <>
+                        <img
+                          src={st.imageUrl}
+                          alt={st.headline}
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                      </>
+                    )}
+                    <div className="relative z-10 h-full p-2.5 flex flex-col justify-end">
+                      <span className="text-[12px] font-bold text-white leading-tight line-clamp-2 drop-shadow">
+                        {st.headline}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+
+                {charStories.length < 3 &&
+                  Array.from({ length: 3 - charStories.length }).map((_, i) => (
+                    <button
+                      key={`empty-st-${i}`}
+                      type="button"
+                      disabled={isGeneratingStory || !onGenerateStoryForChar}
+                      onClick={() => onGenerateStoryForChar?.(character)}
+                      className="aspect-[3/4.1] rounded-2xl border border-dashed border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#14161A] flex flex-col items-center justify-center gap-1 text-[#536471] dark:text-[#71767B] hover:border-[#1D9BF0]/50 transition-colors disabled:opacity-50"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span className="text-[11px] font-medium">Story</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+
             {/* Official GameTora Lorebook Details */}
             {lore && (
               <div className="mt-4 pt-4 border-t border-[#EFF3F4] dark:border-[#2F3336] space-y-2 text-[13px]">
@@ -611,27 +748,125 @@ export function CharacterProfileModal({
               </button>
             </div>
 
-            {/* Recent Posts */}
+            {/* Full Social Post Cards for "Posts by [Character]" */}
             <div className="mt-4 pt-4 border-t border-[#EFF3F4] dark:border-[#2F3336]">
-              <p className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] mb-2">
-                Posts on feed ({charPosts.length})
+              <p className="text-[14px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA] mb-3">
+                Posts by {character.name} ({charPosts.length})
               </p>
               {charPosts.length === 0 ? (
                 <p className="text-[13px] text-[#536471] dark:text-[#71767B]">
                   No posts yet. Click “New post from her” or mention @{character.handle}!
                 </p>
               ) : (
-                <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
-                  {charPosts.map((p) => (
-                    <div key={p.id} className="py-2.5 first:pt-0">
-                      <div className="text-[12px] text-[#536471] dark:text-[#71767B] tabular-nums">
-                        {formatRelativeTime(p.createdAt)} · {formatCompactCount(p.likes)} likes
-                      </div>
-                      <p className="mt-0.5 text-[14px] text-[#0F1419] dark:text-[#E7E9EA]">
-                        {p.content}
-                      </p>
-                    </div>
-                  ))}
+                <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336] border border-[#EFF3F4] dark:border-[#2F3336] rounded-2xl overflow-hidden">
+                  {charPosts.map((p) => {
+                    const replyCount = Math.max(p.replies.length, p.totalReplies || 0);
+                    return (
+                      <article
+                        key={p.id}
+                        onClick={() => {
+                          if (onOpenPost) {
+                            onClose();
+                            onOpenPost(p.id);
+                          }
+                        }}
+                        className="p-3.5 hover:bg-[#F7F9F9]/70 dark:hover:bg-[#16181C]/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex gap-2.5">
+                          <CharacterAvatar
+                            character={character}
+                            portraitStyle={currentPortraitStyle}
+                            size="sm"
+                            className="shrink-0 mt-0.5"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1 flex-wrap text-[14px] leading-tight">
+                              <span className="font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                                {character.name}
+                              </span>
+                              {character.verified && (
+                                <BadgeCheck className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                              )}
+                              <span className="text-[#536471] dark:text-[#71767B] text-[13px] truncate">
+                                @{character.handle}
+                              </span>
+                              <span className="text-[#536471] dark:text-[#71767B] text-[12px]">
+                                · {formatRelativeTime(p.createdAt)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[14.5px] text-[#0F1419] dark:text-[#E7E9EA] leading-snug whitespace-pre-wrap break-words">
+                              {p.content}
+                            </p>
+                            {p.imageUrl && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenImage?.({
+                                    url: p.imageUrl!,
+                                    authorName: character.name,
+                                    authorHandle: character.handle,
+                                    caption: p.content,
+                                    credit: p.imageCredit,
+                                    sourceUrl: p.imageSourceUrl,
+                                  });
+                                }}
+                                className="mt-2 rounded-xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] block max-w-full cursor-zoom-in"
+                              >
+                                <img
+                                  src={p.imageUrl}
+                                  alt=""
+                                  referrerPolicy="no-referrer"
+                                  className="max-h-56 w-auto object-cover"
+                                />
+                              </button>
+                            )}
+                            <div
+                              className="mt-2.5 flex items-center gap-6 text-[13px] text-[#536471] dark:text-[#71767B] tabular-nums"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (onOpenPost) {
+                                    onClose();
+                                    onOpenPost(p.id);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 hover:text-[#1D9BF0] transition-colors"
+                              >
+                                <MessageCircle className="w-4 h-4" />
+                                {formatCompactCount(replyCount)}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRepost?.(p.id)}
+                                className={`inline-flex items-center gap-1.5 transition-colors ${
+                                  p.repostedByUser ? 'text-[#00BA7C]' : 'hover:text-[#00BA7C]'
+                                }`}
+                              >
+                                <Repeat2 className="w-4 h-4" />
+                                {formatCompactCount(p.reposts)}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onLikePost?.(p.id)}
+                                className={`inline-flex items-center gap-1.5 transition-colors ${
+                                  p.likedByUser ? 'text-[#F91880]' : 'hover:text-[#F91880]'
+                                }`}
+                              >
+                                <Heart
+                                  className="w-4 h-4"
+                                  fill={p.likedByUser ? 'currentColor' : 'none'}
+                                />
+                                {formatCompactCount(p.likes)}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -122,6 +122,9 @@ export interface DirectMessage {
   groupId?: string;
   delta?: number;
   deltaReason?: string;
+  imageUrl?: string;
+  imageCredit?: string;
+  imageSourceUrl?: string;
 }
 
 export interface CharacterRelation {
@@ -134,6 +137,8 @@ export interface CharacterRelation {
   lastDelta?: number;
   lastReason?: string;
   lastInteractedAt?: string;
+  currentlyFeeling?: string; // Dynamic inner monologue shown in floating thought bubble
+  knowsPrivateBio?: boolean; // True once Uma learns player's private bio via bond, mention, or rumor
 }
 
 export interface ActivityLogChange {
@@ -145,7 +150,7 @@ export interface ActivityLogChange {
 
 export interface ActivityLogItem {
   id: string;
-  kind: 'post' | 'reply' | 'dm' | 'plan' | 'event';
+  kind: 'post' | 'reply' | 'dm' | 'plan' | 'event' | 'story';
   title?: string;
   summary: string;
   followerDelta?: number;
@@ -219,6 +224,7 @@ export interface ActivityPlan {
   startingAffinity?: number;
   endingAffinity?: number;
   bondDelta?: number;
+  pendingBondDelta?: number;
   createdAt: string;
   completedAt?: string;
 }
@@ -278,6 +284,9 @@ export interface GroupChatMessage {
   createdAt: string;
   groupId?: string;
   deltas?: GroupChatDelta[];
+  imageUrl?: string;
+  imageCredit?: string;
+  imageSourceUrl?: string;
 }
 
 export interface GroupChat {
@@ -290,6 +299,36 @@ export interface GroupChat {
   createdAt: string;
 }
 
+export interface StoryComment {
+  id: string;
+  authorId: string; // character id, 'user', or 'npc'
+  npcAuthor?: NpcAuthor;
+  content: string;
+  imageUrl?: string;
+  createdAt: string;
+  likes: number;
+  likedByUser: boolean;
+}
+
+export interface StoryItem {
+  id: string;
+  authorId: string; // character id or 'user'
+  headline: string;
+  caption: string;
+  gradientFrom: string;
+  gradientTo: string;
+  imageUrl?: string;
+  imageCredit?: string;
+  imageSourceUrl?: string;
+  thoughtText?: string;
+  createdAt: string;
+  dayPosted?: number;
+  seenByUser?: boolean;
+  likedByUser?: boolean;
+  comments: StoryComment[];
+  totalComments?: number;
+}
+
 export interface WorldState {
   world: WorldPreset;
   persona: UserPersona;
@@ -299,6 +338,9 @@ export interface WorldState {
   portraitStyle: PortraitStyle;
   characterPortraits: Record<string, PortraitStyle>;
   posts: PostItem[];
+  stories?: StoryItem[];
+  autoDmsEnabled?: boolean;
+  umaFollowerCounts?: Record<string, number>;
   dms: Record<string, DirectMessage[]>;
   groupChats?: GroupChat[];
   relations: Record<string, CharacterRelation>;

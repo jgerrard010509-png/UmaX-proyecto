@@ -5,11 +5,14 @@ import {
   Check,
   CheckCheck,
   Compass,
+  ExternalLink,
+  ImagePlus,
   Loader2,
   Search,
   Send,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { formatBondDelta, getRelationshipBadgeClass } from '../data/initialWorld';
@@ -23,6 +26,7 @@ import type {
 } from '../types/social';
 import { formatRelativeTime } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
+import type { LightboxImageData } from './ImageViewerModal';
 
 interface MessagesViewProps {
   dms: Record<string, DirectMessage[]>;
@@ -33,14 +37,18 @@ interface MessagesViewProps {
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSelectActiveChar: (charId: string | null) => void;
   onSelectActiveGroup: (groupId: string | null) => void;
-  onSendDm: (charId: string, text: string) => Promise<void>;
+  onSendDm: (charId: string, text: string, imageUrl?: string) => Promise<void>;
   onCreateGroupChat: (name: string, memberIds: string[]) => void;
-  onSendGroupMessage: (groupId: string, text: string) => Promise<void>;
+  onSendGroupMessage: (groupId: string, text: string, imageUrl?: string) => Promise<void>;
   onSelectCharacterProfile: (charId: string) => void;
+  onOpenImage?: (img: LightboxImageData) => void;
   onPlanActivityFromDm: (charId: string, ref?: SuggestedActivityRef) => void;
   onPlanEventFromGroup: (memberIds: string[]) => void;
   sendingCharId: string | null;
   sendingGroupId: string | null;
+  autoDmsEnabled?: boolean;
+  onToggleAutoDms?: () => void;
+  onRequestAutoDm?: () => void;
 }
 
 interface MessageGroup {
@@ -72,6 +80,34 @@ function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
   return groups;
 }
 
+async function resizeChatImage(file: File, maxDim = 960): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      };
+      img.onerror = () => reject(new Error('Could not decode image'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function MessagesView({
   dms,
   groupChats,
@@ -85,17 +121,23 @@ export function MessagesView({
   onCreateGroupChat,
   onSendGroupMessage,
   onSelectCharacterProfile,
+  onOpenImage,
   onPlanActivityFromDm,
   onPlanEventFromGroup,
   sendingCharId,
   sendingGroupId,
+  autoDmsEnabled = true,
+  onToggleAutoDms,
+  onRequestAutoDm,
 }: MessagesViewProps) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
+  const [draftImage, setDraftImage] = useState<string | undefined>(undefined);
   const [pickerMode, setPickerMode] = useState<'none' | 'dm' | 'group'>('none');
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const threadItems = useMemo(() => {
     const existingDmIds = new Set(
@@ -198,18 +240,31 @@ export function MessagesView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim()) return;
+    const text = draft.trim();
+    if (!text && !draftImage) return;
+    const imgToSend = draftImage;
     if (activeGroup && !sendingGroupId) {
-      const text = draft.trim();
       setDraft('');
-      await onSendGroupMessage(activeGroup.id, text);
+      setDraftImage(undefined);
+      await onSendGroupMessage(activeGroup.id, text || '(sent a photo)', imgToSend);
       return;
     }
     if (activeCharId && !sendingCharId) {
-      const text = draft.trim();
       setDraft('');
-      await onSendDm(activeCharId, text);
+      setDraftImage(undefined);
+      await onSendDm(activeCharId, text || '(sent a photo)', imgToSend);
     }
+  };
+
+  const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setDraftImage(await resizeChatImage(file));
+    } catch {
+      // ignore invalid image
+    }
+    e.target.value = '';
   };
 
   const toggleMember = (id: string) => {
@@ -235,6 +290,13 @@ export function MessagesView({
 
   return (
     <div className="flex h-[calc(100vh-56px)] lg:h-[calc(100vh-57px)] overflow-hidden pb-14 lg:pb-0">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleAttachFile}
+      />
       {/* Thread List / DM & Group Picker */}
       <div
         className={`${
@@ -289,6 +351,33 @@ export function MessagesView({
               </div>
             )}
           </div>
+
+          {pickerMode === 'none' && onToggleAutoDms && (
+            <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={onToggleAutoDms}
+                className={`font-semibold transition-colors ${
+                  autoDmsEnabled
+                    ? 'text-emerald-600 dark:text-[#22C55E]'
+                    : 'text-[#536471] dark:text-[#71767B]'
+                }`}
+                title="Let Umas text you first spontaneously"
+              >
+                Auto-texts: {autoDmsEnabled ? 'On' : 'Off'}
+              </button>
+              {onRequestAutoDm && threadItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onRequestAutoDm}
+                  className="text-[#1D9BF0] hover:underline font-semibold"
+                  title="Have a mutual or contact text you right now"
+                >
+                  Trigger text
+                </button>
+              )}
+            </div>
+          )}
 
           {pickerMode === 'group' && (
             <div className="space-y-2">
@@ -583,13 +672,63 @@ export function MessagesView({
                         </button>
                       )}
                       <div
-                        className={`px-3.5 py-2 text-[14px] leading-snug break-words rounded-2xl ${
-                          isUser
-                            ? 'bg-[#1D9BF0] text-white rounded-br-sm'
-                            : 'bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-bl-sm'
+                        className={`flex flex-col gap-1.5 ${
+                          isUser ? 'items-end' : 'items-start'
                         }`}
                       >
-                        {m.text}
+                        {m.text && m.text !== '(sent a photo)' && (
+                          <div
+                            className={`px-3.5 py-2 text-[14px] leading-snug break-words rounded-2xl ${
+                              isUser
+                                ? 'bg-[#1D9BF0] text-white rounded-br-sm'
+                                : 'bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-bl-sm'
+                            }`}
+                          >
+                            {m.text}
+                          </div>
+                        )}
+                        {m.imageUrl && (
+                          <div className="space-y-1 max-w-[240px]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenImage?.({
+                                  url: m.imageUrl!,
+                                  authorName: isUser ? 'You' : senderChar?.name || 'Uma',
+                                  authorHandle: isUser ? 'you' : senderChar?.handle || 'tracen',
+                                  caption: m.text !== '(sent a photo)' ? m.text : undefined,
+                                  credit: m.imageCredit,
+                                  sourceUrl: m.imageSourceUrl,
+                                })
+                              }
+                              className="block rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] cursor-zoom-in"
+                            >
+                              <img
+                                src={m.imageUrl}
+                                alt="Shared attachment"
+                                referrerPolicy="no-referrer"
+                                className="max-h-56 w-auto object-cover block"
+                              />
+                            </button>
+                            {m.imageCredit && (
+                              <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
+                                {m.imageSourceUrl ? (
+                                  <a
+                                    href={m.imageSourceUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 hover:underline"
+                                  >
+                                    {m.imageCredit}
+                                    <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                ) : (
+                                  m.imageCredit
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -646,26 +785,53 @@ export function MessagesView({
               </div>
             )}
 
-            <form
-              onSubmit={handleSubmit}
-              className="p-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 shrink-0 bg-white dark:bg-black"
-            >
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Message ${activeGroup.name}...`}
-                className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-              />
-              <button
-                type="submit"
-                disabled={!draft.trim() || Boolean(sendingGroupId)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
-                aria-label="Send group message"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
+            <div className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black">
+              {draftImage && (
+                <div className="px-3 pt-2.5 flex items-center gap-2">
+                  <div className="relative inline-block">
+                    <img
+                      src={draftImage}
+                      alt="Preview"
+                      className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDraftImage(undefined)}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
+                      aria-label="Remove attachment"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+              <form onSubmit={handleSubmit} className="p-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
+                  title="Attach image"
+                  aria-label="Attach image"
+                >
+                  <ImagePlus className="w-4 h-4" />
+                </button>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={`Message ${activeGroup.name}...`}
+                  className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                />
+                <button
+                  type="submit"
+                  disabled={(!draft.trim() && !draftImage) || Boolean(sendingGroupId)}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
+                  aria-label="Send group message"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
           </>
         ) : !activeChar ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
@@ -802,17 +968,67 @@ export function MessagesView({
                           return (
                             <div
                               key={m.id}
-                              className={`px-3.5 py-2 text-[14px] leading-snug break-words ${
-                                isUser
-                                  ? `bg-[#1D9BF0] text-white rounded-2xl ${
-                                      isLast ? 'rounded-br-sm' : ''
-                                    }`
-                                  : `bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-2xl ${
-                                      isLast ? 'rounded-bl-sm' : ''
-                                    }`
+                              className={`flex flex-col gap-1.5 ${
+                                isUser ? 'items-end' : 'items-start'
                               }`}
                             >
-                              {m.text}
+                              {m.text && m.text !== '(sent a photo)' && (
+                                <div
+                                  className={`px-3.5 py-2 text-[14px] leading-snug break-words ${
+                                    isUser
+                                      ? `bg-[#1D9BF0] text-white rounded-2xl ${
+                                          isLast ? 'rounded-br-sm' : ''
+                                        }`
+                                      : `bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-2xl ${
+                                          isLast ? 'rounded-bl-sm' : ''
+                                        }`
+                                  }`}
+                                >
+                                  {m.text}
+                                </div>
+                              )}
+                              {m.imageUrl && (
+                                <div className="space-y-1 max-w-[240px]">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onOpenImage?.({
+                                        url: m.imageUrl!,
+                                        authorName: isUser ? 'You' : activeChar.name,
+                                        authorHandle: isUser ? 'you' : activeChar.handle,
+                                        caption: m.text !== '(sent a photo)' ? m.text : undefined,
+                                        credit: m.imageCredit,
+                                        sourceUrl: m.imageSourceUrl,
+                                      })
+                                    }
+                                    className="block rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] cursor-zoom-in"
+                                  >
+                                    <img
+                                      src={m.imageUrl}
+                                      alt="Shared attachment"
+                                      referrerPolicy="no-referrer"
+                                      className="max-h-56 w-auto object-cover block"
+                                    />
+                                  </button>
+                                  {m.imageCredit && (
+                                    <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
+                                      {m.imageSourceUrl ? (
+                                        <a
+                                          href={m.imageSourceUrl}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-1 hover:underline"
+                                        >
+                                          {m.imageCredit}
+                                          <ExternalLink className="w-2.5 h-2.5" />
+                                        </a>
+                                      ) : (
+                                        m.imageCredit
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -900,26 +1116,53 @@ export function MessagesView({
             )}
 
             {/* Input Bar */}
-            <form
-              onSubmit={handleSubmit}
-              className="p-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 shrink-0 bg-white dark:bg-black"
-            >
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Message ${activeChar.name}...`}
-                className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-              />
-              <button
-                type="submit"
-                disabled={!draft.trim() || Boolean(sendingCharId)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
-                aria-label="Send message"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
+            <div className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black">
+              {draftImage && (
+                <div className="px-3 pt-2.5 flex items-center gap-2">
+                  <div className="relative inline-block">
+                    <img
+                      src={draftImage}
+                      alt="Preview"
+                      className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDraftImage(undefined)}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
+                      aria-label="Remove attachment"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+              <form onSubmit={handleSubmit} className="p-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
+                  title="Attach image"
+                  aria-label="Attach image"
+                >
+                  <ImagePlus className="w-4 h-4" />
+                </button>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={`Message ${activeChar.name}...`}
+                  className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                />
+                <button
+                  type="submit"
+                  disabled={(!draft.trim() && !draftImage) || Boolean(sendingCharId)}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
+                  aria-label="Send message"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
           </>
         )}
       </div>

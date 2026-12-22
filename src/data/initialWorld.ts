@@ -3,6 +3,7 @@ import { MEDIA_SEED_POSTS } from './mediaAccounts';
 import {
   buildRandomizedStarterPosts,
   buildRandomizedStarterTrends,
+  buildStarterStories,
 } from './starterFeedPool';
 import type {
   ActivityVibe,
@@ -786,6 +787,8 @@ export function createInitialWorldState(
     portraitStyle: 'racing',
     characterPortraits: {},
     posts: buildRandomizedStarterPosts(),
+    stories: buildStarterStories(4),
+    autoDmsEnabled: true,
     dms: {},
     groupChats: [],
     relations: buildInitialRelations(starterCharId),
