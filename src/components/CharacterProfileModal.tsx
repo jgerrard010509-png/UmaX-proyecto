@@ -555,9 +555,22 @@ export function CharacterProfileModal({
                 )}
               </div>
 
+              {Array.isArray(relation.unlockedTitles) && relation.unlockedTitles.length > 0 && (
+                <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                  {relation.unlockedTitles.map((title) => (
+                    <span
+                      key={title}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-amber-400/50 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-500/40"
+                    >
+                      {title}
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {relation.memories.length > 0 && (
                 <ul className="pt-1 space-y-1 text-[12px] text-[#536471] dark:text-[#8B98A5] list-disc pl-4">
-                  {relation.memories.slice(-5).map((m, i) => (
+                  {relation.memories.slice(-6).map((m, i) => (
                     <li key={i}>{m}</li>
                   ))}
                 </ul>

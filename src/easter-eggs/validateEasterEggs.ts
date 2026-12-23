@@ -17,6 +17,12 @@ import {
   FAKE_CREATOR_REACTIONS_BY_ID,
   IKUNO_DICTUS_FAKE_CREATOR_EASTER_EGG,
 } from './FakeCreatorsRecognition.ts';
+import {
+  EASY_WARM_IDS,
+  FLIRTY_TEASE_IDS,
+  HARD_GUARDED_IDS,
+  SPEECH_QUIRKS_BY_ID,
+} from '../data/lorebooks/speechAndBondProfiles.ts';
 
 function assert(cond: boolean, message: string, failures: string[]): void {
   if (!cond) failures.push(message);
@@ -154,6 +160,53 @@ export function validateEasterEggs() {
   assert(FAKE_CREATOR_CONFIG.persistentStrikePenalty === -2.5, 'persistentStrikePenalty must be -2.5', failures);
   assert(FAKE_CREATOR_CONFIG.maxCumulativePenaltyCap === -12.0, 'maxCumulativePenaltyCap must be -12.0', failures);
 
+  // 4. Validate Personality Category Sets (HARD_GUARDED_IDS, EASY_WARM_IDS, FLIRTY_TEASE_IDS)
+  const hardList = Array.from(HARD_GUARDED_IDS);
+  const easyList = Array.from(EASY_WARM_IDS);
+  const flirtyList = Array.from(FLIRTY_TEASE_IDS);
+
+  for (const [label, list] of [
+    ['HARD_GUARDED_IDS', hardList],
+    ['EASY_WARM_IDS', easyList],
+    ['FLIRTY_TEASE_IDS', flirtyList],
+  ] as const) {
+    const invalid = list.filter((id) => !rosterSet.has(id));
+    assert(invalid.length === 0, `${label} contains invalid character IDs: ${invalid.join(', ')}`, failures);
+    const missingQuirks = list.filter((id) => !SPEECH_QUIRKS_BY_ID[id]);
+    assert(
+      missingQuirks.length === 0,
+      `${label} entries missing SPEECH_QUIRKS_BY_ID profile: ${missingQuirks.join(', ')}`,
+      failures
+    );
+  }
+
+  const hardEasyOverlap = hardList.filter((id) => EASY_WARM_IDS.has(id));
+  const hardFlirtyOverlap = hardList.filter((id) => FLIRTY_TEASE_IDS.has(id));
+  const easyFlirtyOverlap = easyList.filter((id) => FLIRTY_TEASE_IDS.has(id));
+  assert(
+    hardEasyOverlap.length === 0,
+    `HARD_GUARDED_IDS / EASY_WARM_IDS overlap: ${hardEasyOverlap.join(', ')}`,
+    failures
+  );
+  assert(
+    hardFlirtyOverlap.length === 0,
+    `HARD_GUARDED_IDS / FLIRTY_TEASE_IDS overlap: ${hardFlirtyOverlap.join(', ')}`,
+    failures
+  );
+  assert(
+    easyFlirtyOverlap.length === 0,
+    `EASY_WARM_IDS / FLIRTY_TEASE_IDS overlap: ${easyFlirtyOverlap.join(', ')}`,
+    failures
+  );
+
+  // Verify every character in the roster has a personalized speech quirk profile
+  const missingSpeechQuirks = rosterIds.filter((id) => !SPEECH_QUIRKS_BY_ID[id]);
+  assert(
+    missingSpeechQuirks.length === 0,
+    `Missing SPEECH_QUIRKS_BY_ID entries: ${missingSpeechQuirks.join(', ')}`,
+    failures
+  );
+
   return {
     rosterCount: UMAMUSUME_CHARACTERS.length,
     creatorCount: CREATOR_REACTION_ENTRIES.length,
@@ -161,6 +214,12 @@ export function validateEasterEggs() {
     creatorUniqueMemories: uniqueCreatorMemories.size,
     fakeCount: FAKE_CREATOR_REACTION_ENTRIES.length,
     fakeUniqueStyles: uniqueFakeStyles.size,
+    personalityCategories: {
+      hardGuarded: HARD_GUARDED_IDS.size,
+      easyWarm: EASY_WARM_IDS.size,
+      flirtyTease: FLIRTY_TEASE_IDS.size,
+      speechQuirks: Object.keys(SPEECH_QUIRKS_BY_ID).length,
+    },
     failures,
   };
 }

@@ -13,6 +13,7 @@ import type {
   WorldState,
 } from '../types/social';
 import { serializeCharacterBrief } from './format';
+import { detectUserTimezone } from './realTimeClock';
 
 // Session token held ONLY in React/JS memory (never stored in localStorage/sessionStorage!)
 let inMemoryAuthToken: string | null = null;
@@ -24,6 +25,7 @@ export function setAuthToken(token: string | null): void {
 function buildApiHeaders(extra?: Record<string, string>): Record<string, string> {
   const headers: Record<string, string> = {
     'X-Requested-With': 'UmaX',
+    'X-User-Timezone': detectUserTimezone(),
     ...(extra || {}),
   };
   if (inMemoryAuthToken) {
@@ -127,7 +129,8 @@ export async function apiGetUniverse(id: string) {
 
 export async function apiSaveUniverse(
   id: string,
-  patch: { name?: string; state?: WorldState }
+  patch: { name?: string; state?: WorldState },
+  options?: { keepalive?: boolean }
 ) {
   return requestJson<{ universe: UniverseSummary }>(
     `/api/universes/${encodeURIComponent(id)}`,
@@ -135,7 +138,16 @@ export async function apiSaveUniverse(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
+      ...(options?.keepalive ? { keepalive: true } : {}),
     }
+  );
+}
+
+export async function apiGetCalendarStatus() {
+  const tz = detectUserTimezone();
+  return requestJson<import('../data/lorebooks/japaneseCalendar').CalendarStatusReport>(
+    `/api/calendar/status?tz=${encodeURIComponent(tz)}`,
+    { method: 'GET' }
   );
 }
 

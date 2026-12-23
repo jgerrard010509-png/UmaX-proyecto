@@ -31,6 +31,7 @@ import {
   getStatusLabelForAffinity,
 } from './data/initialWorld';
 import { pickRandomScenarios, type QuickScenarioDef } from './data/starterFeedPool';
+import { evaluateNewUnlockedTitles } from './data/specialTitles';
 import type {
   ActiveTab,
   ActivityLogChange,
@@ -346,7 +347,32 @@ export default function App() {
   const [globalPersonas, setGlobalPersonas] = useState<GlobalPersonaTemplate[]>([]);
   const [showPersonaLibraryModal, setShowPersonaLibraryModal] = useState(false);
   const saveTimerRef = useRef<number | null>(null);
+  const saveSeqRef = useRef<number>(0);
+  const latestSavedSeqRef = useRef<number>(0);
+  const dirtySaveRef = useRef<boolean>(false);
+  const lastSaveErrorAtRef = useRef<number>(0);
   const suppressNextSaveRef = useRef<boolean>(false);
+
+  const getActiveUniverseStorageKey = (userId: string) => `umax_active_universe_${userId}`;
+  const rememberActiveUniverse = (userId: string | undefined, universeId: string | null) => {
+    if (!userId) return;
+    try {
+      if (universeId) {
+        localStorage.setItem(getActiveUniverseStorageKey(userId), universeId);
+      } else {
+        localStorage.removeItem(getActiveUniverseStorageKey(userId));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const getRememberedActiveUniverse = (userId: string): string | null => {
+    try {
+      return localStorage.getItem(getActiveUniverseStorageKey(userId));
+    } catch {
+      return null;
+    }
+  };
 
   const hasLegacyLocalSave = useMemo(() => {
     try {
@@ -394,18 +420,23 @@ export default function App() {
     try {
       const listRes = await apiListUniverses();
       if (listRes.universes.length > 0) {
-        const first = listRes.universes[0];
-        const loaded = await apiGetUniverse(first.id);
+        const preferredId = getRememberedActiveUniverse(user.id);
+        const preferred =
+          (preferredId && listRes.universes.find((u) => u.id === preferredId)) ||
+          listRes.universes[0];
+        const loaded = await apiGetUniverse(preferred.id);
         const hydrated = hydrateLoadedUniverse(loaded.state);
         suppressNextSaveRef.current = true;
+        dirtySaveRef.current = false;
         setUniverses(listRes.universes);
-        setActiveUniverseId(first.id);
+        setActiveUniverseId(preferred.id);
+        rememberActiveUniverse(user.id, preferred.id);
         setState(hydrated);
         if (hydrated.whoToFollowOrder) {
           setWhoToFollowOrder(hydrated.whoToFollowOrder);
         }
         storyImagesAttemptedRef.current.clear();
-        // Load & idempotently migrate account-level Global Persona Library
+        // Load & one-time migrate account-level Global Persona Library
         apiListPersonas()
           .then((pRes) => setGlobalPersonas(pRes.personas || []))
           .catch(() => setGlobalPersonas([]));
@@ -437,8 +468,10 @@ export default function App() {
       });
       const hydrated = hydrateLoadedUniverse(created.state);
       suppressNextSaveRef.current = true;
+      dirtySaveRef.current = false;
       setUniverses([created.universe]);
       setActiveUniverseId(created.universe.id);
+      rememberActiveUniverse(user.id, created.universe.id);
       setState(hydrated);
       if (hydrated.whoToFollowOrder) {
         setWhoToFollowOrder(hydrated.whoToFollowOrder);
@@ -496,23 +529,83 @@ export default function App() {
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
     }
+    dirtySaveRef.current = true;
     const targetUniverseId = activeUniverseId;
     const snapshot = state;
+    const seq = ++saveSeqRef.current;
     saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
       apiSaveUniverse(targetUniverseId, { state: snapshot })
         .then((res) => {
-          setUniverses((prev) =>
-            prev.map((u) => (u.id === res.universe.id ? res.universe : u))
-          );
+          if (seq >= latestSavedSeqRef.current) {
+            latestSavedSeqRef.current = seq;
+            if (seq === saveSeqRef.current) {
+              dirtySaveRef.current = false;
+            }
+            setUniverses((prev) =>
+              prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+            );
+          }
         })
-        .catch(() => {
-          // Silent background sync retry happens on next edit
+        .catch((err) => {
+          const now = Date.now();
+          if (now - lastSaveErrorAtRef.current > 8000) {
+            lastSaveErrorAtRef.current = now;
+            setErrorMsg(
+              err instanceof Error
+                ? `Save failed: ${err.message}`
+                : 'Could not save your universe progress to the server.'
+            );
+          }
         });
-    }, 800);
+    }, 250);
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
   }, [state, authUser, activeUniverseId, universeReady]);
+
+  // Flush unsaved universe state on tab hide / refresh / page exit using keepalive
+  useEffect(() => {
+    if (!authUser || !activeUniverseId || !universeReady) return;
+    const flushWithKeepalive = () => {
+      if (!dirtySaveRef.current) return;
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const seq = ++saveSeqRef.current;
+      apiSaveUniverse(
+        activeUniverseId,
+        { state: stateRef.current },
+        { keepalive: true }
+      )
+        .then((res) => {
+          if (seq >= latestSavedSeqRef.current) {
+            latestSavedSeqRef.current = seq;
+            if (seq === saveSeqRef.current) {
+              dirtySaveRef.current = false;
+            }
+            setUniverses((prev) =>
+              prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+            );
+          }
+        })
+        .catch(() => {
+          // keep dirtySaveRef true so the next lifecycle event can retry
+        });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushWithKeepalive();
+    };
+    window.addEventListener('pagehide', flushWithKeepalive);
+    window.addEventListener('beforeunload', flushWithKeepalive);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushWithKeepalive);
+      window.removeEventListener('beforeunload', flushWithKeepalive);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [authUser, activeUniverseId, universeReady]);
 
   // Attach real verified multi-source solo fanart to starter stories missing imageUrl (skipping text-only gradient stories)
   useEffect(() => {
@@ -743,7 +836,7 @@ export default function App() {
         typeof u.impersonationStrikes === 'number'
           ? Math.max(cur.impersonationStrikes ?? 0, u.impersonationStrikes)
           : cur.impersonationStrikes;
-      next[u.authorId] = {
+      const nextRelBase = {
         ...cur,
         affinity,
         statusLabel: nextStatus,
@@ -766,6 +859,10 @@ export default function App() {
         currentlyFeeling: u.currentlyFeeling || cur.currentlyFeeling,
         memories,
         lastInteractedAt: new Date().toISOString(),
+      };
+      next[u.authorId] = {
+        ...nextRelBase,
+        unlockedTitles: evaluateNewUnlockedTitles(u.authorId, nextRelBase),
       };
       if (delta !== 0 || u.reason) {
         changes.push({
@@ -2089,25 +2186,13 @@ export default function App() {
             ...prev.dms,
             [charId]: [...(prev.dms[charId] || []), ...replyMsgs],
           },
-          persona: applyPersonaStats(prev.persona, {
-            humorDelta: res.humorDelta,
-            humorReason: res.humorReason,
-            auraDelta: res.auraDelta,
-            auraReason: res.auraReason,
-          }),
           relations: applied.relations,
           activityLog:
-            applied.changes.length > 0 ||
-            (res.humorDelta ?? 0) !== 0 ||
-            (res.auraDelta ?? 0) !== 0
+            applied.changes.length > 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'dm',
                   title: `DM with ${character.name}`,
                   summary: res.moodDetail || res.reason || `Exchanged messages with ${character.name}.`,
-                  humorDelta: res.humorDelta || undefined,
-                  humorReason: res.humorReason,
-                  auraDelta: res.auraDelta || undefined,
-                  auraReason: res.auraReason,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
                 })
@@ -2119,15 +2204,19 @@ export default function App() {
         };
       });
       pushOutcomePopup({
-        humorDelta: res.humorDelta,
-        humorReason: res.humorReason,
-        auraDelta: res.auraDelta,
-        auraReason: res.auraReason,
         summary: res.reason || res.moodDetail,
         changes: dmChanges,
       });
-      if (res.isSpecialEasterEgg) {
-        showToast('Special Easter Egg unlocked: Ikuno Dictus verified Developer-san!');
+      if (res.isSpecialEasterEgg && res.revealedCreator) {
+        showToast(
+          'Special Easter Egg unlocked: Ikuno Dictus verified Developer-san & earned "The Creator\'s Not-So-Secret Favorite"!'
+        );
+      } else if (res.isSpecialEasterEgg && res.creatorStatus === 'fake_claim') {
+        showToast(
+          (res.fakeCreatorPenalty ?? 0) < 0
+            ? `Ikuno Dictus saw right through that fake creator claim (${res.fakeCreatorPenalty}%)`
+            : 'Ikuno Dictus saw right through that fake creator claim!'
+        );
       } else if (res.revealedCreator) {
         showToast(`${character.name} recognized you as the verified UmaX creator!`);
       } else if (res.creatorStatus === 'fake_claim' && (res.fakeCreatorPenalty ?? 0) < 0) {
@@ -2786,11 +2875,18 @@ export default function App() {
         avatarColor: persona.avatarColor || '#1D9BF0',
       })
         .then((res) => {
-          setGlobalPersonas((prev) => [res.persona, ...prev]);
+          setGlobalPersonas((prev) =>
+            prev.some((p) => p.id === res.persona.id) ? prev : [res.persona, ...prev]
+          );
           showToast(`Saved "${res.persona.displayName}" to Global Persona Library`);
         })
-        .catch(() => {
-          // silently ignore if duplicate/blocked; universe snapshot is already saved
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : '';
+          if (msg.toLowerCase().includes('already exists')) {
+            showToast(`"${persona.displayName}" is already in your Global Persona Library`);
+          } else {
+            showToast('Saved in this universe (could not add template to Global Library).');
+          }
         });
     }
 
@@ -2983,13 +3079,24 @@ export default function App() {
     setPersonaModalMode('starter');
     setShowPersonaModal(true);
     if (activeUniverseId) {
+      const seq = ++saveSeqRef.current;
       apiSaveUniverse(activeUniverseId, { state: nextState })
-        .then((res) =>
-          setUniverses((prev) =>
-            prev.map((u) => (u.id === res.universe.id ? res.universe : u))
-          )
-        )
-        .catch(() => {});
+        .then((res) => {
+          if (seq >= latestSavedSeqRef.current) {
+            latestSavedSeqRef.current = seq;
+            if (seq === saveSeqRef.current) dirtySaveRef.current = false;
+            setUniverses((prev) =>
+              prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+            );
+          }
+        })
+        .catch((err) => {
+          setErrorMsg(
+            err instanceof Error
+              ? `Failed to save reset universe: ${err.message}`
+              : 'Failed to save reset universe.'
+          );
+        });
     }
     showToast('Universe reset — fresh feed & pick your Day 1 Uma!');
   };
@@ -3001,13 +3108,22 @@ export default function App() {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
+    const seq = ++saveSeqRef.current;
     try {
       const res = await apiSaveUniverse(activeUniverseId, { state: stateRef.current });
-      setUniverses((prev) =>
-        prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+      if (seq >= latestSavedSeqRef.current) {
+        latestSavedSeqRef.current = seq;
+        if (seq === saveSeqRef.current) dirtySaveRef.current = false;
+        setUniverses((prev) =>
+          prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `Failed to save active universe: ${err.message}`
+          : 'Failed to save active universe.'
       );
-    } catch {
-      // ignore flush errors
     }
   };
 
@@ -3021,7 +3137,9 @@ export default function App() {
       const loaded = await apiGetUniverse(targetId);
       const hydrated = hydrateLoadedUniverse(loaded.state);
       suppressNextSaveRef.current = true;
+      dirtySaveRef.current = false;
       setActiveUniverseId(targetId);
+      rememberActiveUniverse(authUser?.id, targetId);
       setState(hydrated);
       setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
       storyImagesAttemptedRef.current.clear();
@@ -3056,8 +3174,10 @@ export default function App() {
       });
       const hydrated = hydrateLoadedUniverse(created.state);
       suppressNextSaveRef.current = true;
+      dirtySaveRef.current = false;
       setUniverses((prev) => [created.universe, ...prev]);
       setActiveUniverseId(created.universe.id);
+      rememberActiveUniverse(authUser.id, created.universe.id);
       setState(hydrated);
       setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
       storyImagesAttemptedRef.current.clear();
@@ -3096,7 +3216,9 @@ export default function App() {
     avatarColor: string;
   }) => {
     const res = await apiCreatePersona(payload);
-    setGlobalPersonas((prev) => [res.persona, ...prev]);
+    setGlobalPersonas((prev) =>
+      prev.some((p) => p.id === res.persona.id) ? prev : [res.persona, ...prev]
+    );
     showToast(`Saved "${res.persona.label || res.persona.displayName}" to library`);
     return res.persona;
   };
@@ -3204,7 +3326,9 @@ export default function App() {
         const next = await apiGetUniverse(remaining[0].id);
         const hydrated = hydrateLoadedUniverse(next.state);
         suppressNextSaveRef.current = true;
+        dirtySaveRef.current = false;
         setActiveUniverseId(remaining[0].id);
+        rememberActiveUniverse(authUser?.id, remaining[0].id);
         setState(hydrated);
         setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
       }

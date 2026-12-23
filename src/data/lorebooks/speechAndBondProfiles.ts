@@ -214,7 +214,7 @@ export function getSpeechQuirksForGroup(charIds: string[], limit = 12): string {
 
 export type BondTemperament = 'easy' | 'balanced' | 'hard' | 'flirty';
 
-const HARD_GUARDED_IDS = new Set([
+export const HARD_GUARDED_IDS = new Set([
   'daiwa-scarlet',
   'admire-groove',
   'narita-taishin',
@@ -240,9 +240,14 @@ const HARD_GUARDED_IDS = new Set([
   'biwa-hayahide',
   'logotype',
   'sweep-tosho',
+  'byerley-turk',
+  'daiichi-ruby',
+  'fenomeno',
+  'phalaenopsis',
+  'yaeno-muteki',
 ]);
 
-const EASY_WARM_IDS = new Set([
+export const EASY_WARM_IDS = new Set([
   'special-week',
   'haru-urara',
   'blast-onepiece',
@@ -266,9 +271,20 @@ const EASY_WARM_IDS = new Set([
   'buena-vista',
   'cheval-grand',
   'sakura-chiyono-o',
+  'aoi-kiryuin',
+  'copano-rickey',
+  'dantsu-flame',
+  'godolphin-barb',
+  'haiseiko',
+  'ines-fujin',
+  'narita-top-road',
+  'rhein-kraft',
+  'sakura-laurel',
+  'victoire-pisa',
+  'yukino-bijin',
 ]);
 
-const FLIRTY_TEASE_IDS = new Set([
+export const FLIRTY_TEASE_IDS = new Set([
   'curren-chan',
   'mayano-top-gun',
   'fuji-kiseki',
@@ -284,6 +300,15 @@ const FLIRTY_TEASE_IDS = new Set([
   'maruzensky',
   'seeking-the-pearl',
   'red-desire',
+  'beauty-anshinzawa',
+  'daring-heart',
+  'forever-young',
+  'fusaichi-pandora',
+  'kiyoko-hoshina',
+  'mejiro-palmer',
+  'sasami-anshinzawa',
+  'transcend',
+  'yunohana-bloom',
 ]);
 
 export interface BondProfile {

@@ -54,6 +54,19 @@ import {
   getCreatorReactionSpec,
 } from './src/easter-eggs/creatorReactions.js';
 import { evaluateImpersonationPenalty } from './src/easter-eggs/FakeCreatorsRecognition.js';
+import {
+  buildRealTimeCalendarPromptContext,
+  getJapaneseCalendarStatus,
+} from './src/data/lorebooks/japaneseCalendar.js';
+import { isValidTimezone } from './src/utils/realTimeClock.js';
+
+function getRequestUserTimezone(req: Request): string | undefined {
+  const headerTz = String(req.headers['x-user-timezone'] || '').trim();
+  if (headerTz && isValidTimezone(headerTz)) return headerTz;
+  const queryTz = typeof req.query.tz === 'string' ? req.query.tz.trim() : '';
+  if (queryTz && isValidTimezone(queryTz)) return queryTz;
+  return undefined;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -553,6 +566,12 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
 });
 
+// Real-time Japanese cultural calendar & dual-timezone clock status
+app.get('/api/calendar/status', (req: Request, res: Response) => {
+  const tz = getRequestUserTimezone(req);
+  res.json(getJapaneseCalendarStatus(new Date(), tz));
+});
+
 // ============================================================
 // AUTHENTICATION & CREATOR RESERVATION ROUTES
 // ============================================================
@@ -716,8 +735,13 @@ app.post('/api/universes', (req: Request, res: Response) => {
   } else if (sanitizedState.persona) {
     sanitizedState.persona.handle = account.publicHandle;
   }
-  const created = createUniverseForAccount(account, String(name || 'New Universe'), sanitizedState);
-  res.status(201).json({ universe: toUniverseSummary(created), state: created.state });
+  try {
+    const created = createUniverseForAccount(account, String(name || 'New Universe'), sanitizedState);
+    res.status(201).json({ universe: toUniverseSummary(created), state: created.state });
+  } catch (err) {
+    console.error('[UmaX DB] Failed to create universe:', err);
+    res.status(500).json({ error: 'Failed to save new universe to disk. Please retry.' });
+  }
 });
 
 app.get('/api/universes/:id', (req: Request, res: Response) => {
@@ -753,15 +777,20 @@ app.put('/api/universes/:id', (req: Request, res: Response) => {
     }
   }
 
-  const updated = updateUniverseForAccount(account, universeId, {
-    name: typeof name === 'string' ? name : undefined,
-    state: safeState,
-  });
-  if (!updated) {
-    res.status(404).json({ error: 'Universe not found.' });
-    return;
+  try {
+    const updated = updateUniverseForAccount(account, universeId, {
+      name: typeof name === 'string' ? name : undefined,
+      state: safeState,
+    });
+    if (!updated) {
+      res.status(404).json({ error: 'Universe not found.' });
+      return;
+    }
+    res.json({ universe: toUniverseSummary(updated) });
+  } catch (err) {
+    console.error('[UmaX DB] Failed to save universe:', err);
+    res.status(500).json({ error: 'Failed to persist universe state to disk.' });
   }
-  res.json({ universe: toUniverseSummary(updated) });
 });
 
 app.delete('/api/universes/:id', (req: Request, res: Response) => {
@@ -2047,8 +2076,15 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       topicText: `${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
 
+    const clockContext = buildRealTimeCalendarPromptContext(
+      new Date(),
+      getRequestUserTimezone(req)
+    );
+
     const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat (Status AI style).
 ${loreContext}
+
+${clockContext}
 
 Character Sheet:
 - Dorm & Era: ${character.dorm} · ${character.era}
@@ -2059,7 +2095,7 @@ Character Sheet:
 - Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (bond ${(character.affinity ?? 0).toFixed(1)}/100)
 - Current mood entering this reply: ${activeMood || 'neutral'}
 - Bond temperament tier: ${bondProfile.label} (expected shift: ${bondProfile.gainRange} / ${bondProfile.lossRange})
-${character.memories?.length ? `- Things you remember:\n${character.memories.slice(-14).map((m) => `  * ${m}`).join('\n')}` : ''}
+${character.memories?.length ? `- Things you remember:\n${character.memories.slice(-24).map((m) => `  * ${m}`).join('\n')}` : ''}
 
 ${bondStageInstruction}
 
@@ -2125,10 +2161,6 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
             currentlyFeeling: { type: 'string' },
             affinityDelta: { type: 'number' },
             reason: { type: 'string' },
-            humorDelta: { type: 'number' },
-            humorReason: { type: 'string' },
-            auraDelta: { type: 'number' },
-            auraReason: { type: 'string' },
             relationshipTag: { type: 'string' },
             followsUser: { type: 'boolean' },
             learnedPrivateBio: { type: 'boolean' },
@@ -2226,10 +2258,9 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
       affinityDelta: finalAffinityDelta,
       reason: finalReason,
-      humorDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
-      humorReason: data.humorReason?.trim().slice(0, 120) || undefined,
-      auraDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
-      auraReason: data.auraReason?.trim().slice(0, 120) || undefined,
+      // Private DMs NEVER grant Humor or Aura rewards (preserved for eligible public social activities)
+      humorDelta: 0,
+      auraDelta: 0,
       relationshipTag:
         impersonationEval.kind === 'deliberate'
           ? undefined
@@ -2270,8 +2301,15 @@ app.post('/api/social/welcome-dm', async (req: Request, res: Response) => {
       characterIds: [character.id],
       topicText: persona.bio,
     });
+    const clockContext = buildRealTimeCalendarPromptContext(
+      new Date(),
+      getRequestUserTimezone(req)
+    );
     const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby.
 ${loreContext}
+
+${clockContext}
+
 IMPORTANT CONTEXT:
 - You are ALREADY an established member on UmaX with your own followers (hundreds of thousands or millions if you're a famous Umamusume, or tens of thousands as Tracen staff/rival). NEVER say the user is "my first follower" or act like you just made your account!
 - Instead, YOU just hit Follow on ${persona.displayName} (@${persona.handle}) — you are the very first Umamusume / Tracen staff member to follow THEM and welcome THEM to UmaX!
@@ -2718,6 +2756,11 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
       topicText: `${groupName} ${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
 
+    const clockContext = buildRealTimeCalendarPromptContext(
+      new Date(),
+      getRequestUserTimezone(req)
+    );
+
     const memberRules = members
       .map((m) => {
         const bp = getBondProfileForCharacter({
@@ -2745,6 +2788,8 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
 
     const systemInstruction = `You run a lively private UmaX GROUP CHAT called "${groupName}" (Status AI style) with ${members.map((m) => m.name).join(', ')} and ${persona.displayName} (@${persona.handle}).
 ${loreContext}
+
+${clockContext}
 
 Roster & Bond Status:
 ${formatCharacterRoster(members)}
@@ -3225,7 +3270,13 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
       mood: character.mood,
     });
 
+    const clockContext = buildRealTimeCalendarPromptContext(
+      new Date(),
+      getRequestUserTimezone(req)
+    );
+
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
+${clockContext}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
 Personality: ${character.personality}. Voice: ${character.voiceStyle}.
 Relation: ${character.statusLabel || 'Mutuals'} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || 'neutral'} | tier: ${bp.label} | ${stage}

@@ -18,6 +18,8 @@ export interface AccountRecord {
   passwordHash: string; // scrypt:<saltHex>:<hashHex>
   recoveryHash: string; // scrypt:<saltHex>:<hashHex>
   isCreator: boolean;
+  legacyPersonasMigrated?: boolean;
+  dismissedPersonaKeys?: string[]; // Canonical keys of deleted Global Persona templates so migrations never resurrect them
   createdAt: string;
   updatedAt: string;
 }
@@ -65,19 +67,94 @@ export interface UmaXDatabase {
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 const DB_FILE = path.join(DATA_DIR, 'umax-db.json');
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const SCRYPT_KEYLEN = 64;
+const MAX_ROLLING_BACKUPS = 10;
+const AUTO_BACKUP_INTERVAL_MS = 1000 * 60 * 5; // Every 5 minutes max on active writes
+const CURRENT_DB_VERSION = 3;
+
+let lastAutoBackupAt = 0;
 
 function ensureDataDir(): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+  if (!fs.existsSync(BACKUP_DIR)) {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  }
+}
+
+function createBackupSnapshot(reason: string): string | null {
+  try {
+    ensureDataDir();
+    if (!fs.existsSync(DB_FILE)) return null;
+    const safeReason = reason.replace(/[^a-z0-9_-]/gi, '-').slice(0, 32);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupFile = path.join(BACKUP_DIR, `umax-db-${stamp}-${safeReason}.json`);
+    fs.copyFileSync(DB_FILE, backupFile);
+    try {
+      fs.chmodSync(backupFile, 0o600);
+    } catch {
+      // ignore chmod failures on filesystems that disallow it
+    }
+    lastAutoBackupAt = Date.now();
+    // Prune oldest automatic backups while keeping latest MAX_ROLLING_BACKUPS
+    const entries = fs
+      .readdirSync(BACKUP_DIR)
+      .filter((f) => f.startsWith('umax-db-') && f.endsWith('.json') && !f.includes('-corrupt-'))
+      .sort();
+    while (entries.length > MAX_ROLLING_BACKUPS) {
+      const oldest = entries.shift();
+      if (oldest) {
+        try {
+          fs.unlinkSync(path.join(BACKUP_DIR, oldest));
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return backupFile;
+  } catch (err) {
+    console.error('[UmaX DB] Backup creation failed:', err);
+    return null;
+  }
+}
+
+export function createManualBackup(reason = 'manual'): string | null {
+  return createBackupSnapshot(reason);
+}
+
+function tryRestoreLatestBackup(): UmaXDatabase | null {
+  try {
+    ensureDataDir();
+    const backups = fs
+      .readdirSync(BACKUP_DIR)
+      .filter((f) => f.startsWith('umax-db-') && f.endsWith('.json') && !f.includes('-corrupt-'))
+      .sort()
+      .reverse();
+    for (const file of backups) {
+      try {
+        const raw = fs.readFileSync(path.join(BACKUP_DIR, file), 'utf8');
+        const parsed = JSON.parse(raw) as Partial<UmaXDatabase>;
+        if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.universes)) {
+          console.warn(`[UmaX DB] Recovered database from backup: ${file}`);
+          return normalizeLoadedDb(parsed);
+        }
+      } catch {
+        continue;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 function createEmptyDb(): UmaXDatabase {
   return {
-    version: 2,
+    version: CURRENT_DB_VERSION,
     creatorAccountId: null,
     accounts: [],
     sessions: [],
@@ -86,7 +163,59 @@ function createEmptyDb(): UmaXDatabase {
   };
 }
 
+function normalizeLoadedDb(parsed: Partial<UmaXDatabase>): UmaXDatabase {
+  return {
+    version: Number(parsed.version) || 1,
+    creatorAccountId: typeof parsed.creatorAccountId === 'string' ? parsed.creatorAccountId : null,
+    accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+    sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+    universes: Array.isArray(parsed.universes) ? parsed.universes : [],
+    personas: Array.isArray(parsed.personas) ? parsed.personas : [],
+  };
+}
+
 let cachedDb: UmaXDatabase | null = null;
+
+function runMigrations(db: UmaXDatabase): boolean {
+  let dirty = false;
+
+  // Migration v3:
+  // 1) Deduplicate Global Persona Library records (e.g., sahnenmann vs sahnemann creator aliases)
+  // 2) Retroactively grant Ikuno Dictus's special recognition title where knowsCreator is already true
+  if (db.version < 3) {
+    createBackupSnapshot('pre-v3-migration');
+    for (const account of db.accounts) {
+      const deduped = deduplicateAccountPersonasInMemory(db, account);
+      if (deduped > 0) dirty = true;
+      if (account.legacyPersonasMigrated === undefined) {
+        // Accounts that already have personas have already been migrated once;
+        // prevent deleted templates from being silently resurrected on next GET /api/personas.
+        const hasAny = db.personas.some((p) => p.accountId === account.id);
+        if (hasAny) {
+          account.legacyPersonasMigrated = true;
+          dirty = true;
+        }
+      }
+    }
+    for (const uni of db.universes) {
+      const ikunoRel = uni.state?.relations?.['ikuno-dictus'];
+      if (ikunoRel && ikunoRel.knowsCreator) {
+        const title = "The Creator's Not-So-Secret Favorite";
+        if (!Array.isArray(ikunoRel.unlockedTitles)) {
+          ikunoRel.unlockedTitles = [title];
+          dirty = true;
+        } else if (!ikunoRel.unlockedTitles.includes(title)) {
+          ikunoRel.unlockedTitles.push(title);
+          dirty = true;
+        }
+      }
+    }
+    db.version = CURRENT_DB_VERSION;
+    dirty = true;
+  }
+
+  return dirty;
+}
 
 export function loadDb(): UmaXDatabase {
   if (cachedDb) return cachedDb;
@@ -99,28 +228,64 @@ export function loadDb(): UmaXDatabase {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<UmaXDatabase>;
-    cachedDb = {
-      version: Math.max(2, Number(parsed.version) || 1),
-      creatorAccountId: typeof parsed.creatorAccountId === 'string' ? parsed.creatorAccountId : null,
-      accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-      universes: Array.isArray(parsed.universes) ? parsed.universes : [],
-      personas: Array.isArray(parsed.personas) ? parsed.personas : [],
-    };
-    pruneExpiredSessions(cachedDb);
+    const loaded = normalizeLoadedDb(parsed);
+    const beforeSessions = loaded.sessions.length;
+    pruneExpiredSessions(loaded);
+    const migrated = runMigrations(loaded);
+    cachedDb = loaded;
+    if (migrated || loaded.sessions.length !== beforeSessions) {
+      saveDb(loaded);
+    }
     return cachedDb;
-  } catch {
-    cachedDb = createEmptyDb();
-    return cachedDb;
+  } catch (err) {
+    // NEVER silently replace a corrupt DB file with an empty DB!
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const corruptPath = path.join(BACKUP_DIR, `umax-db-corrupt-${stamp}.json`);
+      fs.copyFileSync(DB_FILE, corruptPath);
+      console.error(`[UmaX DB] Corrupt database backed up to ${corruptPath}`, err);
+    } catch {
+      // ignore backup copy error
+    }
+    const recovered = tryRestoreLatestBackup();
+    if (recovered) {
+      cachedDb = recovered;
+      saveDb(recovered, { skipAutoBackup: true });
+      return cachedDb;
+    }
+    throw new Error(
+      'Database file could not be read safely and no valid backup was found. Refusing to overwrite existing data.'
+    );
   }
 }
 
-export function saveDb(db: UmaXDatabase): void {
+export function saveDb(
+  db: UmaXDatabase,
+  options?: { skipAutoBackup?: boolean; backupReason?: string }
+): void {
   ensureDataDir();
+  if (
+    !options?.skipAutoBackup &&
+    fs.existsSync(DB_FILE) &&
+    (options?.backupReason || Date.now() - lastAutoBackupAt >= AUTO_BACKUP_INTERVAL_MS)
+  ) {
+    createBackupSnapshot(options?.backupReason || 'auto');
+  }
   const tmpFile = `${DB_FILE}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), { encoding: 'utf8', mode: 0o600 });
+  const payload = JSON.stringify(db, null, 2);
+  const fd = fs.openSync(tmpFile, 'w', 0o600);
+  try {
+    fs.writeFileSync(fd, payload, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(tmpFile, DB_FILE);
   cachedDb = db;
+}
+
+export function resetDbCacheForTesting(): void {
+  cachedDb = null;
 }
 
 function pruneExpiredSessions(db: UmaXDatabase): void {
@@ -567,10 +732,78 @@ function sanitizeAvatarColor(raw: unknown): string {
   return /^#[0-9A-Fa-f]{6}$/.test(trimmed) ? trimmed : '#1D9BF0';
 }
 
-function normalizePersonaSourceKey(p: Pick<UserPersona, 'displayName' | 'handle'>): string {
+function canonicalHandleStem(handle: string, isCreatorAccount: boolean): string {
+  const norm = normalizeIdentityToken(handle || '');
+  if (
+    isCreatorAccount &&
+    (norm === CREATOR_CANONICAL_HANDLE ||
+      norm === CREATOR_CANONICAL_USERNAME ||
+      isReservedCreatorHandle(norm))
+  ) {
+    return CREATOR_CANONICAL_HANDLE;
+  }
+  return norm;
+}
+
+function normalizePersonaSourceKey(
+  p: Pick<UserPersona, 'displayName' | 'handle'>,
+  isCreatorAccount = false
+): string {
   const nameKey = normalizeIdentityToken(p.displayName || '').replace(/\s+/g, ' ');
-  const handleKey = normalizeIdentityToken(p.handle || '');
+  const handleKey = canonicalHandleStem(p.handle || '', isCreatorAccount);
   return `legacy:${handleKey}:${nameKey}`;
+}
+
+function scorePersonaRichness(p: GlobalPersonaRecord, isCreatorAccount: boolean): number {
+  let score = 0;
+  if (p.avatarUrl) score += 4;
+  if (p.bannerUrl) score += 3;
+  if (p.description?.trim()) score += 3;
+  if (p.bio?.trim()) score += 2;
+  if (isCreatorAccount && normalizeIdentityToken(p.handle) === CREATOR_CANONICAL_HANDLE) {
+    score += 5;
+  }
+  return score;
+}
+
+function deduplicateAccountPersonasInMemory(
+  db: UmaXDatabase,
+  account: AccountRecord
+): number {
+  if (!Array.isArray(db.personas)) return 0;
+  const isCreator = Boolean(
+    account.isCreator &&
+      db.creatorAccountId === account.id &&
+      normalizeIdentityToken(account.username) === CREATOR_CANONICAL_USERNAME
+  );
+  const mine = db.personas.filter((p) => p.accountId === account.id);
+  const groups = new Map<string, GlobalPersonaRecord[]>();
+  for (const p of mine) {
+    const key = normalizePersonaSourceKey(p, isCreator);
+    const list = groups.get(key) || [];
+    list.push(p);
+    groups.set(key, list);
+  }
+  const toRemove = new Set<string>();
+  for (const [key, list] of groups.entries()) {
+    if (list.length <= 1) {
+      if (list[0] && !list[0].sourceKey) list[0].sourceKey = key;
+      continue;
+    }
+    list.sort((a, b) => {
+      const diff = scorePersonaRichness(b, isCreator) - scorePersonaRichness(a, isCreator);
+      if (diff !== 0) return diff;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+    const keeper = list[0];
+    keeper.sourceKey = key;
+    for (let i = 1; i < list.length; i++) {
+      toRemove.add(list[i].id);
+    }
+  }
+  if (toRemove.size === 0) return 0;
+  db.personas = db.personas.filter((p) => !toRemove.has(p.id));
+  return toRemove.size;
 }
 
 export function toGlobalPersonaTemplate(rec: GlobalPersonaRecord): GlobalPersonaTemplate {
@@ -633,11 +866,17 @@ export function migrateLegacyPersonasForAccount(account: AccountRecord): {
   if (!Array.isArray(db.personas)) {
     db.personas = [];
   }
+  const isCreator = isAuthoritativeCreator(account);
+  const dedupedCount = deduplicateAccountPersonasInMemory(db, account);
+
+  const dismissed = new Set<string>(
+    Array.isArray(account.dismissedPersonaKeys) ? account.dismissedPersonaKeys : []
+  );
   const existingForAccount = db.personas.filter((p) => p.accountId === account.id);
-  const seenKeys = new Set<string>();
+  const seenKeys = new Set<string>(dismissed);
   for (const p of existingForAccount) {
     if (p.sourceKey) seenKeys.add(p.sourceKey);
-    seenKeys.add(normalizePersonaSourceKey(p));
+    seenKeys.add(normalizePersonaSourceKey(p, isCreator));
   }
 
   const candidates: Array<{ persona: UserPersona; createdAt: string }> = [];
@@ -682,7 +921,7 @@ export function migrateLegacyPersonasForAccount(account: AccountRecord): {
       continue;
     }
 
-    const sourceKey = normalizePersonaSourceKey({ displayName, handle: safeHandle });
+    const sourceKey = normalizePersonaSourceKey({ displayName, handle: safeHandle }, isCreator);
     if (seenKeys.has(sourceKey)) continue;
     seenKeys.add(sourceKey);
 
@@ -691,7 +930,7 @@ export function migrateLegacyPersonasForAccount(account: AccountRecord): {
       accountId: account.id,
       label: displayName,
       displayName,
-      handle: safeHandle,
+      handle: isCreator && isReservedCreatorHandle(safeHandle) ? CREATOR_CANONICAL_HANDLE : safeHandle,
       role: String(persona.role || 'Tracen Trainer').trim().slice(0, 40) || 'Tracen Trainer',
       bio: String(persona.bio || '').trim().slice(0, 200),
       description: String(persona.description || '').trim().slice(0, 800),
@@ -706,8 +945,15 @@ export function migrateLegacyPersonasForAccount(account: AccountRecord): {
     importedCount++;
   }
 
-  if (importedCount > 0) {
-    saveDb(db);
+  const accRef = db.accounts.find((a) => a.id === account.id);
+  let flagChanged = false;
+  if (accRef && !accRef.legacyPersonasMigrated) {
+    accRef.legacyPersonasMigrated = true;
+    flagChanged = true;
+  }
+
+  if (importedCount > 0 || dedupedCount > 0 || flagChanged) {
+    saveDb(db, importedCount > 0 || dedupedCount > 0 ? { backupReason: 'persona-migrate' } : undefined);
   }
 
   return {
@@ -719,8 +965,15 @@ export function migrateLegacyPersonasForAccount(account: AccountRecord): {
 }
 
 export function listPersonasForAccount(account: AccountRecord): GlobalPersonaRecord[] {
-  // Automatically & idempotently import any pre-existing universe personas for seamless upgrade
-  return migrateLegacyPersonasForAccount(account).personas;
+  const db = loadDb();
+  const accRef = db.accounts.find((a) => a.id === account.id) || account;
+  // Run automatic legacy migration ONLY once per account so deleted templates never resurrect!
+  if (!accRef.legacyPersonasMigrated) {
+    return migrateLegacyPersonasForAccount(accRef).personas;
+  }
+  return (db.personas || [])
+    .filter((p) => p.accountId === account.id)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 }
 
 export function getPersonaForAccount(
@@ -769,6 +1022,30 @@ export function createPersonaForAccount(
   }
   const db = loadDb();
   if (!Array.isArray(db.personas)) db.personas = [];
+  const isCreator = isAuthoritativeCreator(account);
+  const canonicalKey = normalizePersonaSourceKey(
+    { displayName, handle: handleCheck.handle },
+    isCreator
+  );
+  // Prevent accidental duplicate creation (stable unique Persona templates per displayName+handle)
+  const existingDuplicate = db.personas.find(
+    (p) =>
+      p.accountId === account.id &&
+      normalizePersonaSourceKey(p, isCreator) === canonicalKey
+  );
+  if (existingDuplicate) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'DUPLICATE_PERSONA',
+      error: `A saved persona named "${existingDuplicate.displayName}" (@${existingDuplicate.handle}) already exists in your library.`,
+    };
+  }
+  // If user intentionally re-creates a previously deleted persona, clear it from dismissedPersonaKeys
+  const accRef = db.accounts.find((a) => a.id === account.id);
+  if (accRef && Array.isArray(accRef.dismissedPersonaKeys)) {
+    accRef.dismissedPersonaKeys = accRef.dismissedPersonaKeys.filter((k) => k !== canonicalKey);
+  }
   const now = new Date().toISOString();
   const label = String(input.label || displayName).trim().slice(0, 40) || displayName;
   const rec: GlobalPersonaRecord = {
@@ -783,6 +1060,7 @@ export function createPersonaForAccount(
     avatarUrl: sanitizePersonaImageUrl(input.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
     bannerUrl: sanitizePersonaImageUrl(input.bannerUrl, MAX_BANNER_DATA_URL_LEN) || undefined,
     avatarColor: sanitizeAvatarColor(input.avatarColor),
+    sourceKey: canonicalKey,
     createdAt: now,
     updatedAt: now,
   };
@@ -844,6 +1122,7 @@ export function updatePersonaForAccount(
   if (patch.avatarColor !== undefined) {
     rec.avatarColor = sanitizeAvatarColor(patch.avatarColor);
   }
+  rec.sourceKey = normalizePersonaSourceKey(rec, isAuthoritativeCreator(account));
   rec.updatedAt = new Date().toISOString();
   saveDb(db);
   return { ok: true, persona: rec };
@@ -856,8 +1135,22 @@ export function deletePersonaForAccount(accountId: string, personaId: string): b
     (p) => p.id === personaId && p.accountId === accountId
   );
   if (idx === -1) return false;
-  db.personas.splice(idx, 1);
-  saveDb(db);
+  const [removed] = db.personas.splice(idx, 1);
+  // Record canonical key(s) in dismissedPersonaKeys so migrations never resurrect deleted personas!
+  const acc = db.accounts.find((a) => a.id === accountId);
+  if (acc && removed) {
+    const isCreator = Boolean(
+      acc.isCreator &&
+        db.creatorAccountId === acc.id &&
+        normalizeIdentityToken(acc.username) === CREATOR_CANONICAL_USERNAME
+    );
+    const keys = new Set<string>(Array.isArray(acc.dismissedPersonaKeys) ? acc.dismissedPersonaKeys : []);
+    if (removed.sourceKey) keys.add(removed.sourceKey);
+    keys.add(normalizePersonaSourceKey(removed, isCreator));
+    keys.add(`legacy:${normalizeIdentityToken(removed.handle)}:${normalizeIdentityToken(removed.displayName)}`);
+    acc.dismissedPersonaKeys = Array.from(keys);
+  }
+  saveDb(db, { backupReason: 'persona-delete' });
   return true;
 }
 

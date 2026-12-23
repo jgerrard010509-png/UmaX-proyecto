@@ -143,6 +143,7 @@ export interface CharacterRelation {
   creatorRevealedAt?: string;
   impersonationStrikes?: number; // Deliberate fake-creator claim count for this character in this universe
   lastImpersonationAt?: string;
+  unlockedTitles?: string[]; // Non-restrictive special recognition titles earned with this character
 }
 
 export interface ActivityLogChange {
