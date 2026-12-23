@@ -85,6 +85,20 @@ The long-term goal is to make UmaX available as a public website. Features and i
 
 ---
 
+## 🥕 Secret Developer
+
+**Ikuno Dictus** — `@ikuno_manager`
+
+> 🟢 **SYSTEM STATUS: NOMINAL**
+>
+> *"System status nominal. Ikuno Dictus is monitoring your commit history from the other side of the screen."*
+>
+> — **Ikuno Dictus**, Team Canopus
+
+*A discreet presence overseeing UmaX's commit history, operational efficiency, and development progress.*
+
+---
+
 ## ⚠️ Disclaimer
 
 UmaX is an unofficial fan project made for personal entertainment and is not affiliated with, endorsed by, or sponsored by **Cygames, Inc.** *Umamusume: Pretty Derby*, its characters, names, and related intellectual property belong to their respective owners. Community artwork belongs to its original artists and sources.
