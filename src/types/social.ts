@@ -129,6 +129,16 @@ export interface DirectMessage {
   imageSourceUrl?: string;
 }
 
+export interface CharacterTitleProgress {
+  dmCount?: number;
+  replyCount?: number;
+  groupChatCount?: number;
+  eventCount?: number;
+  activityCount?: number;
+  raceInteractions?: number;
+  hiddenTriggerMet?: boolean;
+}
+
 export interface CharacterRelation {
   affinity: number; // -100.0 to 100.0 (supports decimals)
   statusLabel: string; // Dynamic Status-AI chemistry label, e.g. 'Online Strangers', 'Strategic Allies with Tension', 'Secret Lovers and Rivals'
@@ -146,6 +156,7 @@ export interface CharacterRelation {
   impersonationStrikes?: number; // Deliberate fake-creator claim count for this character in this universe
   lastImpersonationAt?: string;
   unlockedTitles?: string[]; // Non-restrictive special recognition titles earned with this character
+  titleProgress?: CharacterTitleProgress; // Universe-isolated interaction counters backing Special Title unlocks
 }
 
 export interface ActivityLogChange {

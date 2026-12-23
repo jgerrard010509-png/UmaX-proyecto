@@ -16,6 +16,26 @@
  *     `datePrecision: 'approximate'` and explain the typical scheduling window in `scheduleNotes`.
  */
 
+import {
+  buildHistoricalRaceContext,
+  HISTORICAL_CAREER_RECORDS,
+  HISTORICAL_G1_WINNERS,
+  HISTORICAL_RIVALRIES,
+  getHistoricalCareerByCharId,
+  getHistoricalRivalriesForRace,
+  getHistoricalWinnersForRace,
+} from './historicalRaceRecords.js';
+
+export {
+  buildHistoricalRaceContext,
+  HISTORICAL_CAREER_RECORDS,
+  HISTORICAL_G1_WINNERS,
+  HISTORICAL_RIVALRIES,
+  getHistoricalCareerByCharId,
+  getHistoricalRivalriesForRace,
+  getHistoricalWinnersForRace,
+};
+
 export type RaceGrade = 'G1' | 'G2' | 'G3' | 'OP';
 export type RaceSurface = 'Turf' | 'Dirt';
 export type RaceDatePrecision = 'exact' | 'approximate';
@@ -1229,12 +1249,36 @@ export function buildRacePromptContext(
         .join(' | ')}`
     );
   }
+
+  // Immutable real-world historical context for active/upcoming G1 races
+  const featuredG1 = [...ctx.todaysRaces, ...ctx.upcomingMajorRaces]
+    .filter((r) => r.grade === 'G1')
+    .slice(0, 2);
+  const histLines = featuredG1
+    .map((r) => {
+      const h = buildHistoricalRaceContext(r.id, 3);
+      return h ? `  * ${r.name} (real-world history, immutable): ${h}` : '';
+    })
+    .filter(Boolean);
+  if (histLines.length > 0) {
+    lines.push('- Historical JRA Reference (real-world archives — NEVER confuse with UmaX simulation outcomes):');
+    lines.push(...histLines);
+  }
+
+  if (ctx.upcomingMajorRaces.length > 0 || ctx.todaysRaces.length > 0) {
+    lines.push(
+      '- Pre-Race Hype & Contenders: Sports accounts (ESPNTurf, SkySportsRacing, TurfPulse, URA_Press) and relevant trainees may occasionally share announcements, training prep, rivalry banter, or favorite-contender predictions referencing historical pedigree. Predictions MUST stay predictions — never present predicted winners as confirmed results or give characters knowledge of future outcomes. Not every character should talk about the same race.'
+    );
+  }
   if (recordedResultsSummary) {
-    lines.push(`- Recorded universe race outcomes: ${recordedResultsSummary}`);
+    lines.push(`- Confirmed UmaX Simulation Race Outcomes (separate from history): ${recordedResultsSummary}`);
+    lines.push(
+      '- Post-Race Reactions: Only confirmed UmaX outcomes listed above are official in this universe! Winners may celebrate in-character (e.g., food-loving Umas thinking of feasts, fiercely proud Umas soaking it in, chaotic Umas pitching absurd plans, quiet Umas reflecting softly), defeated rivals may demand rematches, and journalists may recap the race & first-place purse without overwriting historical records.'
+    );
   }
   lines.push(
     '- Only mention races organically when it fits the character or news broadcast (do NOT force race talk into every reply).',
-    '- NEVER invent fake official race winners or claim an unrecorded character won a race. Only treat recorded universe race outcomes above as official results; otherwise stick to hype, prep, track conditions, purse chatter, or previews.'
+    '- NEVER invent fake official race winners or claim an unrecorded character won a race. Only treat confirmed UmaX simulation race outcomes above as official results; otherwise stick to hype, prep, track conditions, purse chatter, or previews.'
   );
   return lines.join('\n');
 }
@@ -1249,9 +1293,14 @@ export interface RaceTrendSuggestion {
 
 /**
  * Generates contextual trending race hashtags strictly when the corresponding
- * race is approaching (<= 7d), today, or just finished (<= 2d).
+ * race is approaching (<= 7d), today, just finished (<= 2d), or has a confirmed
+ * UmaX simulation result recorded in the current universe.
  */
-export function getTrendingHashtagsForSimDate(month: number, day: number): RaceTrendSuggestion[] {
+export function getTrendingHashtagsForSimDate(
+  month: number,
+  day: number,
+  recordedRaceIds?: string[]
+): RaceTrendSuggestion[] {
   const ctx = getActiveRaceContext(month, day);
   const out: RaceTrendSuggestion[] = [];
   const seen = new Set<string>();
@@ -1272,6 +1321,14 @@ export function getTrendingHashtagsForSimDate(month: number, day: number): RaceT
   for (const r of ctx.todaysRaces) {
     pushRace(r, 'Race Day Today', r.grade === 'G1' ? 142000 : r.grade === 'G2' ? 68000 : 34000);
   }
+  if (Array.isArray(recordedRaceIds)) {
+    for (const rid of recordedRaceIds.slice(-2).reverse()) {
+      const race = getRaceById(rid);
+      if (race) {
+        pushRace(race, 'Confirmed Result', race.grade === 'G1' ? 168000 : 76000);
+      }
+    }
+  }
   for (const r of ctx.upcomingMajorRaces) {
     pushRace(
       r,
@@ -1287,7 +1344,7 @@ export function getTrendingHashtagsForSimDate(month: number, day: number): RaceT
     );
   }
 
-  return out.slice(0, 3);
+  return out.slice(0, 4);
 }
 
 export function getRaceById(raceId: string): RaceEvent | undefined {

@@ -11,8 +11,8 @@
  *       and each character's own `relation.memories`.
  */
 
-import { getRaceById } from '../data/racesLorebook';
-import type { RaceParticipationRecord, RaceParticipationStatus } from '../types/social';
+import { getRaceById } from '../data/racesLorebook.js';
+import type { RaceParticipationRecord, RaceParticipationStatus } from '../types/social.js';
 
 export type { RaceParticipationRecord, RaceParticipationStatus };
 
@@ -94,4 +94,73 @@ export function getRaceParticipants(
   const list = records?.[raceId];
   if (!Array.isArray(list)) return [];
   return list.filter((r) => r.status !== 'scheduled' || Boolean(r.charId));
+}
+
+/**
+ * Returns IDs of races that have at least one confirmed finished/won/placed/lost
+ * result recorded inside the current UmaX universe.
+ */
+export function getConfirmedRaceIds(
+  records: Record<string, RaceParticipationRecord[]> | undefined
+): string[] {
+  if (!records) return [];
+  const ids: string[] = [];
+  for (const [raceId, list] of Object.entries(records)) {
+    if (!Array.isArray(list)) continue;
+    if (
+      list.some(
+        (r) =>
+          r.status === 'won' ||
+          r.status === 'placed' ||
+          r.status === 'lost' ||
+          r.status === 'finished'
+      )
+    ) {
+      ids.push(raceId);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Builds a structured prompt summary for post-race recap waves, strictly grounded
+ * in confirmed simulation outcomes (never overwriting real-world historical winners).
+ */
+export function buildPostRaceReactionPromptContext(
+  raceId: string,
+  records: Record<string, RaceParticipationRecord[]> | undefined,
+  charNameLookup: (charId: string) => string
+): string | null {
+  const race = getRaceById(raceId);
+  const participants = getRaceParticipants(records, raceId);
+  if (!race || participants.length === 0) return null;
+
+  const hasConfirmed = participants.some(
+    (r) =>
+      r.status === 'won' ||
+      r.status === 'placed' ||
+      r.status === 'lost' ||
+      r.status === 'finished'
+  );
+  if (!hasConfirmed) return null;
+
+  const winner = participants.find((r) => r.status === 'won');
+  const others = participants.filter((r) => r !== winner);
+  const purse = race.purseYen?.startsWith('¥') ? race.purseYen : 'standard URA purse';
+
+  const lines = [
+    `[CONFIRMED UMAX SIMULATION RACE RESULT — SEPARATE FROM REAL-WORLD HISTORY]`,
+    `Race: ${race.name} (${race.grade}) · ${race.racetrack} ${race.surface} ${race.distance} · First-place purse: ${purse}`,
+    winner
+      ? `Confirmed winner: ${charNameLookup(winner.charId)}${winner.finishPosition ? ` (#${winner.finishPosition})` : ''}`
+      : `Confirmed winner: Not recorded (do NOT invent one!)`,
+    others.length > 0
+      ? `Other recorded competitors: ${others
+          .map((o) => `${charNameLookup(o.charId)} (${o.status}${o.finishPosition ? ` #${o.finishPosition}` : ''})`)
+          .join(', ')}`
+      : `Other recorded competitors: None explicitly logged.`,
+    `Reaction guidance: Winner celebrates authentically in her own voice/personality (never fixed templates), defeated rivals respond naturally (grit, pride, rematch vows, reflection), teammates/friends & fans react, and a sports journalist covers the recap and prize purse. Do NOT overwrite real-world historical records.`,
+  ];
+
+  return lines.join('\n');
 }

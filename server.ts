@@ -64,6 +64,15 @@ import {
   resolveUploadedImageForAccount,
   saveValidatedImageUpload,
 } from './server/attachments.js';
+import {
+  evaluateNewUnlockedTitles,
+  getCharacterTitleDetails,
+  getNewUnlockedTitleNotifications,
+} from './src/data/specialTitles.js';
+import {
+  buildPostRaceReactionPromptContext,
+  summarizeRecordedRaceResults,
+} from './src/utils/raceSeason.js';
 
 function getRequestUserTimezone(req: Request): string | undefined {
   const headerTz = String(req.headers['x-user-timezone'] || '').trim();
@@ -1410,6 +1419,243 @@ Generate 3 fresh timeline posts (prefer writing the 2 Umamusume posts by ${prese
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
     res.json({ posts: sanitizedPosts, trend: data.trend });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// Server-side Special Title unlock verification (reads persisted universe state; ignores arbitrary client claims)
+app.post('/api/titles/evaluate', (req: Request, res: Response) => {
+  try {
+    const account = getAuthenticatedAccount(req);
+    if (!account) {
+      res.status(401).json({ error: 'Sign in required to validate titles.' });
+      return;
+    }
+    const { universeId, charId } = req.body as {
+      universeId?: string;
+      charId?: string;
+    };
+    const safeUniverseId = typeof universeId === 'string' ? universeId.trim() : '';
+    const safeCharId = typeof charId === 'string' ? charId.trim() : '';
+    if (!safeUniverseId || !safeCharId) {
+      res.status(400).json({ error: 'universeId and charId are required.' });
+      return;
+    }
+    const found = getUniverseForAccount(account.id, safeUniverseId);
+    if (!found) {
+      res.status(404).json({ error: 'Universe not found.' });
+      return;
+    }
+    const relation = found.state?.relations?.[safeCharId];
+    const prevUnlocked = Array.isArray(relation?.unlockedTitles) ? relation.unlockedTitles : [];
+    const verifiedUnlocked = evaluateNewUnlockedTitles(safeCharId, {
+      affinity: relation?.affinity ?? 0,
+      knowsCreator: Boolean(relation?.knowsCreator),
+      knowsPrivateBio: Boolean(relation?.knowsPrivateBio),
+      memories: Array.isArray(relation?.memories) ? relation.memories : [],
+      unlockedTitles: prevUnlocked,
+      titleProgress: relation?.titleProgress,
+    });
+    const notifications = getNewUnlockedTitleNotifications(
+      safeCharId,
+      prevUnlocked,
+      verifiedUnlocked
+    );
+    const details = getCharacterTitleDetails(safeCharId, {
+      affinity: relation?.affinity ?? 0,
+      knowsCreator: Boolean(relation?.knowsCreator),
+      knowsPrivateBio: Boolean(relation?.knowsPrivateBio),
+      memories: Array.isArray(relation?.memories) ? relation.memories : [],
+      unlockedTitles: verifiedUnlocked,
+      titleProgress: relation?.titleProgress,
+    });
+
+    res.json({
+      charId: safeCharId,
+      universeId: safeUniverseId,
+      unlockedTitles: verifiedUnlocked,
+      newlyUnlockedMessages: notifications,
+      publicBadges: details.publicBadges,
+      lorebookEntries: details.lorebookEntries,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Title evaluation failed.' });
+  }
+});
+
+// Dynamic post-race recap wave grounded strictly in confirmed UmaX simulation results (never overwrites real-world history)
+app.post('/api/social/race-reaction', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const {
+      world,
+      persona,
+      raceId,
+      raceRecords,
+      candidateCharacters,
+    } = req.body as {
+      world: { name: string; tone: string };
+      persona: { displayName: string; handle: string; role: string; bio?: string };
+      raceId: string;
+      raceRecords: Record<string, Array<{
+        raceId: string;
+        charId: string;
+        status: 'scheduled' | 'participating' | 'finished' | 'won' | 'placed' | 'lost';
+        finishPosition?: number;
+        simDateKey?: string;
+        recordedAt: string;
+        notes?: string;
+      }>>;
+      candidateCharacters: CharacterBrief[];
+    };
+
+    const nameLookup = (id: string) =>
+      candidateCharacters.find((c) => c.id === id)?.name || id;
+    const recapBlock = buildPostRaceReactionPromptContext(raceId, raceRecords, nameLookup);
+    if (!recapBlock) {
+      res.status(400).json({
+        error: 'No confirmed simulation race result recorded for this race. Cannot invent a winner.',
+      });
+      return;
+    }
+
+    const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: summarizeRecordedRaceResults(raceRecords, nameLookup),
+    });
+
+    const systemInstruction = `You generate authentic post-race Twitter/X coverage inside UmaX after a confirmed in-universe race result.
+${recapBlock}
+${clockContext}
+Rules:
+- Generate 3 to 4 posts:
+  1. The confirmed winner celebrating authentically in her own personality & voice (never generic templates).
+  2. A defeated competitor/rival reacting naturally (pride, grit, rematch vow, or quiet reflection) if recorded; otherwise a teammate/friend.
+  3. A sports journalist broadcast post (isNpc: true, authorId: "npc", npcHandle: "ESPNTurf" or "TurfPulse" or "SkySportsRacing" or "URA_Press") recapping the result and mentioning the first-place purse accurately.
+  4. Optional fan/friend reaction post.
+- Each post includes 3 to 5 replies mixing Umamusume & fan NPCs.
+- NEVER overwrite or contradict real-world historical race archives; keep this clearly inside the current UmaX simulation.`;
+
+    const prompt = `World: ${world.name} (${world.tone})
+User: ${formatPersonaLine(persona)}
+Candidate characters:
+${formatCharacterRoster(candidateCharacters)}
+Return the post-race recap posts, replies, and 1 to 2 trending hashtags.`;
+
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      timeoutMs: 24_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            posts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  authorId: { type: 'string' },
+                  isNpc: { type: 'boolean' },
+                  npcName: { type: 'string' },
+                  npcHandle: { type: 'string' },
+                  content: { type: 'string' },
+                  hashtags: { type: 'array', items: { type: 'string' } },
+                  likes: { type: 'integer' },
+                  reposts: { type: 'integer' },
+                  replies: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        authorId: { type: 'string' },
+                        isNpc: { type: 'boolean' },
+                        npcName: { type: 'string' },
+                        npcHandle: { type: 'string' },
+                        content: { type: 'string' },
+                        likes: { type: 'integer' },
+                      },
+                      required: ['content'],
+                    },
+                  },
+                },
+                required: ['content', 'replies'],
+              },
+            },
+            hashtags: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['posts'],
+        },
+      },
+    });
+
+    const parsed = extractJson<{
+      posts?: Array<{
+        authorId?: string;
+        isNpc?: boolean;
+        npcName?: string;
+        npcHandle?: string;
+        content: string;
+        hashtags?: string[];
+        likes?: number;
+        reposts?: number;
+        replies?: Array<{
+          authorId?: string;
+          isNpc?: boolean;
+          npcName?: string;
+          npcHandle?: string;
+          content: string;
+          likes?: number;
+        }>;
+      }>;
+      hashtags?: string[];
+    }>(interaction.output_text, 'Could not parse post-race reaction wave.');
+
+    const cleanPosts = (parsed.posts || []).map((p) => {
+      const isNpc = Boolean(p.isNpc) || !p.authorId || !validSet.has(p.authorId);
+      return {
+        authorId: isNpc ? 'npc' : p.authorId!,
+        npcAuthor: isNpc
+          ? {
+              name: p.npcName || 'Turf Pulse',
+              handle: (p.npcHandle || 'TurfPulse').replace(/^@/, ''),
+              verified: ['ESPNTurf', 'SkySportsRacing', 'TurfPulse', 'URA_Press'].includes(
+                (p.npcHandle || '').replace(/^@/, '')
+              ),
+              badge: 'Media',
+            }
+          : undefined,
+        content: p.content,
+        hashtags: Array.isArray(p.hashtags) ? p.hashtags.slice(0, 4) : [],
+        likes: Math.max(800, Math.min(250_000, Number(p.likes) || 12_500)),
+        reposts: Math.max(100, Math.min(45_000, Number(p.reposts) || 2_400)),
+        replies: (p.replies || []).slice(0, 6).map((r) => {
+          const rIsNpc = Boolean(r.isNpc) || !r.authorId || !validSet.has(r.authorId);
+          return {
+            authorId: rIsNpc ? 'npc' : r.authorId!,
+            npcAuthor: rIsNpc
+              ? {
+                  name: r.npcName || 'Tracen Fan',
+                  handle: (r.npcHandle || 'turf_fan').replace(/^@/, ''),
+                }
+              : undefined,
+            content: r.content,
+            likes: Math.max(20, Math.min(25_000, Number(r.likes) || 320)),
+          };
+        }),
+      };
+    });
+
+    res.json({
+      posts: cleanPosts,
+      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags.slice(0, 3) : [],
+    });
   } catch (err) {
     const e = formatUpstreamError(err);
     res.status(e.status).json({ error: e.message });

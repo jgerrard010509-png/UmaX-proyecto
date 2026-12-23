@@ -31,7 +31,11 @@ import {
   getStatusLabelForAffinity,
 } from './data/initialWorld';
 import { pickRandomScenarios, type QuickScenarioDef } from './data/starterFeedPool';
-import { evaluateNewUnlockedTitles } from './data/specialTitles';
+import {
+  evaluateNewUnlockedTitles,
+  getNewUnlockedTitleNotifications,
+  mergeTitleProgress,
+} from './data/specialTitles';
 import type {
   ActiveTab,
   ActivityLogChange,
@@ -39,6 +43,7 @@ import type {
   ActivityPlan,
   ActivityTurn,
   ActivityVibe,
+  CharacterTitleProgress,
   DirectMessage,
   GlobalPersonaTemplate,
   GroupChat,
@@ -100,7 +105,7 @@ import {
   type PreparedAttachment,
 } from './utils/attachments';
 import { getTrendingHashtagsForSimDate } from './data/racesLorebook';
-import { summarizeRecordedRaceResults } from './utils/raceSeason';
+import { getConfirmedRaceIds, summarizeRecordedRaceResults } from './utils/raceSeason';
 import {
   DEFAULT_SIMULATION_START_DATE,
   PERIOD_LABELS,
@@ -433,7 +438,33 @@ export default function App() {
         rawState.umaFollowerCounts && typeof rawState.umaFollowerCounts === 'object'
           ? rawState.umaFollowerCounts
           : {},
-      relations: { ...base.relations, ...(rawState.relations || {}) },
+    const mergedRelations: WorldState['relations'] = { ...base.relations, ...(rawState.relations || {}) };
+    // Preserve & retroactively reconcile Special Titles (including Ikuno Dictus's exclusive title)
+    for (const [cid, rel] of Object.entries(mergedRelations)) {
+      if (!rel) continue;
+      mergedRelations[cid] = {
+        ...rel,
+        unlockedTitles: evaluateNewUnlockedTitles(cid, rel),
+      };
+    }
+    return {
+      ...base,
+      ...rawState,
+      posts: sanitizeLoadedPosts(Array.isArray(rawState.posts) ? rawState.posts : base.posts),
+      persona: { ...base.persona, ...(rawState.persona || {}) },
+      activities: Array.isArray(rawState.activities) ? dedupeActivities(rawState.activities) : base.activities,
+      activityLog: Array.isArray(rawState.activityLog) ? rawState.activityLog : [],
+      events: Array.isArray(rawState.events) ? rawState.events : base.events,
+      groupChats: Array.isArray(rawState.groupChats) ? rawState.groupChats : [],
+      stories:
+        Array.isArray(rawState.stories) && rawState.stories.length > 0
+          ? rawState.stories
+          : base.stories,
+      umaFollowerCounts:
+        rawState.umaFollowerCounts && typeof rawState.umaFollowerCounts === 'object'
+          ? rawState.umaFollowerCounts
+          : {},
+      relations: mergedRelations,
       simulationStartDate: /^\d{4}-\d{2}-\d{2}$/.test(String(rawState.simulationStartDate || ''))
         ? rawState.simulationStartDate
         : DEFAULT_SIMULATION_START_DATE,
@@ -937,15 +968,18 @@ export default function App() {
       knowsPrivateBio?: boolean;
       knowsCreator?: boolean;
       impersonationStrikes?: number;
+      titleProgressDelta?: Partial<CharacterTitleProgress>;
     }>
   ): {
     relations: WorldState['relations'];
     changes: ActivityLogChange[];
     newFollowers: string[];
+    unlockedTitleMessages: string[];
   } => {
     const next = { ...prevRelations };
     const changes: ActivityLogChange[] = [];
     const newFollowers: string[] = [];
+    const unlockedTitleMessages: string[] = [];
     for (const u of updates) {
       if (u.authorId === 'npc' || !CHARACTER_BY_ID[u.authorId]) continue;
       const cur = next[u.authorId] || {
@@ -973,6 +1007,9 @@ export default function App() {
         typeof u.impersonationStrikes === 'number'
           ? Math.max(cur.impersonationStrikes ?? 0, u.impersonationStrikes)
           : cur.impersonationStrikes;
+      const nextTitleProgress = u.titleProgressDelta
+        ? mergeTitleProgress(cur.titleProgress, u.titleProgressDelta)
+        : cur.titleProgress;
       const nextRelBase = {
         ...cur,
         affinity,
@@ -995,11 +1032,18 @@ export default function App() {
         lastReason: u.reason || cur.lastReason,
         currentlyFeeling: u.currentlyFeeling || cur.currentlyFeeling,
         memories,
+        titleProgress: nextTitleProgress,
         lastInteractedAt: new Date().toISOString(),
       };
+      const prevTitles = cur.unlockedTitles;
+      const nextTitles = evaluateNewUnlockedTitles(u.authorId, nextRelBase);
+      const gainedMsgs = getNewUnlockedTitleNotifications(u.authorId, prevTitles, nextTitles);
+      if (gainedMsgs.length > 0) {
+        unlockedTitleMessages.push(...gainedMsgs);
+      }
       next[u.authorId] = {
         ...nextRelBase,
-        unlockedTitles: evaluateNewUnlockedTitles(u.authorId, nextRelBase),
+        unlockedTitles: nextTitles,
       };
       if (delta !== 0 || u.reason) {
         changes.push({
@@ -1010,8 +1054,13 @@ export default function App() {
         });
       }
     }
-    return { relations: next, changes, newFollowers };
+    return { relations: next, changes, newFollowers, unlockedTitleMessages };
   };
+
+  const isRaceMentionText = (text: string): boolean =>
+    /\b(g1|g2|g3|derby|yushun|arima|tenno\s*sho|japan\s*cup|satsuki|kikuka|oka\s*sho|shuka|oaks|takamatsu|takarazuka|yasuda|mile\s*cs|sprinters|victoria\s*mile|february\s*stakes|champions\s*cup|osaka\s*hai|queen\s*elizabeth|hopeful\s*stakes|asahi\s*hai|kimpai|jcc|race\s*day|grand\s*prix|triple\s*crown|triple\s*tiara)\b/i.test(
+      text || ''
+    );
 
   const prependActivityLog = (
     prevLog: ActivityLogItem[] | undefined,
@@ -1347,9 +1396,21 @@ export default function App() {
       }));
 
       let postChanges: ActivityLogChange[] = [];
+      let postTitleToasts: string[] = [];
+      const postMentionsRace = isRaceMentionText(text);
       setState((prev) => {
-        const applied = applyRelationUpdates(prev.relations, res.replies);
+        const applied = applyRelationUpdates(
+          prev.relations,
+          res.replies.map((r) => ({
+            ...r,
+            titleProgressDelta: {
+              replyCount: 1,
+              ...(postMentionsRace ? { raceInteractions: 1 } : {}),
+            },
+          }))
+        );
         postChanges = applied.changes;
+        postTitleToasts = applied.unlockedTitleMessages;
         const nextNotifs = [
           ...makeFollowNotifs(applied.newFollowers, prev.relations),
           ...res.replies.map((r) => ({
@@ -1642,9 +1703,22 @@ export default function App() {
       }));
 
       let replyChanges: ActivityLogChange[] = [];
+      const replyMentionsRace = isRaceMentionText(content);
       setState((prev) => {
-        const applied = applyRelationUpdates(prev.relations, res.replies);
+        const applied = applyRelationUpdates(
+          prev.relations,
+          res.replies.map((r) => ({
+            ...r,
+            titleProgressDelta: {
+              replyCount: 1,
+              ...(replyMentionsRace ? { raceInteractions: 1 } : {}),
+            },
+          }))
+        );
         replyChanges = applied.changes;
+        if (applied.unlockedTitleMessages.length > 0) {
+          showToast(applied.unlockedTitleMessages[0]);
+        }
         const fDelta = res.followerDelta ?? 0;
         const replyLikes = Math.max(1, res.userReplyLikes ?? 1);
         return {
@@ -2055,8 +2129,12 @@ export default function App() {
             mood: u.mood,
             memory: u.memory,
             reason: u.reason,
+            titleProgressDelta: { eventCount: 1 },
           }))
         );
+        if (applied.unlockedTitleMessages.length > 0) {
+          showToast(applied.unlockedTitleMessages[0]);
+        }
         const fDelta = res.followerDelta ?? 0;
         return {
           ...prev,
@@ -2186,8 +2264,12 @@ export default function App() {
             mood: u.mood,
             memory: u.memory,
             reason: u.reason,
+            titleProgressDelta: { eventCount: 1 },
           }))
         );
+        if (applied.unlockedTitleMessages.length > 0) {
+          showToast(applied.unlockedTitleMessages[0]);
+        }
         eventChanges = applied.changes;
         const fDelta = res.followerDelta ?? 0;
         return {
@@ -2371,6 +2453,8 @@ export default function App() {
       });
 
       let dmChanges: ActivityLogChange[] = [];
+      let dmTitleToasts: string[] = [];
+      const dmMentionsRace = isRaceMentionText(text);
       setState((prev) => {
         const applied = applyRelationUpdates(prev.relations, [
           {
@@ -2385,9 +2469,14 @@ export default function App() {
             knowsPrivateBio: res.learnedPrivateBio ? true : undefined,
             knowsCreator: res.revealedCreator ? true : undefined,
             impersonationStrikes: res.impersonationStrikes,
+            titleProgressDelta: {
+              dmCount: 1,
+              ...(dmMentionsRace ? { raceInteractions: 1 } : {}),
+            },
           },
         ]);
         dmChanges = applied.changes;
+        dmTitleToasts = applied.unlockedTitleMessages;
         return {
           ...prev,
           dms: {
@@ -2431,6 +2520,12 @@ export default function App() {
         showToast(`${character.name}: fake creator claim penalized (${res.fakeCreatorPenalty}%)`);
       } else if (res.relationshipTag) {
         showToast(`${character.name}: now ${res.relationshipTag}`);
+      } else if (dmTitleToasts.length > 0) {
+        showToast(dmTitleToasts[0]);
+      }
+      if (dmTitleToasts.length > 0 && (res.isSpecialEasterEgg || res.revealedCreator || res.relationshipTag)) {
+        // Ensure non-duplicate toast visibility when a title unlocks alongside another message
+        window.setTimeout(() => showToast(dmTitleToasts[0]), 2200);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to send direct message.');
@@ -2578,9 +2673,13 @@ export default function App() {
               affinityDelta: u.affinityDelta,
               mood: u.mood,
               reason: u.reason,
+              titleProgressDelta: { groupChatCount: 1 },
             }))
         );
         grpChanges = applied.changes;
+        if (applied.unlockedTitleMessages.length > 0) {
+          showToast(applied.unlockedTitleMessages[0]);
+        }
         return {
           ...prev,
           groupChats: (prev.groupChats || []).map((g) =>
@@ -2790,8 +2889,12 @@ export default function App() {
             mood: res.mood,
             memory: res.memory,
             reason: res.reason || res.outcomeSummary,
+            titleProgressDelta: { activityCount: 1 },
           },
         ]);
+        if (applied.unlockedTitleMessages.length > 0) {
+          showToast(applied.unlockedTitleMessages[0]);
+        }
         const newAffinity = roundBond(applied.relations[character.id]?.affinity ?? 0);
 
         return {
@@ -5295,7 +5398,11 @@ export default function App() {
                   state.dayNumber,
                   state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
                 );
-                const raceTrends = getTrendingHashtagsForSimDate(simDate.month, simDate.day);
+                const raceTrends = getTrendingHashtagsForSimDate(
+                  simDate.month,
+                  simDate.day,
+                  getConfirmedRaceIds(state.raceRecords)
+                );
                 const seenTags = new Set<string>();
                 const mergedTrends = [...raceTrends, ...state.trends].filter((t) => {
                   const key = t.tag.toLowerCase();
