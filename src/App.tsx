@@ -94,11 +94,13 @@ import {
 import {
   MAX_POST_IMAGES,
   compressImageFileToDataUrl,
-  computeFileFingerprint,
   computeStringFingerprint,
+  createAttachmentId,
   extractClipboardImageFiles,
   type PreparedAttachment,
 } from './utils/attachments';
+import { getTrendingHashtagsForSimDate } from './data/racesLorebook';
+import { summarizeRecordedRaceResults } from './utils/raceSeason';
 import {
   DEFAULT_SIMULATION_START_DATE,
   PERIOD_LABELS,
@@ -1327,6 +1329,11 @@ export default function App() {
           nextClock.timeOfDayHour,
           state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
         ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            state.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
       });
 
       const newReplies = res.replies.map((r) => ({
@@ -1448,6 +1455,11 @@ export default function App() {
           stateRef.current.timeOfDayHour ?? 9,
           stateRef.current.simulationStartDate || DEFAULT_SIMULATION_START_DATE
         ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            stateRef.current.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
       });
 
       const now = Date.now();
@@ -1607,6 +1619,16 @@ export default function App() {
         userReply: content,
         candidates,
         relations: state.relations,
+        simClock: buildSimulationClockPayload(
+          state.dayNumber,
+          state.timeOfDayHour ?? 9,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            state.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
       });
 
       const followUps = res.replies.map((r) => ({
@@ -1842,6 +1864,16 @@ export default function App() {
         tone: params.tone,
         candidates,
         relations: state.relations,
+        simClock: buildSimulationClockPayload(
+          state.dayNumber,
+          state.timeOfDayHour ?? 9,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            state.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
       });
 
       const now = Date.now();
@@ -2283,6 +2315,11 @@ export default function App() {
           state.timeOfDayHour ?? 9,
           state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
         ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            state.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
         upcomingPlans: getUpcomingPlansForChar(charId, state),
       });
 
@@ -2489,6 +2526,11 @@ export default function App() {
           state.timeOfDayHour ?? 9,
           state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
         ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            state.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
       });
 
       const baseMs = Date.now();
@@ -2892,7 +2934,6 @@ export default function App() {
       setComposerImageError(`Maximum ${MAX_POST_IMAGES} images per post.`);
       return;
     }
-    const existingFingerprints = new Set(composerImages.map((a) => a.fingerprint));
     const slice = files.slice(0, remaining);
     if (files.length > remaining) {
       setComposerImageError(`Only up to ${MAX_POST_IMAGES} images can be attached per post.`);
@@ -2901,11 +2942,6 @@ export default function App() {
     try {
       const next: PreparedAttachment[] = [];
       for (const file of slice) {
-        const fingerprint = await computeFileFingerprint(file);
-        if (existingFingerprints.has(fingerprint)) {
-          setComposerImageError('Skipped duplicate image.');
-          continue;
-        }
         const dataUrl = await compressImageFileToDataUrl(file, 1080);
         let finalUrl = dataUrl;
         try {
@@ -2916,8 +2952,11 @@ export default function App() {
           setComposerImageError(msg);
           continue;
         }
-        existingFingerprints.add(fingerprint);
-        next.push({ url: finalUrl, fingerprint, name: file.name || 'pasted-image' });
+        next.push({
+          id: createAttachmentId(),
+          url: finalUrl,
+          name: file.name || 'pasted-image',
+        });
       }
       if (next.length > 0) {
         setComposerImages((prev) => [...prev, ...next].slice(0, MAX_POST_IMAGES));
@@ -2933,9 +2972,11 @@ export default function App() {
   };
 
   const handleComposerPaste = (e: React.ClipboardEvent) => {
+    if (e.defaultPrevented) return;
     const pasted = extractClipboardImageFiles(e);
     if (pasted.length > 0) {
       e.preventDefault();
+      e.stopPropagation();
       void addComposerImageFiles(pasted);
     }
   };
@@ -2958,12 +2999,13 @@ export default function App() {
       return;
     }
     const fp = await computeStringFingerprint(url);
-    if (composerImages.some((a) => a.fingerprint === fp || a.url === url)) {
-      setComposerImageError('That image is already attached.');
-      return;
-    }
     setComposerImageError(null);
-    setComposerImages((prev) => [...prev, { url, fingerprint: fp, name: url }].slice(0, MAX_POST_IMAGES));
+    setComposerImages((prev) =>
+      [...prev, { id: createAttachmentId(), url, fingerprint: fp, name: url }].slice(
+        0,
+        MAX_POST_IMAGES
+      )
+    );
     setComposerImageUrlInput('');
     setShowComposerImageUrl(false);
   };
@@ -4136,6 +4178,11 @@ export default function App() {
           snap.timeOfDayHour ?? 9,
           snap.simulationStartDate || DEFAULT_SIMULATION_START_DATE
         ),
+        recordedRaceResultsSummary:
+          summarizeRecordedRaceResults(
+            snap.raceRecords,
+            (id) => CHARACTER_BY_ID[id]?.name ?? id
+          ) || undefined,
         upcomingPlans: getUpcomingPlansForChar(chosenId, snap),
       });
 
@@ -4895,7 +4942,7 @@ export default function App() {
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             {composerImages.map((att, idx) => (
                               <div
-                                key={att.fingerprint + idx}
+                                key={att.id}
                                 className="relative aspect-square rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10]"
                               >
                                 <img
@@ -5243,29 +5290,43 @@ export default function App() {
               <Flame className="w-4 h-4 text-[#536471] dark:text-[#71767B]" />
             </div>
             <div>
-              {state.trends.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setTagFilter(t.tag);
-                    setActiveTab('feed');
-                  }}
-                  className="w-full px-4 py-3 text-left hover:bg-[#0F1419]/[0.03] dark:hover:bg-[#E7E9EA]/[0.04] transition-colors"
-                >
-                  <div className="text-[12px] text-[#536471] dark:text-[#71767B] flex items-center gap-1">
-                    <span>{t.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Trending</span>
-                  </div>
-                  <div className="mt-0.5 text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-                    {t.tag}
-                  </div>
-                  <div className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] line-clamp-1">
-                    {formatCompactCount(t.postCount)} posts · {t.summary}
-                  </div>
-                </button>
-              ))}
+              {(() => {
+                const simDate = dayNumberToSimDate(
+                  state.dayNumber,
+                  state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+                );
+                const raceTrends = getTrendingHashtagsForSimDate(simDate.month, simDate.day);
+                const seenTags = new Set<string>();
+                const mergedTrends = [...raceTrends, ...state.trends].filter((t) => {
+                  const key = t.tag.toLowerCase();
+                  if (seenTags.has(key)) return false;
+                  seenTags.add(key);
+                  return true;
+                });
+                return mergedTrends.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setTagFilter(t.tag);
+                      setActiveTab('feed');
+                    }}
+                    className="w-full px-4 py-3 text-left hover:bg-[#0F1419]/[0.03] dark:hover:bg-[#E7E9EA]/[0.04] transition-colors"
+                  >
+                    <div className="text-[12px] text-[#536471] dark:text-[#71767B] flex items-center gap-1">
+                      <span>{t.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Trending</span>
+                    </div>
+                    <div className="mt-0.5 text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                      {t.tag}
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] line-clamp-1">
+                      {formatCompactCount(t.postCount)} posts · {t.summary}
+                    </div>
+                  </button>
+                ));
+              })()}
             </div>
           </section>
 
@@ -5420,7 +5481,7 @@ export default function App() {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {composerImages.map((att, idx) => (
                           <div
-                            key={att.fingerprint + idx}
+                            key={att.id}
                             className="relative aspect-square rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10]"
                           >
                             <img

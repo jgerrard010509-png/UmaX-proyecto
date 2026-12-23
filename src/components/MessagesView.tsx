@@ -28,7 +28,7 @@ import { formatRelativeTime } from '../utils/format';
 import {
   MAX_DM_IMAGES,
   compressImageFileToDataUrl,
-  computeFileFingerprint,
+  createAttachmentId,
   extractClipboardImageFiles,
   getNormalizedImageList,
   type PreparedAttachment,
@@ -232,7 +232,6 @@ export function MessagesView({
       setAttachmentError(`Maximum ${MAX_DM_IMAGES} images per message.`);
       return;
     }
-    const existingFingerprints = new Set(draftImages.map((a) => a.fingerprint));
     const slice = files.slice(0, remaining);
     if (files.length > remaining) {
       setAttachmentError(`Only up to ${MAX_DM_IMAGES} images can be attached per message.`);
@@ -241,11 +240,6 @@ export function MessagesView({
     try {
       const next: PreparedAttachment[] = [];
       for (const file of slice) {
-        const fingerprint = await computeFileFingerprint(file);
-        if (existingFingerprints.has(fingerprint)) {
-          setAttachmentError('Skipped duplicate image.');
-          continue;
-        }
         const dataUrl = await compressImageFileToDataUrl(file, 1080);
         let finalUrl = dataUrl;
         try {
@@ -256,8 +250,11 @@ export function MessagesView({
           setAttachmentError(msg);
           continue;
         }
-        existingFingerprints.add(fingerprint);
-        next.push({ url: finalUrl, fingerprint, name: file.name || 'pasted-image' });
+        next.push({
+          id: createAttachmentId(),
+          url: finalUrl,
+          name: file.name || 'pasted-image',
+        });
       }
       if (next.length > 0) {
         setDraftImages((prev) => [...prev, ...next].slice(0, MAX_DM_IMAGES));
@@ -270,9 +267,11 @@ export function MessagesView({
   };
 
   const handleComposerPaste = (e: React.ClipboardEvent) => {
+    if (e.defaultPrevented) return;
     const pasted = extractClipboardImageFiles(e);
     if (pasted.length > 0) {
       e.preventDefault();
+      e.stopPropagation();
       void addImageFiles(pasted);
     }
   };
@@ -845,7 +844,7 @@ export function MessagesView({
                   {draftImages.length > 0 && (
                     <div className="flex items-center gap-2 flex-wrap">
                       {draftImages.map((att, idx) => (
-                        <div key={att.fingerprint + idx} className="relative inline-block">
+                        <div key={att.id} className="relative inline-block">
                           <img
                             src={att.url}
                             alt={att.name || `Attachment ${idx + 1}`}
@@ -898,7 +897,6 @@ export function MessagesView({
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  onPaste={handleComposerPaste}
                   placeholder={`Message ${activeGroup.name}...`}
                   className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                 />
@@ -1211,7 +1209,7 @@ export function MessagesView({
                   {draftImages.length > 0 && (
                     <div className="flex items-center gap-2 flex-wrap">
                       {draftImages.map((att, idx) => (
-                        <div key={att.fingerprint + idx} className="relative inline-block">
+                        <div key={att.id} className="relative inline-block">
                           <img
                             src={att.url}
                             alt={att.name || `Attachment ${idx + 1}`}
@@ -1264,7 +1262,6 @@ export function MessagesView({
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  onPaste={handleComposerPaste}
                   placeholder={`Message ${activeChar.name}...`}
                   className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                 />

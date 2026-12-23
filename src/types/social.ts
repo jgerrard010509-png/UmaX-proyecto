@@ -369,6 +369,25 @@ export interface WorldState {
   totalActions: number;
   whoToFollowOrder?: string[]; // Per-universe shuffled recommendation order across all 175 Umas
   personaTemplateId?: string; // Informational origin ID only — universe persona stays an independent snapshot
+  raceRecords?: Record<string, RaceParticipationRecord[]>; // Universe-isolated recorded race entries & outcomes
+}
+
+export type RaceParticipationStatus =
+  | 'scheduled'
+  | 'participating'
+  | 'finished'
+  | 'won'
+  | 'placed'
+  | 'lost';
+
+export interface RaceParticipationRecord {
+  raceId: string;
+  charId: string;
+  status: RaceParticipationStatus;
+  finishPosition?: number;
+  simDateKey?: string;
+  recordedAt: string;
+  notes?: string;
 }
 
 export interface GlobalPersonaTemplate {

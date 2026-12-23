@@ -26,6 +26,7 @@ import {
 } from '../data/initialWorld';
 import { getDisplayedCharacterTitles } from '../data/specialTitles';
 import { getNormalizedImageList } from '../utils/attachments';
+import { getVerifiedGameToraUrl } from '../utils/gametoraLinks';
 import {
   CHEMISTRY_PRESETS,
   CUSTOM_CHEMISTRY_MIN_BOND,
@@ -124,6 +125,7 @@ export function CharacterProfileModal({
   const followingList = getCharacterFollowingList(character);
   const prettyBirthday = formatBirthday(meta?.birthday);
   const displayedTitles = getDisplayedCharacterTitles(character.id, relation);
+  const gameToraUrl = getVerifiedGameToraUrl(character.id);
 
   return (
     <div
@@ -159,28 +161,30 @@ export function CharacterProfileModal({
                   src={bannerArt}
                   alt=""
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-center opacity-85"
+                  className="w-full h-full object-cover object-center opacity-85 pointer-events-none select-none"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent pointer-events-none" />
               </>
             )}
-            {meta?.galleryUrl && (
+            {gameToraUrl && (
               <a
-                href={meta.galleryUrl}
+                href={gameToraUrl}
                 target="_blank"
-                rel="noreferrer"
-                className="absolute bottom-2.5 right-3 z-10 inline-flex items-center gap-1 text-[11px] font-semibold text-white bg-black/55 hover:bg-black/75 px-2.5 py-1 rounded-full backdrop-blur-xs transition-colors"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Open ${character.name}'s GameTora profile in a new tab`}
+                className="absolute bottom-14 right-3 z-30 inline-flex items-center gap-1.5 text-[11px] font-semibold text-white bg-black/65 hover:bg-black/85 active:scale-95 px-2.5 py-1 rounded-full border border-white/20 backdrop-blur-xs shadow-md transition-all cursor-pointer pointer-events-auto"
               >
                 GameTora
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
             )}
           </div>
 
           <div className="px-5 pb-6">
             {/* Avatar + Floating "Currently feeling" Thought Bubble cleanly overlapping banner */}
-            <div className="relative z-20 flex items-end justify-between -mt-12 gap-3 flex-wrap">
-              <div className="relative flex items-end gap-2">
+            <div className="relative z-20 flex items-end justify-between -mt-12 gap-3 flex-wrap pointer-events-none">
+              <div className="relative flex items-end gap-2 pointer-events-auto">
                 <div className="rounded-full ring-4 ring-white dark:ring-black bg-white dark:bg-black shadow-md shrink-0">
                   <CharacterAvatar
                     character={character}
@@ -202,7 +206,7 @@ export function CharacterProfileModal({
                   </p>
                 </button>
               </div>
-              <div className="flex items-center gap-2 pt-3 flex-wrap">
+              <div className="flex items-center gap-2 pt-3 flex-wrap pointer-events-auto">
                 <button
                   type="button"
                   onClick={() => onPlanActivity(character.id)}
@@ -853,7 +857,7 @@ export function CharacterProfileModal({
                                 <div className="mt-2 flex gap-1.5 flex-wrap">
                                   {pImages.slice(0, 4).map((url, idx) => (
                                     <button
-                                      key={url}
+                                      key={`${url}-${idx}`}
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();

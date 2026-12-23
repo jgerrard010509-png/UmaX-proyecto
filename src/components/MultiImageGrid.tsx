@@ -31,7 +31,9 @@ export function MultiImageGrid({
     setIsSinglePortrait(false);
   }, [key]);
 
-  const visible = images.filter((u) => u && !failed[u]);
+  const visible = images
+    .map((url, originalIndex) => ({ url, slotKey: `${originalIndex}:${url}` }))
+    .filter((entry) => entry.url && !failed[entry.slotKey]);
   if (visible.length === 0) return null;
 
   const openAt = (url: string, e: React.MouseEvent) => {
@@ -47,18 +49,18 @@ export function MultiImageGrid({
   };
 
   if (visible.length === 1) {
-    const url = visible[0];
+    const entry = visible[0];
     return (
       <button
         type="button"
-        onClick={(e) => openAt(url, e)}
+        onClick={(e) => openAt(entry.url, e)}
         className={`mt-2.5 rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10] block cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9BF0] ${
           isSinglePortrait || compact ? 'w-fit max-w-full' : 'w-full'
         }`}
         aria-label={`View full image shared by ${authorName}`}
       >
         <img
-          src={url}
+          src={entry.url}
           alt={caption ? caption.slice(0, 80) : `Shared by ${authorName}`}
           referrerPolicy="no-referrer"
           onLoad={(e) => {
@@ -67,7 +69,7 @@ export function MultiImageGrid({
               setIsSinglePortrait(true);
             }
           }}
-          onError={() => setFailed((prev) => ({ ...prev, [url]: true }))}
+          onError={() => setFailed((prev) => ({ ...prev, [entry.slotKey]: true }))}
           className={
             compact
               ? 'max-h-56 w-auto max-w-full object-cover block'
@@ -87,21 +89,21 @@ export function MultiImageGrid({
           compact ? 'max-w-[260px]' : 'w-full'
         }`}
       >
-        {visible.map((url, idx) => (
+        {visible.map((entry, idx) => (
           <button
-            key={url}
+            key={entry.slotKey}
             type="button"
-            onClick={(e) => openAt(url, e)}
+            onClick={(e) => openAt(entry.url, e)}
             className={`relative overflow-hidden bg-[#F7F9F9] dark:bg-[#0B0D10] cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9BF0] ${
               compact ? 'aspect-square' : 'aspect-[4/3]'
             }`}
             aria-label={`View image ${idx + 1} of ${visible.length}`}
           >
             <img
-              src={url}
+              src={entry.url}
               alt={`Attachment ${idx + 1} from ${authorName}`}
               referrerPolicy="no-referrer"
-              onError={() => setFailed((prev) => ({ ...prev, [url]: true }))}
+              onError={() => setFailed((prev) => ({ ...prev, [entry.slotKey]: true }))}
               className="w-full h-full object-cover block"
             />
           </button>
@@ -119,32 +121,32 @@ export function MultiImageGrid({
       >
         <button
           type="button"
-          onClick={(e) => openAt(visible[0], e)}
+          onClick={(e) => openAt(visible[0].url, e)}
           className="relative overflow-hidden bg-[#F7F9F9] dark:bg-[#0B0D10] cursor-zoom-in h-full"
           aria-label="View image 1 of 3"
         >
           <img
-            src={visible[0]}
+            src={visible[0].url}
             alt={`Attachment 1 from ${authorName}`}
             referrerPolicy="no-referrer"
-            onError={() => setFailed((prev) => ({ ...prev, [visible[0]]: true }))}
+            onError={() => setFailed((prev) => ({ ...prev, [visible[0].slotKey]: true }))}
             className="w-full h-full object-cover block"
           />
         </button>
         <div className="grid grid-rows-2 gap-1 h-full">
-          {visible.slice(1).map((url, idx) => (
+          {visible.slice(1).map((entry, idx) => (
             <button
-              key={url}
+              key={entry.slotKey}
               type="button"
-              onClick={(e) => openAt(url, e)}
+              onClick={(e) => openAt(entry.url, e)}
               className="relative overflow-hidden bg-[#F7F9F9] dark:bg-[#0B0D10] cursor-zoom-in h-full"
               aria-label={`View image ${idx + 2} of 3`}
             >
               <img
-                src={url}
+                src={entry.url}
                 alt={`Attachment ${idx + 2} from ${authorName}`}
                 referrerPolicy="no-referrer"
-                onError={() => setFailed((prev) => ({ ...prev, [url]: true }))}
+                onError={() => setFailed((prev) => ({ ...prev, [entry.slotKey]: true }))}
                 className="w-full h-full object-cover block"
               />
             </button>
@@ -160,21 +162,21 @@ export function MultiImageGrid({
         compact ? 'max-w-[260px]' : 'w-full'
       }`}
     >
-      {visible.slice(0, 4).map((url, idx) => (
+      {visible.slice(0, 4).map((entry, idx) => (
         <button
-          key={url}
+          key={entry.slotKey}
           type="button"
-          onClick={(e) => openAt(url, e)}
+          onClick={(e) => openAt(entry.url, e)}
           className={`relative overflow-hidden bg-[#F7F9F9] dark:bg-[#0B0D10] cursor-zoom-in ${
             compact ? 'aspect-square' : 'aspect-[4/3]'
           }`}
           aria-label={`View image ${idx + 1} of ${visible.length}`}
         >
           <img
-            src={url}
+            src={entry.url}
             alt={`Attachment ${idx + 1} from ${authorName}`}
             referrerPolicy="no-referrer"
-            onError={() => setFailed((prev) => ({ ...prev, [url]: true }))}
+            onError={() => setFailed((prev) => ({ ...prev, [entry.slotKey]: true }))}
             className="w-full h-full object-cover block"
           />
         </button>

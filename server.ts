@@ -100,6 +100,15 @@ function getRequestSimClock(req: Request): RequestSimClock | undefined {
   };
 }
 
+function getRequestRaceResultsSummary(req: Request): string | undefined {
+  const raw = (req.body as { recordedRaceResultsSummary?: unknown } | undefined)
+    ?.recordedRaceResultsSummary;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, 600);
+}
+
 interface UpcomingPlanRef {
   title: string;
   location: string;
@@ -1203,8 +1212,14 @@ app.post('/api/social/feed-wave', async (req: Request, res: Response) => {
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: `${world.activeEvent || ''} ${topicHint || ''} ${recentPosts.slice(0, 4).map((p) => p.content).join(' ')}`,
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
     const systemInstruction = `You run a realistic, unscripted Twitter/X timeline for "Umamusume: Pretty Derby" at Tracen Academy.
 ${loreContext}
+${clockContext}
 
 Style rules:
 - Write like REAL people tweeting — natural lowercase moments, dry jokes, slang, drama, rivalry, trash talk, subtle flirting, teasing, venting, late-night thoughts, and unfiltered authentic personality. Do NOT sound polished, robotic, preachy, or sanitized.
@@ -1229,6 +1244,7 @@ Style rules:
   * SpottedFuchu ("Spotted at Fuchu" — anonymous sightings near Fuchu Station, rooftops, late cafes)
   * URA_Press ("URA Official" — official Twinkle Series notices, track conditions, G1 entries)
   * TracenAcademy ("Tracen Academy" — official Student Council / campus notices)
+- RACE CALENDAR ACCURACY (for media broadcasts & trainees): When the simulation date context lists active/upcoming/recent JRA races, let ESPNTurf, SkySportsRacing, TurfPulse, or URA_Press naturally cover race previews, race-day track conditions, distances, first-place prize purses, or trainee hype — using exact dates/purses from context. NEVER fabricate fake official race winners or place results that are not listed in Recorded Universe Race Results!
 - Only use exact candidate IDs for Umamusume posts/replies.`;
 
     const prompt = `World: ${world.name}
@@ -1437,8 +1453,14 @@ app.post('/api/social/react-post', async (req: Request, res: Response) => {
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: `${world.activeEvent || ''} ${postContent} ${quotedPost?.content || ''}`,
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
     const systemInstruction = `You power live Twitter/X reactions for an Umamusume: Pretty Derby social simulator (Status AI style).
 ${loreContext}
+${clockContext}
 
 The user (${persona.displayName}, starting at 10,000+ followers!) just posted inside a massive, bustling UmaX community.
 Pick 2 to 4 relevant Umamusume characters from the candidate roster (prioritize anyone mentioned or connected to the topic), PLUS 1 random ordinary person/fan/student NPC (isNpc: true, authorId: "npc", realistic everyday name/handle!) reacting naturally like a real viral Twitter comment section.
@@ -1588,8 +1610,14 @@ app.post('/api/social/reply-thread', async (req: Request, res: Response) => {
       characterIds: [postAuthorId, ...candidateCharacters.map((c) => c.id)],
       topicText: `${postContent} ${userReply}`,
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
     const systemInstruction = `You are continuing an unscripted viral Twitter/X comment thread inside UmaX (Umamusume: Pretty Derby).
 ${loreContext}
+${clockContext}
 Rules:
 - Generate EXACTLY ${desiredCount} replies reacting to ${persona.displayName}'s comment!
 - ${postAuthorId !== 'user' && postAuthorId !== 'npc' ? `ALWAYS include a reply from the post owner "${postAuthorName}" (authorId="${postAuthorId}") reacting directly in her voice & relationship to ${persona.displayName}!` : 'If the original post tags any Umamusume, ALWAYS include at least one of those tagged Umamusume replying directly!'}
@@ -1901,8 +1929,14 @@ app.post('/api/social/trigger-event', async (req: Request, res: Response) => {
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: `${eventTitle} ${eventDescription}`,
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
     const systemInstruction = `You direct live breaking Twitter/X events for an Umamusume: Pretty Derby social simulator.
 ${loreContext}
+${clockContext}
 Generate 4 to 5 lively, interconnected timeline posts reacting to the breaking campus event:
 - 3 to 4 posts from distinct Umamusume characters reacting vividly in-character.
 - 1 breaking broadcast post (authorId: "npc", isNpc: true) using one of these exact handles: ESPNTurf, SkySportsRacing, TurfPulse, TracenTea, SpottedFuchu, URA_Press, or TracenAcademy.
@@ -2181,6 +2215,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
       userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
     const dmImageParts = buildGeminiImageParts({
@@ -2406,6 +2441,7 @@ app.post('/api/social/welcome-dm', async (req: Request, res: Response) => {
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
       userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
     });
     const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby.
 ${loreContext}
@@ -2657,6 +2693,7 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
       userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
     });
     const systemInstruction = `You direct a fast, vivid 1-on-1 interactive outing between ${persona.displayName} and ${character.name} (Umamusume).
 ${clockContext}
@@ -2875,6 +2912,7 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
       userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
     });
 
     const memberRules = members
@@ -3382,6 +3420,7 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
       userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
 

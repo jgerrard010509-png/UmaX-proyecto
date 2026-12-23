@@ -425,25 +425,25 @@ export function PersonaLibraryModal({
                 <button
                   type="button"
                   onClick={() => bannerInputRef.current?.click()}
-                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 hover:bg-black/80 text-white text-[11px] font-semibold"
+                  className="absolute bottom-2 right-2 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 hover:bg-black/80 text-white text-[11px] font-semibold cursor-pointer"
                 >
                   <Camera className="w-3 h-3" />
                   {bannerUrl ? 'Change banner' : 'Banner'}
                 </button>
               </div>
               <div className="px-4 pb-3 bg-white dark:bg-[#0A0A0A]">
-                <div className="flex items-end justify-between -mt-8">
+                <div className="relative z-10 flex items-end justify-between -mt-8 pointer-events-none">
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
-                    className="relative group rounded-full ring-4 ring-white dark:ring-[#0A0A0A]"
+                    className="relative group rounded-full ring-4 ring-white dark:ring-[#0A0A0A] pointer-events-auto cursor-pointer"
                   >
                     <CharacterAvatar userPersona={preview} size="lg" />
                     <span className="absolute inset-0 rounded-full bg-black/45 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
                       <Camera className="w-4 h-4" />
                     </span>
                   </button>
-                  <div className="flex items-center gap-1.5 pb-1">
+                  <div className="flex items-center gap-1.5 pb-1 pointer-events-auto">
                     {AVATAR_SWATCHES.map((hex) => (
                       <button
                         key={hex}

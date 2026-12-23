@@ -1,7 +1,7 @@
 // server.ts
 import "dotenv/config";
 import express from "express";
-import path2 from "path";
+import path3 from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
 
@@ -7012,7 +7012,7 @@ var SESSION_TTL_MS = 1e3 * 60 * 60 * 24 * 30;
 var SCRYPT_KEYLEN = 64;
 var MAX_ROLLING_BACKUPS = 10;
 var AUTO_BACKUP_INTERVAL_MS = 1e3 * 60 * 5;
-var CURRENT_DB_VERSION = 3;
+var CURRENT_DB_VERSION = 4;
 var lastAutoBackupAt = 0;
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -7118,6 +7118,17 @@ function runMigrations(db) {
           ikunoRel.unlockedTitles.push(title);
           dirty = true;
         }
+      }
+    }
+    db.version = 3;
+    dirty = true;
+  }
+  if (db.version < 4) {
+    createBackupSnapshot("pre-v4-migration");
+    for (const uni of db.universes) {
+      if (uni.state && !/^\d{4}-\d{2}-\d{2}$/.test(String(uni.state.simulationStartDate || ""))) {
+        uni.state.simulationStartDate = "2027-01-01";
+        dirty = true;
       }
     }
     db.version = CURRENT_DB_VERSION;
@@ -10344,6 +10355,1128 @@ function getDualClockContext(now = /* @__PURE__ */ new Date(), userTimezone) {
   };
 }
 
+// src/data/racesLorebook.ts
+var JRA_RACE_CALENDAR = [
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Q1 — JANUARY TO MARCH
+  // ═══════════════════════════════════════════════════════════════════════════
+  // --- January ---
+  {
+    id: "nakayama-kimpai",
+    name: "Nakayama Kimpai",
+    grade: "G3",
+    month: 1,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Traditional New Year eastern opening handicap where older middle-distance contenders test their winter form over Nakayama\u2019s steep hill.",
+    scheduleNotes: "JRA opening weekend (typically Jan 4\u20135); Senior Class Early January in Umamusume.",
+    hashtag: "NakayamaKimpai",
+    sourceRef: "JRA / GameTora (Nakayama 2000m Turf Right)"
+  },
+  {
+    id: "kyoto-kimpai",
+    name: "Kyoto Kimpai",
+    grade: "G3",
+    month: 1,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Companion New Year western opening mile handicap setting the tone for the spring mile division.",
+    scheduleNotes: "Held same opening day as Nakayama Kimpai (Chukyo rotation in renovation years).",
+    hashtag: "KyotoKimpai",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "junior-cup",
+    name: "Junior Cup",
+    grade: "OP",
+    month: 1,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Early-January open-class mile fixture giving newly turned three-year-olds a springboard toward graded Classic preps.",
+    scheduleNotes: "JRA listed/open-class New Year fixture.",
+    hashtag: "JuniorCup",
+    sourceRef: "JRA"
+  },
+  {
+    id: "fairy-stakes",
+    name: "Fairy Stakes",
+    grade: "G3",
+    month: 1,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Early-season mile showdown for three-year-old fillies aiming to punch an early ticket toward the Oka Sho.",
+    scheduleNotes: "Mid-January (around 2nd weekend of January).",
+    hashtag: "FairyStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "shinzan-kinen",
+    name: "Shinzan Kinen",
+    grade: "G3",
+    month: 1,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Storied three-year-old mile named after Japan\u2019s first post-war Triple Crown legend, often unveiling breakout Classic stars.",
+    scheduleNotes: "Mid-January (sometimes rotated to Chukyo depending on JRA track maintenance).",
+    hashtag: "ShinzanKinen",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "nikkei-shinshun-hai",
+    name: "Nikkei Shinshun Hai",
+    grade: "G2",
+    month: 1,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA557,000,000",
+    loreContext: "Key winter staying handicap in western Japan where rising middle-distance runners face battle-tested veterans.",
+    scheduleNotes: "JRA mid-January (2400m at Kyoto; 2200m when hosted at Chukyo). Listed Senior Early January in GameTora.",
+    hashtag: "NikkeiShinshunHai",
+    sourceRef: "JRA / GameTora (Kyoto 2400m Turf Right)"
+  },
+  {
+    id: "keisei-hai",
+    name: "Keisei Hai",
+    grade: "G3",
+    month: 1,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Run over the exact same 2000m Nakayama turf circuit as the Satsuki Sho, making it a prized early Classic reconnaissance test.",
+    scheduleNotes: "Mid-to-late January.",
+    hashtag: "KeiseiHai",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "american-jcc",
+    name: "American JCC",
+    grade: "G2",
+    month: 1,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA562,000,000",
+    loreContext: "Prestigious late-January Nakayama outer-turf test celebrated for rewarding gritty stamina before the spring G1 campaign.",
+    scheduleNotes: "Late January (typically 4th Sunday of January); Senior Class Late January in GameTora.",
+    hashtag: "AJCC",
+    sourceRef: "JRA / GameTora (Nakayama 2200m Turf Right)"
+  },
+  // --- February ---
+  {
+    id: "negishi-stakes",
+    name: "Negishi Stakes",
+    grade: "G3",
+    month: 2,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1400m",
+    purseYen: "\xA540,000,000",
+    loreContext: "Sharp Tokyo dirt sprint-mile prep awarding a berth to the February Stakes for explosive late closers.",
+    scheduleNotes: "Early February.",
+    hashtag: "NegishiStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "silk-road-stakes",
+    name: "Silk Road Stakes",
+    grade: "G3",
+    month: 2,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Winter turf sprint handicap setting the pecking order for contenders eyeing the Takamatsunomiya Kinen.",
+    scheduleNotes: "Early February.",
+    hashtag: "SilkRoadStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "tokyo-shimbun-hai",
+    name: "Tokyo Shimbun Hai",
+    grade: "G3",
+    month: 2,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Fast Tokyo mile showcasing true top-end speed down the long 525m home stretch ahead of spring G1 miles.",
+    scheduleNotes: "Early-to-mid February.",
+    hashtag: "TokyoShimbunHai",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "kisaragi-sho",
+    name: "Kisaragi Sho",
+    grade: "G3",
+    month: 2,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Mid-winter three-year-old stepping stone where ambitious Classic prospects sharpen tactical turn of foot.",
+    scheduleNotes: "Early-to-mid February.",
+    hashtag: "KisaragiSho",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "queen-cup",
+    name: "Daily Hai Queen Cup",
+    grade: "G3",
+    month: 2,
+    day: 15,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Premier eastern Tokyo mile for three-year-old fillies measuring raw acceleration against future Triple Tiara rivals.",
+    scheduleNotes: "Mid-February (Saturday before Kyodo News Hai).",
+    hashtag: "QueenCup",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "kyodo-news-hai",
+    name: "Kyodo News Hai",
+    grade: "G3",
+    month: 2,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Renowned Tokyo Classic gateway (Tokinominoru Kinen) that regularly crowns future Japanese Derby champions.",
+    scheduleNotes: "Mid-February.",
+    hashtag: "KyodoNewsHai",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "february-stakes",
+    name: "February Stakes",
+    grade: "G1",
+    month: 2,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "\xA5150,000,000",
+    loreContext: "Japan\u2019s opening Grade 1 of the year, uniting turf-to-dirt converts and pure sand powerhouses over Tokyo\u2019s demanding dirt mile.",
+    scheduleNotes: "Late February (typically 3rd or 4th Sunday of February). 2026 winner purse increased to \xA5150M.",
+    hashtag: "FebruaryStakes",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  // --- March ---
+  {
+    id: "tulip-sho",
+    name: "Tulip Sho",
+    grade: "G2",
+    month: 3,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA552,000,000",
+    loreContext: "Headline Oka Sho trial staged over the exact Hanshin mile where the year\u2019s top fillies duel for spring favoritism.",
+    scheduleNotes: "Early March.",
+    hashtag: "TulipSho",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "yayoi-sho",
+    name: "Yayoi Sho",
+    grade: "G2",
+    month: 3,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA554,000,000",
+    loreContext: "The premier Satsuki Sho trial over Nakayama\u2019s 2000m course, officially honoring legendary champion Deep Impact.",
+    scheduleNotes: "Early-to-mid March.",
+    hashtag: "YayoiSho",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "fillies-revue",
+    name: "Fillies' Revue",
+    grade: "G2",
+    month: 3,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA552,000,000",
+    loreContext: "Fast-paced western Oka Sho trial demanding crisp cornering speed and stamina over Hanshin\u2019s inner 1400m.",
+    scheduleNotes: "Early-to-mid March.",
+    hashtag: "FilliesRevue",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "spring-stakes",
+    name: "Spring Stakes",
+    grade: "G2",
+    month: 3,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA554,000,000",
+    loreContext: "High-stakes eastern trial offering three automatic berths to the Satsuki Sho over Nakayama\u2019s tight turns.",
+    scheduleNotes: "Mid-March.",
+    hashtag: "SpringStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "hanshin-daishoten",
+    name: "Hanshin Daishoten",
+    grade: "G2",
+    month: 3,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "3000m",
+    purseYen: "\xA567,000,000",
+    loreContext: "Marathon 3000m test serving as western Japan\u2019s definitive dress rehearsal for the Tenno Sho (Spring).",
+    scheduleNotes: "Late March.",
+    hashtag: "HanshinDaishoten",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "nikkei-sho",
+    name: "Nikkei Sho",
+    grade: "G2",
+    month: 3,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    purseYen: "\xA567,000,000",
+    loreContext: "Staged over the iconic Arima Kinen 2500m layout, rewarding tough stayers targeting the spring shield.",
+    scheduleNotes: "Late March.",
+    hashtag: "NikkeiSho",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "takamatsunomiya-kinen",
+    name: "Takamatsunomiya Kinen",
+    grade: "G1",
+    month: 3,
+    day: 30,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA5170,000,000",
+    loreContext: "Japan\u2019s spring sprint championship where pure bursts of acceleration clash up Chukyo\u2019s punishing final hill.",
+    scheduleNotes: "Late March (typically last Sunday of March).",
+    hashtag: "TakamatsunomiyaKinen",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Q2 — APRIL TO JUNE
+  // ═══════════════════════════════════════════════════════════════════════════
+  // --- April ---
+  {
+    id: "osaka-hai",
+    name: "Osaka Hai",
+    grade: "G1",
+    month: 4,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA5300,000,000",
+    loreContext: "Opening leg of the Senior Spring Triple Crown where middle-distance aces battle over Hanshin\u2019s demanding 2000m.",
+    scheduleNotes: "Late March or first Sunday of April (April 5 in 2026).",
+    hashtag: "OsakaHai",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "oka-sho",
+    name: "Oka Sho",
+    grade: "G1",
+    month: 4,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA5140,000,000",
+    loreContext: "First jewel of the Triple Tiara run beneath blooming cherry blossoms over Hanshin\u2019s outer mile.",
+    scheduleNotes: "Second Sunday of April (April 12 in 2026).",
+    hashtag: "OkaSho",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "satsuki-sho",
+    name: "Satsuki Sho",
+    grade: "G1",
+    month: 4,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA5200,000,000",
+    loreContext: "First crown of the Classic Triple Crown traditionally said to be won by the fastest runner of her generation.",
+    scheduleNotes: "Mid-April Sunday (April 19 in 2026).",
+    hashtag: "SatsukiSho",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "aoba-sho",
+    name: "Aoba Sho",
+    grade: "G2",
+    month: 4,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA554,000,000",
+    loreContext: "Tokyo 2400m trial giving late-blooming Classic challengers a direct shot at the Japanese Derby.",
+    scheduleNotes: "Late April (purse historically \xA554M\u2013\xA557M depending on year).",
+    hashtag: "AobaSho",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "sweetpea-stakes",
+    name: "Sweetpea Stakes",
+    grade: "OP",
+    month: 4,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Final Tokyo open-class Oaks qualifier for three-year-old fillies chasing the last ticket to the 2400m Classic.",
+    scheduleNotes: "Late April open/listed fixture.",
+    hashtag: "SweetpeaStakes",
+    sourceRef: "JRA"
+  },
+  // --- May ---
+  {
+    id: "tenno-sho-spring",
+    name: "Tenno Sho (Spring)",
+    grade: "G1",
+    month: 5,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    purseYen: "\xA5300,000,000",
+    loreContext: "Japan\u2019s revered 3200m staying marathon over Kyoto\u2019s iconic Yodo slope, crowning the era\u2019s supreme long-distance runner.",
+    scheduleNotes: "Golden Week Sunday (May 3 in 2026).",
+    hashtag: "TennoShoSpring",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "nhk-mile-cup",
+    name: "NHK Mile Cup",
+    grade: "G1",
+    month: 5,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA5130,000,000",
+    loreContext: "Blistering three-year-old mile championship deciding the generation\u2019s premier Tokyo Turf miler.",
+    scheduleNotes: "Early-to-mid May Sunday (May 10 in 2026).",
+    hashtag: "NHKMileCup",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "keio-hai-spring-cup",
+    name: "Keio Hai Spring Cup",
+    grade: "G2",
+    month: 5,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA559,000,000",
+    loreContext: "Key Tokyo 1400m spring prep linking sharp sprinters and versatile milers on the road to the Yasuda Kinen.",
+    scheduleNotes: "Mid-May Saturday.",
+    hashtag: "KeioHaiSpringCup",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "victoria-mile",
+    name: "Victoria Mile",
+    grade: "G1",
+    month: 5,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA5150,000,000",
+    loreContext: "Glamorous Tokyo mile championship spotlighting the fastest senior fillies and mares across Japan.",
+    scheduleNotes: "Mid-May Sunday (May 17 in 2026; 2026 winner purse increased to \xA5150M).",
+    hashtag: "VictoriaMile",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "yushun-himba",
+    name: "Yushun Himba (Japanese Oaks)",
+    grade: "G1",
+    month: 5,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA5150,000,000",
+    loreContext: "Second jewel of the Triple Tiara demanding poised stamina over Tokyo\u2019s soaring 2400m Classic distance.",
+    scheduleNotes: "Late May Sunday (May 24 in 2026).",
+    hashtag: "JapaneseOaks",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "tokyo-yushun",
+    name: "Tokyo Yushun (Japanese Derby)",
+    grade: "G1",
+    month: 5,
+    day: 31,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA5300,000,000",
+    loreContext: "The most coveted dream in Japanese racing, celebrated as the crown won by the luckiest and most brilliant Classic contender.",
+    scheduleNotes: "Final Sunday of May (May 31 in 2026).",
+    hashtag: "JapaneseDerby",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "meguro-kinen",
+    name: "Meguro Kinen",
+    grade: "G2",
+    month: 5,
+    day: 31,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2500m",
+    purseYen: "\xA557,000,000",
+    loreContext: "Traditional post-Derby staying handicap closing out Tokyo\u2019s glorious Derby Sunday card.",
+    scheduleNotes: "Held same day as Tokyo Yushun.",
+    hashtag: "MeguroKinen",
+    sourceRef: "JRA / GameTora"
+  },
+  // --- June ---
+  {
+    id: "yasuda-kinen",
+    name: "Yasuda Kinen",
+    grade: "G1",
+    month: 6,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA5180,000,000",
+    loreContext: "Japan\u2019s definitive open-age spring turf mile showdown testing raw finishing speed against international invaders.",
+    scheduleNotes: "First Sunday of June (June 7 in 2026).",
+    hashtag: "YasudaKinen",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "naruo-kinen",
+    name: "Naruo Kinen",
+    grade: "G3",
+    month: 6,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Crisp early-June Hanshin middle-distance gauge frequently serving as a stepping stone to summer G3 honors.",
+    scheduleNotes: "Early June.",
+    hashtag: "NaruoKinen",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "takarazuka-kinen",
+    name: "Takarazuka Kinen",
+    grade: "G1",
+    month: 6,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA5300,000,000",
+    loreContext: "The fan-voted Spring Grand Prix closing out the first half of the year with dream matchups over Hanshin\u2019s 2200m turf.",
+    scheduleNotes: "Mid-to-late June Sunday (June 14 in 2026).",
+    hashtag: "TakarazukaKinen",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Q3 — JULY TO SEPTEMBER
+  // ═══════════════════════════════════════════════════════════════════════════
+  // --- July ---
+  {
+    id: "tanabata-sho",
+    name: "Tanabata Sho",
+    grade: "G3",
+    month: 7,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Fukushima",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Midsummer Fukushima 2000m handicap brightening the local festival circuit with wide-open tactical surprises.",
+    scheduleNotes: "Early-to-mid July.",
+    hashtag: "TanabataSho",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "hakodate-nisai-stakes",
+    name: "Hakodate Nisai Stakes",
+    grade: "G3",
+    month: 7,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Hakodate",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "The opening juvenile graded sprint of Japan\u2019s cool Hokkaido summer swing.",
+    scheduleNotes: "Mid-July.",
+    hashtag: "HakodateNisai",
+    sourceRef: "JRA"
+  },
+  {
+    id: "queen-stakes",
+    name: "Queen Stakes",
+    grade: "G3",
+    month: 7,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Sapporo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Northern summer showcase over Sapporo\u2019s tight turf oval for seasoned fillies and mares.",
+    scheduleNotes: "Late July.",
+    hashtag: "QueenStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  // --- August ---
+  {
+    id: "sekiya-kinen",
+    name: "Sekiya Kinen",
+    grade: "G3",
+    month: 8,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Niigata",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Summer mile test down Niigata\u2019s sweeping outer straight favoring blistering closing kicks.",
+    scheduleNotes: "Early-to-mid August.",
+    hashtag: "SekiyaKinen",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "sapporo-kinen",
+    name: "Sapporo Kinen",
+    grade: "G2",
+    month: 8,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Sapporo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA570,000,000",
+    loreContext: 'Crown jewel of the summer circuit \u2014 often dubbed a "super G2" for regularly attracting G1 champions to northern Japan.',
+    scheduleNotes: "Mid-August Sunday.",
+    hashtag: "SapporoKinen",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "niigata-nisai-stakes",
+    name: "Niigata Nisai Stakes",
+    grade: "G3",
+    month: 8,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Niigata",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "August juvenile mile testing promising newcomers down Niigata\u2019s vast 659m straight.",
+    scheduleNotes: "Late August.",
+    hashtag: "NiigataNisai",
+    sourceRef: "JRA"
+  },
+  // --- September ---
+  {
+    id: "rose-stakes",
+    name: "Rose Stakes",
+    grade: "G2",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA552,000,000",
+    loreContext: "Primary Shuka Sho trial reuniting spring Triple Tiara rivals at the dawn of the autumn season.",
+    scheduleNotes: "Mid-September (rotated between Hanshin 1800m and Chukyo 2000m depending on year).",
+    hashtag: "RoseStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "all-comers",
+    name: "Sankei Sho All Comers",
+    grade: "G2",
+    month: 9,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA567,000,000",
+    loreContext: "Open autumn launching pad at Nakayama where returning stars shake off summer rest ahead of the Tenno Sho.",
+    scheduleNotes: "Late September.",
+    hashtag: "AllComers",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "st-lite-kinen",
+    name: "St. Lite Kinen",
+    grade: "G2",
+    month: 9,
+    day: 21,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA554,000,000",
+    loreContext: "Eastern Kikuka Sho trial named after Japan\u2019s first Triple Crown winner, testing stamina over Nakayama\u2019s rolling turns.",
+    scheduleNotes: "Mid-to-late September (Respect for the Aged Day weekend).",
+    hashtag: "StLiteKinen",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "kobe-shimbun-hai",
+    name: "Kobe Shimbun Hai",
+    grade: "G2",
+    month: 9,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA554,000,000",
+    loreContext: "Western Japan\u2019s authoritative Kikuka Sho trial separating true 3000m stayers from fading spring sprinters.",
+    scheduleNotes: "Late September (Hanshin 2400m standard; Chukyo 2200m during maintenance).",
+    hashtag: "KobeShimbunHai",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "sprinters-stakes",
+    name: "Sprinters Stakes",
+    grade: "G1",
+    month: 9,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA5170,000,000",
+    loreContext: "Autumn\u2019s thunderous opening G1 crowning Japan\u2019s fastest turf sprinter over Nakayama\u2019s breathless 1200m dash.",
+    scheduleNotes: "Final Sunday of September (or first Sunday of October depending on year).",
+    hashtag: "SprintersStakes",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Q4 — OCTOBER TO DECEMBER
+  // ═══════════════════════════════════════════════════════════════════════════
+  // --- October ---
+  {
+    id: "mainichi-okan",
+    name: "Mainichi Okan",
+    grade: "G2",
+    month: 10,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA567,000,000",
+    loreContext: "Storied Tokyo 1800m super-G2 launchpad famed for iconic autumn showdowns en route to Tenno Sho (Autumn).",
+    scheduleNotes: "Early October Sunday.",
+    hashtag: "MainichiOkan",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "kyoto-daishoten",
+    name: "Kyoto Daishoten",
+    grade: "G2",
+    month: 10,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA554,000,000",
+    loreContext: "Classic Kyoto 2400m staying tune-up leading seasoned contenders toward the Japan Cup and Arima Kinen.",
+    scheduleNotes: "Early-to-mid October (recent baseline \xA554M\u2013\xA557M depending on year).",
+    hashtag: "KyotoDaishoten",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "shuka-sho",
+    name: "Shuka Sho",
+    grade: "G1",
+    month: 10,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA5110,000,000",
+    loreContext: "Final jewel of the Triple Tiara contested around Kyoto\u2019s sweeping inner 2000m turf circuit.",
+    scheduleNotes: "Mid-October Sunday (October 18 in 2026).",
+    hashtag: "ShukaSho",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "kikuka-sho",
+    name: "Kikuka Sho",
+    grade: "G1",
+    month: 10,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    purseYen: "\xA5200,000,000",
+    loreContext: "Final crown of the Classic Triple Crown \u2014 a grueling 3000m rite traditionally claimed by the strongest runner of the era.",
+    scheduleNotes: "Late October Sunday (October 25 in 2026).",
+    hashtag: "KikukaSho",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  // --- November ---
+  {
+    id: "tenno-sho-autumn",
+    name: "Tenno Sho (Autumn)",
+    grade: "G1",
+    month: 11,
+    day: 1,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA5300,000,000",
+    loreContext: "First leg of the Autumn Triple Crown where supreme middle-distance talent ignites Tokyo\u2019s legendary 2000m straight.",
+    scheduleNotes: "Late October or November 1 Sunday (November 1 in 2026).",
+    hashtag: "TennoSho",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "queen-elizabeth-ii-cup",
+    name: "Queen Elizabeth II Cup",
+    grade: "G1",
+    month: 11,
+    day: 15,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA5150,000,000",
+    loreContext: "Autumn\u2019s premier generational battle uniting elite three-year-old fillies against veteran mares across Kyoto\u2019s outer 2200m.",
+    scheduleNotes: "Mid-November Sunday (Nov 15 in 2026; 2026 JRA upgrade set first place at \xA5150M).",
+    hashtag: "QE2Cup",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "mile-championship",
+    name: "Mile Championship",
+    grade: "G1",
+    month: 11,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA5180,000,000",
+    loreContext: "Autumn\u2019s definitive mile crown pitting soaring spring milers against bold sprint and middle-distance challengers.",
+    scheduleNotes: "Late November Sunday (November 22 in 2026).",
+    hashtag: "MileCS",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "japan-cup",
+    name: "Japan Cup",
+    grade: "G1",
+    month: 11,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "\xA5500,000,000",
+    loreContext: "Japan\u2019s colossal international 2400m showdown welcoming the world\u2019s finest challengers onto Tokyo\u2019s hallowed turf.",
+    scheduleNotes: "Final Sunday of November (November 29 in 2026). Excludes international bonuses.",
+    hashtag: "JapanCup",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  // --- December ---
+  {
+    id: "stayers-stakes",
+    name: "Stayers Stakes",
+    grade: "G2",
+    month: 12,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "3600m",
+    purseYen: "\xA562,000,000",
+    loreContext: "The longest flat race on the JRA calendar \u2014 a relentless 3600m iron-lung odyssey around Nakayama.",
+    scheduleNotes: "First Saturday of December.",
+    hashtag: "StayersStakes",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "champions-cup",
+    name: "Champions Cup",
+    grade: "G1",
+    month: 12,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA5150,000,000",
+    loreContext: "Year-end dirt summit crowning Japan\u2019s undisputed sand champion over Chukyo\u2019s tough 1800m track.",
+    scheduleNotes: "First Sunday of December (December 6 in 2026).",
+    hashtag: "ChampionsCup",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "hanshin-juvenile-fillies",
+    name: "Hanshin Juvenile Fillies",
+    grade: "G1",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA575,000,000",
+    loreContext: "Premier winter championship crowning Japan\u2019s top debut-generation filly before next spring\u2019s Triple Tiara.",
+    scheduleNotes: "Second Sunday of December (December 13 in 2026).",
+    hashtag: "HanshinJF",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "asahi-hai-futurity-stakes",
+    name: "Asahi Hai Futurity Stakes",
+    grade: "G1",
+    month: 12,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA580,000,000",
+    loreContext: "Prestigious winter mile G1 unveiling next season\u2019s rising Classic and mile stars.",
+    scheduleNotes: "Third Sunday of December (December 20 in 2026; Hanshin 1600m turf).",
+    hashtag: "AsahiHaiFS",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "hopeful-stakes",
+    name: "Hopeful Stakes",
+    grade: "G1",
+    month: 12,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA580,000,000",
+    loreContext: "Late-December juvenile middle-distance test run over the exact Satsuki Sho 2000m circuit.",
+    scheduleNotes: "Late December (December 26 in 2026).",
+    hashtag: "HopefulStakes",
+    sourceRef: "JRA (2026) / GameTora"
+  },
+  {
+    id: "hanshin-cup",
+    name: "Hanshin Cup",
+    grade: "G2",
+    month: 12,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA567,000,000",
+    loreContext: "High-class year-end sprint-mile showdown wrapping up western Japan\u2019s graded calendar in electric style.",
+    scheduleNotes: "Late December.",
+    hashtag: "HanshinCup",
+    sourceRef: "JRA / GameTora"
+  },
+  {
+    id: "arima-kinen",
+    name: "Arima Kinen",
+    grade: "G1",
+    month: 12,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    purseYen: "\xA5500,000,000",
+    loreContext: "Japan\u2019s beloved fan-voted Year-End Grand Prix turning winter Nakayama into a roaring stage of legends and farewells.",
+    scheduleNotes: "Final Sunday of December (December 27 in 2026).",
+    hashtag: "ArimaKinen",
+    sourceRef: "JRA (2026) / GameTora"
+  }
+];
+var REF_YEAR = 2027;
+var DAYS_IN_NON_LEAP_YEAR = 365;
+function toCyclicDayIndex(month, day) {
+  const safeMonth = Math.max(1, Math.min(12, Math.floor(month || 1)));
+  const maxDay = new Date(Date.UTC(REF_YEAR, safeMonth, 0)).getUTCDate();
+  const safeDay = Math.max(1, Math.min(maxDay, Math.floor(day || 1)));
+  const t0 = Date.UTC(REF_YEAR, 0, 1);
+  const t = Date.UTC(REF_YEAR, safeMonth - 1, safeDay);
+  return Math.round((t - t0) / 864e5);
+}
+function getCyclicDayDelta(baseMonth, baseDay, targetMonth, targetDay) {
+  const b = toCyclicDayIndex(baseMonth, baseDay);
+  const t = toCyclicDayIndex(targetMonth, targetDay);
+  let delta = t - b;
+  if (delta > DAYS_IN_NON_LEAP_YEAR / 2) delta -= DAYS_IN_NON_LEAP_YEAR;
+  if (delta < -DAYS_IN_NON_LEAP_YEAR / 2) delta += DAYS_IN_NON_LEAP_YEAR;
+  return delta;
+}
+function getActiveRaceContext(month, day) {
+  const seenToday = /* @__PURE__ */ new Set();
+  const seenUpcoming = /* @__PURE__ */ new Set();
+  const seenRecent = /* @__PURE__ */ new Set();
+  const todaysRaces = [];
+  const upcomingMajorRaces = [];
+  const recentResults = [];
+  for (const race of JRA_RACE_CALENDAR) {
+    const delta = getCyclicDayDelta(month, day, race.month, race.day);
+    if (delta === 0) {
+      if (!seenToday.has(race.id)) {
+        seenToday.add(race.id);
+        todaysRaces.push(race);
+      }
+      continue;
+    }
+    const isMajor = race.grade === "G1" || race.grade === "G2";
+    if (!isMajor) continue;
+    if (delta > 0 && delta <= 7) {
+      if (!seenUpcoming.has(race.id)) {
+        seenUpcoming.add(race.id);
+        upcomingMajorRaces.push({ ...race, daysUntil: delta });
+      }
+    } else if (delta < 0 && delta >= -2) {
+      if (!seenRecent.has(race.id)) {
+        seenRecent.add(race.id);
+        recentResults.push({ ...race, daysAgo: Math.abs(delta) });
+      }
+    }
+  }
+  upcomingMajorRaces.sort((a, b) => a.daysUntil - b.daysUntil);
+  recentResults.sort((a, b) => a.daysAgo - b.daysAgo);
+  return { todaysRaces, upcomingMajorRaces, recentResults };
+}
+function formatCompactRaceLine(race, timingTag) {
+  const pursePart = race.purseYen.startsWith("\xA5") ? ` \xB7 1st ${race.purseYen}` : "";
+  return `${race.name} (${race.grade}, ${race.racetrack} ${race.surface} ${race.distance}${pursePart}) \u2014 ${timingTag}`;
+}
+function buildRacePromptContext(month, day, recordedResultsSummary) {
+  const ctx = getActiveRaceContext(month, day);
+  if (ctx.todaysRaces.length === 0 && ctx.upcomingMajorRaces.length === 0 && ctx.recentResults.length === 0 && !recordedResultsSummary) {
+    return "";
+  }
+  const lines = ["[TRACEN / JRA RACE CALENDAR \u2014 IN-UNIVERSE DATE]"];
+  if (ctx.todaysRaces.length > 0) {
+    lines.push(
+      `- Today's Races: ${ctx.todaysRaces.map((r) => formatCompactRaceLine(r, "TODAY")).join(" | ")}`
+    );
+  }
+  if (ctx.upcomingMajorRaces.length > 0) {
+    lines.push(
+      `- Upcoming Major Races (next 7d): ${ctx.upcomingMajorRaces.map((r) => formatCompactRaceLine(r, `in ${r.daysUntil}d`)).join(" | ")}`
+    );
+  }
+  if (ctx.recentResults.length > 0) {
+    lines.push(
+      `- Recent Major Races (past 2d): ${ctx.recentResults.map((r) => formatCompactRaceLine(r, `${r.daysAgo}d ago`)).join(" | ")}`
+    );
+  }
+  if (recordedResultsSummary) {
+    lines.push(`- Recorded universe race outcomes: ${recordedResultsSummary}`);
+  }
+  lines.push(
+    "- Only mention races organically when it fits the character or news broadcast (do NOT force race talk into every reply).",
+    "- NEVER invent fake official race winners or claim an unrecorded character won a race. Only treat recorded universe race outcomes above as official results; otherwise stick to hype, prep, track conditions, purse chatter, or previews."
+  );
+  return lines.join("\n");
+}
+
 // src/data/lorebooks/japaneseCalendar.ts
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -10694,6 +11827,226 @@ function buildRealTimeCalendarPromptContext(now = /* @__PURE__ */ new Date(), us
   );
   return lines.join("\n");
 }
+function getJapaneseEventsForSimDate(simDateKey, upcomingWindowDays = 10) {
+  const [yStr, mStr] = simDateKey.split("-");
+  const year = Number(yStr) || 2027;
+  const month = Number(mStr) || 1;
+  const events = [
+    ...buildJapaneseCalendarForYear(year),
+    ...buildJapaneseCalendarForYear(year + 1)
+  ];
+  const ongoing = [];
+  const upcoming = [];
+  for (const ev of events) {
+    if (simDateKey >= ev.startDate && simDateKey <= ev.endDate) {
+      ongoing.push(ev);
+    } else {
+      const daysUntil = diffDays(simDateKey, ev.startDate);
+      if (daysUntil > 0 && daysUntil <= upcomingWindowDays) {
+        upcoming.push({ ...ev, daysUntil });
+      }
+    }
+  }
+  upcoming.sort((a, b) => a.daysUntil - b.daysUntil);
+  return {
+    season: getCalendarSeason(month),
+    ongoing,
+    upcoming: upcoming.slice(0, 4)
+  };
+}
+function buildSimulationCalendarPromptContext(params) {
+  const now = params.now || /* @__PURE__ */ new Date();
+  const realStatus = getJapaneseCalendarStatus(now, params.userTimezone, 12);
+  if (!params.simClock?.dateKey) {
+    return buildRealTimeCalendarPromptContext(now, params.userTimezone);
+  }
+  const simStatus = getJapaneseEventsForSimDate(params.simClock.dateKey, 10);
+  const [, mStr, dStr] = params.simClock.dateKey.split("-");
+  const simMonth = Number(mStr) || 1;
+  const simDay = Number(dStr) || 1;
+  const raceContext = buildRacePromptContext(
+    simMonth,
+    simDay,
+    params.recordedRaceResultsSummary
+  );
+  const lines = [
+    `[IN-UNIVERSE SIMULATION CALENDAR \u2014 PRIMARY FOR ROLEPLAY]`,
+    `- Current in-universe date: Day ${params.simClock.dayNumber} \u2014 ${params.simClock.formattedFull} (${params.simClock.periodLabel}, ${simStatus.season}).`,
+    `- Characters live inside THIS simulated date (separate from the player's real-world date).`
+  ];
+  if (simStatus.ongoing.length > 0) {
+    lines.push(
+      `- Ongoing today in-universe: ${simStatus.ongoing.map((e) => `${e.name} (${e.jpName}, ${e.category}) \u2014 ${e.campusFlavor}`).join(" | ")}`
+    );
+  }
+  if (simStatus.upcoming.length > 0) {
+    lines.push(
+      `- Coming up soon in-universe: ${simStatus.upcoming.map((e) => `${e.name} in ${e.daysUntil} day${e.daysUntil === 1 ? "" : "s"} (${e.category})`).join(" | ")}`
+    );
+  }
+  lines.push(
+    `- Only reference cultural/seasonal events organically if it fits THIS character's personality and topic (avoid identical holiday greetings across everyone).`
+  );
+  if (raceContext) {
+    lines.push(raceContext);
+  }
+  lines.push(
+    `[REAL-WORLD REFERENCE \u2014 KEEP SEPARATE FROM IN-UNIVERSE DATE]`,
+    `- Real-world Tracen/Japan clock (JST): ${realStatus.jstFormatted} (${realStatus.jstTimeOfDay}).`,
+    `- Player's real-world local time: ${realStatus.userFormatted} (${realStatus.userTimeOfDay}).`
+  );
+  return lines.join("\n");
+}
+
+// server/attachments.ts
+import crypto2 from "crypto";
+import fs2 from "fs";
+import path2 from "path";
+var MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+var MAX_ATTACHMENTS_PER_MESSAGE = 4;
+var ALLOWED_EXTENSIONS = /* @__PURE__ */ new Set(["png", "jpg", "webp", "gif"]);
+var EXT_TO_MIME = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif"
+};
+var SAFE_ACCOUNT_ID_RE = /^acc_[a-f0-9]{16,32}$/;
+var SAFE_FILENAME_RE = /^(post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif)$/;
+var LOCAL_UPLOAD_URL_RE = /^\/api\/uploads\/(acc_[a-f0-9]{16,32})\/((post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif))$/;
+function getUploadsRoot() {
+  return path2.resolve(process.cwd(), "data", "uploads");
+}
+function sniffImageFormat(buf) {
+  if (buf.length < 12) return null;
+  if (buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10) {
+    return { ext: "png", mime: "image/png" };
+  }
+  if (buf[0] === 255 && buf[1] === 216 && buf[2] === 255) {
+    return { ext: "jpg", mime: "image/jpeg" };
+  }
+  const head6 = buf.subarray(0, 6).toString("ascii");
+  if (head6 === "GIF87a" || head6 === "GIF89a") {
+    return { ext: "gif", mime: "image/gif" };
+  }
+  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") {
+    return { ext: "webp", mime: "image/webp" };
+  }
+  return null;
+}
+function saveValidatedImageUpload(params) {
+  const { accountId, scope, dataUrl } = params;
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
+    return { ok: false, status: 400, error: "Invalid account identifier." };
+  }
+  if (scope !== "post" && scope !== "dm") {
+    return { ok: false, status: 400, error: "Invalid upload scope." };
+  }
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
+    return { ok: false, status: 400, error: "Invalid image payload." };
+  }
+  const match = dataUrl.match(/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    return { ok: false, status: 400, error: "Only base64 PNG, JPEG, WebP, or GIF images are allowed." };
+  }
+  const buf = Buffer.from(match[1], "base64");
+  if (buf.length === 0) {
+    return { ok: false, status: 400, error: "Image file is empty." };
+  }
+  if (buf.length > MAX_UPLOAD_BYTES) {
+    return { ok: false, status: 413, error: "Each image must be 3 MB or smaller." };
+  }
+  const detected = sniffImageFormat(buf);
+  if (!detected) {
+    return { ok: false, status: 400, error: "File content is not a valid PNG, JPEG, WebP, or GIF image." };
+  }
+  const hash = crypto2.createHash("sha256").update(buf).digest("hex").slice(0, 32);
+  const filename = `${scope}-${hash}.${detected.ext}`;
+  const accountDir = path2.join(getUploadsRoot(), accountId);
+  const filePath = path2.join(accountDir, filename);
+  fs2.mkdirSync(accountDir, { recursive: true });
+  const existed = fs2.existsSync(filePath);
+  if (!existed) {
+    const tmpPath = `${filePath}.${crypto2.randomBytes(4).toString("hex")}.tmp`;
+    fs2.writeFileSync(tmpPath, buf, { mode: 384 });
+    fs2.renameSync(tmpPath, filePath);
+  }
+  return {
+    ok: true,
+    url: `/api/uploads/${accountId}/${filename}`,
+    hash,
+    mime: detected.mime,
+    size: buf.length,
+    deduplicated: existed
+  };
+}
+function resolveUploadedImageForAccount(params) {
+  const { requesterAccountId, targetAccountId, filename } = params;
+  if (!SAFE_ACCOUNT_ID_RE.test(targetAccountId) || !SAFE_FILENAME_RE.test(filename)) {
+    return { ok: false, status: 400, error: "Invalid attachment path." };
+  }
+  if (requesterAccountId !== targetAccountId) {
+    return { ok: false, status: 403, error: "You do not have permission to view this attachment." };
+  }
+  const ext = filename.split(".").pop()?.toLowerCase() || "";
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    return { ok: false, status: 400, error: "Unsupported file type." };
+  }
+  const root = getUploadsRoot();
+  const resolved = path2.resolve(root, targetAccountId, filename);
+  if (!resolved.startsWith(root + path2.sep)) {
+    return { ok: false, status: 400, error: "Invalid path." };
+  }
+  if (!fs2.existsSync(resolved)) {
+    return { ok: false, status: 404, error: "Attachment not found." };
+  }
+  const scope = filename.startsWith("dm-") ? "dm" : "post";
+  return {
+    ok: true,
+    filePath: resolved,
+    mime: EXT_TO_MIME[ext] || "application/octet-stream",
+    scope
+  };
+}
+function buildGeminiImageParts(params) {
+  const maxCount = params.maxCount ?? MAX_ATTACHMENTS_PER_MESSAGE;
+  const combined = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const raw of [params.legacyImageUrl, ...params.imageUrls || []]) {
+    const clean = typeof raw === "string" ? raw.trim() : "";
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      combined.push(clean);
+    }
+    if (combined.length >= maxCount) break;
+  }
+  const parts = [];
+  for (const ref of combined) {
+    if (ref.startsWith("data:image/")) {
+      const m = ref.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+      if (m) {
+        parts.push({ type: "image", mime_type: m[1], data: m[2] });
+      }
+      continue;
+    }
+    const localMatch = ref.match(LOCAL_UPLOAD_URL_RE);
+    if (localMatch) {
+      const resolved = resolveUploadedImageForAccount({
+        requesterAccountId: params.requesterAccountId,
+        targetAccountId: localMatch[1],
+        filename: localMatch[2]
+      });
+      if (resolved.ok) {
+        try {
+          const data = fs2.readFileSync(resolved.filePath).toString("base64");
+          parts.push({ type: "image", mime_type: resolved.mime, data });
+        } catch {
+        }
+      }
+    }
+  }
+  return parts;
+}
 
 // server.ts
 function getRequestUserTimezone(req) {
@@ -10703,8 +12056,45 @@ function getRequestUserTimezone(req) {
   if (queryTz && isValidTimezone(queryTz)) return queryTz;
   return void 0;
 }
+function getRequestSimClock(req) {
+  const raw = req.body?.simClock;
+  if (!raw || typeof raw !== "object") return void 0;
+  const obj = raw;
+  const dayNumber = Math.max(1, Math.floor(Number(obj.dayNumber) || 0));
+  const dateKey = typeof obj.dateKey === "string" ? obj.dateKey.trim() : "";
+  const period = typeof obj.period === "string" ? obj.period.trim() : "morning";
+  const periodLabel = typeof obj.periodLabel === "string" ? obj.periodLabel.trim() : "Morning";
+  const formattedFull = typeof obj.formattedFull === "string" ? obj.formattedFull.trim() : "";
+  if (!dayNumber || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !formattedFull) return void 0;
+  return {
+    dayNumber,
+    dateKey,
+    period: period.slice(0, 16),
+    periodLabel: periodLabel.slice(0, 20),
+    formattedFull: formattedFull.slice(0, 48)
+  };
+}
+function getRequestRaceResultsSummary(req) {
+  const raw = req.body?.recordedRaceResultsSummary;
+  if (typeof raw !== "string") return void 0;
+  const trimmed = raw.trim();
+  if (!trimmed) return void 0;
+  return trimmed.slice(0, 600);
+}
+function formatUpcomingPlansContext(rawPlans) {
+  if (!Array.isArray(rawPlans) || rawPlans.length === 0) return "";
+  const clean = rawPlans.filter((p) => Boolean(p && typeof p === "object" && p.title)).slice(0, 4).map(
+    (p) => `- "${String(p.title).slice(0, 60)}" at ${String(p.location || "Tracen Campus").slice(0, 50)} (${String(p.vibe || "chill").slice(0, 16)}) \u2014 ${String(p.timingLabel || "upcoming").slice(0, 48)}`
+  );
+  if (clean.length === 0) return "";
+  return `
+[UPCOMING SCHEDULED PLANS WITH USER]
+${clean.join("\n")}
+(You remember these scheduled plans \u2014 react naturally when relevant or when approaching, without spamming invites!)
+`;
+}
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path2.dirname(__filename);
+var __dirname = path3.dirname(__filename);
 var PORT = Number(process.env.PORT) || 3e3;
 var isProd = process.env.NODE_ENV === "production";
 var ai = new GoogleGenAI({
@@ -11287,6 +12677,47 @@ app.get("/api/media/post-image", async (req, res) => {
   res.json({ image });
 });
 var MAX_PROXIED_IMAGE_BYTES = 12 * 1024 * 1024;
+app.post("/api/uploads/image", (req, res) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const { dataUrl, scope } = req.body || {};
+  const safeScope = scope === "dm" ? "dm" : "post";
+  const result = saveValidatedImageUpload({
+    accountId: account.id,
+    scope: safeScope,
+    dataUrl: typeof dataUrl === "string" ? dataUrl : ""
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({
+    url: result.url,
+    hash: result.hash,
+    mime: result.mime,
+    size: result.size,
+    deduplicated: result.deduplicated
+  });
+});
+app.get("/api/uploads/:accountId/:filename", (req, res) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const targetAccountId = String(req.params.accountId || "");
+  const filename = String(req.params.filename || "");
+  const resolved = resolveUploadedImageForAccount({
+    requesterAccountId: account.id,
+    targetAccountId,
+    filename
+  });
+  if (!resolved.ok) {
+    res.status(resolved.status).json({ error: resolved.error });
+    return;
+  }
+  res.setHeader("Content-Type", resolved.mime);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.sendFile(resolved.filePath);
+});
 app.get("/api/image-proxy", async (req, res) => {
   const rawUrl = typeof req.query.url === "string" ? req.query.url.trim() : "";
   if (!rawUrl || !isAllowedPostImageUrl(rawUrl)) {
@@ -11453,8 +12884,14 @@ ${Array.from(
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: `${world.activeEvent || ""} ${topicHint || ""} ${recentPosts.slice(0, 4).map((p) => p.content).join(" ")}`
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const systemInstruction = `You run a realistic, unscripted Twitter/X timeline for "Umamusume: Pretty Derby" at Tracen Academy.
 ${loreContext}
+${clockContext}
 
 Style rules:
 - Write like REAL people tweeting \u2014 natural lowercase moments, dry jokes, slang, drama, rivalry, trash talk, subtle flirting, teasing, venting, late-night thoughts, and unfiltered authentic personality. Do NOT sound polished, robotic, preachy, or sanitized.
@@ -11479,6 +12916,7 @@ Style rules:
   * SpottedFuchu ("Spotted at Fuchu" \u2014 anonymous sightings near Fuchu Station, rooftops, late cafes)
   * URA_Press ("URA Official" \u2014 official Twinkle Series notices, track conditions, G1 entries)
   * TracenAcademy ("Tracen Academy" \u2014 official Student Council / campus notices)
+- RACE CALENDAR ACCURACY (for media broadcasts & trainees): When the simulation date context lists active/upcoming/recent JRA races, let ESPNTurf, SkySportsRacing, TurfPulse, or URA_Press naturally cover race previews, race-day track conditions, distances, first-place prize purses, or trainee hype \u2014 using exact dates/purses from context. NEVER fabricate fake official race winners or place results that are not listed in Recorded Universe Race Results!
 - Only use exact candidate IDs for Umamusume posts/replies.`;
     const prompt = `World: ${world.name}
 Premise: ${world.premise}
@@ -11603,18 +13041,33 @@ app.post("/api/social/react-post", async (req, res) => {
       persona,
       postContent,
       imageUrl,
+      imageUrls,
       quotedPost,
       candidateCharacters
     } = req.body;
     const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const authAccountId = getAuthenticatedAccount(req)?.id || "";
+    const imageParts = buildGeminiImageParts({
+      requesterAccountId: authAccountId,
+      imageUrls,
+      legacyImageUrl: imageUrl,
+      maxCount: 4
+    });
+    const attachedCount = imageParts.length || (imageUrls?.length || (imageUrl ? 1 : 0));
     const loreContext = buildDynamicLorebookContext({
       mode: "reply",
       characterNames: candidateCharacters.map((c) => c.name),
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: `${world.activeEvent || ""} ${postContent} ${quotedPost?.content || ""}`
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const systemInstruction = `You power live Twitter/X reactions for an Umamusume: Pretty Derby social simulator (Status AI style).
 ${loreContext}
+${clockContext}
 
 The user (${persona.displayName}, starting at 10,000+ followers!) just posted inside a massive, bustling UmaX community.
 Pick 2 to 4 relevant Umamusume characters from the candidate roster (prioritize anyone mentioned or connected to the topic), PLUS 1 random ordinary person/fan/student NPC (isNpc: true, authorId: "npc", realistic everyday name/handle!) reacting naturally like a real viral Twitter comment section.
@@ -11627,23 +13080,14 @@ Rules:
 ${world.activeEvent ? `Active Event: ${world.activeEvent}` : ""}
 User: ${formatPersonaLine(persona)}
 User's new post: "${postContent}"
-${imageUrl ? "(The user attached a photo to this post \u2014 react naturally to it!)" : ""}
+${attachedCount > 0 ? `(The user attached ${attachedCount} photo${attachedCount === 1 ? "" : "s"} to this post \u2014 react naturally to what you see!)` : ""}
 ${quotedPost ? `Quoting ${quotedPost.authorName}: "${quotedPost.content}"` : ""}
 
 Candidate Umamusume characters:
 ${formatCharacterRoster(candidateCharacters)}
 
 Return 3 to 5 replies (2\u20134 candidate Umamusume + 1 random fan NPC), big community likes/reposts, followerDelta, followerReason, outcomeSummary, humorDelta (-2.5 to +2.5) + humorReason (witty/funny/meme = +, awkward/flat = -), auraDelta (-2.5 to +2.5) + auraReason (bold/clutch/smooth main-character energy = +, getting roasted/fumble/cringe = -), and decimal affinityDelta (-1.5 to +1.5) + reason per Umamusume.`;
-    let interactionInput = prompt;
-    if (imageUrl && imageUrl.startsWith("data:image/")) {
-      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-      if (match) {
-        interactionInput = [
-          { type: "image", mime_type: match[1], data: match[2] },
-          { type: "text", text: prompt }
-        ];
-      }
-    }
+    const interactionInput = imageParts.length > 0 ? [...imageParts, { type: "text", text: prompt }] : prompt;
     const interaction = await callGeminiInteraction({
       input: interactionInput,
       system_instruction: systemInstruction,
@@ -11737,8 +13181,14 @@ app.post("/api/social/reply-thread", async (req, res) => {
       characterIds: [postAuthorId, ...candidateCharacters.map((c) => c.id)],
       topicText: `${postContent} ${userReply}`
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const systemInstruction = `You are continuing an unscripted viral Twitter/X comment thread inside UmaX (Umamusume: Pretty Derby).
 ${loreContext}
+${clockContext}
 Rules:
 - Generate EXACTLY ${desiredCount} replies reacting to ${persona.displayName}'s comment!
 - ${postAuthorId !== "user" && postAuthorId !== "npc" ? `ALWAYS include a reply from the post owner "${postAuthorName}" (authorId="${postAuthorId}") reacting directly in her voice & relationship to ${persona.displayName}!` : "If the original post tags any Umamusume, ALWAYS include at least one of those tagged Umamusume replying directly!"}
@@ -11980,8 +13430,14 @@ app.post("/api/social/trigger-event", async (req, res) => {
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: `${eventTitle} ${eventDescription}`
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const systemInstruction = `You direct live breaking Twitter/X events for an Umamusume: Pretty Derby social simulator.
 ${loreContext}
+${clockContext}
 Generate 4 to 5 lively, interconnected timeline posts reacting to the breaking campus event:
 - 3 to 4 posts from distinct Umamusume characters reacting vividly in-character.
 - 1 breaking broadcast post (authorId: "npc", isNpc: true) using one of these exact handles: ESPNTurf, SkySportsRacing, TurfPulse, TracenTea, SpottedFuchu, URA_Press, or TracenAcademy.
@@ -12125,7 +13581,9 @@ app.post("/api/social/dm", async (req, res) => {
       messages,
       recentTimeline,
       userMessage,
-      imageUrl
+      imageUrl,
+      imageUrls,
+      upcomingPlans
     } = req.body;
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
     const authAccount = getAuthenticatedAccount(req);
@@ -12188,15 +13646,24 @@ ${impersonationEval.promptDirective}
       characterIds: [character.id, ...character.closeFriends || []],
       topicText: `${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(" ")}`
     });
-    const clockContext = buildRealTimeCalendarPromptContext(
-      /* @__PURE__ */ new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
+    const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
+    const dmImageParts = buildGeminiImageParts({
+      requesterAccountId: authAccount?.id || "",
+      imageUrls,
+      legacyImageUrl: imageUrl,
+      maxCount: 4
+    });
+    const dmAttachedCount = dmImageParts.length || (imageUrls?.length || (imageUrl ? 1 : 0));
     const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat (Status AI style).
 ${loreContext}
 
 ${clockContext}
-
+${upcomingPlansContext}
 Character Sheet:
 - Dorm & Era: ${character.dorm} \xB7 ${character.era}
 - Personality: ${character.personality}
@@ -12235,19 +13702,10 @@ DM history:
 ${(messages || []).slice(-14).map((m) => `${m.sender === "user" ? persona.displayName : character.name}: ${m.text}`).join("\n") || "(first message)"}
 
 Latest message from ${persona.displayName}: "${userMessage}"
-${imageUrl ? "(User attached a real photo/meme \u2014 react naturally to what you see in it!)" : ""}
+${dmAttachedCount > 0 ? `(User attached ${dmAttachedCount} real photo${dmAttachedCount === 1 ? "" : "s"}/meme \u2014 react naturally to what you see!)` : ""}
 
 Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
-    let interactionInput = prompt;
-    if (imageUrl && imageUrl.startsWith("data:image/")) {
-      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-      if (match) {
-        interactionInput = [
-          { type: "image", mime_type: match[1], data: match[2] },
-          { type: "text", text: prompt }
-        ];
-      }
-    }
+    const interactionInput = dmImageParts.length > 0 ? [...dmImageParts, { type: "text", text: prompt }] : prompt;
     const userAskedForPhoto = /\b(send (a |me a )?(pic|photo|selfie|image)|show me|selfie|what do you look like|pic of you)\b/i.test(
       userMessage
     );
@@ -12336,10 +13794,11 @@ app.post("/api/social/welcome-dm", async (req, res) => {
       characterIds: [character.id],
       topicText: persona.bio
     });
-    const clockContext = buildRealTimeCalendarPromptContext(
-      /* @__PURE__ */ new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby.
 ${loreContext}
 
@@ -12523,7 +13982,13 @@ app.post("/api/social/activity-turn", async (req, res) => {
       statusLabel: character.statusLabel,
       mood: character.mood
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const systemInstruction = `You direct a fast, vivid 1-on-1 interactive outing between ${persona.displayName} and ${character.name} (Umamusume).
+${clockContext}
 ${bondStageInstruction}
 ${bondProfile.instruction}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ""}
@@ -12665,8 +14130,16 @@ Generate ${desired} fresh Quick Scenarios.`;
 app.post("/api/social/group-chat", async (req, res) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, groupName, members, messages, userMessage, imageUrl } = req.body;
+    const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls } = req.body;
     const validSet = new Set(members.map((m) => m.id));
+    const gcAccountId = getAuthenticatedAccount(req)?.id || "";
+    const gcImageParts = buildGeminiImageParts({
+      requesterAccountId: gcAccountId,
+      imageUrls,
+      legacyImageUrl: imageUrl,
+      maxCount: 4
+    });
+    const gcAttachedCount = gcImageParts.length || (imageUrls?.length || (imageUrl ? 1 : 0));
     const allKnowPrivate = members.length > 0 && members.every((m) => m.knowsPrivateBio || (m.affinity ?? 0) >= 25);
     const loreContext = buildDynamicLorebookContext({
       mode: "reply",
@@ -12674,10 +14147,11 @@ app.post("/api/social/group-chat", async (req, res) => {
       characterIds: members.map((m) => m.id),
       topicText: `${groupName} ${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(" ")}`
     });
-    const clockContext = buildRealTimeCalendarPromptContext(
-      /* @__PURE__ */ new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
     const memberRules = members.map((m) => {
       const bp = getBondProfileForCharacter({
         id: m.id,
@@ -12720,19 +14194,10 @@ Recent group history:
 ${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join("\n") || "(group chat just opened!)"}
 
 ${persona.displayName}: "${userMessage}"
-${imageUrl ? "(User shared a real photo/meme in the group chat \u2014 react naturally to it!)" : ""}
+${gcAttachedCount > 0 ? `(User shared ${gcAttachedCount} real photo${gcAttachedCount === 1 ? "" : "s"}/meme in the group chat \u2014 react naturally to what you see!)` : ""}
 
 Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`;
-    let interactionInput = prompt;
-    if (imageUrl && imageUrl.startsWith("data:image/")) {
-      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-      if (match) {
-        interactionInput = [
-          { type: "image", mime_type: match[1], data: match[2] },
-          { type: "text", text: prompt }
-        ];
-      }
-    }
+    const interactionInput = gcImageParts.length > 0 ? [...gcImageParts, { type: "text", text: prompt }] : prompt;
     const userAskedForPhoto = /\b(send (a |me a )?(pic|photo|selfie|image)|show me|selfie)\b/i.test(userMessage);
     const interaction = await callGeminiInteraction({
       input: interactionInput,
@@ -13038,7 +14503,7 @@ ${formatCharacterRoster(candidateCharacters)}`;
 app.post("/api/social/proactive-dm", async (req, res) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, character, messages, recentTimeline, reason, allowPlanInvite } = req.body;
+    const { world, persona, character, messages, recentTimeline, reason, allowPlanInvite, upcomingPlans } = req.body;
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
     const canPropose = Boolean(allowPlanInvite);
     const speechQuirk = getSpeechQuirkForCharacter(character.id);
@@ -13054,12 +14519,15 @@ app.post("/api/social/proactive-dm", async (req, res) => {
       statusLabel: character.statusLabel,
       mood: character.mood
     });
-    const clockContext = buildRealTimeCalendarPromptContext(
-      /* @__PURE__ */ new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
+    const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
 ${clockContext}
+${upcomingPlansContext}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ""}
 Personality: ${character.personality}. Voice: ${character.voiceStyle}.
 Relation: ${character.statusLabel || "Mutuals"} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || "neutral"} | tier: ${bp.label} | ${stage}
@@ -13135,10 +14603,10 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path2.resolve(__dirname, "dist");
+    const distPath = path3.resolve(__dirname, "dist");
     app.use(express.static(distPath));
     app.use((_req, res) => {
-      res.sendFile(path2.join(distPath, "index.html"));
+      res.sendFile(path3.join(distPath, "index.html"));
     });
   }
   app.listen(PORT, "0.0.0.0", () => {

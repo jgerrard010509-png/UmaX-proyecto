@@ -20,9 +20,16 @@ const ALLOWED_IMAGE_MIMES = new Set([
 ]);
 
 export interface PreparedAttachment {
+  id: string; // Unique client-side key so intentionally identical images remain distinct
   url: string; // Uploaded /api/uploads/... URL or compressed data URL
-  fingerprint: string; // Content fingerprint for duplicate detection
+  fingerprint?: string; // Optional content hash (no longer used to globally drop intentional duplicates)
   name?: string;
+}
+
+let attachmentSeq = 0;
+export function createAttachmentId(): string {
+  attachmentSeq += 1;
+  return `att-${Date.now()}-${attachmentSeq}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export function isSupportedImageFile(file: File): boolean {
@@ -150,27 +157,19 @@ export async function compressImageFileToDataUrl(
 }
 
 /**
- * Normalizes legacy single `imageUrl` and newer `imageUrls` arrays into a
- * deduplicated list for rendering or sending.
+ * Normalizes legacy single `imageUrl` and newer `imageUrls` arrays for rendering.
+ * Preserves intentionally duplicated entries inside `imageUrls` while never
+ * double-rendering the legacy `imageUrl` mirror field.
  */
 export function getNormalizedImageList(item: {
   imageUrl?: string;
   imageUrls?: string[];
 }): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  if (Array.isArray(item.imageUrls)) {
-    for (const u of item.imageUrls) {
-      const clean = typeof u === 'string' ? u.trim() : '';
-      if (clean && !seen.has(clean)) {
-        seen.add(clean);
-        out.push(clean);
-      }
-    }
+  if (Array.isArray(item.imageUrls) && item.imageUrls.length > 0) {
+    return item.imageUrls
+      .map((u) => (typeof u === 'string' ? u.trim() : ''))
+      .filter(Boolean);
   }
   const single = typeof item.imageUrl === 'string' ? item.imageUrl.trim() : '';
-  if (single && !seen.has(single)) {
-    out.unshift(single);
-  }
-  return out;
+  return single ? [single] : [];
 }

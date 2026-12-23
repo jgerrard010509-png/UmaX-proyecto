@@ -9,6 +9,7 @@
  */
 
 import { getDualClockContext, getZonedClockSnapshot, TRACEN_TIMEZONE } from '../../utils/realTimeClock.js';
+import { buildRacePromptContext } from '../racesLorebook.js';
 
 export type CalendarEventCategory =
   | 'national-holiday'
@@ -497,6 +498,7 @@ export function buildSimulationCalendarPromptContext(params: {
   };
   now?: Date;
   userTimezone?: string;
+  recordedRaceResultsSummary?: string;
 }): string {
   const now = params.now || new Date();
   const realStatus = getJapaneseCalendarStatus(now, params.userTimezone, 12);
@@ -506,6 +508,15 @@ export function buildSimulationCalendarPromptContext(params: {
   }
 
   const simStatus = getJapaneseEventsForSimDate(params.simClock.dateKey, 10);
+  const [, mStr, dStr] = params.simClock.dateKey.split('-');
+  const simMonth = Number(mStr) || 1;
+  const simDay = Number(dStr) || 1;
+  const raceContext = buildRacePromptContext(
+    simMonth,
+    simDay,
+    params.recordedRaceResultsSummary
+  );
+
   const lines: string[] = [
     `[IN-UNIVERSE SIMULATION CALENDAR — PRIMARY FOR ROLEPLAY]`,
     `- Current in-universe date: Day ${params.simClock.dayNumber} — ${params.simClock.formattedFull} (${params.simClock.periodLabel}, ${simStatus.season}).`,
@@ -526,7 +537,12 @@ export function buildSimulationCalendarPromptContext(params: {
     );
   }
   lines.push(
-    `- Only reference cultural/seasonal events organically if it fits THIS character's personality and topic (avoid identical holiday greetings across everyone).`,
+    `- Only reference cultural/seasonal events organically if it fits THIS character's personality and topic (avoid identical holiday greetings across everyone).`
+  );
+  if (raceContext) {
+    lines.push(raceContext);
+  }
+  lines.push(
     `[REAL-WORLD REFERENCE — KEEP SEPARATE FROM IN-UNIVERSE DATE]`,
     `- Real-world Tracen/Japan clock (JST): ${realStatus.jstFormatted} (${realStatus.jstTimeOfDay}).`,
     `- Player's real-world local time: ${realStatus.userFormatted} (${realStatus.userTimeOfDay}).`

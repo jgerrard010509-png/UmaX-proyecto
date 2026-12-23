@@ -279,6 +279,7 @@ export async function apiGenerateFeedWave(params: {
   recentPosts: Array<{ authorName: string; content: string }>;
   topicHint?: string;
   simClock?: SimulationClockPayload;
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{ posts: GeneratedPostPayload[]; trend: GeneratedTrendPayload }>(
     '/api/social/feed-wave',
@@ -291,6 +292,7 @@ export async function apiGenerateFeedWave(params: {
       recentPosts: params.recentPosts,
       topicHint: params.topicHint,
       simClock: params.simClock,
+      recordedRaceResultsSummary: params.recordedRaceResultsSummary,
     }
   );
 }
@@ -305,6 +307,7 @@ export async function apiReactToPost(params: {
   candidates: UmamusumeCharacter[];
   relations: Record<string, CharacterRelation>;
   simClock?: SimulationClockPayload;
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{
     likes: number;
@@ -325,6 +328,7 @@ export async function apiReactToPost(params: {
     imageUrls: params.imageUrls,
     quotedPost: params.quotedPost,
     simClock: params.simClock,
+    recordedRaceResultsSummary: params.recordedRaceResultsSummary,
     candidateCharacters: params.candidates.map((c) =>
       serializeCharacterBrief(c, params.relations[c.id])
     ),
@@ -340,6 +344,8 @@ export async function apiReplyInThread(params: {
   userReply: string;
   candidates: UmamusumeCharacter[];
   relations: Record<string, CharacterRelation>;
+  simClock?: SimulationClockPayload;
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{
     userReplyLikes?: number;
@@ -359,6 +365,8 @@ export async function apiReplyInThread(params: {
     postLikes: params.post.likes,
     threadHistory: params.threadHistory,
     userReply: params.userReply,
+    simClock: params.simClock,
+    recordedRaceResultsSummary: params.recordedRaceResultsSummary,
     candidateCharacters: params.candidates.map((c) =>
       serializeCharacterBrief(c, params.relations[c.id])
     ),
@@ -423,6 +431,8 @@ export async function apiTriggerEvent(params: {
   tone: string;
   candidates: UmamusumeCharacter[];
   relations: Record<string, CharacterRelation>;
+  simClock?: SimulationClockPayload;
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{
     posts: GeneratedPostPayload[];
@@ -433,6 +443,8 @@ export async function apiTriggerEvent(params: {
     eventTitle: params.eventTitle,
     eventDescription: params.eventDescription,
     tone: params.tone,
+    simClock: params.simClock,
+    recordedRaceResultsSummary: params.recordedRaceResultsSummary,
     candidateCharacters: params.candidates.map((c) =>
       serializeCharacterBrief(c, params.relations[c.id])
     ),
@@ -451,6 +463,7 @@ export async function apiSendDirectMessage(params: {
   imageUrls?: string[];
   simClock?: SimulationClockPayload;
   upcomingPlans?: UpcomingPlanSummary[];
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{
     reply: string;
@@ -493,6 +506,7 @@ export async function apiSendDirectMessage(params: {
     imageUrls: params.imageUrls,
     simClock: params.simClock,
     upcomingPlans: params.upcomingPlans,
+    recordedRaceResultsSummary: params.recordedRaceResultsSummary,
   });
 }
 
@@ -621,6 +635,7 @@ export async function apiSendGroupChatMessage(params: {
   imageUrl?: string;
   imageUrls?: string[];
   simClock?: SimulationClockPayload;
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{
     replies: Array<{ charId: string; text: string }>;
@@ -642,6 +657,7 @@ export async function apiSendGroupChatMessage(params: {
     imageUrl: params.imageUrl,
     imageUrls: params.imageUrls,
     simClock: params.simClock,
+    recordedRaceResultsSummary: params.recordedRaceResultsSummary,
   });
 }
 
@@ -746,6 +762,7 @@ export async function apiProactiveDm(params: {
   allowPlanInvite?: boolean;
   simClock?: SimulationClockPayload;
   upcomingPlans?: UpcomingPlanSummary[];
+  recordedRaceResultsSummary?: string;
 }) {
   return postJson<{
     replies: string[];
@@ -766,6 +783,7 @@ export async function apiProactiveDm(params: {
     allowPlanInvite: params.allowPlanInvite,
     simClock: params.simClock,
     upcomingPlans: params.upcomingPlans,
+    recordedRaceResultsSummary: params.recordedRaceResultsSummary,
   });
 }
 
