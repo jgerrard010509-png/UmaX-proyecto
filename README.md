@@ -8,6 +8,16 @@ Inspired by **Status AI**, UmaX brings the social side of Tracen Academy to life
 
 The goal is to make character interactions feel personal and dynamic: each Uma has her own personality, speech style, relationships, memories, and place in the Tracen community.
 
+## 💡 Why I Built This
+
+UmaX also began during a difficult period in my life. When my university cycle ended, I suddenly lost the daily routine that had been giving my days structure: attending classes, working on projects, and spending time with friends. Without that routine, I went through a period of depression, low motivation, and days when even getting out of bed or sitting at my PC felt difficult.
+
+As a **Computer Systems Engineering student**, I wanted to give myself something meaningful to work on. What started as an attempt to build the kind of character-interaction experience I wished existed gradually became a project that gave me a new sense of direction. Working with **Google AI Studio**, testing its output, finding bugs, refining features, and bringing the world of Tracen Academy to life helped me regain some of the motivation I had been missing.
+
+I'm sharing UmaX because I hope other *Umamusume* fans can enjoy it too. More than anything, I want it to be a fun, welcoming experience that people can explore freely. This project is personal to me, and every improvement is another reason to keep learning and building.
+
+---
+
 ---
 
 ## ✨ What It Does
