@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sun,
   User,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ import type {
   ActivityTurn,
   ActivityVibe,
   DirectMessage,
+  GlobalPersonaTemplate,
   GroupChat,
   GroupChatDelta,
   GroupChatMessage,
@@ -60,7 +62,9 @@ import type {
 import {
   apiActivityTurn,
   apiCommentOnStory,
+  apiCreatePersona,
   apiCreateUniverse,
+  apiDeletePersona,
   apiDeleteUniverse,
   apiExpandReplies,
   apiFetchStoryImages,
@@ -70,6 +74,7 @@ import {
   apiGetMe,
   apiGetUniverse,
   apiInteractiveEventTurn,
+  apiListPersonas,
   apiListUniverses,
   apiLogout,
   apiProactiveDm,
@@ -81,6 +86,7 @@ import {
   apiStarterWelcomeDm,
   apiSuggestIdea,
   apiTriggerEvent,
+  apiUpdatePersona,
   setAuthToken,
 } from './utils/api';
 import {
@@ -119,6 +125,7 @@ import { ImageViewerModal, type LightboxImageData } from './components/ImageView
 import { MessagesView } from './components/MessagesView';
 import { NotificationsView } from './components/NotificationsView';
 import { OutcomePopup } from './components/OutcomePopup';
+import { PersonaLibraryModal } from './components/PersonaLibraryModal';
 import { PersonaSetupModal } from './components/PersonaSetupModal';
 import { PostCard } from './components/PostCard';
 import { PostDetailView } from './components/PostDetailView';
@@ -336,6 +343,8 @@ export default function App() {
   const [activeUniverseId, setActiveUniverseId] = useState<string | null>(null);
   const [universeReady, setUniverseReady] = useState(false);
   const [showUniverseModal, setShowUniverseModal] = useState(false);
+  const [globalPersonas, setGlobalPersonas] = useState<GlobalPersonaTemplate[]>([]);
+  const [showPersonaLibraryModal, setShowPersonaLibraryModal] = useState(false);
   const saveTimerRef = useRef<number | null>(null);
   const suppressNextSaveRef = useRef<boolean>(false);
 
@@ -396,6 +405,10 @@ export default function App() {
           setWhoToFollowOrder(hydrated.whoToFollowOrder);
         }
         storyImagesAttemptedRef.current.clear();
+        // Load & idempotently migrate account-level Global Persona Library
+        apiListPersonas()
+          .then((pRes) => setGlobalPersonas(pRes.personas || []))
+          .catch(() => setGlobalPersonas([]));
         setUniverseReady(true);
         return;
       }
@@ -431,6 +444,9 @@ export default function App() {
         setWhoToFollowOrder(hydrated.whoToFollowOrder);
       }
       storyImagesAttemptedRef.current.clear();
+      apiListPersonas()
+        .then((pRes) => setGlobalPersonas(pRes.personas || []))
+        .catch(() => setGlobalPersonas([]));
       setUniverseReady(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load universes.');
@@ -2710,7 +2726,11 @@ export default function App() {
     showToast('Profile saved');
   };
 
-  const handleSavePersonaFromModal = (persona: UserPersona, starterCharId?: string) => {
+  const handleSavePersonaFromModal = (
+    persona: UserPersona,
+    starterCharId?: string,
+    options?: { saveToGlobalLibrary?: boolean }
+  ) => {
     if (
       !authUser?.isCreator &&
       (isReservedCreatorHandle(persona.handle) ||
@@ -2751,6 +2771,28 @@ export default function App() {
         : {}),
     }));
     setShowPersonaModal(false);
+
+    // Optional: save a copy into the account-level Global Persona Library (never forced)
+    if (options?.saveToGlobalLibrary && authUser) {
+      apiCreatePersona({
+        label: persona.displayName,
+        displayName: persona.displayName,
+        handle: persona.handle,
+        role: persona.role,
+        bio: persona.bio,
+        description: persona.description || '',
+        avatarUrl: persona.avatarUrl || '',
+        bannerUrl: persona.bannerUrl || undefined,
+        avatarColor: persona.avatarColor || '#1D9BF0',
+      })
+        .then((res) => {
+          setGlobalPersonas((prev) => [res.persona, ...prev]);
+          showToast(`Saved "${res.persona.displayName}" to Global Persona Library`);
+        })
+        .catch(() => {
+          // silently ignore if duplicate/blocked; universe snapshot is already saved
+        });
+    }
 
     if (isOnboarding && starterChar) {
       showToast(`${starterChar.name} followed you!`);
@@ -2996,7 +3038,7 @@ export default function App() {
     }
   };
 
-  const handleCreateUniverse = async (name: string) => {
+  const handleCreateUniverse = async (name: string, personaTemplateId?: string) => {
     if (!authUser) return;
     await flushActiveUniverseSave();
     const fresh = createInitialWorldState();
@@ -3007,7 +3049,11 @@ export default function App() {
     };
     fresh.personaConfigured = false;
     try {
-      const created = await apiCreateUniverse({ name, state: fresh });
+      const created = await apiCreateUniverse({
+        name,
+        state: fresh,
+        personaTemplateId,
+      });
       const hydrated = hydrateLoadedUniverse(created.state);
       suppressNextSaveRef.current = true;
       setUniverses((prev) => [created.universe, ...prev]);
@@ -3022,12 +3068,94 @@ export default function App() {
       setActiveStoryId(null);
       setShowUniverseModal(false);
       setActiveTab('feed');
-      setPersonaModalMode('full');
-      setShowPersonaModal(true);
-      showToast(`Created "${created.universe.name}"!`);
+      // If user chose an existing saved persona (Option A), skip straight to Day-1 starter Uma picker!
+      if (personaTemplateId) {
+        setPersonaModalMode('starter');
+        setShowPersonaModal(true);
+        showToast(`Created "${created.universe.name}" with ${hydrated.persona.displayName}!`);
+      } else {
+        setPersonaModalMode('full');
+        setShowPersonaModal(true);
+        showToast(`Created "${created.universe.name}"!`);
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to create universe.');
     }
+  };
+
+  // --- GLOBAL PERSONA LIBRARY HANDLERS ---
+  const handleCreateGlobalPersona = async (payload: {
+    label: string;
+    displayName: string;
+    handle: string;
+    role: string;
+    bio: string;
+    description: string;
+    avatarUrl: string;
+    bannerUrl?: string;
+    avatarColor: string;
+  }) => {
+    const res = await apiCreatePersona(payload);
+    setGlobalPersonas((prev) => [res.persona, ...prev]);
+    showToast(`Saved "${res.persona.label || res.persona.displayName}" to library`);
+    return res.persona;
+  };
+
+  const handleUpdateGlobalPersona = async (
+    id: string,
+    patch: {
+      label: string;
+      displayName: string;
+      handle: string;
+      role: string;
+      bio: string;
+      description: string;
+      avatarUrl: string;
+      bannerUrl?: string;
+      avatarColor: string;
+    }
+  ) => {
+    // Updates template ONLY — never mutates existing universe persona snapshots
+    const res = await apiUpdatePersona(id, patch);
+    setGlobalPersonas((prev) => prev.map((p) => (p.id === id ? res.persona : p)));
+    showToast(`Updated template "${res.persona.label || res.persona.displayName}"`);
+    return res.persona;
+  };
+
+  const handleDeleteGlobalPersona = async (id: string) => {
+    try {
+      // Deletes template ONLY — existing universe snapshots remain untouched
+      await apiDeletePersona(id);
+      setGlobalPersonas((prev) => prev.filter((p) => p.id !== id));
+      showToast('Persona template removed (existing universes unchanged)');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete persona template.');
+    }
+  };
+
+  const handleApplyGlobalPersonaToActiveUniverse = (tpl: GlobalPersonaTemplate) => {
+    // Creates an independent snapshot copy inside the active universe (keeping followers/stats)
+    const snapshot: UserPersona = {
+      ...state.persona,
+      displayName: tpl.displayName,
+      handle: tpl.handle,
+      role: tpl.role,
+      bio: tpl.bio,
+      description: tpl.description || '',
+      avatarUrl: tpl.avatarUrl || '',
+      bannerUrl: tpl.bannerUrl || undefined,
+      avatarColor: tpl.avatarColor || '#1D9BF0',
+      reputationTitle: tpl.role || state.persona.reputationTitle,
+    };
+    setState((prev) => ({
+      ...prev,
+      persona: snapshot,
+      personaConfigured: true,
+      personaTemplateId: tpl.id,
+      savedPersonas: upsertSavedPersona(prev.savedPersonas || [], snapshot),
+    }));
+    setShowPersonaLibraryModal(false);
+    showToast(`Applied a fresh copy of "${tpl.displayName}" to this universe`);
   };
 
   const handleRenameUniverse = async (id: string, name: string) => {
@@ -3104,6 +3232,8 @@ export default function App() {
     setActiveGroupId(null);
     setActiveStoryId(null);
     setShowUniverseModal(false);
+    setGlobalPersonas([]);
+    setShowPersonaLibraryModal(false);
     suppressNextSaveRef.current = true;
     setState(createInitialWorldState());
   };
@@ -3857,6 +3987,19 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setShowPersonaLibraryModal(true)}
+              className="w-full flex items-center justify-between px-3 py-1.5 rounded-full text-[13px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <UserRound className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                <span className="truncate">Personas</span>
+              </span>
+              <span className="text-[11px] text-[#536471] dark:text-[#8B98A5] shrink-0 ml-1">
+                {globalPersonas.length}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={() => setDarkMode((d) => !d)}
               className="w-full flex items-center justify-between px-3 py-1.5 rounded-full text-[13px] font-medium text-[#536471] dark:text-[#71767B] hover:bg-[#0F1419]/[0.06] dark:hover:bg-[#E7E9EA]/[0.1] transition-colors"
             >
@@ -3926,6 +4069,15 @@ export default function App() {
                 className="lg:hidden p-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
               >
                 <Globe className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPersonaLibraryModal(true)}
+                title={`Global Persona Library (${globalPersonas.length})`}
+                aria-label="Manage saved personas"
+                className="lg:hidden p-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
+              >
+                <UserRound className="w-4 h-4" />
               </button>
               <button
                 type="button"
@@ -4943,12 +5095,30 @@ export default function App() {
         <UniverseSwitcherModal
           universes={universes}
           activeUniverseId={activeUniverseId}
+          globalPersonas={globalPersonas}
           onSwitchUniverse={handleSwitchUniverse}
           onCreateUniverse={handleCreateUniverse}
           onRenameUniverse={handleRenameUniverse}
           onResetUniverse={handleResetSpecificUniverse}
           onDeleteUniverse={handleDeleteUniverse}
+          onOpenPersonaLibrary={() => {
+            setShowUniverseModal(false);
+            setShowPersonaLibraryModal(true);
+          }}
           onClose={() => setShowUniverseModal(false)}
+        />
+      )}
+
+      {/* Account-Level Global Persona Library */}
+      {showPersonaLibraryModal && (
+        <PersonaLibraryModal
+          personas={globalPersonas}
+          isVerifiedCreator={Boolean(authUser.isCreator)}
+          onCreatePersona={handleCreateGlobalPersona}
+          onUpdatePersona={handleUpdateGlobalPersona}
+          onDeletePersona={handleDeleteGlobalPersona}
+          onApplyToCurrentUniverse={handleApplyGlobalPersonaToActiveUniverse}
+          onClose={() => setShowPersonaLibraryModal(false)}
         />
       )}
 

@@ -31,7 +31,11 @@ interface PersonaSetupModalProps {
   initialStep?: 'profile' | 'starter';
   starterOnly?: boolean;
   isVerifiedCreator?: boolean;
-  onSavePersona: (persona: UserPersona, starterCharId?: string) => void;
+  onSavePersona: (
+    persona: UserPersona,
+    starterCharId?: string,
+    options?: { saveToGlobalLibrary?: boolean }
+  ) => void;
   onClose: () => void;
 }
 
@@ -112,6 +116,7 @@ export function PersonaSetupModal({
   const [bannerUrl, setBannerUrl] = useState(canClose ? initialPersona.bannerUrl || '' : '');
   const [avatarColor, setAvatarColor] = useState(initialPersona.avatarColor || '#1D9BF0');
   const [avatarUrlDraft, setAvatarUrlDraft] = useState('');
+  const [saveToGlobalLibrary, setSaveToGlobalLibrary] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   // Day-1 Starter Uma Picker state (first-time setup only)
@@ -199,7 +204,7 @@ export function PersonaSetupModal({
     const clean = buildCleanPersona();
     if (!clean) return;
     if (canClose) {
-      onSavePersona(clean);
+      onSavePersona(clean, undefined, { saveToGlobalLibrary });
     } else {
       setErr(null);
       setStep('starter');
@@ -216,7 +221,7 @@ export function PersonaSetupModal({
       setErr('Pick one Uma to follow you from Day 1.');
       return;
     }
-    onSavePersona(clean, selectedStarterId);
+    onSavePersona(clean, selectedStarterId, { saveToGlobalLibrary });
   };
 
   const loadSavedPersona = (p: UserPersona) => {
@@ -569,6 +574,24 @@ export function PersonaSetupModal({
             </label>
 
             {err && <p className="text-xs font-medium text-rose-500">{err}</p>}
+
+            {/* Optional save to account-level Global Persona Library */}
+            {!starterOnly && (
+              <label className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-[#F7F9F9] dark:bg-[#16181C] border border-[#EFF3F4] dark:border-[#2F3336] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveToGlobalLibrary}
+                  onChange={(e) => setSaveToGlobalLibrary(e.target.checked)}
+                  className="mt-0.5 accent-[#1D9BF0]"
+                />
+                <span className="text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                  <strong className="text-[#0F1419] dark:text-white">
+                    Save a copy to my Global Persona Library
+                  </strong>{' '}
+                  so I can reuse this identity when creating future universes (optional).
+                </span>
+              </label>
+            )}
 
             <div className="pt-1 flex justify-end gap-2">
               {canClose && (

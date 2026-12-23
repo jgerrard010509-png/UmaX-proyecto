@@ -358,6 +358,22 @@ export interface WorldState {
   postsTowardNextDay?: number;
   totalActions: number;
   whoToFollowOrder?: string[]; // Per-universe shuffled recommendation order across all 175 Umas
+  personaTemplateId?: string; // Informational origin ID only — universe persona stays an independent snapshot
+}
+
+export interface GlobalPersonaTemplate {
+  id: string;
+  label: string; // Optional internal template label (defaults to displayName)
+  displayName: string;
+  handle: string;
+  role: string;
+  bio: string;
+  description: string; // Private AI-only description — never auto-revealed to characters
+  avatarUrl: string;
+  bannerUrl?: string;
+  avatarColor: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AuthUser {
@@ -373,6 +389,10 @@ export interface UniverseSummary {
   name: string;
   dayNumber: number;
   starterCharId?: string;
+  personaDisplayName?: string;
+  personaHandle?: string;
+  personaAvatarUrl?: string;
+  personaAvatarColor?: string;
   postCount: number;
   dmThreadCount: number;
   bondCount: number;

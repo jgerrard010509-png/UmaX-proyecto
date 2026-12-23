@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { WorldState } from '../src/types/social.js';
+import type { GlobalPersonaTemplate, UserPersona, WorldState } from '../src/types/social.js';
 import {
   CREATOR_CANONICAL_HANDLE,
   CREATOR_CANONICAL_USERNAME,
@@ -38,12 +38,30 @@ export interface UniverseRecord {
   updatedAt: string;
 }
 
+export interface GlobalPersonaRecord {
+  id: string;
+  accountId: string;
+  label: string;
+  displayName: string;
+  handle: string;
+  role: string;
+  bio: string;
+  description: string; // Private AI-only description — strictly preserved & never auto-revealed
+  avatarUrl: string;
+  bannerUrl?: string;
+  avatarColor: string;
+  sourceKey?: string; // Deduplication key for idempotent migration from legacy universes
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UmaXDatabase {
   version: number;
   creatorAccountId: string | null;
   accounts: AccountRecord[];
   sessions: SessionRecord[];
   universes: UniverseRecord[];
+  personas: GlobalPersonaRecord[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -59,11 +77,12 @@ function ensureDataDir(): void {
 
 function createEmptyDb(): UmaXDatabase {
   return {
-    version: 1,
+    version: 2,
     creatorAccountId: null,
     accounts: [],
     sessions: [],
     universes: [],
+    personas: [],
   };
 }
 
@@ -81,11 +100,12 @@ export function loadDb(): UmaXDatabase {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<UmaXDatabase>;
     cachedDb = {
-      version: 1,
+      version: Math.max(2, Number(parsed.version) || 1),
       creatorAccountId: typeof parsed.creatorAccountId === 'string' ? parsed.creatorAccountId : null,
       accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       universes: Array.isArray(parsed.universes) ? parsed.universes : [],
+      personas: Array.isArray(parsed.personas) ? parsed.personas : [],
     };
     pruneExpiredSessions(cachedDb);
     return cachedDb;
@@ -446,6 +466,10 @@ export function toUniverseSummary(u: UniverseRecord) {
     name: u.name,
     dayNumber: st.dayNumber || 1,
     starterCharId: st.starterCharId,
+    personaDisplayName: st.persona?.displayName || undefined,
+    personaHandle: st.persona?.handle || undefined,
+    personaAvatarUrl: st.persona?.avatarUrl || undefined,
+    personaAvatarColor: st.persona?.avatarColor || undefined,
     postCount: Array.isArray(st.posts) ? st.posts.length : 0,
     dmThreadCount: Object.values(st.dms || {}).filter((arr) => arr.length > 0).length,
     bondCount,
@@ -516,3 +540,324 @@ export function deleteUniverseForAccount(accountId: string, universeId: string):
   saveDb(db);
   return true;
 }
+
+// ============================================================
+// GLOBAL PERSONA LIBRARY (ACCOUNT-LEVEL, STRICT OWNERSHIP)
+// ============================================================
+
+const MAX_AVATAR_DATA_URL_LEN = 1_200_000; // ~900KB base64 safety cap
+const MAX_BANNER_DATA_URL_LEN = 2_400_000; // ~1.8MB base64 safety cap
+
+function sanitizePersonaImageUrl(raw: unknown, maxDataLen: number): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:image/')) {
+    return trimmed.length <= maxDataLen ? trimmed : '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed.slice(0, 1000);
+  }
+  return '';
+}
+
+function sanitizeAvatarColor(raw: unknown): string {
+  if (typeof raw !== 'string') return '#1D9BF0';
+  const trimmed = raw.trim();
+  return /^#[0-9A-Fa-f]{6}$/.test(trimmed) ? trimmed : '#1D9BF0';
+}
+
+function normalizePersonaSourceKey(p: Pick<UserPersona, 'displayName' | 'handle'>): string {
+  const nameKey = normalizeIdentityToken(p.displayName || '').replace(/\s+/g, ' ');
+  const handleKey = normalizeIdentityToken(p.handle || '');
+  return `legacy:${handleKey}:${nameKey}`;
+}
+
+export function toGlobalPersonaTemplate(rec: GlobalPersonaRecord): GlobalPersonaTemplate {
+  return {
+    id: rec.id,
+    label: rec.label,
+    displayName: rec.displayName,
+    handle: rec.handle,
+    role: rec.role,
+    bio: rec.bio,
+    description: rec.description,
+    avatarUrl: rec.avatarUrl,
+    bannerUrl: rec.bannerUrl || undefined,
+    avatarColor: rec.avatarColor,
+    createdAt: rec.createdAt,
+    updatedAt: rec.updatedAt,
+  };
+}
+
+/**
+ * Produces a completely independent UserPersona snapshot for a universe.
+ * Future edits or deletions of the Global Persona template NEVER mutate this copy.
+ */
+export function buildPersonaSnapshotFromTemplate(
+  template: GlobalPersonaRecord
+): UserPersona {
+  return {
+    displayName: template.displayName,
+    handle: template.handle,
+    role: template.role,
+    bio: template.bio,
+    description: template.description || '',
+    avatarUrl: template.avatarUrl || '',
+    bannerUrl: template.bannerUrl || undefined,
+    avatarColor: template.avatarColor || '#1D9BF0',
+    followers: 10000,
+    lastFollowerDelta: 0,
+    lastFollowerReason: '',
+    humor: 50,
+    lastHumorDelta: 0,
+    lastHumorReason: '',
+    aura: 50,
+    lastAuraDelta: 0,
+    lastAuraReason: '',
+    reputationTitle: template.role || 'Rising Member',
+  };
+}
+
+/**
+ * Safe, idempotent migration: scans all existing universes owned by `accountId`
+ * (and their legacy `state.savedPersonas`) and imports any missing configured
+ * Personas into the account-level Global Persona Library without touching,
+ * resetting, or modifying any universe snapshot.
+ */
+export function migrateLegacyPersonasForAccount(account: AccountRecord): {
+  importedCount: number;
+  personas: GlobalPersonaRecord[];
+} {
+  const db = loadDb();
+  if (!Array.isArray(db.personas)) {
+    db.personas = [];
+  }
+  const existingForAccount = db.personas.filter((p) => p.accountId === account.id);
+  const seenKeys = new Set<string>();
+  for (const p of existingForAccount) {
+    if (p.sourceKey) seenKeys.add(p.sourceKey);
+    seenKeys.add(normalizePersonaSourceKey(p));
+  }
+
+  const candidates: Array<{ persona: UserPersona; createdAt: string }> = [];
+  const accountUniverses = db.universes
+    .filter((u) => u.accountId === account.id)
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+  for (const uni of accountUniverses) {
+    const st = uni.state;
+    if (!st) continue;
+    const isConfigured =
+      st.personaConfigured !== false &&
+      Boolean(st.persona?.displayName?.trim()) &&
+      Boolean(st.persona?.handle?.trim());
+    if (isConfigured && st.persona) {
+      candidates.push({ persona: st.persona, createdAt: uni.createdAt });
+    }
+    if (Array.isArray(st.savedPersonas)) {
+      for (const sp of st.savedPersonas) {
+        if (sp && sp.displayName?.trim() && sp.handle?.trim()) {
+          candidates.push({ persona: sp, createdAt: uni.createdAt });
+        }
+      }
+    }
+  }
+
+  let importedCount = 0;
+  const now = new Date().toISOString();
+
+  for (const { persona, createdAt } of candidates) {
+    const handleCheck = sanitizeUniverseHandle(account, persona.handle || '');
+    const safeHandle = handleCheck.ok ? handleCheck.handle : account.publicHandle;
+    const displayName = String(persona.displayName || '').trim().slice(0, 32);
+    if (!displayName) continue;
+
+    // Skip generic unconfigured placeholder personas
+    const lowerHandle = safeHandle.toLowerCase();
+    if (
+      (lowerHandle === 'trainer_riku' || lowerHandle === 'tracen_member') &&
+      displayName === 'Riku'
+    ) {
+      continue;
+    }
+
+    const sourceKey = normalizePersonaSourceKey({ displayName, handle: safeHandle });
+    if (seenKeys.has(sourceKey)) continue;
+    seenKeys.add(sourceKey);
+
+    const rec: GlobalPersonaRecord = {
+      id: `per_${crypto.randomBytes(8).toString('hex')}`,
+      accountId: account.id,
+      label: displayName,
+      displayName,
+      handle: safeHandle,
+      role: String(persona.role || 'Tracen Trainer').trim().slice(0, 40) || 'Tracen Trainer',
+      bio: String(persona.bio || '').trim().slice(0, 200),
+      description: String(persona.description || '').trim().slice(0, 800),
+      avatarUrl: sanitizePersonaImageUrl(persona.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
+      bannerUrl: sanitizePersonaImageUrl(persona.bannerUrl, MAX_BANNER_DATA_URL_LEN) || undefined,
+      avatarColor: sanitizeAvatarColor(persona.avatarColor),
+      sourceKey,
+      createdAt: createdAt || now,
+      updatedAt: now,
+    };
+    db.personas.push(rec);
+    importedCount++;
+  }
+
+  if (importedCount > 0) {
+    saveDb(db);
+  }
+
+  return {
+    importedCount,
+    personas: db.personas
+      .filter((p) => p.accountId === account.id)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+  };
+}
+
+export function listPersonasForAccount(account: AccountRecord): GlobalPersonaRecord[] {
+  // Automatically & idempotently import any pre-existing universe personas for seamless upgrade
+  return migrateLegacyPersonasForAccount(account).personas;
+}
+
+export function getPersonaForAccount(
+  accountId: string,
+  personaId: string
+): GlobalPersonaRecord | null {
+  const db = loadDb();
+  const found = (db.personas || []).find(
+    (p) => p.id === personaId && p.accountId === accountId
+  );
+  return found || null;
+}
+
+export interface PersonaInputPayload {
+  label?: string;
+  displayName: string;
+  handle: string;
+  role?: string;
+  bio?: string;
+  description?: string;
+  avatarUrl?: string;
+  bannerUrl?: string;
+  avatarColor?: string;
+}
+
+export function createPersonaForAccount(
+  account: AccountRecord,
+  input: PersonaInputPayload
+):
+  | { ok: true; persona: GlobalPersonaRecord }
+  | { ok: false; status: number; code?: string; requiresConfirm?: boolean; error: string } {
+  const displayName = String(input.displayName || '').trim().slice(0, 32);
+  if (!displayName) {
+    return { ok: false, status: 400, error: 'Display name is required.' };
+  }
+  const rawHandle = String(input.handle || '').trim();
+  const handleCheck = sanitizeUniverseHandle(account, rawHandle || account.publicHandle);
+  if (!handleCheck.ok) {
+    return {
+      ok: false,
+      status: 403,
+      code: handleCheck.code,
+      requiresConfirm: true,
+      error: handleCheck.error,
+    };
+  }
+  const db = loadDb();
+  if (!Array.isArray(db.personas)) db.personas = [];
+  const now = new Date().toISOString();
+  const label = String(input.label || displayName).trim().slice(0, 40) || displayName;
+  const rec: GlobalPersonaRecord = {
+    id: `per_${crypto.randomBytes(8).toString('hex')}`,
+    accountId: account.id,
+    label,
+    displayName,
+    handle: handleCheck.handle,
+    role: String(input.role || 'Tracen Trainer').trim().slice(0, 40) || 'Tracen Trainer',
+    bio: String(input.bio || '').trim().slice(0, 200),
+    description: String(input.description || '').trim().slice(0, 800),
+    avatarUrl: sanitizePersonaImageUrl(input.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
+    bannerUrl: sanitizePersonaImageUrl(input.bannerUrl, MAX_BANNER_DATA_URL_LEN) || undefined,
+    avatarColor: sanitizeAvatarColor(input.avatarColor),
+    createdAt: now,
+    updatedAt: now,
+  };
+  db.personas.push(rec);
+  saveDb(db);
+  return { ok: true, persona: rec };
+}
+
+export function updatePersonaForAccount(
+  account: AccountRecord,
+  personaId: string,
+  patch: Partial<PersonaInputPayload>
+):
+  | { ok: true; persona: GlobalPersonaRecord }
+  | { ok: false; status: number; code?: string; requiresConfirm?: boolean; error: string } {
+  const db = loadDb();
+  if (!Array.isArray(db.personas)) db.personas = [];
+  const rec = db.personas.find((p) => p.id === personaId && p.accountId === account.id);
+  if (!rec) {
+    return { ok: false, status: 404, error: 'Saved persona not found.' };
+  }
+  if (typeof patch.handle === 'string' && patch.handle.trim()) {
+    const handleCheck = sanitizeUniverseHandle(account, patch.handle);
+    if (!handleCheck.ok) {
+      return {
+        ok: false,
+        status: 403,
+        code: handleCheck.code,
+        requiresConfirm: true,
+        error: handleCheck.error,
+      };
+    }
+    rec.handle = handleCheck.handle;
+  }
+  if (typeof patch.displayName === 'string') {
+    const cleanName = patch.displayName.trim().slice(0, 32);
+    if (!cleanName) return { ok: false, status: 400, error: 'Display name cannot be empty.' };
+    rec.displayName = cleanName;
+  }
+  if (typeof patch.label === 'string') {
+    const cleanLabel = patch.label.trim().slice(0, 40);
+    rec.label = cleanLabel || rec.displayName;
+  }
+  if (typeof patch.role === 'string') {
+    rec.role = patch.role.trim().slice(0, 40) || 'Tracen Trainer';
+  }
+  if (typeof patch.bio === 'string') {
+    rec.bio = patch.bio.trim().slice(0, 200);
+  }
+  if (typeof patch.description === 'string') {
+    rec.description = patch.description.trim().slice(0, 800);
+  }
+  if (patch.avatarUrl !== undefined) {
+    rec.avatarUrl = sanitizePersonaImageUrl(patch.avatarUrl, MAX_AVATAR_DATA_URL_LEN);
+  }
+  if (patch.bannerUrl !== undefined) {
+    rec.bannerUrl = sanitizePersonaImageUrl(patch.bannerUrl, MAX_BANNER_DATA_URL_LEN) || undefined;
+  }
+  if (patch.avatarColor !== undefined) {
+    rec.avatarColor = sanitizeAvatarColor(patch.avatarColor);
+  }
+  rec.updatedAt = new Date().toISOString();
+  saveDb(db);
+  return { ok: true, persona: rec };
+}
+
+export function deletePersonaForAccount(accountId: string, personaId: string): boolean {
+  const db = loadDb();
+  if (!Array.isArray(db.personas)) return false;
+  const idx = db.personas.findIndex(
+    (p) => p.id === personaId && p.accountId === accountId
+  );
+  if (idx === -1) return false;
+  db.personas.splice(idx, 1);
+  saveDb(db);
+  return true;
+}
+

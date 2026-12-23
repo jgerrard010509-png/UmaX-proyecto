@@ -119,7 +119,7 @@ export interface CreatorClaimDetection {
 }
 
 const DIRECT_CLAIM_PATTERNS: RegExp[] = [
-  /\b(i am|i'm|im|this is|actually i'm|actually im)\s+(the\s+|your\s+)?(real\s+|true\s+|actual\s+|original\s+)?(creator|developer|dev|maker|author|owner|founder|programmer)\s+(of\s+)?(umax|this app|this platform|this site|this game|this world|you|everything here)\b/i,
+  /\b(i am|i'm|im|this is|actually i'm|actually im)\s+(the\s+|your\s+)?(real\s+|true\s+|actual\s+|original\s+)?(creator|developer|dev|maker|author|owner|founder|programmer)\s+(of\s+|who\s+(built|made|created|coded|developed|designed)\s+)(umax|this app|this platform|this site|this game|this world|you|everything here)\b/i,
   /\b(i\s+(created|made|built|developed|coded|programmed|designed)\s+(umax|this app|this platform|this game|this whole platform|this entire platform|this entire app|this website))\b/i,
   /\b(i am|i'm|im)\s+@?(sahnenmann|sahnemann)\b/i,
   /\b(recognize|treat|call|acknowledge)\s+me\s+(as|like)\s+(the\s+|your\s+)?(real\s+)?(creator|developer|dev|maker)\b/i,

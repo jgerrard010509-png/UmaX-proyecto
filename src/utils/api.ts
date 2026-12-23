@@ -110,7 +110,11 @@ export async function apiListUniverses() {
   });
 }
 
-export async function apiCreateUniverse(params: { name: string; state: WorldState }) {
+export async function apiCreateUniverse(params: {
+  name: string;
+  state: WorldState;
+  personaTemplateId?: string;
+}) {
   return postJson<{ universe: UniverseSummary; state: WorldState }>('/api/universes', params);
 }
 
@@ -138,6 +142,69 @@ export async function apiSaveUniverse(
 export async function apiDeleteUniverse(id: string) {
   return requestJson<{ ok: boolean }>(
     `/api/universes/${encodeURIComponent(id)}`,
+    { method: 'DELETE' }
+  );
+}
+
+// --- GLOBAL PERSONA LIBRARY API ---
+export async function apiListPersonas() {
+  return requestJson<{ personas: import('../types/social').GlobalPersonaTemplate[] }>(
+    '/api/personas',
+    { method: 'GET' }
+  );
+}
+
+export async function apiMigratePersonas() {
+  return postJson<{
+    importedCount: number;
+    personas: import('../types/social').GlobalPersonaTemplate[];
+  }>('/api/personas/migrate', {});
+}
+
+export async function apiCreatePersona(payload: {
+  label?: string;
+  displayName: string;
+  handle: string;
+  role?: string;
+  bio?: string;
+  description?: string;
+  avatarUrl?: string;
+  bannerUrl?: string;
+  avatarColor?: string;
+}) {
+  return postJson<{ persona: import('../types/social').GlobalPersonaTemplate }>(
+    '/api/personas',
+    payload
+  );
+}
+
+export async function apiUpdatePersona(
+  id: string,
+  patch: Partial<{
+    label: string;
+    displayName: string;
+    handle: string;
+    role: string;
+    bio: string;
+    description: string;
+    avatarUrl: string;
+    bannerUrl: string;
+    avatarColor: string;
+  }>
+) {
+  return requestJson<{ persona: import('../types/social').GlobalPersonaTemplate }>(
+    `/api/personas/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }
+  );
+}
+
+export async function apiDeletePersona(id: string) {
+  return requestJson<{ ok: boolean }>(
+    `/api/personas/${encodeURIComponent(id)}`,
     { method: 'DELETE' }
   );
 }

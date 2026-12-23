@@ -623,6 +623,15 @@ export function MessagesView({
                 <Compass className="w-3.5 h-3.5 text-[#1D9BF0]" />
                 Group Event
               </button>
+              <button
+                type="button"
+                onClick={() => onSelectActiveGroup(null)}
+                title="Close chat"
+                aria-label="Close chat"
+                className="hidden sm:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#0F1419] dark:hover:text-[#E7E9EA] transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             {/* Group Chat Messages */}
@@ -905,6 +914,15 @@ export function MessagesView({
               >
                 <CalendarHeart className="w-3.5 h-3.5 text-[#1D9BF0]" />
                 Plan
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectActiveChar(null)}
+                title="Close chat"
+                aria-label="Close chat"
+                className="hidden sm:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#0F1419] dark:hover:text-[#E7E9EA] transition-colors"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
 

@@ -24,19 +24,27 @@ import {
 } from './src/utils/storyLikes.js';
 import {
   authenticateAccount,
+  buildPersonaSnapshotFromTemplate,
+  createPersonaForAccount,
   createSessionForAccount,
   createUniverseForAccount,
+  deletePersonaForAccount,
   deleteSessionByToken,
   deleteUniverseForAccount,
   findAccountByToken,
+  getPersonaForAccount,
   getUniverseForAccount,
   isAuthoritativeCreator,
+  listPersonasForAccount,
   listUniversesForAccount,
+  migrateLegacyPersonasForAccount,
   recoverAccountPassword,
   registerAccount,
   sanitizeUniverseHandle,
+  toGlobalPersonaTemplate,
   toPublicUser,
   toUniverseSummary,
+  updatePersonaForAccount,
   updateUniverseForAccount,
   type AccountRecord,
 } from './server/db.js';
@@ -666,16 +674,39 @@ app.get('/api/universes', (req: Request, res: Response) => {
 app.post('/api/universes', (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const { name, state } = (req.body || {}) as {
+  const { name, state, personaTemplateId } = (req.body || {}) as {
     name?: string;
-    state?: Record<string, unknown> & { persona?: { handle?: string } };
+    personaTemplateId?: string;
+    state?: Record<string, unknown> & {
+      persona?: { handle?: string };
+      personaConfigured?: boolean;
+      personaTemplateId?: string;
+    };
   };
   if (!state || typeof state !== 'object') {
     res.status(400).json({ error: 'Universe state is required.' });
     return;
   }
   const sanitizedState = structuredClone(state) as unknown as Parameters<typeof createUniverseForAccount>[2];
-  if (sanitizedState.persona?.handle) {
+
+  // Snapshot an existing Global Persona Template into an independent universe copy
+  if (typeof personaTemplateId === 'string' && personaTemplateId.trim()) {
+    const template = getPersonaForAccount(account.id, personaTemplateId.trim());
+    if (!template) {
+      res.status(404).json({ error: 'Selected saved persona not found.' });
+      return;
+    }
+    const snapshot = buildPersonaSnapshotFromTemplate(template);
+    const check = sanitizeUniverseHandle(account, snapshot.handle);
+    if (!check.ok) {
+      res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
+      return;
+    }
+    snapshot.handle = check.handle;
+    sanitizedState.persona = snapshot;
+    sanitizedState.personaConfigured = true;
+    sanitizedState.personaTemplateId = template.id;
+  } else if (sanitizedState.persona?.handle) {
     const check = sanitizeUniverseHandle(account, sanitizedState.persona.handle);
     if (!check.ok) {
       res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
@@ -739,6 +770,92 @@ app.delete('/api/universes/:id', (req: Request, res: Response) => {
   const deleted = deleteUniverseForAccount(account.id, String(req.params.id || ''));
   if (!deleted) {
     res.status(404).json({ error: 'Universe not found.' });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+// ============================================================
+// GLOBAL PERSONA LIBRARY ROUTES (STRICT ACCOUNT OWNERSHIP)
+// ============================================================
+
+app.get('/api/personas', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const personas = listPersonasForAccount(account).map(toGlobalPersonaTemplate);
+  res.json({ personas });
+});
+
+app.post('/api/personas/migrate', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const result = migrateLegacyPersonasForAccount(account);
+  res.json({
+    importedCount: result.importedCount,
+    personas: result.personas.map(toGlobalPersonaTemplate),
+  });
+});
+
+app.post('/api/personas', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const result = createPersonaForAccount(account, (req.body || {}) as {
+    label?: string;
+    displayName: string;
+    handle: string;
+    role?: string;
+    bio?: string;
+    description?: string;
+    avatarUrl?: string;
+    bannerUrl?: string;
+    avatarColor?: string;
+  });
+  if (!result.ok) {
+    res.status(result.status).json({
+      code: result.code,
+      requiresConfirm: result.requiresConfirm,
+      error: result.error,
+    });
+    return;
+  }
+  res.status(201).json({ persona: toGlobalPersonaTemplate(result.persona) });
+});
+
+app.put('/api/personas/:id', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const result = updatePersonaForAccount(
+    account,
+    String(req.params.id || ''),
+    (req.body || {}) as {
+      label?: string;
+      displayName?: string;
+      handle?: string;
+      role?: string;
+      bio?: string;
+      description?: string;
+      avatarUrl?: string;
+      bannerUrl?: string;
+      avatarColor?: string;
+    }
+  );
+  if (!result.ok) {
+    res.status(result.status).json({
+      code: result.code,
+      requiresConfirm: result.requiresConfirm,
+      error: result.error,
+    });
+    return;
+  }
+  res.json({ persona: toGlobalPersonaTemplate(result.persona) });
+});
+
+app.delete('/api/personas/:id', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const deleted = deletePersonaForAccount(account.id, String(req.params.id || ''));
+  if (!deleted) {
+    res.status(404).json({ error: 'Saved persona not found.' });
     return;
   }
   res.json({ ok: true });
@@ -1900,6 +2017,9 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       creatorPromptSection = `\n\n${getCreatorKnownContextLine(character.id)}\n`;
     } else if (impersonationEval.kind !== 'none') {
       creatorPromptSection = `\n\n${impersonationEval.promptDirective}\n`;
+      if (impersonationEval.isSpecialEasterEgg) {
+        isSpecialEasterEgg = true;
+      }
     }
 
     const latestCharMood = [...(messages || [])]
@@ -2081,18 +2201,20 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
         : undefined;
 
     // Server-authoritative affinity calculation:
-    // - Never let AI override a deliberate fake-creator impersonation penalty.
-    // - Keep verified creator reveal warm & respectful without breaking bond boundaries.
+    // - Gemini NEVER decides numerical penalties for fake-creator claims or jokes.
+    // - On deliberate claims (including strike 1 warning = 0), strictly use impersonationEval.bondPenalty.
+    // - On harmless jokes, clamp to >= 0 so jokes never reduce Bond.
+    // - Verified creator reveal stays immune to negative swings from impersonation checks.
     const aiDelta = roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0)));
     const finalAffinityDelta =
-      impersonationEval.kind === 'deliberate' && impersonationEval.bondPenalty < 0
+      impersonationEval.kind === 'deliberate'
         ? impersonationEval.bondPenalty
-        : impersonationEval.kind === 'deliberate'
-          ? Math.min(0, aiDelta)
+        : impersonationEval.kind === 'joke'
+          ? Math.max(0, aiDelta)
           : aiDelta;
 
     const finalReason =
-      impersonationEval.kind === 'deliberate' && impersonationEval.reason
+      impersonationEval.kind !== 'none' && impersonationEval.reason
         ? impersonationEval.reason
         : data.reason?.trim().slice(0, 120) || undefined;
 
