@@ -97,6 +97,7 @@ export interface PostItem {
   hashtags: string[];
   eventTitle?: string;
   imageUrl?: string;
+  imageUrls?: string[]; // Multiple image attachments (backward-compatible with imageUrl)
   imageCredit?: string;
   imageSourceUrl?: string;
   quotedPost?: QuotedPostRef;
@@ -123,6 +124,7 @@ export interface DirectMessage {
   delta?: number;
   deltaReason?: string;
   imageUrl?: string;
+  imageUrls?: string[]; // Multiple image attachments (backward-compatible with imageUrl)
   imageCredit?: string;
   imageSourceUrl?: string;
 }
@@ -232,6 +234,11 @@ export interface ActivityPlan {
   pendingBondDelta?: number;
   createdAt: string;
   completedAt?: string;
+  startedAt?: string; // Prevents duplicate execution of scheduled plans
+  scheduledDay?: number; // Simulation day number (1-indexed)
+  scheduledDateKey?: string; // Simulated YYYY-MM-DD (e.g. '2027-01-05')
+  scheduledPeriod?: 'morning' | 'afternoon' | 'night';
+  reminderSentKey?: string; // Dedup key for approaching/due notifications
 }
 
 export interface NotificationItem {
@@ -290,6 +297,7 @@ export interface GroupChatMessage {
   groupId?: string;
   deltas?: GroupChatDelta[];
   imageUrl?: string;
+  imageUrls?: string[]; // Multiple image attachments (backward-compatible with imageUrl)
   imageCredit?: string;
   imageSourceUrl?: string;
 }
@@ -355,6 +363,7 @@ export interface WorldState {
   activityLog?: ActivityLogItem[];
   notifications: NotificationItem[];
   dayNumber: number;
+  simulationStartDate?: string; // Independent in-universe calendar epoch (default '2027-01-01')
   timeOfDayHour?: number;
   postsTowardNextDay?: number;
   totalActions: number;

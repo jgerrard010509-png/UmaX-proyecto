@@ -14,6 +14,14 @@ import type {
 } from '../types/social';
 import { serializeCharacterBrief } from './format';
 import { detectUserTimezone } from './realTimeClock';
+import type { SimulationClockPayload } from './simulationCalendar';
+
+export interface UpcomingPlanSummary {
+  title: string;
+  location: string;
+  vibe: string;
+  timingLabel: string;
+}
 
 // Session token held ONLY in React/JS memory (never stored in localStorage/sessionStorage!)
 let inMemoryAuthToken: string | null = null;
@@ -151,6 +159,16 @@ export async function apiGetCalendarStatus() {
   );
 }
 
+export async function apiUploadImage(dataUrl: string, scope: 'post' | 'dm') {
+  return postJson<{
+    url: string;
+    hash: string;
+    mime: string;
+    size: number;
+    deduplicated: boolean;
+  }>('/api/uploads/image', { dataUrl, scope });
+}
+
 export async function apiDeleteUniverse(id: string) {
   return requestJson<{ ok: boolean }>(
     `/api/universes/${encodeURIComponent(id)}`,
@@ -260,6 +278,7 @@ export async function apiGenerateFeedWave(params: {
   relations: Record<string, CharacterRelation>;
   recentPosts: Array<{ authorName: string; content: string }>;
   topicHint?: string;
+  simClock?: SimulationClockPayload;
 }) {
   return postJson<{ posts: GeneratedPostPayload[]; trend: GeneratedTrendPayload }>(
     '/api/social/feed-wave',
@@ -271,6 +290,7 @@ export async function apiGenerateFeedWave(params: {
       ),
       recentPosts: params.recentPosts,
       topicHint: params.topicHint,
+      simClock: params.simClock,
     }
   );
 }
@@ -280,9 +300,11 @@ export async function apiReactToPost(params: {
   persona: UserPersona;
   postContent: string;
   imageUrl?: string;
+  imageUrls?: string[];
   quotedPost?: { authorName: string; content: string };
   candidates: UmamusumeCharacter[];
   relations: Record<string, CharacterRelation>;
+  simClock?: SimulationClockPayload;
 }) {
   return postJson<{
     likes: number;
@@ -300,7 +322,9 @@ export async function apiReactToPost(params: {
     persona: params.persona,
     postContent: params.postContent,
     imageUrl: params.imageUrl,
+    imageUrls: params.imageUrls,
     quotedPost: params.quotedPost,
+    simClock: params.simClock,
     candidateCharacters: params.candidates.map((c) =>
       serializeCharacterBrief(c, params.relations[c.id])
     ),
@@ -424,6 +448,9 @@ export async function apiSendDirectMessage(params: {
   recentTimeline: Array<{ authorName: string; content: string }>;
   userMessage: string;
   imageUrl?: string;
+  imageUrls?: string[];
+  simClock?: SimulationClockPayload;
+  upcomingPlans?: UpcomingPlanSummary[];
 }) {
   return postJson<{
     reply: string;
@@ -463,6 +490,9 @@ export async function apiSendDirectMessage(params: {
     recentTimeline: params.recentTimeline,
     userMessage: params.userMessage,
     imageUrl: params.imageUrl,
+    imageUrls: params.imageUrls,
+    simClock: params.simClock,
+    upcomingPlans: params.upcomingPlans,
   });
 }
 
@@ -470,6 +500,7 @@ export async function apiStarterWelcomeDm(params: {
   world: WorldPreset;
   persona: UserPersona;
   character: UmamusumeCharacter;
+  simClock?: SimulationClockPayload;
 }) {
   return postJson<{
     replies: string[];
@@ -479,6 +510,7 @@ export async function apiStarterWelcomeDm(params: {
     world: params.world,
     persona: params.persona,
     character: serializeCharacterBrief(params.character),
+    simClock: params.simClock,
   });
 }
 
@@ -529,6 +561,7 @@ export async function apiActivityTurn(params: {
   history: Array<{ speaker: string; text: string }>;
   userInput?: string;
   shouldConclude?: boolean;
+  simClock?: SimulationClockPayload;
 }) {
   return postJson<{
     narration: string;
@@ -549,6 +582,7 @@ export async function apiActivityTurn(params: {
     history: params.history,
     userInput: params.userInput,
     shouldConclude: params.shouldConclude,
+    simClock: params.simClock,
   });
 }
 
@@ -585,6 +619,8 @@ export async function apiSendGroupChatMessage(params: {
   messages: Array<{ sender: string; text: string }>;
   userMessage: string;
   imageUrl?: string;
+  imageUrls?: string[];
+  simClock?: SimulationClockPayload;
 }) {
   return postJson<{
     replies: Array<{ charId: string; text: string }>;
@@ -604,6 +640,8 @@ export async function apiSendGroupChatMessage(params: {
     messages: params.messages,
     userMessage: params.userMessage,
     imageUrl: params.imageUrl,
+    imageUrls: params.imageUrls,
+    simClock: params.simClock,
   });
 }
 
@@ -706,6 +744,8 @@ export async function apiProactiveDm(params: {
   recentTimeline?: Array<{ authorName: string; content: string }>;
   reason?: string;
   allowPlanInvite?: boolean;
+  simClock?: SimulationClockPayload;
+  upcomingPlans?: UpcomingPlanSummary[];
 }) {
   return postJson<{
     replies: string[];
@@ -724,6 +764,8 @@ export async function apiProactiveDm(params: {
     recentTimeline: params.recentTimeline,
     reason: params.reason,
     allowPlanInvite: params.allowPlanInvite,
+    simClock: params.simClock,
+    upcomingPlans: params.upcomingPlans,
   });
 }
 

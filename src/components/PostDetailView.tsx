@@ -14,8 +14,11 @@ import { CHARACTER_BY_ID } from '../data/characters';
 import { getMediaBadgeMeta } from '../data/mediaAccounts';
 import type { PortraitStyle, PostItem, UserPersona } from '../types/social';
 import { formatCompactCount, resolveCharacterFromMention } from '../utils/format';
+import { getNormalizedImageList } from '../utils/attachments';
+import { dayNumberToSimDate } from '../utils/simulationCalendar';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
+import { MultiImageGrid } from './MultiImageGrid';
 
 interface PostDetailViewProps {
   post: PostItem;
@@ -34,6 +37,7 @@ interface PostDetailViewProps {
   onOpenImage?: (img: LightboxImageData) => void;
   isReplying?: boolean;
   isExpandingReplies?: boolean;
+  simulationStartDate?: string;
 }
 
 function renderRichText(
@@ -97,15 +101,13 @@ export function PostDetailView({
   onOpenImage,
   isReplying = false,
   isExpandingReplies = false,
+  simulationStartDate,
 }: PostDetailViewProps) {
   const [replyText, setReplyText] = useState('');
-  const [imgError, setImgError] = useState(false);
-  const [isPortraitImg, setIsPortraitImg] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const postImages = getNormalizedImageList(post);
 
   useEffect(() => {
-    setImgError(false);
-    setIsPortraitImg(false);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [post.id]);
 
@@ -229,42 +231,16 @@ export function PostDetailView({
           {renderRichText(post.content, onSelectTag, onSelectCharacter)}
         </p>
 
-        {post.imageUrl && !imgError && (
-          <button
-            type="button"
-            onClick={() =>
-              onOpenImage?.({
-                url: post.imageUrl!,
-                authorName: displayName,
-                authorHandle: handle,
-                caption: post.content,
-                credit: post.imageCredit,
-                sourceUrl: post.imageSourceUrl,
-              })
-            }
-            className={`mt-3 rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10] block cursor-zoom-in ${
-              isPortraitImg ? 'w-fit max-w-full' : 'w-full'
-            }`}
-            aria-label={`View full image shared by ${displayName}`}
-          >
-            <img
-              src={post.imageUrl}
-              alt={post.eventTitle || `Shared by ${displayName}`}
-              referrerPolicy="no-referrer"
-              onLoad={(e) => {
-                const el = e.currentTarget;
-                if (el.naturalWidth > 0 && el.naturalHeight > el.naturalWidth) {
-                  setIsPortraitImg(true);
-                }
-              }}
-              onError={() => setImgError(true)}
-              className={
-                isPortraitImg
-                  ? 'max-h-[580px] max-w-full w-auto object-contain block'
-                  : 'w-full max-h-[480px] object-cover object-center block'
-              }
-            />
-          </button>
+        {postImages.length > 0 && (
+          <MultiImageGrid
+            images={postImages}
+            authorName={displayName}
+            authorHandle={handle}
+            caption={post.content}
+            credit={post.imageCredit}
+            sourceUrl={post.imageSourceUrl}
+            onOpenImage={onOpenImage}
+          />
         )}
 
         {post.quotedPost && (
@@ -301,7 +277,9 @@ export function PostDetailView({
 
         {/* Day & Views */}
         <div className="mt-3.5 text-[14px] text-[#536471] dark:text-[#71767B] flex items-center gap-1.5 flex-wrap">
-          <span>Day {post.dayPosted || 1}</span>
+          <span>
+            Day {post.dayPosted || 1} · {dayNumberToSimDate(post.dayPosted || 1, simulationStartDate).formattedFull}
+          </span>
           <span aria-hidden="true">·</span>
           <span>
             <strong className="text-[#0F1419] dark:text-[#E7E9EA] tabular-nums">

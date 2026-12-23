@@ -31,12 +31,24 @@ import type {
   UserPersona,
 } from '../types/social';
 import { CharacterAvatar } from './CharacterAvatar';
+import {
+  DEFAULT_SIMULATION_START_DATE,
+  PERIOD_LABELS,
+  dayNumberToSimDate,
+  describePlanTiming,
+  getSimulationPeriodFromHour,
+  simDateKeyToDayNumber,
+  type SimulationPeriod,
+} from '../utils/simulationCalendar';
 
 interface ActivitiesViewProps {
   activities: ActivityPlan[];
   relations: Record<string, CharacterRelation>;
   userPersona: UserPersona;
   initialCharId: string | null;
+  currentDay?: number;
+  currentHour?: number;
+  simulationStartDate?: string;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onClearInitialChar: () => void;
   onCreateActivity: (params: {
@@ -45,6 +57,9 @@ interface ActivitiesViewProps {
     location: string;
     vibe: ActivityVibe;
     startNow?: boolean;
+    scheduledDay?: number;
+    scheduledDateKey?: string;
+    scheduledPeriod?: SimulationPeriod;
   }) => Promise<void>;
   onStartActivity: (activityId: string) => Promise<void>;
   onSendActivityTurn: (activityId: string, userInput: string, conclude?: boolean) => Promise<void>;
@@ -67,11 +82,20 @@ const VIBE_OPTIONS: Array<{ id: ActivityVibe; label: string }> = [
   { id: 'spicy', label: 'Spicy' },
 ];
 
+const PERIOD_OPTIONS: Array<{ id: SimulationPeriod; label: string }> = [
+  { id: 'morning', label: 'Morning' },
+  { id: 'afternoon', label: 'Afternoon' },
+  { id: 'night', label: 'Night' },
+];
+
 export function ActivitiesView({
   activities,
   relations,
   userPersona,
   initialCharId,
+  currentDay = 1,
+  currentHour = 9,
+  simulationStartDate = DEFAULT_SIMULATION_START_DATE,
   getPortraitStyle,
   onClearInitialChar,
   onCreateActivity,
@@ -90,6 +114,20 @@ export function ActivitiesView({
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [vibe, setVibe] = useState<ActivityVibe>('chill');
+  const defaultNextPeriod = useMemo<SimulationPeriod>(() => {
+    const p = getSimulationPeriodFromHour(currentHour);
+    if (p === 'morning') return 'afternoon';
+    if (p === 'afternoon') return 'night';
+    return 'morning';
+  }, [currentHour]);
+  const defaultScheduledDay = useMemo(() => {
+    const p = getSimulationPeriodFromHour(currentHour);
+    return p === 'night' ? currentDay + 1 : currentDay;
+  }, [currentDay, currentHour]);
+  const [scheduledDateKey, setScheduledDateKey] = useState<string>(
+    () => dayNumberToSimDate(defaultScheduledDay, simulationStartDate).dateKey
+  );
+  const [scheduledPeriod, setScheduledPeriod] = useState<SimulationPeriod>(defaultNextPeriod);
   const [draft, setDraft] = useState('');
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [haveLastWord, setHaveLastWord] = useState(false);
@@ -98,6 +136,11 @@ export function ActivitiesView({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const actionLockRef = useRef(false);
 
+  const minDateKey = useMemo(
+    () => dayNumberToSimDate(currentDay, simulationStartDate).dateKey,
+    [currentDay, simulationStartDate]
+  );
+
   useEffect(() => {
     if (initialCharId) {
       setChosenCharId(initialCharId);
@@ -105,6 +148,14 @@ export function ActivitiesView({
       setBrowsingList(true);
     }
   }, [initialCharId]);
+
+  // Keep scheduled date inside valid simulation range if universe switched
+  useEffect(() => {
+    if (scheduledDateKey < minDateKey) {
+      setScheduledDateKey(dayNumberToSimDate(defaultScheduledDay, simulationStartDate).dateKey);
+      setScheduledPeriod(defaultNextPeriod);
+    }
+  }, [minDateKey, defaultScheduledDay, defaultNextPeriod, simulationStartDate, scheduledDateKey]);
 
   // Keep synced if user clicked "Plan" on a character profile
   const activeCharId = initialCharId || chosenCharId;
@@ -167,12 +218,19 @@ export function ActivitiesView({
     if (!title.trim() || isBusy || actionLockRef.current) return;
     actionLockRef.current = true;
     try {
+      const targetDateKey = scheduledDateKey < minDateKey ? minDateKey : scheduledDateKey;
+      const targetDay = simDateKeyToDayNumber(targetDateKey, simulationStartDate);
       await onCreateActivity({
         charId: chosenChar.id,
         title: title.trim(),
         location: location.trim() || 'Tracen Campus',
         vibe,
         startNow,
+        scheduledDay: startNow ? currentDay : targetDay,
+        scheduledDateKey: startNow
+          ? dayNumberToSimDate(currentDay, simulationStartDate).dateKey
+          : targetDateKey,
+        scheduledPeriod: startNow ? getSimulationPeriodFromHour(currentHour) : scheduledPeriod,
       });
       setTitle('');
       setLocation('');
@@ -180,6 +238,8 @@ export function ActivitiesView({
       if (startNow) {
         setSelectedActivityId(null);
         setBrowsingList(false);
+      } else {
+        setBrowsingList(true);
       }
       onClearInitialChar();
     } finally {
@@ -701,6 +761,81 @@ export function ActivitiesView({
             />
           </div>
 
+          {/* Schedule Date & Period (in-universe Simulation Calendar) */}
+          <div className="p-3 rounded-xl bg-white dark:bg-black border border-[#EFF3F4] dark:border-[#2F3336] space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                Schedule date &amp; time
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { label: 'Today', day: currentDay },
+                  { label: 'Tomorrow', day: currentDay + 1 },
+                  { label: '+3 days', day: currentDay + 3 },
+                ].map((opt) => {
+                  const key = dayNumberToSimDate(opt.day, simulationStartDate).dateKey;
+                  const active = scheduledDateKey === key;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setScheduledDateKey(key)}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'bg-[#1D9BF0]/15 text-[#1D9BF0]'
+                          : 'bg-[#EFF3F4] dark:bg-[#1D1F23] text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2.5 items-center">
+              <input
+                type="date"
+                min={minDateKey}
+                value={scheduledDateKey}
+                onChange={(e) => {
+                  if (e.target.value) setScheduledDateKey(e.target.value);
+                }}
+                aria-label="Scheduled simulation date"
+                className="px-3 py-1.5 rounded-lg bg-[#F7F9F9] dark:bg-[#16181C] border border-[#CFD9DE] dark:border-[#2F3336] text-[13px] text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
+              />
+              <div className="flex gap-1.5">
+                {PERIOD_OPTIONS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setScheduledPeriod(p.id)}
+                    className={`flex-1 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
+                      scheduledPeriod === p.id
+                        ? 'bg-[#1D9BF0] text-white'
+                        : 'bg-[#F7F9F9] dark:bg-[#16181C] border border-[#EFF3F4] dark:border-[#2F3336] text-[#536471] dark:text-[#8B98A5]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="text-[11px] text-[#536471] dark:text-[#71767B]">
+              Scheduled for{' '}
+              <strong className="text-[#0F1419] dark:text-[#E7E9EA]">
+                {dayNumberToSimDate(
+                  simDateKeyToDayNumber(
+                    scheduledDateKey < minDateKey ? minDateKey : scheduledDateKey,
+                    simulationStartDate
+                  ),
+                  simulationStartDate
+                ).formattedFull}{' '}
+                · {PERIOD_LABELS[scheduledPeriod]}
+              </strong>{' '}
+              (won&apos;t auto-start when scheduled)
+            </div>
+          </div>
+
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex gap-1.5 flex-wrap">
               {VIBE_OPTIONS.map((v) => (
@@ -722,100 +857,170 @@ export function ActivitiesView({
               <button
                 type="button"
                 disabled={!title.trim() || isBusy}
-                onClick={() => handlePlanSubmit(false)}
-                className="px-3.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] disabled:opacity-40"
+                onClick={() => handlePlanSubmit(true)}
+                className="px-3.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-40"
               >
-                Save plan
+                Start now
               </button>
               <button
                 type="button"
                 disabled={!title.trim() || isBusy}
-                onClick={() => handlePlanSubmit(true)}
+                onClick={() => handlePlanSubmit(false)}
                 className="px-4 py-1.5 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[13px] font-bold disabled:opacity-40"
               >
-                Start now
+                Schedule plan
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* List of Plans */}
-      <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+      {/* List of Plans grouped cleanly */}
+      <div>
         {activities.length === 0 ? (
           <div className="px-6 py-16 text-center text-[14px] text-[#536471] dark:text-[#71767B]">
-            No activities planned yet. Create one above or talk about making plans in a DM!
+            No activities planned yet. Schedule one above or talk about making plans in a DM!
           </div>
         ) : (
-          activities.map((act) => {
-            const char = CHARACTER_BY_ID[act.charId];
-            const rel = char ? relations[char.id] : undefined;
-            return (
-              <div
-                key={act.id}
-                className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F7F9F9]/70 dark:hover:bg-[#16181C]/60 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {char && (
-                    <CharacterAvatar
-                      character={char}
-                      portraitStyle={getPortraitStyle(char.id)}
-                      size="md"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                        {act.title}
-                      </span>
-                      {rel && (
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRelationshipBadgeClass(
-                            rel.statusLabel
-                          )}`}
-                        >
-                          {rel.statusLabel}
+          (() => {
+            const activeList = activities.filter((a) => a.status === 'active');
+            const upcomingList = activities
+              .filter((a) => a.status === 'planned')
+              .sort((a, b) => {
+                const da = a.scheduledDay ?? 999999;
+                const db = b.scheduledDay ?? 999999;
+                return da - db;
+              });
+            const completedList = activities.filter((a) => a.status === 'completed');
+
+            const renderRow = (act: ActivityPlan) => {
+              const char = CHARACTER_BY_ID[act.charId];
+              const rel = char ? relations[char.id] : undefined;
+              const timing = describePlanTiming({
+                scheduledDay: act.scheduledDay,
+                scheduledPeriod: act.scheduledPeriod,
+                currentDay,
+                currentHour,
+                epochDateKey: simulationStartDate,
+              });
+              const timingClass =
+                timing.state === 'due' || timing.state === 'overdue'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                  : timing.state === 'approaching'
+                    ? 'bg-[#1D9BF0]/10 text-[#1D9BF0] border-[#1D9BF0]/30'
+                    : 'bg-[#EFF3F4] dark:bg-[#1D1F23] text-[#536471] dark:text-[#8B98A5] border-transparent';
+
+              return (
+                <div
+                  key={act.id}
+                  className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F7F9F9]/70 dark:hover:bg-[#16181C]/60 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {char && (
+                      <CharacterAvatar
+                        character={char}
+                        portraitStyle={getPortraitStyle(char.id)}
+                        size="md"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                          {act.title}
                         </span>
+                        {rel && (
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                              rel.statusLabel
+                            )}`}
+                          >
+                            {rel.statusLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
+                        with {char?.name ?? 'Trainee'} · {act.location} ·{' '}
+                        <span className="capitalize">{act.vibe}</span>
+                      </div>
+                      {act.status !== 'completed' && (act.scheduledDay || act.scheduledPeriod) && (
+                        <div className="mt-1">
+                          <span
+                            className={`inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full border ${timingClass}`}
+                          >
+                            {timing.label}
+                          </span>
+                        </div>
+                      )}
+                      {act.outcomeSummary && (
+                        <p className="mt-1 text-[12px] text-[#536471] dark:text-[#8B98A5] line-clamp-1">
+                          {act.outcomeSummary}
+                        </p>
                       )}
                     </div>
-                    <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                      with {char?.name ?? 'Trainee'} · {act.location} ·{' '}
-                      <span className="capitalize">{act.vibe}</span>
-                    </div>
-                    {act.outcomeSummary && (
-                      <p className="mt-1 text-[12px] text-[#536471] dark:text-[#8B98A5] line-clamp-1">
-                        {act.outcomeSummary}
-                      </p>
-                    )}
                   </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={isBusy && act.status !== 'completed'}
-                  onClick={async () => {
-                    setBrowsingList(false);
-                    setSelectedActivityId(act.id);
-                    if (act.status === 'planned' && act.turns.length === 0) {
-                      if (actionLockRef.current || isBusy) return;
-                      actionLockRef.current = true;
-                      try {
-                        await onStartActivity(act.id);
-                      } finally {
-                        actionLockRef.current = false;
+                  <button
+                    type="button"
+                    disabled={isBusy && act.status !== 'completed'}
+                    onClick={async () => {
+                      setBrowsingList(false);
+                      setSelectedActivityId(act.id);
+                      if (act.status === 'planned' && act.turns.length === 0) {
+                        if (actionLockRef.current || isBusy) return;
+                        actionLockRef.current = true;
+                        try {
+                          await onStartActivity(act.id);
+                        } finally {
+                          actionLockRef.current = false;
+                        }
                       }
-                    }
-                  }}
-                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap disabled:opacity-50 ${
-                    act.status === 'completed'
-                      ? 'border border-[#CFD9DE] dark:border-[#333639] text-[#536471] dark:text-[#8B98A5]'
-                      : 'bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419]'
-                  }`}
-                >
-                  {act.status === 'completed' ? 'View' : act.status === 'active' ? 'Continue' : 'Start'}
-                </button>
-              </div>
+                    }}
+                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap disabled:opacity-50 ${
+                      act.status === 'completed'
+                        ? 'border border-[#CFD9DE] dark:border-[#333639] text-[#536471] dark:text-[#8B98A5]'
+                        : 'bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419]'
+                    }`}
+                  >
+                    {act.status === 'completed' ? 'View' : act.status === 'active' ? 'Continue' : 'Start'}
+                  </button>
+                </div>
+              );
+            };
+
+            return (
+              <>
+                {activeList.length > 0 && (
+                  <section className="border-b border-[#EFF3F4] dark:border-[#2F3336]">
+                    <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#1D9BF0] bg-[#F7F9F9]/70 dark:bg-[#0D0F12]">
+                      Active now ({activeList.length})
+                    </div>
+                    <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+                      {activeList.map(renderRow)}
+                    </div>
+                  </section>
+                )}
+                {upcomingList.length > 0 && (
+                  <section className="border-b border-[#EFF3F4] dark:border-[#2F3336]">
+                    <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#536471] dark:text-[#8B98A5] bg-[#F7F9F9]/70 dark:bg-[#0D0F12]">
+                      Upcoming scheduled ({upcomingList.length})
+                    </div>
+                    <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+                      {upcomingList.map(renderRow)}
+                    </div>
+                  </section>
+                )}
+                {completedList.length > 0 && (
+                  <section>
+                    <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#536471] dark:text-[#71767B] bg-[#F7F9F9]/70 dark:bg-[#0D0F12]">
+                      Completed ({completedList.length})
+                    </div>
+                    <div className="divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+                      {completedList.map(renderRow)}
+                    </div>
+                  </section>
+                )}
+              </>
             );
-          })
+          })()
         )}
       </div>
     </div>

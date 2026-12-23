@@ -55,10 +55,15 @@ import {
 } from './src/easter-eggs/creatorReactions.js';
 import { evaluateImpersonationPenalty } from './src/easter-eggs/FakeCreatorsRecognition.js';
 import {
-  buildRealTimeCalendarPromptContext,
+  buildSimulationCalendarPromptContext,
   getJapaneseCalendarStatus,
 } from './src/data/lorebooks/japaneseCalendar.js';
 import { isValidTimezone } from './src/utils/realTimeClock.js';
+import {
+  buildGeminiImageParts,
+  resolveUploadedImageForAccount,
+  saveValidatedImageUpload,
+} from './server/attachments.js';
 
 function getRequestUserTimezone(req: Request): string | undefined {
   const headerTz = String(req.headers['x-user-timezone'] || '').trim();
@@ -66,6 +71,53 @@ function getRequestUserTimezone(req: Request): string | undefined {
   const queryTz = typeof req.query.tz === 'string' ? req.query.tz.trim() : '';
   if (queryTz && isValidTimezone(queryTz)) return queryTz;
   return undefined;
+}
+
+interface RequestSimClock {
+  dayNumber: number;
+  dateKey: string;
+  period: string;
+  periodLabel: string;
+  formattedFull: string;
+}
+
+function getRequestSimClock(req: Request): RequestSimClock | undefined {
+  const raw = (req.body as { simClock?: unknown } | undefined)?.simClock;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const dayNumber = Math.max(1, Math.floor(Number(obj.dayNumber) || 0));
+  const dateKey = typeof obj.dateKey === 'string' ? obj.dateKey.trim() : '';
+  const period = typeof obj.period === 'string' ? obj.period.trim() : 'morning';
+  const periodLabel = typeof obj.periodLabel === 'string' ? obj.periodLabel.trim() : 'Morning';
+  const formattedFull = typeof obj.formattedFull === 'string' ? obj.formattedFull.trim() : '';
+  if (!dayNumber || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !formattedFull) return undefined;
+  return {
+    dayNumber,
+    dateKey,
+    period: period.slice(0, 16),
+    periodLabel: periodLabel.slice(0, 20),
+    formattedFull: formattedFull.slice(0, 48),
+  };
+}
+
+interface UpcomingPlanRef {
+  title: string;
+  location: string;
+  vibe: string;
+  timingLabel: string;
+}
+
+function formatUpcomingPlansContext(rawPlans: unknown): string {
+  if (!Array.isArray(rawPlans) || rawPlans.length === 0) return '';
+  const clean = rawPlans
+    .filter((p): p is UpcomingPlanRef => Boolean(p && typeof p === 'object' && (p as UpcomingPlanRef).title))
+    .slice(0, 4)
+    .map(
+      (p) =>
+        `- "${String(p.title).slice(0, 60)}" at ${String(p.location || 'Tracen Campus').slice(0, 50)} (${String(p.vibe || 'chill').slice(0, 16)}) — ${String(p.timingLabel || 'upcoming').slice(0, 48)}`
+    );
+  if (clean.length === 0) return '';
+  return `\n[UPCOMING SCHEDULED PLANS WITH USER]\n${clean.join('\n')}\n(You remember these scheduled plans — react naturally when relevant or when approaching, without spamming invites!)\n`;
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -904,6 +956,50 @@ app.get('/api/media/post-image', async (req: Request, res: Response) => {
 
 // Strict allowlisted image proxy to avoid hotlink blocking on Danbooru & Zerochan CDNs
 const MAX_PROXIED_IMAGE_BYTES = 12 * 1024 * 1024;
+// Persistent, account-scoped image uploads (validated by magic bytes + 3MB limit + SHA-256 dedupe)
+app.post('/api/uploads/image', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const { dataUrl, scope } = (req.body || {}) as { dataUrl?: unknown; scope?: unknown };
+  const safeScope = scope === 'dm' ? 'dm' : 'post';
+  const result = saveValidatedImageUpload({
+    accountId: account.id,
+    scope: safeScope,
+    dataUrl: typeof dataUrl === 'string' ? dataUrl : '',
+  });
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({
+    url: result.url,
+    hash: result.hash,
+    mime: result.mime,
+    size: result.size,
+    deduplicated: result.deduplicated,
+  });
+});
+
+app.get('/api/uploads/:accountId/:filename', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  const targetAccountId = String(req.params.accountId || '');
+  const filename = String(req.params.filename || '');
+  const resolved = resolveUploadedImageForAccount({
+    requesterAccountId: account.id,
+    targetAccountId,
+    filename,
+  });
+  if (!resolved.ok) {
+    res.status(resolved.status).json({ error: resolved.error });
+    return;
+  }
+  res.setHeader('Content-Type', resolved.mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.sendFile(resolved.filePath);
+});
+
 app.get('/api/image-proxy', async (req: Request, res: Response) => {
   const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
   if (!rawUrl || !isAllowedPostImageUrl(rawUrl)) {
@@ -1313,6 +1409,7 @@ app.post('/api/social/react-post', async (req: Request, res: Response) => {
       persona,
       postContent,
       imageUrl,
+      imageUrls,
       quotedPost,
       candidateCharacters,
     } = req.body as {
@@ -1320,11 +1417,20 @@ app.post('/api/social/react-post', async (req: Request, res: Response) => {
       persona: { displayName: string; handle: string; role: string; bio: string };
       postContent: string;
       imageUrl?: string;
+      imageUrls?: string[];
       quotedPost?: { authorName: string; content: string };
       candidateCharacters: CharacterBrief[];
     };
 
     const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const authAccountId = getAuthenticatedAccount(req)?.id || '';
+    const imageParts = buildGeminiImageParts({
+      requesterAccountId: authAccountId,
+      imageUrls,
+      legacyImageUrl: imageUrl,
+      maxCount: 4,
+    });
+    const attachedCount = imageParts.length || (imageUrls?.length || (imageUrl ? 1 : 0));
     const loreContext = buildDynamicLorebookContext({
       mode: 'reply',
       characterNames: candidateCharacters.map((c) => c.name),
@@ -1346,7 +1452,7 @@ Rules:
 ${world.activeEvent ? `Active Event: ${world.activeEvent}` : ''}
 User: ${formatPersonaLine(persona)}
 User's new post: "${postContent}"
-${imageUrl ? '(The user attached a photo to this post — react naturally to it!)' : ''}
+${attachedCount > 0 ? `(The user attached ${attachedCount} photo${attachedCount === 1 ? '' : 's'} to this post — react naturally to what you see!)` : ''}
 ${quotedPost ? `Quoting ${quotedPost.authorName}: "${quotedPost.content}"` : ''}
 
 Candidate Umamusume characters:
@@ -1354,18 +1460,10 @@ ${formatCharacterRoster(candidateCharacters)}
 
 Return 3 to 5 replies (2–4 candidate Umamusume + 1 random fan NPC), big community likes/reposts, followerDelta, followerReason, outcomeSummary, humorDelta (-2.5 to +2.5) + humorReason (witty/funny/meme = +, awkward/flat = -), auraDelta (-2.5 to +2.5) + auraReason (bold/clutch/smooth main-character energy = +, getting roasted/fumble/cringe = -), and decimal affinityDelta (-1.5 to +1.5) + reason per Umamusume.`;
 
-    let interactionInput:
+    const interactionInput:
       | string
-      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> = prompt;
-    if (imageUrl && imageUrl.startsWith('data:image/')) {
-      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-      if (match) {
-        interactionInput = [
-          { type: 'image', mime_type: match[1], data: match[2] },
-          { type: 'text', text: prompt },
-        ];
-      }
-    }
+      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> =
+      imageParts.length > 0 ? [...imageParts, { type: 'text', text: prompt }] : prompt;
 
     const interaction = await callGeminiInteraction({
       input: interactionInput,
@@ -2001,6 +2099,8 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       recentTimeline,
       userMessage,
       imageUrl,
+      imageUrls,
+      upcomingPlans,
     } = req.body as {
       world: { name: string; premise: string; tone: string; activeEvent?: string };
       persona: { displayName: string; handle: string; role: string; bio: string; description?: string; followers?: number };
@@ -2009,6 +2109,8 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       recentTimeline: Array<{ authorName: string; content: string }>;
       userMessage: string;
       imageUrl?: string;
+      imageUrls?: string[];
+      upcomingPlans?: UpcomingPlanRef[];
     };
 
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
@@ -2076,16 +2178,24 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       topicText: `${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
 
-    const clockContext = buildRealTimeCalendarPromptContext(
-      new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+    });
+    const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
+    const dmImageParts = buildGeminiImageParts({
+      requesterAccountId: authAccount?.id || '',
+      imageUrls,
+      legacyImageUrl: imageUrl,
+      maxCount: 4,
+    });
+    const dmAttachedCount = dmImageParts.length || (imageUrls?.length || (imageUrl ? 1 : 0));
 
     const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat (Status AI style).
 ${loreContext}
 
 ${clockContext}
-
+${upcomingPlansContext}
 Character Sheet:
 - Dorm & Era: ${character.dorm} · ${character.era}
 - Personality: ${character.personality}
@@ -2124,22 +2234,14 @@ DM history:
 ${(messages || []).slice(-14).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(first message)'}
 
 Latest message from ${persona.displayName}: "${userMessage}"
-${imageUrl ? '(User attached a real photo/meme — react naturally to what you see in it!)' : ''}
+${dmAttachedCount > 0 ? `(User attached ${dmAttachedCount} real photo${dmAttachedCount === 1 ? '' : 's'}/meme — react naturally to what you see!)` : ''}
 
 Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
 
-    let interactionInput:
+    const interactionInput:
       | string
-      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> = prompt;
-    if (imageUrl && imageUrl.startsWith('data:image/')) {
-      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-      if (match) {
-        interactionInput = [
-          { type: 'image', mime_type: match[1], data: match[2] },
-          { type: 'text', text: prompt },
-        ];
-      }
-    }
+      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> =
+      dmImageParts.length > 0 ? [...dmImageParts, { type: 'text', text: prompt }] : prompt;
 
     const userAskedForPhoto =
       /\b(send (a |me a )?(pic|photo|selfie|image)|show me|selfie|what do you look like|pic of you)\b/i.test(
@@ -2301,10 +2403,10 @@ app.post('/api/social/welcome-dm', async (req: Request, res: Response) => {
       characterIds: [character.id],
       topicText: persona.bio,
     });
-    const clockContext = buildRealTimeCalendarPromptContext(
-      new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+    });
     const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby.
 ${loreContext}
 
@@ -2552,7 +2654,12 @@ app.post('/api/social/activity-turn', async (req: Request, res: Response) => {
       statusLabel: character.statusLabel,
       mood: character.mood,
     });
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+    });
     const systemInstruction = `You direct a fast, vivid 1-on-1 interactive outing between ${persona.displayName} and ${character.name} (Umamusume).
+${clockContext}
 ${bondStageInstruction}
 ${bondProfile.instruction}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
@@ -2736,7 +2843,7 @@ Generate ${desired} fresh Quick Scenarios.`;
 app.post('/api/social/group-chat', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, groupName, members, messages, userMessage, imageUrl } = req.body as {
+    const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls } = req.body as {
       world: { name: string; tone: string; activeEvent?: string };
       persona: { displayName: string; handle: string; role: string; bio?: string; description?: string; followers?: number };
       groupName: string;
@@ -2744,9 +2851,18 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
       messages: Array<{ sender: string; text: string }>;
       userMessage: string;
       imageUrl?: string;
+      imageUrls?: string[];
     };
 
     const validSet = new Set(members.map((m) => m.id));
+    const gcAccountId = getAuthenticatedAccount(req)?.id || '';
+    const gcImageParts = buildGeminiImageParts({
+      requesterAccountId: gcAccountId,
+      imageUrls,
+      legacyImageUrl: imageUrl,
+      maxCount: 4,
+    });
+    const gcAttachedCount = gcImageParts.length || (imageUrls?.length || (imageUrl ? 1 : 0));
     // Strict per-member knowledge boundary: never leak private persona details or creator knowledge across Umas!
     const allKnowPrivate = members.length > 0 && members.every((m) => m.knowsPrivateBio || (m.affinity ?? 0) >= 25);
     const loreContext = buildDynamicLorebookContext({
@@ -2756,10 +2872,10 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
       topicText: `${groupName} ${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
 
-    const clockContext = buildRealTimeCalendarPromptContext(
-      new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+    });
 
     const memberRules = members
       .map((m) => {
@@ -2812,22 +2928,14 @@ Recent group history:
 ${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join('\n') || '(group chat just opened!)'}
 
 ${persona.displayName}: "${userMessage}"
-${imageUrl ? '(User shared a real photo/meme in the group chat — react naturally to it!)' : ''}
+${gcAttachedCount > 0 ? `(User shared ${gcAttachedCount} real photo${gcAttachedCount === 1 ? '' : 's'}/meme in the group chat — react naturally to what you see!)` : ''}
 
 Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`;
 
-    let interactionInput:
+    const interactionInput:
       | string
-      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> = prompt;
-    if (imageUrl && imageUrl.startsWith('data:image/')) {
-      const match = imageUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-      if (match) {
-        interactionInput = [
-          { type: 'image', mime_type: match[1], data: match[2] },
-          { type: 'text', text: prompt },
-        ];
-      }
-    }
+      | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }> =
+      gcImageParts.length > 0 ? [...gcImageParts, { type: 'text', text: prompt }] : prompt;
 
     const userAskedForPhoto =
       /\b(send (a |me a )?(pic|photo|selfie|image)|show me|selfie)\b/i.test(userMessage);
@@ -3244,7 +3352,7 @@ ${formatCharacterRoster(candidateCharacters)}`;
 app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, character, messages, recentTimeline, reason, allowPlanInvite } = req.body as {
+    const { world, persona, character, messages, recentTimeline, reason, allowPlanInvite, upcomingPlans } = req.body as {
       world: { name: string; tone: string };
       persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
       character: CharacterBrief;
@@ -3252,6 +3360,7 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
       recentTimeline?: Array<{ authorName: string; content: string }>;
       reason?: string;
       allowPlanInvite?: boolean;
+      upcomingPlans?: UpcomingPlanRef[];
     };
 
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
@@ -3270,13 +3379,15 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
       mood: character.mood,
     });
 
-    const clockContext = buildRealTimeCalendarPromptContext(
-      new Date(),
-      getRequestUserTimezone(req)
-    );
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+    });
+    const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
 
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
 ${clockContext}
+${upcomingPlansContext}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
 Personality: ${character.personality}. Voice: ${character.voiceStyle}.
 Relation: ${character.statusLabel || 'Mutuals'} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || 'neutral'} | tier: ${bp.label} | ${stage}

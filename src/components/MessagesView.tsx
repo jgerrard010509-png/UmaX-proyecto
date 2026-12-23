@@ -25,8 +25,18 @@ import type {
   SuggestedActivityRef,
 } from '../types/social';
 import { formatRelativeTime } from '../utils/format';
+import {
+  MAX_DM_IMAGES,
+  compressImageFileToDataUrl,
+  computeFileFingerprint,
+  extractClipboardImageFiles,
+  getNormalizedImageList,
+  type PreparedAttachment,
+} from '../utils/attachments';
+import { apiUploadImage } from '../utils/api';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
+import { MultiImageGrid } from './MultiImageGrid';
 
 interface MessagesViewProps {
   dms: Record<string, DirectMessage[]>;
@@ -37,9 +47,9 @@ interface MessagesViewProps {
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSelectActiveChar: (charId: string | null) => void;
   onSelectActiveGroup: (groupId: string | null) => void;
-  onSendDm: (charId: string, text: string, imageUrl?: string) => Promise<void>;
+  onSendDm: (charId: string, text: string, imageUrl?: string, imageUrls?: string[]) => Promise<void>;
   onCreateGroupChat: (name: string, memberIds: string[]) => void;
-  onSendGroupMessage: (groupId: string, text: string, imageUrl?: string) => Promise<void>;
+  onSendGroupMessage: (groupId: string, text: string, imageUrl?: string, imageUrls?: string[]) => Promise<void>;
   onSelectCharacterProfile: (charId: string) => void;
   onOpenImage?: (img: LightboxImageData) => void;
   onPlanActivityFromDm: (charId: string, ref?: SuggestedActivityRef) => void;
@@ -80,33 +90,7 @@ function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
   return groups;
 }
 
-async function resizeChatImage(file: File, maxDim = 960): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.84));
-      };
-      img.onerror = () => reject(new Error('Could not decode image'));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('Could not read file'));
-    reader.readAsDataURL(file);
-  });
-}
+// Image compression & validation handled by src/utils/attachments.ts
 
 export function MessagesView({
   dms,
@@ -132,7 +116,9 @@ export function MessagesView({
 }: MessagesViewProps) {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
-  const [draftImage, setDraftImage] = useState<string | undefined>(undefined);
+  const [draftImages, setDraftImages] = useState<PreparedAttachment[]>([]);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [pickerMode, setPickerMode] = useState<'none' | 'dm' | 'group'>('none');
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
@@ -238,33 +224,95 @@ export function MessagesView({
     activeGroupId,
   ]);
 
+  const addImageFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setAttachmentError(null);
+    const remaining = MAX_DM_IMAGES - draftImages.length;
+    if (remaining <= 0) {
+      setAttachmentError(`Maximum ${MAX_DM_IMAGES} images per message.`);
+      return;
+    }
+    const existingFingerprints = new Set(draftImages.map((a) => a.fingerprint));
+    const slice = files.slice(0, remaining);
+    if (files.length > remaining) {
+      setAttachmentError(`Only up to ${MAX_DM_IMAGES} images can be attached per message.`);
+    }
+    setUploadingImage(true);
+    try {
+      const next: PreparedAttachment[] = [];
+      for (const file of slice) {
+        const fingerprint = await computeFileFingerprint(file);
+        if (existingFingerprints.has(fingerprint)) {
+          setAttachmentError('Skipped duplicate image.');
+          continue;
+        }
+        const dataUrl = await compressImageFileToDataUrl(file, 1080);
+        let finalUrl = dataUrl;
+        try {
+          const uploaded = await apiUploadImage(dataUrl, 'dm');
+          if (uploaded?.url) finalUrl = uploaded.url;
+        } catch (uploadErr) {
+          const msg = uploadErr instanceof Error ? uploadErr.message : 'Upload failed.';
+          setAttachmentError(msg);
+          continue;
+        }
+        existingFingerprints.add(fingerprint);
+        next.push({ url: finalUrl, fingerprint, name: file.name || 'pasted-image' });
+      }
+      if (next.length > 0) {
+        setDraftImages((prev) => [...prev, ...next].slice(0, MAX_DM_IMAGES));
+      }
+    } catch (err) {
+      setAttachmentError(err instanceof Error ? err.message : 'Could not attach image.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleComposerPaste = (e: React.ClipboardEvent) => {
+    const pasted = extractClipboardImageFiles(e);
+    if (pasted.length > 0) {
+      e.preventDefault();
+      void addImageFiles(pasted);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
-    if (!text && !draftImage) return;
-    const imgToSend = draftImage;
+    if ((!text && draftImages.length === 0) || uploadingImage) return;
+    const urls = draftImages.map((a) => a.url);
+    const primaryUrl = urls[0];
     if (activeGroup && !sendingGroupId) {
       setDraft('');
-      setDraftImage(undefined);
-      await onSendGroupMessage(activeGroup.id, text || '(sent a photo)', imgToSend);
+      setDraftImages([]);
+      setAttachmentError(null);
+      await onSendGroupMessage(
+        activeGroup.id,
+        text || '(sent a photo)',
+        primaryUrl,
+        urls.length > 0 ? urls : undefined
+      );
       return;
     }
     if (activeCharId && !sendingCharId) {
       setDraft('');
-      setDraftImage(undefined);
-      await onSendDm(activeCharId, text || '(sent a photo)', imgToSend);
+      setDraftImages([]);
+      setAttachmentError(null);
+      await onSendDm(
+        activeCharId,
+        text || '(sent a photo)',
+        primaryUrl,
+        urls.length > 0 ? urls : undefined
+      );
     }
   };
 
   const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      setDraftImage(await resizeChatImage(file));
-    } catch {
-      // ignore invalid image
-    }
+    const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
+    if (files.length === 0) return;
+    await addImageFiles(files);
   };
 
   const toggleMember = (id: string) => {
@@ -293,7 +341,8 @@ export function MessagesView({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        multiple
         className="hidden"
         onChange={handleAttachFile}
       />
@@ -696,48 +745,41 @@ export function MessagesView({
                             {m.text}
                           </div>
                         )}
-                        {m.imageUrl && (
-                          <div className="space-y-1 max-w-[240px]">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOpenImage?.({
-                                  url: m.imageUrl!,
-                                  authorName: isUser ? 'You' : senderChar?.name || 'Uma',
-                                  authorHandle: isUser ? 'you' : senderChar?.handle || 'tracen',
-                                  caption: m.text !== '(sent a photo)' ? m.text : undefined,
-                                  credit: m.imageCredit,
-                                  sourceUrl: m.imageSourceUrl,
-                                })
-                              }
-                              className="block rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] cursor-zoom-in"
-                            >
-                              <img
-                                src={m.imageUrl}
-                                alt="Shared attachment"
-                                referrerPolicy="no-referrer"
-                                className="max-h-56 w-auto object-cover block"
+                        {(() => {
+                          const imgs = getNormalizedImageList(m);
+                          if (imgs.length === 0) return null;
+                          return (
+                            <div className="space-y-1 max-w-[260px]">
+                              <MultiImageGrid
+                                images={imgs}
+                                compact
+                                authorName={isUser ? 'You' : senderChar?.name || 'Uma'}
+                                authorHandle={isUser ? 'you' : senderChar?.handle || 'tracen'}
+                                caption={m.text !== '(sent a photo)' ? m.text : undefined}
+                                credit={m.imageCredit}
+                                sourceUrl={m.imageSourceUrl}
+                                onOpenImage={onOpenImage}
                               />
-                            </button>
-                            {m.imageCredit && (
-                              <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
-                                {m.imageSourceUrl ? (
-                                  <a
-                                    href={m.imageSourceUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 hover:underline"
-                                  >
-                                    {m.imageCredit}
-                                    <ExternalLink className="w-2.5 h-2.5" />
-                                  </a>
-                                ) : (
-                                  m.imageCredit
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
+                              {m.imageCredit && (
+                                <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
+                                  {m.imageSourceUrl ? (
+                                    <a
+                                      href={m.imageSourceUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1 hover:underline"
+                                    >
+                                      {m.imageCredit}
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </a>
+                                  ) : (
+                                    m.imageCredit
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -794,33 +836,61 @@ export function MessagesView({
               </div>
             )}
 
-            <div className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black">
-              {draftImage && (
-                <div className="px-3 pt-2.5 flex items-center gap-2">
-                  <div className="relative inline-block">
-                    <img
-                      src={draftImage}
-                      alt="Preview"
-                      className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setDraftImage(undefined)}
-                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
-                      aria-label="Remove attachment"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
+            <div
+              onPaste={handleComposerPaste}
+              className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
+            >
+              {(draftImages.length > 0 || uploadingImage || attachmentError) && (
+                <div className="px-3 pt-2.5 space-y-1.5">
+                  {draftImages.length > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {draftImages.map((att, idx) => (
+                        <div key={att.fingerprint + idx} className="relative inline-block">
+                          <img
+                            src={att.url}
+                            alt={att.name || `Attachment ${idx + 1}`}
+                            className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraftImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
+                            aria-label={`Remove attachment ${idx + 1}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      {uploadingImage && (
+                        <div className="h-14 w-14 rounded-xl border border-[#CFD9DE] dark:border-[#2F3336] flex items-center justify-center">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#1D9BF0]" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {draftImages.length === 0 && uploadingImage && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#1D9BF0]">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Uploading image...</span>
+                    </div>
+                  )}
+                  {attachmentError && (
+                    <div className="text-[11px] font-medium text-rose-600 dark:text-[#F43F5E]">
+                      {attachmentError}
+                    </div>
+                  )}
                 </div>
               )}
               <form onSubmit={handleSubmit} className="p-3 flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
                   onClick={() => fileInputRef.current?.click()}
-                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
-                  title="Attach image"
-                  aria-label="Attach image"
+                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
+                  title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
+                  aria-label="Attach images"
                 >
                   <ImagePlus className="w-4 h-4" />
                 </button>
@@ -828,12 +898,17 @@ export function MessagesView({
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
+                  onPaste={handleComposerPaste}
                   placeholder={`Message ${activeGroup.name}...`}
                   className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                 />
                 <button
                   type="submit"
-                  disabled={(!draft.trim() && !draftImage) || Boolean(sendingGroupId)}
+                  disabled={
+                    (!draft.trim() && draftImages.length === 0) ||
+                    uploadingImage ||
+                    Boolean(sendingGroupId)
+                  }
                   className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
                   aria-label="Send group message"
                 >
@@ -1005,48 +1080,41 @@ export function MessagesView({
                                   {m.text}
                                 </div>
                               )}
-                              {m.imageUrl && (
-                                <div className="space-y-1 max-w-[240px]">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onOpenImage?.({
-                                        url: m.imageUrl!,
-                                        authorName: isUser ? 'You' : activeChar.name,
-                                        authorHandle: isUser ? 'you' : activeChar.handle,
-                                        caption: m.text !== '(sent a photo)' ? m.text : undefined,
-                                        credit: m.imageCredit,
-                                        sourceUrl: m.imageSourceUrl,
-                                      })
-                                    }
-                                    className="block rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] cursor-zoom-in"
-                                  >
-                                    <img
-                                      src={m.imageUrl}
-                                      alt="Shared attachment"
-                                      referrerPolicy="no-referrer"
-                                      className="max-h-56 w-auto object-cover block"
+                              {(() => {
+                                const imgs = getNormalizedImageList(m);
+                                if (imgs.length === 0) return null;
+                                return (
+                                  <div className="space-y-1 max-w-[260px]">
+                                    <MultiImageGrid
+                                      images={imgs}
+                                      compact
+                                      authorName={isUser ? 'You' : activeChar.name}
+                                      authorHandle={isUser ? 'you' : activeChar.handle}
+                                      caption={m.text !== '(sent a photo)' ? m.text : undefined}
+                                      credit={m.imageCredit}
+                                      sourceUrl={m.imageSourceUrl}
+                                      onOpenImage={onOpenImage}
                                     />
-                                  </button>
-                                  {m.imageCredit && (
-                                    <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
-                                      {m.imageSourceUrl ? (
-                                        <a
-                                          href={m.imageSourceUrl}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className="inline-flex items-center gap-1 hover:underline"
-                                        >
-                                          {m.imageCredit}
-                                          <ExternalLink className="w-2.5 h-2.5" />
-                                        </a>
-                                      ) : (
-                                        m.imageCredit
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
+                                    {m.imageCredit && (
+                                      <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
+                                        {m.imageSourceUrl ? (
+                                          <a
+                                            href={m.imageSourceUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 hover:underline"
+                                          >
+                                            {m.imageCredit}
+                                            <ExternalLink className="w-2.5 h-2.5" />
+                                          </a>
+                                        ) : (
+                                          m.imageCredit
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           );
                         })}
@@ -1134,33 +1202,61 @@ export function MessagesView({
             )}
 
             {/* Input Bar */}
-            <div className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black">
-              {draftImage && (
-                <div className="px-3 pt-2.5 flex items-center gap-2">
-                  <div className="relative inline-block">
-                    <img
-                      src={draftImage}
-                      alt="Preview"
-                      className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setDraftImage(undefined)}
-                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
-                      aria-label="Remove attachment"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
+            <div
+              onPaste={handleComposerPaste}
+              className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
+            >
+              {(draftImages.length > 0 || uploadingImage || attachmentError) && (
+                <div className="px-3 pt-2.5 space-y-1.5">
+                  {draftImages.length > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {draftImages.map((att, idx) => (
+                        <div key={att.fingerprint + idx} className="relative inline-block">
+                          <img
+                            src={att.url}
+                            alt={att.name || `Attachment ${idx + 1}`}
+                            className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraftImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
+                            aria-label={`Remove attachment ${idx + 1}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      {uploadingImage && (
+                        <div className="h-14 w-14 rounded-xl border border-[#CFD9DE] dark:border-[#2F3336] flex items-center justify-center">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#1D9BF0]" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {draftImages.length === 0 && uploadingImage && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#1D9BF0]">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Uploading image...</span>
+                    </div>
+                  )}
+                  {attachmentError && (
+                    <div className="text-[11px] font-medium text-rose-600 dark:text-[#F43F5E]">
+                      {attachmentError}
+                    </div>
+                  )}
                 </div>
               )}
               <form onSubmit={handleSubmit} className="p-3 flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
                   onClick={() => fileInputRef.current?.click()}
-                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
-                  title="Attach image"
-                  aria-label="Attach image"
+                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
+                  title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
+                  aria-label="Attach images"
                 >
                   <ImagePlus className="w-4 h-4" />
                 </button>
@@ -1168,12 +1264,17 @@ export function MessagesView({
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
+                  onPaste={handleComposerPaste}
                   placeholder={`Message ${activeChar.name}...`}
                   className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                 />
                 <button
                   type="submit"
-                  disabled={(!draft.trim() && !draftImage) || Boolean(sendingCharId)}
+                  disabled={
+                    (!draft.trim() && draftImages.length === 0) ||
+                    uploadingImage ||
+                    Boolean(sendingCharId)
+                  }
                   className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
                   aria-label="Send message"
                 >

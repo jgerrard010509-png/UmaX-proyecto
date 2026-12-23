@@ -809,6 +809,7 @@ export function createInitialWorldState(
     activityLog: [],
     notifications: [],
     dayNumber: 1,
+    simulationStartDate: '2027-01-01',
     timeOfDayHour: 9,
     postsTowardNextDay: 0,
     totalActions: 0,

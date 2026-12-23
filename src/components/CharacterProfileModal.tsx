@@ -24,6 +24,8 @@ import {
   getBondBarColor,
   getRelationshipBadgeClass,
 } from '../data/initialWorld';
+import { getDisplayedCharacterTitles } from '../data/specialTitles';
+import { getNormalizedImageList } from '../utils/attachments';
 import {
   CHEMISTRY_PRESETS,
   CUSTOM_CHEMISTRY_MIN_BOND,
@@ -121,6 +123,7 @@ export function CharacterProfileModal({
   const followingCount = computeRealisticFollowingCount(character);
   const followingList = getCharacterFollowingList(character);
   const prettyBirthday = formatBirthday(meta?.birthday);
+  const displayedTitles = getDisplayedCharacterTitles(character.id, relation);
 
   return (
     <div
@@ -555,9 +558,9 @@ export function CharacterProfileModal({
                 )}
               </div>
 
-              {Array.isArray(relation.unlockedTitles) && relation.unlockedTitles.length > 0 && (
+              {displayedTitles.length > 0 && (
                 <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                  {relation.unlockedTitles.map((title) => (
+                  {displayedTitles.map((title) => (
                     <span
                       key={title}
                       className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-amber-400/50 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-500/40"
@@ -843,30 +846,43 @@ export function CharacterProfileModal({
                             <p className="mt-1 text-[14.5px] text-[#0F1419] dark:text-[#E7E9EA] leading-snug whitespace-pre-wrap break-words">
                               {p.content}
                             </p>
-                            {p.imageUrl && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenImage?.({
-                                    url: p.imageUrl!,
-                                    authorName: character.name,
-                                    authorHandle: character.handle,
-                                    caption: p.content,
-                                    credit: p.imageCredit,
-                                    sourceUrl: p.imageSourceUrl,
-                                  });
-                                }}
-                                className="mt-2 rounded-xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] block max-w-full cursor-zoom-in"
-                              >
-                                <img
-                                  src={p.imageUrl}
-                                  alt=""
-                                  referrerPolicy="no-referrer"
-                                  className="max-h-56 w-auto object-cover"
-                                />
-                              </button>
-                            )}
+                            {(() => {
+                              const pImages = getNormalizedImageList(p);
+                              if (pImages.length === 0) return null;
+                              return (
+                                <div className="mt-2 flex gap-1.5 flex-wrap">
+                                  {pImages.slice(0, 4).map((url, idx) => (
+                                    <button
+                                      key={url}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onOpenImage?.({
+                                          url,
+                                          authorName: character.name,
+                                          authorHandle: character.handle,
+                                          caption: p.content,
+                                          credit: p.imageCredit,
+                                          sourceUrl: p.imageSourceUrl,
+                                        });
+                                      }}
+                                      className="rounded-xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] block cursor-zoom-in"
+                                    >
+                                      <img
+                                        src={url}
+                                        alt={idx === 0 ? '' : `Attachment ${idx + 1}`}
+                                        referrerPolicy="no-referrer"
+                                        className={
+                                          pImages.length === 1
+                                            ? 'max-h-56 w-auto max-w-full object-cover'
+                                            : 'h-28 w-28 object-cover'
+                                        }
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                             <div
                               className="mt-2.5 flex items-center gap-6 text-[13px] text-[#536471] dark:text-[#71767B] tabular-nums"
                               onClick={(e) => e.stopPropagation()}

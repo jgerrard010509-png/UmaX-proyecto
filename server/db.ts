@@ -73,7 +73,7 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const SCRYPT_KEYLEN = 64;
 const MAX_ROLLING_BACKUPS = 10;
 const AUTO_BACKUP_INTERVAL_MS = 1000 * 60 * 5; // Every 5 minutes max on active writes
-const CURRENT_DB_VERSION = 3;
+const CURRENT_DB_VERSION = 4;
 
 let lastAutoBackupAt = 0;
 
@@ -208,6 +208,22 @@ function runMigrations(db: UmaXDatabase): boolean {
           ikunoRel.unlockedTitles.push(title);
           dirty = true;
         }
+      }
+    }
+    db.version = 3;
+    dirty = true;
+  }
+
+  // Migration v4:
+  // Initialize independent Simulation Calendar epoch (2027-01-01) on any existing
+  // universe that lacks `simulationStartDate`, preserving dayNumber, timeOfDayHour,
+  // DMs, memories, relations, and personas intact.
+  if (db.version < 4) {
+    createBackupSnapshot('pre-v4-migration');
+    for (const uni of db.universes) {
+      if (uni.state && !/^\d{4}-\d{2}-\d{2}$/.test(String(uni.state.simulationStartDate || ''))) {
+        uni.state.simulationStartDate = '2027-01-01';
+        dirty = true;
       }
     }
     db.version = CURRENT_DB_VERSION;

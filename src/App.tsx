@@ -88,8 +88,29 @@ import {
   apiSuggestIdea,
   apiTriggerEvent,
   apiUpdatePersona,
+  apiUploadImage,
   setAuthToken,
 } from './utils/api';
+import {
+  MAX_POST_IMAGES,
+  compressImageFileToDataUrl,
+  computeFileFingerprint,
+  computeStringFingerprint,
+  extractClipboardImageFiles,
+  type PreparedAttachment,
+} from './utils/attachments';
+import {
+  DEFAULT_SIMULATION_START_DATE,
+  PERIOD_LABELS,
+  buildSimulationClockPayload,
+  compareSimMoments,
+  dayNumberToSimDate,
+  describePlanTiming,
+  formatSimulationClock,
+  getSimulationPeriodFromHour,
+  getValidSkipPeriodOptions,
+  type SimulationPeriod,
+} from './utils/simulationCalendar';
 import {
   CREATOR_CANONICAL_HANDLE,
   CREATOR_CANONICAL_USERNAME,
@@ -299,10 +320,13 @@ export default function App() {
   const [lightboxImage, setLightboxImage] = useState<LightboxImageData | null>(null);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [showSkipMenu, setShowSkipMenu] = useState(false);
+  const skipMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Composer state
   const [composerText, setComposerText] = useState('');
-  const [composerImage, setComposerImage] = useState('');
+  const [composerImages, setComposerImages] = useState<PreparedAttachment[]>([]);
+  const [composerUploading, setComposerUploading] = useState(false);
+  const [composerImageError, setComposerImageError] = useState<string | null>(null);
   const [showComposerImageUrl, setShowComposerImageUrl] = useState(false);
   const [composerImageUrlInput, setComposerImageUrlInput] = useState('');
   const [quotedPost, setQuotedPost] = useState<PostItem | null>(null);
@@ -408,8 +432,119 @@ export default function App() {
           ? rawState.umaFollowerCounts
           : {},
       relations: { ...base.relations, ...(rawState.relations || {}) },
+      simulationStartDate: /^\d{4}-\d{2}-\d{2}$/.test(String(rawState.simulationStartDate || ''))
+        ? rawState.simulationStartDate
+        : DEFAULT_SIMULATION_START_DATE,
       whoToFollowOrder: mergedOrder,
     };
+  };
+
+  // Phase 2: Reliable transient UI reset (never mutates saved universe state!)
+  const resetTransientUiState = () => {
+    setShowSkipMenu(false);
+    setShowComposerModal(false);
+    setShowComposerImageUrl(false);
+    setComposerImageError(null);
+    setLightboxImage(null);
+    setOutcomePopup(null);
+    setShowActivityLogModal(false);
+    setShowCreateStory(false);
+    setActiveStoryId(null);
+  };
+
+  // Close Skip popup when switching universes, changing tabs, opening post details, or opening universe modal
+  useEffect(() => {
+    setShowSkipMenu(false);
+  }, [activeUniverseId, activeTab, selectedPostId, showUniverseModal]);
+
+  // Close Skip popup on outside click or Escape key (no invisible blocking overlay)
+  useEffect(() => {
+    if (!showSkipMenu) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (skipMenuRef.current && !skipMenuRef.current.contains(e.target as Node)) {
+        setShowSkipMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSkipMenu(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showSkipMenu]);
+
+  // Helper: upcoming scheduled plans with a character (for memory & organic reactions)
+  const getUpcomingPlansForChar = (charId: string, snap: WorldState = stateRef.current) => {
+    return (snap.activities || [])
+      .filter((a) => a.charId === charId && a.status === 'planned')
+      .sort((a, b) => (a.scheduledDay ?? 999999) - (b.scheduledDay ?? 999999))
+      .slice(0, 3)
+      .map((a) => ({
+        title: a.title,
+        location: a.location,
+        vibe: a.vibe,
+        timingLabel: describePlanTiming({
+          scheduledDay: a.scheduledDay,
+          scheduledPeriod: a.scheduledPeriod,
+          currentDay: snap.dayNumber,
+          currentHour: snap.timeOfDayHour ?? 9,
+          epochDateKey: snap.simulationStartDate || DEFAULT_SIMULATION_START_DATE,
+        }).label,
+      }));
+  };
+
+  // Helper: deduped reminder notifications when simulation reaches a scheduled plan (NEVER auto-executes!)
+  const checkScheduledPlanReminders = (nextDay: number, nextHour: number) => {
+    const nextPeriod = getSimulationPeriodFromHour(nextHour);
+    const duePlans = (stateRef.current.activities || []).filter((a) => {
+      if (a.status !== 'planned' || !a.scheduledDay || !a.scheduledPeriod) return false;
+      const key = `${a.scheduledDay}:${a.scheduledPeriod}`;
+      if (a.reminderSentKey === key) return false;
+      return compareSimMoments(a.scheduledDay, a.scheduledPeriod, nextDay, nextPeriod) <= 0;
+    });
+    if (duePlans.length === 0) return;
+
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      activities: prev.activities.map((a) => {
+        const match = duePlans.find((d) => d.id === a.id);
+        if (!match || !match.scheduledDay || !match.scheduledPeriod) return a;
+        return {
+          ...a,
+          reminderSentKey: `${match.scheduledDay}:${match.scheduledPeriod}`,
+        };
+      }),
+      notifications: [
+        ...duePlans.map((p) => {
+          const simLabel = dayNumberToSimDate(
+            p.scheduledDay!,
+            prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+          ).formattedMonthDay;
+          return {
+            id: createId('notif'),
+            type: 'activity' as const,
+            actorId: p.charId,
+            text: `is waiting for your scheduled plan "${p.title}" (${simLabel} · ${PERIOD_LABELS[p.scheduledPeriod!]})`,
+            createdAt: nowIso,
+            read: false,
+          };
+        }),
+        ...prev.notifications,
+      ].slice(0, 50),
+    }));
+    const first = duePlans[0];
+    const firstChar = CHARACTER_BY_ID[first.charId]?.name || 'Your partner';
+    showToast(
+      duePlans.length === 1
+        ? `Reminder: "${first.title}" with ${firstChar} is ready in Plans!`
+        : `${duePlans.length} scheduled plans are now ready in Plans!`
+    );
   };
 
   const loadAccountUniverses = async (
@@ -1092,7 +1227,8 @@ export default function App() {
           : CHARACTER_BY_ID[quotedPost.authorId]?.name ?? 'Trainee'
       : undefined;
 
-    const attachedImage = composerImage.trim() || undefined;
+    const attachedUrls = composerImages.map((a) => a.url);
+    const attachedImage = attachedUrls[0] || undefined;
     const newPostId = createId('post');
 
     // Every 2 user posts automatically advances 1 full day!
@@ -1115,6 +1251,7 @@ export default function App() {
       authorId: 'user',
       content: text,
       imageUrl: attachedImage,
+      imageUrls: attachedUrls.length > 0 ? attachedUrls : undefined,
       createdAt: new Date().toISOString(),
       dayPosted: nextClock.dayNumber,
       likes: 0,
@@ -1140,10 +1277,18 @@ export default function App() {
       totalActions: prev.totalActions + 1,
     }));
     if (shouldAdvanceDay) {
-      showToast(`Day ${nextClock.dayNumber} begins`);
+      showToast(
+        formatSimulationClock(
+          nextClock.dayNumber,
+          nextClock.timeOfDayHour,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        )
+      );
     }
+    checkScheduledPlanReminders(nextClock.dayNumber, nextClock.timeOfDayHour);
     setComposerText('');
-    setComposerImage('');
+    setComposerImages([]);
+    setComposerImageError(null);
     setComposerImageUrlInput('');
     setShowComposerImageUrl(false);
     setQuotedPost(null);
@@ -1170,12 +1315,18 @@ export default function App() {
         persona: state.persona,
         postContent: text,
         imageUrl: attachedImage,
+        imageUrls: attachedUrls.length > 0 ? attachedUrls : undefined,
         quotedPost:
           quoteSnapshot && quotedAuthorName
             ? { authorName: quotedAuthorName, content: quoteSnapshot.content }
             : undefined,
         candidates,
         relations: state.relations,
+        simClock: buildSimulationClockPayload(
+          nextClock.dayNumber,
+          nextClock.timeOfDayHour,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
       });
 
       const newReplies = res.replies.map((r) => ({
@@ -1292,6 +1443,11 @@ export default function App() {
         relations: state.relations,
         recentPosts,
         topicHint,
+        simClock: buildSimulationClockPayload(
+          stateRef.current.dayNumber,
+          stateRef.current.timeOfDayHour ?? 9,
+          stateRef.current.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
       });
 
       const now = Date.now();
@@ -2069,19 +2225,27 @@ export default function App() {
     showToast('Scene wrapped up');
   };
 
-  // Send 1-on-1 DM (supports optional player image upload + real Uma Safebooru photos)
-  const handleSendDm = async (charId: string, text: string, imageUrl?: string) => {
+  // Send 1-on-1 DM (supports multi-image uploads + clipboard paste + real Uma Safebooru photos)
+  const handleSendDm = async (
+    charId: string,
+    text: string,
+    imageUrl?: string,
+    imageUrls?: string[]
+  ) => {
     const character = CHARACTER_BY_ID[charId];
     if (!character || sendingDmCharId) return;
 
     setErrorMsg(null);
     setSendingDmCharId(charId);
 
+    const normalizedUrls =
+      imageUrls && imageUrls.length > 0 ? imageUrls : imageUrl ? [imageUrl] : undefined;
     const userMsg: DirectMessage = {
       id: createId('dm'),
       senderId: 'user',
       text,
-      imageUrl,
+      imageUrl: normalizedUrls?.[0],
+      imageUrls: normalizedUrls,
       createdAt: new Date().toISOString(),
     };
 
@@ -2112,7 +2276,14 @@ export default function App() {
         messages: [...existingMsgs, userMsg],
         recentTimeline,
         userMessage: text,
-        imageUrl,
+        imageUrl: normalizedUrls?.[0],
+        imageUrls: normalizedUrls,
+        simClock: buildSimulationClockPayload(
+          state.dayNumber,
+          state.timeOfDayHour ?? 9,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
+        upcomingPlans: getUpcomingPlansForChar(charId, state),
       });
 
       const groupId = createId('dmg');
@@ -2258,7 +2429,12 @@ export default function App() {
     showToast(`Created group "${newGroup.name}"`);
   };
 
-  const handleSendGroupMessage = async (groupId: string, text: string, imageUrl?: string) => {
+  const handleSendGroupMessage = async (
+    groupId: string,
+    text: string,
+    imageUrl?: string,
+    imageUrls?: string[]
+  ) => {
     const group = (state.groupChats || []).find((g) => g.id === groupId);
     if (!group || sendingGroupId) return;
     const members = group.memberIds
@@ -2269,11 +2445,14 @@ export default function App() {
     setErrorMsg(null);
     setSendingGroupId(groupId);
 
+    const normalizedUrls =
+      imageUrls && imageUrls.length > 0 ? imageUrls : imageUrl ? [imageUrl] : undefined;
     const userMsg: GroupChatMessage = {
       id: createId('gmsg'),
       senderId: 'user',
       text,
-      imageUrl,
+      imageUrl: normalizedUrls?.[0],
+      imageUrls: normalizedUrls,
       createdAt: new Date().toISOString(),
     };
 
@@ -2303,7 +2482,13 @@ export default function App() {
         relations: state.relations,
         messages: historyForApi,
         userMessage: text,
-        imageUrl,
+        imageUrl: normalizedUrls?.[0],
+        imageUrls: normalizedUrls,
+        simClock: buildSimulationClockPayload(
+          state.dayNumber,
+          state.timeOfDayHour ?? 9,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
       });
 
       const baseMs = Date.now();
@@ -2429,7 +2614,7 @@ export default function App() {
     shouldConclude?: boolean
   ) => {
     const character = CHARACTER_BY_ID[activity.charId];
-    if (!character || activityLockRef.current) return;
+    if (!character || activityLockRef.current || activity.status === 'completed') return;
     activityLockRef.current = true;
 
     setErrorMsg(null);
@@ -2442,14 +2627,17 @@ export default function App() {
           { speaker: 'user', text: userInput, createdAt: new Date().toISOString() },
         ]
       : existingTurns;
+    const startedStamp = activity.startedAt || new Date().toISOString();
 
-    if (userInput) {
+    if (userInput || !activity.startedAt) {
       setState((prev) => ({
         ...prev,
         activities: prev.activities.map((a) =>
-          a.id === activity.id ? { ...a, status: 'active', turns: turnsWithUser } : a
+          a.id === activity.id
+            ? { ...a, status: 'active', startedAt: startedStamp, turns: turnsWithUser }
+            : a
         ),
-        totalActions: prev.totalActions + 1,
+        totalActions: userInput ? prev.totalActions + 1 : prev.totalActions,
       }));
     }
 
@@ -2477,6 +2665,11 @@ export default function App() {
         history,
         userInput,
         shouldConclude,
+        simClock: buildSimulationClockPayload(
+          state.dayNumber,
+          state.timeOfDayHour ?? 9,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
       });
 
       const now = new Date().toISOString();
@@ -2640,61 +2833,177 @@ export default function App() {
     location: string;
     vibe: ActivityVibe;
     startNow?: boolean;
+    scheduledDay?: number;
+    scheduledDateKey?: string;
+    scheduledPeriod?: SimulationPeriod;
   }) => {
     if (activityLockRef.current || busyActivityId) return;
     const startAffinity = state.relations[params.charId]?.affinity ?? 0;
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const defaultDay = state.dayNumber;
+    const resolvedDay = params.scheduledDay ?? defaultDay;
+    const resolvedDateKey =
+      params.scheduledDateKey || dayNumberToSimDate(resolvedDay, epoch).dateKey;
+    const resolvedPeriod =
+      params.scheduledPeriod || getSimulationPeriodFromHour(state.timeOfDayHour ?? 9);
+    const shouldStart = Boolean(params.startNow);
+
     const newPlan: ActivityPlan = {
       id: createId('act'),
       charId: params.charId,
       title: params.title,
       location: params.location,
       vibe: params.vibe,
-      status: params.startNow ? 'active' : 'planned',
+      status: shouldStart ? 'active' : 'planned',
       turns: [],
       startingAffinity: startAffinity,
       endingAffinity: startAffinity,
       bondDelta: 0,
       pendingBondDelta: 0,
       createdAt: new Date().toISOString(),
+      startedAt: shouldStart ? new Date().toISOString() : undefined,
+      scheduledDay: resolvedDay,
+      scheduledDateKey: resolvedDateKey,
+      scheduledPeriod: resolvedPeriod,
     };
     setState((prev) => ({
       ...prev,
       activities: dedupeActivities([newPlan, ...prev.activities]).slice(0, 40),
     }));
-    if (params.startNow) {
+    if (shouldStart) {
       await runActivityTurnInternal(newPlan);
     } else {
-      showToast(`Planned "${params.title}"`);
+      const simLabel = dayNumberToSimDate(resolvedDay, epoch).formattedMonthDay;
+      showToast(`Scheduled "${params.title}" for ${simLabel} · ${PERIOD_LABELS[resolvedPeriod]}`);
     }
   };
 
   const handleStartActivity = async (activityId: string) => {
     const target = state.activities.find((a) => a.id === activityId);
-    if (!target || busyActivityId || activityLockRef.current) return;
+    if (!target || target.status === 'completed' || busyActivityId || activityLockRef.current) return;
     await runActivityTurnInternal(target);
   };
 
-  const handleComposerFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('Please select an image file.');
+  const addComposerImageFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setComposerImageError(null);
+    const remaining = MAX_POST_IMAGES - composerImages.length;
+    if (remaining <= 0) {
+      setComposerImageError(`Maximum ${MAX_POST_IMAGES} images per post.`);
       return;
     }
+    const existingFingerprints = new Set(composerImages.map((a) => a.fingerprint));
+    const slice = files.slice(0, remaining);
+    if (files.length > remaining) {
+      setComposerImageError(`Only up to ${MAX_POST_IMAGES} images can be attached per post.`);
+    }
+    setComposerUploading(true);
     try {
-      const dataUrl = await resizePostImageToDataUrl(file);
-      setComposerImage(dataUrl);
-      setShowComposerImageUrl(false);
-    } catch {
-      setErrorMsg('Could not read that image. Try another photo.');
+      const next: PreparedAttachment[] = [];
+      for (const file of slice) {
+        const fingerprint = await computeFileFingerprint(file);
+        if (existingFingerprints.has(fingerprint)) {
+          setComposerImageError('Skipped duplicate image.');
+          continue;
+        }
+        const dataUrl = await compressImageFileToDataUrl(file, 1080);
+        let finalUrl = dataUrl;
+        try {
+          const uploaded = await apiUploadImage(dataUrl, 'post');
+          if (uploaded?.url) finalUrl = uploaded.url;
+        } catch (uploadErr) {
+          const msg = uploadErr instanceof Error ? uploadErr.message : 'Upload failed.';
+          setComposerImageError(msg);
+          continue;
+        }
+        existingFingerprints.add(fingerprint);
+        next.push({ url: finalUrl, fingerprint, name: file.name || 'pasted-image' });
+      }
+      if (next.length > 0) {
+        setComposerImages((prev) => [...prev, ...next].slice(0, MAX_POST_IMAGES));
+        setShowComposerImageUrl(false);
+      }
+    } catch (err) {
+      setComposerImageError(
+        err instanceof Error ? err.message : 'Could not attach image. Try another photo.'
+      );
+    } finally {
+      setComposerUploading(false);
     }
   };
 
-  const handleSkipTime = async (mode: '6h' | 'day' | 'event') => {
+  const handleComposerPaste = (e: React.ClipboardEvent) => {
+    const pasted = extractClipboardImageFiles(e);
+    if (pasted.length > 0) {
+      e.preventDefault();
+      void addComposerImageFiles(pasted);
+    }
+  };
+
+  const handleComposerFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    if (files.length === 0) return;
+    await addComposerImageFiles(files);
+  };
+
+  const handleAttachComposerImageUrl = async () => {
+    const url = composerImageUrlInput.trim();
+    if (!url.startsWith('https://') && !url.startsWith('http://')) {
+      setComposerImageError('Please enter a valid http(s) image URL.');
+      return;
+    }
+    if (composerImages.length >= MAX_POST_IMAGES) {
+      setComposerImageError(`Maximum ${MAX_POST_IMAGES} images per post.`);
+      return;
+    }
+    const fp = await computeStringFingerprint(url);
+    if (composerImages.some((a) => a.fingerprint === fp || a.url === url)) {
+      setComposerImageError('That image is already attached.');
+      return;
+    }
+    setComposerImageError(null);
+    setComposerImages((prev) => [...prev, { url, fingerprint: fp, name: url }].slice(0, MAX_POST_IMAGES));
+    setComposerImageUrlInput('');
+    setShowComposerImageUrl(false);
+  };
+
+  const handleSkipTime = async (
+    mode: '6h' | 'day' | 'event' | 'afternoon' | 'night' | 'next-morning'
+  ) => {
     setShowSkipMenu(false);
     const currentDay = state.dayNumber;
     const currentHour = state.timeOfDayHour ?? 9;
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+
+    // Phase 4: Direct future-only time-period navigation
+    if (mode === 'afternoon' || mode === 'night' || mode === 'next-morning') {
+      const valid = getValidSkipPeriodOptions(currentDay, currentHour, epoch);
+      const target = valid.find((opt) => opt.mode === mode);
+      if (!target) return;
+      setState((prev) => ({
+        ...prev,
+        dayNumber: target.targetDayNumber,
+        timeOfDayHour: target.targetHour,
+        postsTowardNextDay: target.crossedDay ? 0 : prev.postsTowardNextDay ?? 0,
+        umaFollowerCounts: target.crossedDay
+          ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
+          : prev.umaFollowerCounts,
+      }));
+      showToast(formatSimulationClock(target.targetDayNumber, target.targetHour, epoch));
+      checkScheduledPlanReminders(target.targetDayNumber, target.targetHour);
+      await handleGenerateFeedWave(
+        `Fresh campus moments during ${PERIOD_LABELS[target.targetPeriod]} on ${dayNumberToSimDate(target.targetDayNumber, epoch).formattedFull}`
+      );
+      if (Math.random() < (target.crossedDay ? 0.45 : 0.25)) {
+        void handleTriggerProactiveDm(
+          target.crossedDay
+            ? 'morning check-in on a brand new day at Tracen'
+            : `checking in during ${PERIOD_LABELS[target.targetPeriod].toLowerCase()}`
+        );
+      }
+      return;
+    }
 
     if (mode === '6h') {
       const next = advanceClock(currentDay, currentHour, 6);
@@ -2707,13 +3016,10 @@ export default function App() {
           ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
           : prev.umaFollowerCounts,
       }));
-      showToast(
-        next.crossedDay
-          ? `Day ${next.dayNumber} · ${getTimeOfDayLabel(next.timeOfDayHour)}`
-          : `Skipped to ${getTimeOfDayLabel(next.timeOfDayHour)}`
-      );
+      showToast(formatSimulationClock(next.dayNumber, next.timeOfDayHour, epoch));
+      checkScheduledPlanReminders(next.dayNumber, next.timeOfDayHour);
       await handleGenerateFeedWave(
-        `Fresh campus moments during ${getTimeOfDayLabel(next.timeOfDayHour)} on Day ${next.dayNumber}`
+        `Fresh campus moments during ${getTimeOfDayLabel(next.timeOfDayHour)} on ${dayNumberToSimDate(next.dayNumber, epoch).formattedFull}`
       );
       if (Math.random() < 0.25) {
         void handleTriggerProactiveDm('several hours passed and she wants to check in on you');
@@ -2729,10 +3035,13 @@ export default function App() {
       postsTowardNextDay: 0,
       umaFollowerCounts: bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 }),
     }));
+    checkScheduledPlanReminders(nextDay, 9);
 
     if (mode === 'day') {
-      showToast(`Day ${nextDay} · Morning`);
-      await handleGenerateFeedWave(`Brand new day (Day ${nextDay}) at Tracen Academy`);
+      showToast(formatSimulationClock(nextDay, 9, epoch));
+      await handleGenerateFeedWave(
+        `Brand new day (${dayNumberToSimDate(nextDay, epoch).formattedFull}) at Tracen Academy`
+      );
       if (Math.random() < 0.5) {
         void handleTriggerProactiveDm('morning check-in on a brand new day at Tracen');
       }
@@ -2740,7 +3049,7 @@ export default function App() {
     }
 
     // Skip directly to an interesting campus event!
-    showToast(`Day ${nextDay} · Something is happening...`);
+    showToast(`${formatSimulationClock(nextDay, 9, epoch)} · Something is happening...`);
     const sampleCast = pickCandidateCharacters({ count: 5, relations: state.relations });
     const idea = await handleSuggestEventIdea(sampleCast.map((c) => c.id));
     await handleTriggerEvent({
@@ -2898,6 +3207,11 @@ export default function App() {
         world: state.world,
         persona,
         character: starterChar,
+        simClock: buildSimulationClockPayload(
+          state.dayNumber,
+          state.timeOfDayHour ?? 9,
+          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
       })
         .then((res) => {
           const groupId = createId('dmg');
@@ -3066,6 +3380,7 @@ export default function App() {
       setWhoToFollowOrder(buildShuffledCharOrder());
     }
     storyImagesAttemptedRef.current.clear();
+    resetTransientUiState();
     setTagFilter(null);
     setSearchQuery('');
     setSelectedPostId(null);
@@ -3073,8 +3388,6 @@ export default function App() {
     setActiveDmCharId(null);
     setActiveGroupId(null);
     setEventPrefillCast(null);
-    setActiveStoryId(null);
-    setShowCreateStory(false);
     setActiveTab('feed');
     setPersonaModalMode('starter');
     setShowPersonaModal(true);
@@ -3143,11 +3456,11 @@ export default function App() {
       setState(hydrated);
       setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
       storyImagesAttemptedRef.current.clear();
+      resetTransientUiState();
       setSelectedPostId(null);
       setSelectedCharId(null);
       setActiveDmCharId(null);
       setActiveGroupId(null);
-      setActiveStoryId(null);
       setShowUniverseModal(false);
       setActiveTab('feed');
       showToast(`Switched to ${loaded.universe.name}`);
@@ -3181,11 +3494,11 @@ export default function App() {
       setState(hydrated);
       setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
       storyImagesAttemptedRef.current.clear();
+      resetTransientUiState();
       setSelectedPostId(null);
       setSelectedCharId(null);
       setActiveDmCharId(null);
       setActiveGroupId(null);
-      setActiveStoryId(null);
       setShowUniverseModal(false);
       setActiveTab('feed');
       // If user chose an existing saved persona (Option A), skip straight to Day-1 starter Uma picker!
@@ -3331,6 +3644,7 @@ export default function App() {
         rememberActiveUniverse(authUser?.id, remaining[0].id);
         setState(hydrated);
         setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
+        resetTransientUiState();
       }
       showToast('Universe deleted');
     } catch (err) {
@@ -3345,6 +3659,7 @@ export default function App() {
     } catch {
       // clear local state regardless
     }
+    resetTransientUiState();
     setAuthToken(null);
     setAuthUser(null);
     setUniverses([]);
@@ -3354,7 +3669,6 @@ export default function App() {
     setSelectedCharId(null);
     setActiveDmCharId(null);
     setActiveGroupId(null);
-    setActiveStoryId(null);
     setShowUniverseModal(false);
     setGlobalPersonas([]);
     setShowPersonaLibraryModal(false);
@@ -3817,6 +4131,12 @@ export default function App() {
         recentTimeline,
         reason: reason || 'spontaneously thinking of something to text you',
         allowPlanInvite,
+        simClock: buildSimulationClockPayload(
+          snap.dayNumber,
+          snap.timeOfDayHour ?? 9,
+          snap.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+        ),
+        upcomingPlans: getUpcomingPlansForChar(chosenId, snap),
       });
 
       const bubbles = (res.replies || []).filter(Boolean);
@@ -4179,7 +4499,11 @@ export default function App() {
               {activeTab === 'feed' && !selectedPostId && (
                 <span className="hidden sm:inline-flex items-center gap-1 text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] bg-[#EFF3F4] dark:bg-[#16181C] px-2.5 py-0.5 rounded-full whitespace-nowrap">
                   <Clock className="w-3 h-3" />
-                  Day {state.dayNumber} · {getTimeOfDayLabel(state.timeOfDayHour)}
+                  {formatSimulationClock(
+                    state.dayNumber,
+                    state.timeOfDayHour,
+                    state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+                  )}
                 </span>
               )}
             </div>
@@ -4214,11 +4538,13 @@ export default function App() {
               </button>
               {activeTab === 'feed' && !selectedPostId && (
                 <>
-                  <div className="relative">
+                  <div ref={skipMenuRef} className="relative">
                     <button
                       type="button"
                       onClick={() => setShowSkipMenu((v) => !v)}
                       disabled={isGeneratingWave || isTriggeringEvent}
+                      aria-expanded={showSkipMenu}
+                      aria-haspopup="menu"
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-semibold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#0F1419]/[0.05] dark:hover:bg-[#E7E9EA]/[0.08] disabled:opacity-50 transition-colors whitespace-nowrap"
                       title="Skip time or jump to next event"
                     >
@@ -4227,9 +4553,33 @@ export default function App() {
                     </button>
                     {showSkipMenu && (
                       <div
-                        className="absolute right-0 top-full mt-1.5 w-52 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#16181C] shadow-xl py-1.5 z-40"
+                        role="menu"
+                        className="absolute right-0 top-full mt-1.5 w-60 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#16181C] shadow-xl py-1.5 z-40"
                       >
+                        <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#536471] dark:text-[#71767B]">
+                          Jump to period
+                        </div>
+                        {getValidSkipPeriodOptions(
+                          state.dayNumber,
+                          state.timeOfDayHour,
+                          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+                        ).map((opt) => (
+                          <button
+                            key={opt.mode}
+                            role="menuitem"
+                            type="button"
+                            onClick={() => handleSkipTime(opt.mode)}
+                            className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#202327]"
+                          >
+                            {opt.label}
+                            <span className="block text-[11px] text-[#536471] dark:text-[#8B98A5]">
+                              {opt.sublabel}
+                            </span>
+                          </button>
+                        ))}
+                        <div className="my-1 border-t border-[#EFF3F4] dark:border-[#2F3336]" />
                         <button
+                          role="menuitem"
                           type="button"
                           onClick={() => handleSkipTime('6h')}
                           className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#202327]"
@@ -4240,16 +4590,21 @@ export default function App() {
                           </span>
                         </button>
                         <button
+                          role="menuitem"
                           type="button"
                           onClick={() => handleSkipTime('day')}
                           className="w-full px-3.5 py-2 text-left text-[13px] font-medium text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#202327]"
                         >
                           Skip to Day {state.dayNumber + 1}
                           <span className="block text-[11px] text-[#536471] dark:text-[#8B98A5]">
-                            Fresh morning timeline
+                            {dayNumberToSimDate(
+                              state.dayNumber + 1,
+                              state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+                            ).formattedMonthDay} · Fresh morning timeline
                           </span>
                         </button>
                         <button
+                          role="menuitem"
                           type="button"
                           onClick={() => handleSkipTime('event')}
                           className="w-full px-3.5 py-2 text-left text-[13px] font-semibold text-[#1D9BF0] hover:bg-[#1D9BF0]/10"
@@ -4334,6 +4689,7 @@ export default function App() {
                 <PostDetailView
                   post={targetPost}
                   userPersona={state.persona}
+                  simulationStartDate={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
                   getPortraitStyle={getPortraitStyle}
                   onBack={() => setSelectedPostId(null)}
                   onLikePost={handleLikePost}
@@ -4476,6 +4832,7 @@ export default function App() {
                       ref={composerInputRef}
                       value={composerText}
                       onChange={(e) => setComposerText(e.target.value)}
+                      onPaste={handleComposerPaste}
                       rows={2}
                       placeholder="What is happening?"
                       className="w-full pt-1.5 bg-transparent text-[18px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none resize-none leading-snug"
@@ -4531,22 +4888,46 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* Attached user image preview */}
-                    {composerImage && (
-                      <div className="mt-2 relative w-fit max-w-full rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336]">
-                        <img
-                          src={composerImage}
-                          alt="Attachment preview"
-                          className="max-h-[260px] w-auto max-w-full object-contain block"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setComposerImage('')}
-                          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black"
-                          aria-label="Remove image"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
+                    {/* Attached user images preview (up to 4) */}
+                    {(composerImages.length > 0 || composerUploading || composerImageError) && (
+                      <div className="mt-2 space-y-1.5">
+                        {composerImages.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {composerImages.map((att, idx) => (
+                              <div
+                                key={att.fingerprint + idx}
+                                className="relative aspect-square rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10]"
+                              >
+                                <img
+                                  src={att.url}
+                                  alt={att.name || `Attachment ${idx + 1}`}
+                                  className="w-full h-full object-cover block"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setComposerImages((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black"
+                                  aria-label={`Remove image ${idx + 1}`}
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {composerUploading && (
+                          <div className="flex items-center gap-1.5 text-[12px] text-[#1D9BF0]">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Uploading image...</span>
+                          </div>
+                        )}
+                        {composerImageError && (
+                          <div className="text-[12px] font-medium text-rose-600 dark:text-[#F43F5E]">
+                            {composerImageError}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -4562,14 +4943,7 @@ export default function App() {
                         />
                         <button
                           type="button"
-                          onClick={() => {
-                            const url = composerImageUrlInput.trim();
-                            if (url.startsWith('https://') || url.startsWith('http://')) {
-                              setComposerImage(url);
-                              setComposerImageUrlInput('');
-                              setShowComposerImageUrl(false);
-                            }
-                          }}
+                          onClick={() => void handleAttachComposerImageUrl()}
                           className="px-3 py-1.5 rounded-full bg-[#1D9BF0] text-white text-[12px] font-bold"
                         >
                           Attach
@@ -4582,16 +4956,18 @@ export default function App() {
                         <input
                           ref={composerFileRef}
                           type="file"
-                          accept="image/*"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          multiple
                           onChange={handleComposerFileChange}
                           className="hidden"
                         />
                         <button
                           type="button"
+                          disabled={composerUploading || composerImages.length >= MAX_POST_IMAGES}
                           onClick={() => composerFileRef.current?.click()}
-                          className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
-                          title="Add photo"
-                          aria-label="Add photo"
+                          className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 disabled:opacity-40 transition-colors"
+                          title={`Add photos (up to ${MAX_POST_IMAGES}) or paste with Ctrl+V`}
+                          aria-label="Add photos"
                         >
                           <ImagePlus className="w-[18px] h-[18px]" />
                         </button>
@@ -4605,12 +4981,15 @@ export default function App() {
                           <Link2 className="w-[18px] h-[18px]" />
                         </button>
                         <span className="text-[12px] text-[#536471] dark:text-[#71767B] ml-1 hidden sm:inline">
-                          Day {state.dayNumber} · @mention anyone
+                          {dayNumberToSimDate(
+                            state.dayNumber,
+                            state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+                          ).formattedMonthDay} · Ctrl+V to paste
                         </span>
                       </div>
                       <button
                         type="submit"
-                        disabled={!composerText.trim() || isPosting}
+                        disabled={!composerText.trim() || isPosting || composerUploading}
                         className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F1419] hover:bg-[#272C30] dark:bg-[#EFF3F4] dark:hover:bg-[#D7DBDC] text-white dark:text-[#0F1419] text-[14px] font-bold disabled:opacity-40 transition-colors whitespace-nowrap"
                       >
                         {isPosting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -4654,6 +5033,7 @@ export default function App() {
                       key={post.id}
                       post={post}
                       userPersona={state.persona}
+                      simulationStartDate={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
                       getPortraitStyle={getPortraitStyle}
                       onLikePost={handleLikePost}
                       onRepost={handleRepost}
@@ -4740,6 +5120,9 @@ export default function App() {
               relations={state.relations}
               userPersona={state.persona}
               initialCharId={activityDraftCharId}
+              currentDay={state.dayNumber}
+              currentHour={state.timeOfDayHour ?? 9}
+              simulationStartDate={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
               getPortraitStyle={getPortraitStyle}
               onClearInitialChar={() => setActivityDraftCharId(null)}
               onCreateActivity={handleCreateActivity}
@@ -4939,8 +5322,13 @@ export default function App() {
 
           {/* Compact Status Footer */}
           <div className="px-4 pb-8 text-[12px] text-[#536471] dark:text-[#71767B]">
-            Tracen Academy · Day {state.dayNumber} ·{' '}
-            {formatCompactCount(state.persona.followers)} followers
+            Tracen Academy ·{' '}
+            {formatSimulationClock(
+              state.dayNumber,
+              state.timeOfDayHour,
+              state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+            )}{' '}
+            · {formatCompactCount(state.persona.followers)} followers
           </div>
         </aside>
       </div>
@@ -5010,6 +5398,7 @@ export default function App() {
                 <textarea
                   value={composerText}
                   onChange={(e) => setComposerText(e.target.value)}
+                  onPaste={handleComposerPaste}
                   rows={4}
                   autoFocus
                   placeholder="What is happening?"
@@ -5025,21 +5414,45 @@ export default function App() {
                     </p>
                   </div>
                 )}
-                {composerImage && (
-                  <div className="mt-2 relative w-fit max-w-full rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336]">
-                    <img
-                      src={composerImage}
-                      alt="Attachment preview"
-                      className="max-h-[240px] w-auto max-w-full object-contain block"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setComposerImage('')}
-                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black"
-                      aria-label="Remove image"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                {(composerImages.length > 0 || composerUploading || composerImageError) && (
+                  <div className="mt-2 space-y-1.5">
+                    {composerImages.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {composerImages.map((att, idx) => (
+                          <div
+                            key={att.fingerprint + idx}
+                            className="relative aspect-square rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10]"
+                          >
+                            <img
+                              src={att.url}
+                              alt={att.name || `Attachment ${idx + 1}`}
+                              className="w-full h-full object-cover block"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setComposerImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-black"
+                              aria-label={`Remove image ${idx + 1}`}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {composerUploading && (
+                      <div className="flex items-center gap-1.5 text-[12px] text-[#1D9BF0]">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Uploading image...</span>
+                      </div>
+                    )}
+                    {composerImageError && (
+                      <div className="text-[12px] font-medium text-rose-600 dark:text-[#F43F5E]">
+                        {composerImageError}
+                      </div>
+                    )}
                   </div>
                 )}
                 <div className="mt-3 pt-3 border-t border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between">
@@ -5047,26 +5460,28 @@ export default function App() {
                     <input
                       ref={modalComposerFileRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      multiple
                       onChange={handleComposerFileChange}
                       className="hidden"
                     />
                     <button
                       type="button"
+                      disabled={composerUploading || composerImages.length >= MAX_POST_IMAGES}
                       onClick={() => modalComposerFileRef.current?.click()}
-                      className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 transition-colors"
-                      title="Add photo"
-                      aria-label="Add photo"
+                      className="p-2 rounded-full text-[#1D9BF0] hover:bg-[#1D9BF0]/10 disabled:opacity-40 transition-colors"
+                      title={`Add photos (up to ${MAX_POST_IMAGES}) or paste with Ctrl+V`}
+                      aria-label="Add photos"
                     >
                       <ImagePlus className="w-[18px] h-[18px]" />
                     </button>
                     <span className="text-[12px] text-[#536471] dark:text-[#71767B] ml-1">
-                      Use @handles to mention trainees
+                      Up to {MAX_POST_IMAGES} photos · Ctrl+V to paste
                     </span>
                   </div>
                   <button
                     type="submit"
-                    disabled={!composerText.trim() || isPosting}
+                    disabled={!composerText.trim() || isPosting || composerUploading}
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F1419] hover:bg-[#272C30] dark:bg-[#EFF3F4] dark:hover:bg-[#D7DBDC] text-white dark:text-[#0F1419] text-[14px] font-bold disabled:opacity-40"
                   >
                     {isPosting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

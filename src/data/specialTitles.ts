@@ -51,6 +51,10 @@ export const SPECIAL_TITLE_DEFINITIONS: SpecialTitleDefinition[] = [
   },
 ];
 
+export const ALWAYS_PUBLIC_TITLES_BY_CHAR_ID: Record<string, string[]> = {
+  'ikuno-dictus': [IKUNO_SPECIAL_CREATOR_TITLE],
+};
+
 /**
  * Computes any newly unlocked non-restrictive titles for a character relation
  * inside the current universe without modifying Bond or locking anything.
@@ -74,6 +78,10 @@ export function evaluateNewUnlockedTitles(
     }
   };
 
+  for (const pub of ALWAYS_PUBLIC_TITLES_BY_CHAR_ID[charId] || []) {
+    grant(pub);
+  }
+
   if (relation.knowsCreator) {
     if (charId === 'ikuno-dictus') {
       grant(IKUNO_SPECIAL_CREATOR_TITLE);
@@ -93,3 +101,33 @@ export function evaluateNewUnlockedTitles(
 
   return next;
 }
+
+/**
+ * Returns the deduplicated list of titles to display publicly on a character's
+ * profile. Permanent character-level titles (e.g. Ikuno Dictus's exclusive title)
+ * ALWAYS appear for every user across every universe regardless of unlock state.
+ */
+export function getDisplayedCharacterTitles(
+  charId: string,
+  relation?: Pick<CharacterRelation, 'unlockedTitles'>
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (title: string) => {
+    const clean = typeof title === 'string' ? title.trim() : '';
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  };
+  for (const pub of ALWAYS_PUBLIC_TITLES_BY_CHAR_ID[charId] || []) {
+    add(pub);
+  }
+  if (Array.isArray(relation?.unlockedTitles)) {
+    for (const t of relation.unlockedTitles) {
+      add(t);
+    }
+  }
+  return out;
+}
+

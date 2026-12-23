@@ -439,3 +439,98 @@ export function buildRealTimeCalendarPromptContext(
 export function getJstDateKey(now: Date = new Date()): string {
   return getZonedClockSnapshot(now, TRACEN_TIMEZONE).dateKey;
 }
+
+/**
+ * Evaluates Japanese cultural & Tracen Academy seasonal events strictly for an
+ * arbitrary in-universe simulated YYYY-MM-DD date (independent from real clock).
+ */
+export function getJapaneseEventsForSimDate(
+  simDateKey: string,
+  upcomingWindowDays = 10
+): {
+  season: 'Spring' | 'Summer' | 'Autumn' | 'Winter';
+  ongoing: JapaneseCalendarEvent[];
+  upcoming: Array<JapaneseCalendarEvent & { daysUntil: number }>;
+} {
+  const [yStr, mStr] = simDateKey.split('-');
+  const year = Number(yStr) || 2027;
+  const month = Number(mStr) || 1;
+  const events = [
+    ...buildJapaneseCalendarForYear(year),
+    ...buildJapaneseCalendarForYear(year + 1),
+  ];
+
+  const ongoing: JapaneseCalendarEvent[] = [];
+  const upcoming: Array<JapaneseCalendarEvent & { daysUntil: number }> = [];
+
+  for (const ev of events) {
+    if (simDateKey >= ev.startDate && simDateKey <= ev.endDate) {
+      ongoing.push(ev);
+    } else {
+      const daysUntil = diffDays(simDateKey, ev.startDate);
+      if (daysUntil > 0 && daysUntil <= upcomingWindowDays) {
+        upcoming.push({ ...ev, daysUntil });
+      }
+    }
+  }
+  upcoming.sort((a, b) => a.daysUntil - b.daysUntil);
+
+  return {
+    season: getCalendarSeason(month),
+    ongoing,
+    upcoming: upcoming.slice(0, 4),
+  };
+}
+
+/**
+ * Builds combined prompt context strictly separating:
+ *   1) In-universe Simulation Date & Period (drives seasonal holidays & campus events!)
+ *   2) Real-world User Local Time & Japan Standard Time (Asia/Tokyo)
+ */
+export function buildSimulationCalendarPromptContext(params: {
+  simClock?: {
+    dayNumber: number;
+    dateKey: string;
+    period: string;
+    periodLabel: string;
+    formattedFull: string;
+  };
+  now?: Date;
+  userTimezone?: string;
+}): string {
+  const now = params.now || new Date();
+  const realStatus = getJapaneseCalendarStatus(now, params.userTimezone, 12);
+
+  if (!params.simClock?.dateKey) {
+    return buildRealTimeCalendarPromptContext(now, params.userTimezone);
+  }
+
+  const simStatus = getJapaneseEventsForSimDate(params.simClock.dateKey, 10);
+  const lines: string[] = [
+    `[IN-UNIVERSE SIMULATION CALENDAR — PRIMARY FOR ROLEPLAY]`,
+    `- Current in-universe date: Day ${params.simClock.dayNumber} — ${params.simClock.formattedFull} (${params.simClock.periodLabel}, ${simStatus.season}).`,
+    `- Characters live inside THIS simulated date (separate from the player's real-world date).`,
+  ];
+  if (simStatus.ongoing.length > 0) {
+    lines.push(
+      `- Ongoing today in-universe: ${simStatus.ongoing
+        .map((e) => `${e.name} (${e.jpName}, ${e.category}) — ${e.campusFlavor}`)
+        .join(' | ')}`
+    );
+  }
+  if (simStatus.upcoming.length > 0) {
+    lines.push(
+      `- Coming up soon in-universe: ${simStatus.upcoming
+        .map((e) => `${e.name} in ${e.daysUntil} day${e.daysUntil === 1 ? '' : 's'} (${e.category})`)
+        .join(' | ')}`
+    );
+  }
+  lines.push(
+    `- Only reference cultural/seasonal events organically if it fits THIS character's personality and topic (avoid identical holiday greetings across everyone).`,
+    `[REAL-WORLD REFERENCE — KEEP SEPARATE FROM IN-UNIVERSE DATE]`,
+    `- Real-world Tracen/Japan clock (JST): ${realStatus.jstFormatted} (${realStatus.jstTimeOfDay}).`,
+    `- Player's real-world local time: ${realStatus.userFormatted} (${realStatus.userTimeOfDay}).`
+  );
+  return lines.join('\n');
+}
+

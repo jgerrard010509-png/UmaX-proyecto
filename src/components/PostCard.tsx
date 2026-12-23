@@ -13,8 +13,11 @@ import { CHARACTER_BY_ID } from '../data/characters';
 import { getMediaBadgeMeta } from '../data/mediaAccounts';
 import type { PortraitStyle, PostItem, UserPersona } from '../types/social';
 import { formatCompactCount, resolveCharacterFromMention } from '../utils/format';
+import { getNormalizedImageList } from '../utils/attachments';
+import { dayNumberToSimDate } from '../utils/simulationCalendar';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
+import { MultiImageGrid } from './MultiImageGrid';
 
 interface PostCardProps {
   post: PostItem;
@@ -33,6 +36,7 @@ interface PostCardProps {
   onOpenPost?: (postId: string) => void;
   isReplying?: boolean;
   isExpandingReplies?: boolean;
+  simulationStartDate?: string;
 }
 
 function renderRichText(
@@ -101,17 +105,13 @@ export function PostCard({
   onOpenPost,
   isReplying = false,
   isExpandingReplies = false,
+  simulationStartDate,
 }: PostCardProps) {
   // Always keep replies hidden until the user enters the comment section!
   const [expanded, setExpanded] = useState(false);
   const [showReplyBox, setShowReplyBox] = useState(false);
   const [replyText, setReplyText] = useState('');
-  const [imgError, setImgError] = useState(false);
-  const [isPortraitImg, setIsPortraitImg] = useState(false);
-  useEffect(() => {
-    setImgError(false);
-    setIsPortraitImg(false);
-  }, [post.imageUrl]);
+  const postImages = getNormalizedImageList(post);
   const displayedReplyCount = Math.max(post.replies.length, post.totalReplies || 0);
 
   const toggleComments = () => {
@@ -224,7 +224,7 @@ export function PostCard({
               ·
             </span>
             <time className="text-[#536471] dark:text-[#71767B] text-[14px] whitespace-nowrap">
-              Day {post.dayPosted || 1}
+              Day {post.dayPosted || 1} · {dayNumberToSimDate(post.dayPosted || 1, simulationStartDate).formattedMonthDay}
             </time>
             {post.eventTitle && (
               <>
@@ -242,43 +242,16 @@ export function PostCard({
             {renderRichText(post.content, onSelectTag, onSelectCharacter)}
           </p>
 
-          {post.imageUrl && !imgError && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenImage?.({
-                  url: post.imageUrl!,
-                  authorName: displayName,
-                  authorHandle: handle,
-                  caption: post.content,
-                  credit: post.imageCredit,
-                  sourceUrl: post.imageSourceUrl,
-                });
-              }}
-              className={`mt-2.5 rounded-2xl overflow-hidden border border-[#CFD9DE] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0B0D10] block cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D9BF0] group relative ${
-                isPortraitImg ? 'w-fit max-w-full' : 'w-full'
-              }`}
-              aria-label={`View full image shared by ${displayName}`}
-            >
-              <img
-                src={post.imageUrl}
-                alt={post.eventTitle || `Shared by ${displayName}`}
-                referrerPolicy="no-referrer"
-                onLoad={(e) => {
-                  const el = e.currentTarget;
-                  if (el.naturalWidth > 0 && el.naturalHeight > el.naturalWidth) {
-                    setIsPortraitImg(true);
-                  }
-                }}
-                onError={() => setImgError(true)}
-                className={
-                  isPortraitImg
-                    ? 'max-h-[520px] max-w-full w-auto object-contain block'
-                    : 'w-full max-h-[420px] object-cover object-center block'
-                }
-              />
-            </button>
+          {postImages.length > 0 && (
+            <MultiImageGrid
+              images={postImages}
+              authorName={displayName}
+              authorHandle={handle}
+              caption={post.content}
+              credit={post.imageCredit}
+              sourceUrl={post.imageSourceUrl}
+              onOpenImage={onOpenImage}
+            />
           )}
 
           {post.quotedPost && (
