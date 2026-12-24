@@ -469,7 +469,7 @@ function getBondStageInstruction(char) {
     return `VOICE & BOND EVOLUTION [${status} \xB7 ${bond.toFixed(1)}/100]${moodLine}: Strained/hostile dynamic! Keep sharp tension, biting comebacks, prideful distance, or reluctant provocation \u2014 do not magically turn sweet unless the user genuinely earns a truce. Let her mood color every line.`;
   }
   if (bond >= 60 || /\b(lovers?|secret lovers?|crush|spicy|romantic|devoted|soulmate|intimate)\b/.test(statusLower)) {
-    return `VOICE & BOND EVOLUTION [${status} \xB7 ${bond.toFixed(1)}/100]${moodLine}: High-trust / romantic intimacy! Her guard is down \u2014 weave unmistakable closeness, private affection, lingering glances/ear-tail tells, playful boldness or flustered vulnerability strictly in her true voice & quirks (never flatten into generic mush). Carry her current mood straight into her reply rhythm.`;
+    return `VOICE & BOND EVOLUTION [${status} \xB7 ${bond.toFixed(1)}/100]${moodLine}: High-trust / romantic intimacy! Her guard is down \u2014 weave unmistakable closeness, private affection, warmth, hesitation, or flustered vulnerability strictly in her true voice & quirks (never flatten into generic mush). Physical cues (glances, posture, or occasional ear/tail tells for Umamusume only) should appear sparingly when emotions genuinely peak, never as repetitive filler. Carry her current mood straight into her reply rhythm.`;
   }
   if (bond >= 35 || /\b(close friends?|besties?|friends?|trusted|allies|mentor|mentee)\b/.test(statusLower)) {
     return `VOICE & BOND EVOLUTION [${status} \xB7 ${bond.toFixed(1)}/100]${moodLine}: Warm, trusted rapport! She texts naturally like a real close friend \u2014 candid vents, inside jokes, affectionate teasing, double-text bursts, and sharing insecurities she'd hide from strangers. Reflect her mood naturally in her phrasing.`;
@@ -489,7 +489,8 @@ var TRACEN_WORLD_LOREBOOK = [
   LORE_STAFF_AND_NPCS
 ].join("\n\n");
 var CORE_COMPACT_WORLD = `=== TRACEN ACADEMY CORE LORE (inspired by @uma_enjoyer) ===
-- ABSOLUTE RULE: Regular horses do NOT exist \u2014 only Umamusume (horse ears on top, long tails matching hair color, ~70 km/h sprint lanes, ear accessories on RIGHT ear for stallion-based & LEFT ear for mare-based except Fine Motion).
+- ABSOLUTE RULE: Regular horses do NOT exist \u2014 only Umamusume (horse ears on top, long tails matching hair color, ~70 km/h sprint lanes, ear accessories on RIGHT ear for stallion-based & LEFT ear for mare-based except Fine Motion). Human staff/NPCs (e.g., Tazuna, Yayoi, Aoi, Riko, trainers) do NOT have horse ears or tails \u2014 never invent them!
+- PHYSICAL EXPRESSION RULE (GLOBAL): Do NOT overuse or force automatic ear/tail movements in ordinary, casual, or informational messages. Save ear, tail, posture, and physical tells for meaningful emotional moments (genuine joy/relief, shyness/embarrassment/vulnerability, frustration/alarm/tension, or rare personality-defining beats). Keep tells subtle, varied, and faithful to each character's composure (e.g., composed/reserved characters show restrained cues; lively characters show clearer ones).
 - Setting: Tracen Academy (Fuchu, Tokyo) \u2014 Ritto (leader Fuji Kiseki) & Miho (leader Hishi Amazon) dorms, Twinkle Series G1 circuit, Winning Live post-race concerts, Three Goddesses courtyard statue, hollow tree stump, "Lunatic/Catastrophe" gym machines, UmaX & Umasta social apps.
 - Always stay strictly in English, natural, vivid, and 100% faithful to each character's personality, roommates, and quirks.`;
 function buildDynamicLorebookContext(options) {
@@ -7275,6 +7276,7 @@ var cachedDbPath = "";
 var cachedDbMtimeMs = -1;
 var cachedDbIno = -1;
 var cachedDbSize = -1;
+var hadPersistedDataForPath = "";
 var dbLockChain = Promise.resolve();
 var inProcessLockDepth = 0;
 function getDataDir() {
@@ -7578,7 +7580,20 @@ function loadDb() {
     } catch {
     }
   }
-  if (!fs2.existsSync(dbFile)) {
+  let fileExists = false;
+  try {
+    fs2.accessSync(dbFile, fs2.constants.F_OK);
+    fileExists = true;
+  } catch (accessErr) {
+    const code = accessErr?.code;
+    if (code && code !== "ENOENT") {
+      throw new Error(
+        `Database file is inaccessible (${code}). Refusing to initialize an empty database over potential existing data.`
+      );
+    }
+    fileExists = false;
+  }
+  if (!fileExists) {
     const recovered = tryRestoreLatestBackup(true);
     if (recovered) {
       const beforeSessions = recovered.sessions.length;
@@ -7586,11 +7601,19 @@ function loadDb() {
       const migrated = runMigrations(recovered);
       cachedDb = recovered;
       cachedDbPath = dbFile;
+      if (recovered.accounts.length > 0 || recovered.universes.length > 0) {
+        hadPersistedDataForPath = dbFile;
+      }
       saveDb(recovered, { skipAutoBackup: true });
       if (migrated || recovered.sessions.length !== beforeSessions) {
         saveDb(recovered, { skipAutoBackup: true });
       }
       return cachedDb;
+    }
+    if (hadPersistedDataForPath === dbFile) {
+      throw new Error(
+        "Database file disappeared unexpectedly during this session and no valid backup was found. Refusing to overwrite with an empty database."
+      );
     }
     cachedDb = createEmptyDb();
     cachedDbPath = dbFile;
@@ -7609,6 +7632,9 @@ function loadDb() {
     const migrated = runMigrations(loaded);
     cachedDb = loaded;
     cachedDbPath = dbFile;
+    if (loaded.accounts.length > 0 || loaded.universes.length > 0) {
+      hadPersistedDataForPath = dbFile;
+    }
     try {
       const st = fs2.statSync(dbFile);
       cachedDbMtimeMs = st.mtimeMs;
@@ -7669,6 +7695,9 @@ function saveDb(db, options) {
   fs2.renameSync(tmpFile, dbFile);
   cachedDb = db;
   cachedDbPath = dbFile;
+  if (db.accounts.length > 0 || db.universes.length > 0) {
+    hadPersistedDataForPath = dbFile;
+  }
   try {
     const st = fs2.statSync(dbFile);
     cachedDbMtimeMs = st.mtimeMs;
@@ -7679,6 +7708,187 @@ function saveDb(db, options) {
     cachedDbIno = -1;
     cachedDbSize = -1;
   }
+}
+function getDbStorageStatus() {
+  const ephemeralWarning = Boolean(
+    process.env.K_SERVICE || process.env.K_REVISION || process.env.CLOUD_RUN_TIMEOUT_SECONDS
+  );
+  let backupCount = 0;
+  try {
+    const backupDir = getBackupDir();
+    if (fs2.existsSync(backupDir)) {
+      backupCount = fs2.readdirSync(backupDir).filter((f) => f.endsWith(".json") && !f.includes("corrupt")).length;
+    }
+  } catch {
+    backupCount = 0;
+  }
+  let lastSavedAt = null;
+  try {
+    const dbFile = getDbFile();
+    if (fs2.existsSync(dbFile)) {
+      lastSavedAt = fs2.statSync(dbFile).mtime.toISOString();
+    }
+  } catch {
+    lastSavedAt = null;
+  }
+  try {
+    const db = loadDb();
+    return {
+      storageMode: "local-json",
+      isPermanentCloud: false,
+      ephemeralWarning,
+      dbReady: true,
+      accountCount: db.accounts.length,
+      universeCount: db.universes.length,
+      backupCount,
+      lastSavedAt
+    };
+  } catch {
+    return {
+      storageMode: "local-json",
+      isPermanentCloud: false,
+      ephemeralWarning,
+      dbReady: false,
+      accountCount: 0,
+      universeCount: 0,
+      backupCount,
+      lastSavedAt
+    };
+  }
+}
+var SAFE_BACKUP_ID_RE = /^umax-db-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z-[a-z0-9_-]{1,32}\.json$/i;
+function parseBackupMetadata(fileName) {
+  const m = fileName.match(
+    /^umax-db-([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})-([0-9]{2})-([0-9]{2})-([0-9]{3})Z-([a-z0-9_-]+)\.json$/i
+  );
+  if (!m) {
+    return { createdAt: (/* @__PURE__ */ new Date(0)).toISOString(), reason: "auto" };
+  }
+  return {
+    createdAt: `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`,
+    reason: m[6].toLowerCase()
+  };
+}
+function summarizeSnapshotForAccount(filePath, fileName, accountId, parsed) {
+  const ownedUniverses = parsed.universes.filter((u) => u.accountId === accountId);
+  const ownedPersonas = (parsed.personas || []).filter((p) => p.accountId === accountId);
+  if (ownedUniverses.length === 0 && ownedPersonas.length === 0) return null;
+  let dmCount = 0;
+  for (const u of ownedUniverses) {
+    const dms = u.state?.dms || {};
+    for (const list of Object.values(dms)) {
+      if (Array.isArray(list)) dmCount += list.length;
+    }
+  }
+  const { createdAt, reason } = parseBackupMetadata(fileName);
+  let sizeBytes = 0;
+  try {
+    sizeBytes = fs2.statSync(filePath).size;
+  } catch {
+    sizeBytes = 0;
+  }
+  return {
+    id: fileName,
+    createdAt,
+    reason,
+    sizeBytes,
+    universeCount: ownedUniverses.length,
+    dmCount,
+    personaCount: ownedPersonas.length,
+    universeNames: ownedUniverses.map((u) => u.name).slice(0, 6),
+    isLatest: false
+  };
+}
+function listAccountBackupSnapshots(account) {
+  ensureDataDir();
+  const backupDir = getBackupDir();
+  if (!fs2.existsSync(backupDir)) return [];
+  const files = fs2.readdirSync(backupDir).filter((f) => SAFE_BACKUP_ID_RE.test(f) && !f.includes("corrupt")).sort().reverse().slice(0, 40);
+  const out = [];
+  for (const fileName of files) {
+    const fullPath = path2.join(backupDir, fileName);
+    const verified = verifyDbFileIntegrity(fullPath);
+    if (!verified) continue;
+    const summary = summarizeSnapshotForAccount(fullPath, fileName, account.id, verified);
+    if (summary) out.push(summary);
+  }
+  if (out.length > 0) out[0].isLatest = true;
+  return out;
+}
+function createAccountSafetySnapshot(account, reason = "manual") {
+  const safeReason = String(reason || "manual").replace(/[^a-z0-9_-]/gi, "-").slice(0, 24) || "manual";
+  const createdPath = createBackupSnapshot(safeReason);
+  if (!createdPath) return null;
+  const fileName = path2.basename(createdPath);
+  const verified = verifyDbFileIntegrity(createdPath);
+  if (!verified) return null;
+  const summary = summarizeSnapshotForAccount(createdPath, fileName, account.id, verified);
+  if (summary) summary.isLatest = true;
+  return summary;
+}
+function restoreAccountFromSnapshot(account, backupId) {
+  const cleanId = String(backupId || "").trim();
+  if (!SAFE_BACKUP_ID_RE.test(cleanId) || cleanId.includes("..") || cleanId.includes("/") || cleanId.includes("\\")) {
+    return { ok: false, status: 400, error: "Invalid backup identifier." };
+  }
+  const backupDir = getBackupDir();
+  const fullPath = path2.resolve(backupDir, cleanId);
+  if (!fullPath.startsWith(path2.resolve(backupDir) + path2.sep)) {
+    return { ok: false, status: 400, error: "Invalid backup path." };
+  }
+  if (!fs2.existsSync(fullPath)) {
+    return { ok: false, status: 404, error: "Selected backup snapshot was not found." };
+  }
+  const snapshotDb = verifyDbFileIntegrity(fullPath);
+  if (!snapshotDb) {
+    return { ok: false, status: 422, error: "Selected backup snapshot failed integrity verification." };
+  }
+  const snapshotUniverses = snapshotDb.universes.filter((u) => u.accountId === account.id);
+  const snapshotPersonas = (snapshotDb.personas || []).filter((p) => p.accountId === account.id);
+  if (snapshotUniverses.length === 0 && snapshotPersonas.length === 0) {
+    return { ok: false, status: 403, error: "You do not have permission to restore this backup." };
+  }
+  const preRestorePath = createBackupSnapshot("pre-restore");
+  const safetySnapshotId = preRestorePath ? path2.basename(preRestorePath) : null;
+  const liveDb = loadDb();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  let restoredDms = 0;
+  if (snapshotUniverses.length > 0) {
+    const otherUniverses = liveDb.universes.filter((u) => u.accountId !== account.id);
+    const clonedOwned = snapshotUniverses.map((u) => {
+      const clonedState = structuredClone(u.state);
+      const dms = clonedState?.dms || {};
+      for (const list of Object.values(dms)) {
+        if (Array.isArray(list)) restoredDms += list.length;
+      }
+      return {
+        ...u,
+        accountId: account.id,
+        revision: (liveDb.universes.find((lu) => lu.id === u.id)?.revision ?? u.revision ?? 1) + 1,
+        state: clonedState,
+        updatedAt: now
+      };
+    });
+    liveDb.universes = [...otherUniverses, ...clonedOwned];
+  }
+  if (snapshotPersonas.length > 0) {
+    const otherPersonas = (liveDb.personas || []).filter((p) => p.accountId !== account.id);
+    const clonedPersonas = snapshotPersonas.map((p) => ({
+      ...structuredClone(p),
+      accountId: account.id,
+      updatedAt: now
+    }));
+    liveDb.personas = [...otherPersonas, ...clonedPersonas];
+  }
+  saveDb(liveDb, { backupReason: "post-snapshot-restore" });
+  return {
+    ok: true,
+    restoredUniverses: snapshotUniverses.length,
+    restoredDms,
+    restoredPersonas: snapshotPersonas.length,
+    safetySnapshotId,
+    restoredFromId: cleanId
+  };
 }
 function pruneExpiredSessions(db) {
   const now = Date.now();
@@ -8049,7 +8259,7 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
   for (const [charId, prevRel] of Object.entries(existing.relations || {})) {
     const nextRel = mergedRelations[charId];
     if (!nextRel) {
-      if ((prevRel.affinity ?? 0) !== 0 || prevRel.following || prevRel.followsUser || prevRel.knowsCreator || prevRel.knowsPrivateBio || (prevRel.memories?.length || 0) > 0 || (prevRel.unlockedTitles?.length || 0) > 0 || Boolean(prevRel.titleProgress) || prevRel.statusLabel && prevRel.statusLabel !== "Online Strangers" || Boolean(prevRel.lastInteractedAt)) {
+      if ((prevRel.affinity ?? 0) !== 0 || prevRel.following || prevRel.followsUser || prevRel.knowsCreator || prevRel.knowsPrivateBio || (prevRel.memories?.length || 0) > 0 || (prevRel.unlockedTitles?.length || 0) > 0 || Boolean(prevRel.titleProgress) || prevRel.statusLabel && prevRel.statusLabel !== "Online Strangers" || Boolean(prevRel.nickname) || Boolean(prevRel.relationshipDimensions) || Boolean(prevRel.lastInteractedAt)) {
         mergedRelations[charId] = structuredClone(prevRel);
       }
       continue;
@@ -16683,7 +16893,728 @@ function buildPostRaceReactionPromptContext(raceId, records, charNameLookup) {
   return lines.join("\n");
 }
 
+// src/data/initialWorld.ts
+var WORLD_TEMPLATES = [
+  {
+    id: "main-tracen",
+    name: "Tracen Academy Main",
+    premise: "Everyday chaos, G1 rivalries, dorm shenanigans, and slice-of-life across all 175 Umamusume characters from GameTora (including upcoming trainees and Tracen staff).",
+    tone: "Lively, funny, authentic anime slice-of-life, tension, and racing rivalry",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString()
+  },
+  {
+    id: "arima-week",
+    name: "Arima Kinen Race Week",
+    premise: "Peak tournament hype! Press conferences, trash talk, emotional training logs, and nonstop fan buzz ahead of Sunday.",
+    tone: "High-stakes sports drama with emotional behind-the-scenes moments",
+    activeEvent: "Arima Kinen Eve",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString()
+  },
+  {
+    id: "dorm-chaos-au",
+    name: "Late-Night Dorm Chaos AU",
+    premise: "It is 1 AM during a rainy weekend lockdown at Miho & Ritto Dorms. Zero sleep, spicy late-night DMs, and unhinged midnight posting.",
+    tone: "Chaotic, relatable, late-night Twitter comedy with high tension",
+    activeEvent: "Rainy Day Dorm Lockdown",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString()
+  }
+];
+var minutesAgo = (m) => new Date(Date.now() - m * 6e4).toISOString();
+var OGURI_POST_IMG = {
+  url: "https://safebooru.org/samples/1122/sample_4170abde4e233e65782c6da0f4eb65fd7077db3c.jpg",
+  credit: "Fan art via Safebooru (#7437177)",
+  sourceUrl: "https://safebooru.org/index.php?page=post&s=view&id=7437177"
+};
+var VEGA_POST_IMG = {
+  url: "https://safebooru.org/images/96/ab3d717ed945d31b13711f216044a1ba5d4cca4c.jpg",
+  credit: "Fan art via Safebooru (#7406019)",
+  sourceUrl: "https://safebooru.org/index.php?page=post&s=view&id=7406019"
+};
+var INITIAL_POSTS = [
+  MEDIA_SEED_POSTS[0],
+  // ESPN Turf breaking splits
+  {
+    id: "post-seed-doto",
+    authorId: "meisho-doto",
+    content: "um... i think i accidentally mixed up my folders and now my history notes look like cooking recipes... i am so sorry...",
+    createdAt: minutesAgo(6),
+    dayPosted: 1,
+    likes: 252700,
+    reposts: 11300,
+    views: 94e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["TracenLife"],
+    totalReplies: 22,
+    replies: [
+      {
+        id: "r-seed-doto-1",
+        authorId: "tm-opera-o",
+        content: "Fear not, Doto! Even culinary treatises become immortal epics when brushed by your earnest spirit!",
+        createdAt: minutesAgo(4),
+        likes: 41200,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-doto-2",
+        authorId: "npc",
+        npcAuthor: {
+          name: "Mika | Trackside",
+          handle: "mika_carrotbun",
+          avatarColor: "#BE123C"
+        },
+        content: "okay wait drop the accidental recipe tho i bet it actually slaps",
+        createdAt: minutesAgo(2),
+        likes: 8400,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-doto-3",
+        authorId: "admire-vega",
+        content: "...don\u2019t apologize. Just label the folders before exams next week.",
+        createdAt: minutesAgo(2),
+        likes: 19600,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-doto-4",
+        authorId: "npc",
+        npcAuthor: {
+          name: "sora_tracen",
+          handle: "sora_notes",
+          avatarColor: "#0F766E"
+        },
+        content: 'the teacher reading "simmer Meiji restoration for 20 minutes" is gonna lose it',
+        createdAt: minutesAgo(1),
+        likes: 14800,
+        likedByUser: false
+      }
+    ]
+  },
+  MEDIA_SEED_POSTS[1],
+  // Tracen Tea gossip
+  {
+    id: "post-seed-rulership",
+    authorId: "rulership",
+    content: "Analysis of the winter turf reveals a critical instability. I have already memorized the wind drift; the outcome is essentially decided.",
+    createdAt: minutesAgo(16),
+    dayPosted: 1,
+    likes: 8500,
+    reposts: 287,
+    views: 49200,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["ArimaKinenPrep"],
+    totalReplies: 15,
+    replies: [
+      {
+        id: "r-seed-rulership-1",
+        authorId: "npc",
+        npcAuthor: {
+          name: "Kenji | TurfStats",
+          handle: "fuchu_turf_fan",
+          avatarColor: "#0369A1"
+        },
+        content: "memorizing wind drift before morning stretch is insane aura ngl",
+        createdAt: minutesAgo(12),
+        likes: 1240,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-rulership-2",
+        authorId: "air-groove",
+        content: "Confidence is fine. Just do not skip the afternoon starting-gate drill again.",
+        createdAt: minutesAgo(11),
+        likes: 5820,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-rulership-3",
+        authorId: "npc",
+        npcAuthor: {
+          name: "ren_paddock",
+          handle: "ren_splits",
+          avatarColor: "#4F46E5"
+        },
+        content: 'he really said "i read the air molecules" and everyone believed him',
+        createdAt: minutesAgo(10),
+        likes: 2310,
+        likedByUser: false
+      }
+    ]
+  },
+  {
+    id: "post-seed-curren",
+    authorId: "curren-chan",
+    content: "these new faux-fur boots are absolute everything. honestly stay mad if you can't pull them off",
+    createdAt: minutesAgo(22),
+    dayPosted: 1,
+    likes: 792500,
+    reposts: 38400,
+    views: 285e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["CurrenStyle"],
+    totalReplies: 23,
+    replies: [
+      {
+        id: "r-seed-curren-1",
+        authorId: "smart-falcon",
+        content: "OMG CURREN drop the link right now!! Those would slay on stage!!",
+        createdAt: minutesAgo(19),
+        likes: 94100,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-curren-2",
+        authorId: "npc",
+        npcAuthor: {
+          name: "Haru Stan",
+          handle: "umadol_daily",
+          avatarColor: "#7C3AED"
+        },
+        content: "she really wakes up and clears every timeline without trying",
+        createdAt: minutesAgo(15),
+        likes: 22300,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-curren-3",
+        authorId: "tosen-jordan",
+        content: "fr tho where\u2019d you grab those?! need them before the weekend",
+        createdAt: minutesAgo(14),
+        likes: 34500,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-curren-4",
+        authorId: "npc",
+        npcAuthor: {
+          name: "mina",
+          handle: "mina_curren",
+          avatarColor: "#BE185D"
+        },
+        content: "3.2M followers and she still posts like it\u2019s her private finsta i love her",
+        createdAt: minutesAgo(13),
+        likes: 18900,
+        likedByUser: false
+      }
+    ]
+  },
+  {
+    id: "post-seed-akebono",
+    authorId: "hishi-akebono",
+    content: "I spent the evening crafting a dozen batches of beefy chanko stew! It is wonderful to see everyone eating together.",
+    createdAt: minutesAgo(31),
+    dayPosted: 1,
+    likes: 15e3,
+    reposts: 620,
+    views: 74e3,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["RittoKitchen"],
+    totalReplies: 12,
+    replies: [
+      {
+        id: "r-seed-akebono-1",
+        authorId: "oguri-cap",
+        content: "Are there seconds left? I am already halfway to the dorm dining hall.",
+        createdAt: minutesAgo(27),
+        likes: 18400,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-akebono-2",
+        authorId: "tamamo-cross",
+        content: "Save a bowl for me too!! Akebono\u2019s broth hits ten times harder after hills!",
+        createdAt: minutesAgo(26),
+        likes: 7210,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-akebono-3",
+        authorId: "npc",
+        npcAuthor: {
+          name: "daiki",
+          handle: "daiki_cafeteria",
+          avatarColor: "#D97706"
+        },
+        content: "whoever lets Oguri near that pot first is asking for zero leftovers",
+        createdAt: minutesAgo(25),
+        likes: 3840,
+        likedByUser: false
+      }
+    ]
+  },
+  {
+    id: "post-seed-1",
+    authorId: "gold-ship",
+    content: "Public service announcement: the yakisoba stall on the roof is 100% licensed by the President of Space. First 30 people get extra pickled ginger. Bring McQueen's lunch card, not mine.",
+    createdAt: minutesAgo(41),
+    dayPosted: 1,
+    likes: 128400,
+    reposts: 21400,
+    views: 68e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["GoldShipDidItAgain"],
+    totalReplies: 84,
+    replies: [
+      {
+        id: "r-seed-1a",
+        authorId: "mejiro-mcqueen",
+        content: "Return my lunch card this instant, Gold Ship. And cease fabricating aerospace permits.",
+        createdAt: minutesAgo(38),
+        likes: 64100,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-1b",
+        authorId: "orfevre",
+        content: "Do not drag our bloodline into rooftop noodle smuggling.",
+        createdAt: minutesAgo(35),
+        likes: 91200,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-1c",
+        authorId: "npc",
+        npcAuthor: {
+          name: "Kenji | Trackside",
+          handle: "fuchu_turf_fan",
+          avatarColor: "#0369A1"
+        },
+        content: "bro why is the student council president of space running a yakisoba stand again",
+        createdAt: minutesAgo(33),
+        likes: 11400,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-1d",
+        authorId: "air-groove",
+        content: "I am already climbing the east stairwell. Put the griddle away.",
+        createdAt: minutesAgo(32),
+        likes: 48200,
+        likedByUser: false
+      }
+    ]
+  },
+  MEDIA_SEED_POSTS[2],
+  // Sky Sports Racing paddock bulletin
+  {
+    id: "post-seed-2",
+    authorId: "oguri-cap",
+    content: "They put a new carrot parfait tower in the cafeteria today. I only wanted one bite to taste-test it for the team. Now there are three empty glasses in front of me. It was very good.",
+    createdAt: minutesAgo(58),
+    dayPosted: 1,
+    likes: 194500,
+    reposts: 19200,
+    views: 81e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    imageUrl: OGURI_POST_IMG.url,
+    imageCredit: OGURI_POST_IMG.credit,
+    imageSourceUrl: OGURI_POST_IMG.sourceUrl,
+    eventTitle: "Cafeteria Carrot Feast",
+    hashtags: ["CarrotParfaitCrisis"],
+    totalReplies: 68,
+    replies: [
+      {
+        id: "r-seed-2a",
+        authorId: "tamamo-cross",
+        content: "OGURI!! THAT WAS SUPPOSED TO FEED THE WHOLE THIRD-YEAR TABLE!!",
+        createdAt: minutesAgo(54),
+        likes: 72400,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-2b",
+        authorId: "special-week",
+        content: "WAIT SAVE ONE FOR ME!! I am literally sprinting from the track right now!!",
+        createdAt: minutesAgo(50),
+        likes: 34800,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-2c",
+        authorId: "npc",
+        npcAuthor: {
+          name: "mika",
+          handle: "mika_carrotbun",
+          avatarColor: "#BE123C"
+        },
+        content: "cafeteria staff definitely sweating right now seeing this quote tweet",
+        createdAt: minutesAgo(48),
+        likes: 7420,
+        likedByUser: false
+      }
+    ]
+  },
+  {
+    id: "post-seed-gentildonna",
+    authorId: "gentildonna",
+    content: "Emotions are a structural weakness. Those who let sentiment dictate their stride will never know the clarity of absolute dominance.",
+    createdAt: minutesAgo(74),
+    dayPosted: 1,
+    likes: 312e3,
+    reposts: 44100,
+    views: 132e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["ArimaKinenPrep"],
+    totalReplies: 52,
+    replies: [
+      {
+        id: "r-seed-gentil-1",
+        authorId: "orfevre",
+        content: "Heh. Big talk for someone who still flinches at sharp feedback.",
+        createdAt: minutesAgo(70),
+        likes: 118e3,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-gentil-2",
+        authorId: "npc",
+        npcAuthor: {
+          name: "yuta_g1",
+          handle: "yuta_turf",
+          avatarColor: "#047857"
+        },
+        content: "the tension between these two could power the whole Tokyo floodlight grid",
+        createdAt: minutesAgo(69),
+        likes: 29400,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-gentil-3",
+        authorId: "npc",
+        npcAuthor: {
+          name: "ao_chan",
+          handle: "ao_tracen",
+          avatarColor: "#7C3AED"
+        },
+        content: "every time Gentildonna tweets something intimidating Orfevre spawns within 60 seconds",
+        createdAt: minutesAgo(68),
+        likes: 19200,
+        likedByUser: false
+      }
+    ]
+  },
+  {
+    id: "post-seed-3",
+    authorId: "admire-vega",
+    content: "Finished evening strides alone after the clouds cleared. The stars are too bright tonight to sleep early anyway.",
+    createdAt: minutesAgo(88),
+    dayPosted: 1,
+    likes: 147800,
+    reposts: 16400,
+    views: 59e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    imageUrl: VEGA_POST_IMG.url,
+    imageCredit: VEGA_POST_IMG.credit,
+    imageSourceUrl: VEGA_POST_IMG.sourceUrl,
+    hashtags: ["ArimaKinenPrep"],
+    totalReplies: 42,
+    replies: [
+      {
+        id: "r-seed-3a",
+        authorId: "narita-top-road",
+        content: "Ayabe-san! Don\u2019t forget to grab something warm to eat before bed!",
+        createdAt: minutesAgo(82),
+        likes: 28600,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-3b",
+        authorId: "tm-opera-o",
+        content: "Heh! A tragic nocturnal silhouette worthy of the Overlord\u2019s grand stage!",
+        createdAt: minutesAgo(79),
+        likes: 39100,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-3c",
+        authorId: "npc",
+        npcAuthor: {
+          name: "rei_night",
+          handle: "rei_stars",
+          avatarColor: "#1D4ED8"
+        },
+        content: "Ayabe really has the prettiest late-night posts on this whole app",
+        createdAt: minutesAgo(78),
+        likes: 12400,
+        likedByUser: false
+      }
+    ]
+  },
+  MEDIA_SEED_POSTS[3],
+  // URA Official track conditions notice
+  {
+    id: "post-seed-4",
+    authorId: "symboli-rudolf",
+    content: "Why do track coaches never play hide and seek during G1 week? Because a good trainer is always hard to find on the straightaway. ...I will see myself back into the council office.",
+    createdAt: minutesAgo(105),
+    dayPosted: 1,
+    likes: 88900,
+    reposts: 12400,
+    views: 41e4,
+    likedByUser: false,
+    repostedByUser: false,
+    bookmarkedByUser: false,
+    hashtags: ["RudolfPunAlert"],
+    totalReplies: 51,
+    replies: [
+      {
+        id: "r-seed-4a",
+        authorId: "air-groove",
+        content: "President. We have six budget forms waiting. Please step away from your phone.",
+        createdAt: minutesAgo(100),
+        likes: 112300,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-4b",
+        authorId: "tokai-teio",
+        content: "HAHAHA PREZ GOT EM!! 10/10 no notes!!",
+        createdAt: minutesAgo(96),
+        likes: 43700,
+        likedByUser: false
+      },
+      {
+        id: "r-seed-4c",
+        authorId: "npc",
+        npcAuthor: {
+          name: "kai",
+          handle: "kai_council",
+          avatarColor: "#0369A1"
+        },
+        content: "air groove\u2019s ratio stays undefeated every single week",
+        createdAt: minutesAgo(94),
+        likes: 18500,
+        likedByUser: false
+      }
+    ]
+  }
+];
+
+// src/utils/relationshipTransitions.ts
+function normalizeRelationshipKey(label) {
+  return String(label || "").trim().replace(/[\u2018\u2019']/g, "'").replace(/[._]+$/g, "").replace(/\s*-\s*/g, " ").replace(/\s+/g, " ").toLowerCase();
+}
+function cleanRelationshipLabel(label) {
+  return String(label || "").trim().replace(/\s+/g, " ").slice(0, 48);
+}
+
+// src/utils/relationshipDimensions.ts
+var ROMANTIC_LABEL_RE = /\b(lover|lovers|romance|romantic|crush|smitten|sweetheart|partner|soulmate|intimate|devoted|date|dating)\b/i;
+var RIVAL_LABEL_RE = /\b(rival|rivals|rivalry|frenemies|frenemy|nemesis|competitor|adversary)\b/i;
+var CONFLICT_LABEL_RE = /\b(enem|enemy|enemies|hostile|bitter|hate|cold war|feud|furious|tension)\b/i;
+var GENUINE_RIVALRY_EVIDENCE_RE = /\b(race(?:d|s)? (?:me|you|each other|head[- ]to[- ]head)|match race|scrimmage|rematch|beat (?:me|you|my time)|outrun|showdown|turf wager|finish line|challenge(?:d)? (?:me|you) to (?:a )?race|rival(?:ry)? on the track|faster than (?:me|you)|declared (?:a )?rivalry|accepted (?:my|your) challenge)\b/i;
+var GENUINE_CONFLICT_EVIDENCE_RE = /\b(betray(?:ed|al)?|lied to|hurt (?:me|my feelings)|argued|huge fight|furious|stopped speaking|cold shoulder|hate(?:d|s)? (?:me|you)|fake creator|impersonat|insult(?:ed)?|disrespect(?:ed)?|snapped at|broke (?:my|your) promise|resent(?:s|ed)?|trust broken|grudge|apologize(?:d)? for (?:hurting|fighting|lying))\b/i;
+var ROMANTIC_EVIDENCE_RE = /\b(love(?:d|s)? (?:you|me)|confess(?:ed)?|kiss(?:ed)?|date|romantic|crush|blush(?:ed|ing)?|heart race|miss(?:ed)? you|hold(?:ing)? hands|flirt(?:ed|ing)?|devoted|together forever|my beloved|secret lovers|affection)\b/i;
+var FRIENDLY_TRUST_EVIDENCE_RE = /\b(trust(?:ed|s)?|thank(?:s|ed)?|grateful|support(?:ed)?|comfort(?:ed)?|opened up|secret|shared|laughed|ramen|coffee|stroll|studied|listened|kind|thoughtful|honest|warm)\b/i;
+var PLAYFUL_TEASING_ONLY_RE = /\b(teas(?:e|ed|ing)|jok(?:e|ed|ing)|banter|sarcas(?:m|tic)|smirk|pout|playful(?:ly)?|goof(?:y|ing)|laugh(?:ed|ing))\b/i;
+function analyzeRelationshipEvidence(params) {
+  const rel = params.relation;
+  const affinity = Number(rel?.affinity ?? 0);
+  const sources = [
+    ...rel?.memories || [],
+    ...rel?.lastReason ? [rel.lastReason] : [],
+    ...(params.recentMessages || []).slice(-24).map((m) => m.text || "")
+  ];
+  let rivalryHits = 0;
+  let conflictHits = 0;
+  let romanticHits = 0;
+  let trustHits = 0;
+  for (const raw of sources) {
+    const text = String(raw || "");
+    if (!text.trim()) continue;
+    const isPlayfulOnly = PLAYFUL_TEASING_ONLY_RE.test(text) && !GENUINE_CONFLICT_EVIDENCE_RE.test(text) && !GENUINE_RIVALRY_EVIDENCE_RE.test(text);
+    if (GENUINE_RIVALRY_EVIDENCE_RE.test(text)) rivalryHits++;
+    if (!isPlayfulOnly && GENUINE_CONFLICT_EVIDENCE_RE.test(text)) conflictHits++;
+    if (ROMANTIC_EVIDENCE_RE.test(text)) romanticHits++;
+    if (FRIENDLY_TRUST_EVIDENCE_RE.test(text)) trustHits++;
+  }
+  const prevDims = rel?.relationshipDimensions;
+  const hasGenuineRivalry = rivalryHits > 0 || (prevDims?.competitive ?? 0) >= 45;
+  const hasGenuineConflict = conflictHits > 0 || affinity <= -15 || (prevDims?.conflict ?? 0) >= 40;
+  const hasRomanticHistory = romanticHits > 0 || (prevDims?.romantic ?? 0) >= 45 || ROMANTIC_LABEL_RE.test(rel?.statusLabel || "") && affinity >= 25;
+  return {
+    hasGenuineRivalry,
+    hasGenuineConflict,
+    hasRomanticHistory,
+    rivalryHits,
+    conflictHits,
+    romanticHits,
+    trustHits
+  };
+}
+function clampDim(v) {
+  return Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 10) / 10));
+}
+function computeRelationshipDimensions(params) {
+  const rel = params.relation;
+  const affinity = Number(rel?.affinity ?? 0);
+  const prev = rel?.relationshipDimensions;
+  const ev = analyzeRelationshipEvidence({ relation: rel, recentMessages: params.recentMessages });
+  const label = (rel?.statusLabel || "").toLowerCase();
+  const emotionalBase = Math.max(0, affinity) * 0.85 + Math.min(25, ev.trustHits * 4);
+  const emotional = clampDim(
+    prev ? Math.max(prev.emotional * 0.7 + emotionalBase * 0.3, emotionalBase) : emotionalBase
+  );
+  const labelRomanticBoost = ROMANTIC_LABEL_RE.test(label) && affinity >= 15 ? 35 : 0;
+  const romanticTarget = Math.min(
+    100,
+    Math.max(0, affinity >= 20 ? (affinity - 10) * 0.65 : affinity * 0.3) + Math.min(45, ev.romanticHits * 12) + labelRomanticBoost
+  );
+  const romantic = clampDim(
+    prev && affinity >= 10 ? Math.max(prev.romantic, romanticTarget) : romanticTarget
+  );
+  const competitiveTarget = Math.min(
+    100,
+    ev.rivalryHits * 20 + (ev.rivalryHits > 0 && RIVAL_LABEL_RE.test(label) ? 20 : 0)
+  );
+  const competitive = clampDim(
+    prev ? Math.max(prev.competitive * 0.9, competitiveTarget) : competitiveTarget
+  );
+  const negativeAffinityConflict = affinity < 0 ? Math.min(100, Math.abs(affinity) * 1.4) : 0;
+  const conflictTarget = Math.min(100, negativeAffinityConflict + ev.conflictHits * 18);
+  const conflict = clampDim(
+    affinity >= 25 && ev.conflictHits === 0 ? Math.min(conflictTarget, (prev?.conflict ?? 0) * 0.5) : conflictTarget
+  );
+  return {
+    emotional,
+    romantic,
+    competitive,
+    conflict,
+    updatedAt: params.nowIso || (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function isContradictoryRelationshipLabel(params) {
+  const clean = cleanRelationshipLabel(params.label);
+  const lower = clean.toLowerCase();
+  const hasRomantic = ROMANTIC_LABEL_RE.test(lower);
+  const hasRival = RIVAL_LABEL_RE.test(lower);
+  const hasConflict = CONFLICT_LABEL_RE.test(lower);
+  const dims = params.dimensions;
+  const ev = params.evidence;
+  const rivalrySupported = Boolean(
+    dims && dims.competitive >= 35 || ev && ev.rivalryHits > 0
+  );
+  const conflictSupported = Boolean(
+    dims && dims.conflict >= 30 || ev && ev.conflictHits > 0 || params.affinity <= -12
+  );
+  if (hasRomantic && hasRival && !rivalrySupported) {
+    const replacement = params.affinity >= 65 ? /\bsecret\b/i.test(lower) ? "Secret Lovers" : "Devoted Lovers" : params.affinity >= 35 ? "Mutual Crush" : "Affectionate Allies";
+    return {
+      contradictory: true,
+      reason: "No genuine competitive rivalry was found in interaction history to pair with a romantic label.",
+      suggestedReplacement: replacement
+    };
+  }
+  if (hasRomantic && hasConflict && !conflictSupported) {
+    const replacement = params.affinity >= 60 ? "Close Lovers" : params.affinity >= 30 ? "Warming Crush" : "Trusted Friends";
+    return {
+      contradictory: true,
+      reason: "No real hostility or conflict was found to pair with a romantic label.",
+      suggestedReplacement: replacement
+    };
+  }
+  if (/\bwith tension\b/i.test(lower) && params.affinity >= 20 && !conflictSupported && !rivalrySupported) {
+    const replacement = params.affinity >= 45 ? "Close Allies" : "Trusted Friends";
+    return {
+      contradictory: true,
+      reason: "Relationship is warm without genuine conflict or unresolved tension.",
+      suggestedReplacement: replacement
+    };
+  }
+  if (hasRival && !hasRomantic && params.affinity >= 25 && !rivalrySupported && !conflictSupported) {
+    const replacement = params.affinity >= 45 ? "Close Friends" : "Friends";
+    return {
+      contradictory: true,
+      reason: "Bond is positive with no real track rivalry or conflict recorded.",
+      suggestedReplacement: replacement
+    };
+  }
+  return { contradictory: false };
+}
+function sanitizeIncomingRelationshipLabel(params) {
+  const clean = cleanRelationshipLabel(params.incomingTag);
+  if (!clean) return {};
+  if (params.currentStatusLabel && normalizeRelationshipKey(clean) === normalizeRelationshipKey(params.currentStatusLabel)) {
+    return { label: cleanRelationshipLabel(params.currentStatusLabel) };
+  }
+  const evidence = analyzeRelationshipEvidence({
+    relation: params.relation,
+    recentMessages: params.recentMessages
+  });
+  const dimensions = computeRelationshipDimensions({
+    relation: params.relation,
+    recentMessages: params.recentMessages
+  });
+  const check = isContradictoryRelationshipLabel({
+    label: clean,
+    affinity: params.affinity,
+    dimensions,
+    evidence
+  });
+  if (check.contradictory && check.suggestedReplacement) {
+    return {
+      label: check.suggestedReplacement,
+      correctedFrom: clean,
+      correctionReason: check.reason
+    };
+  }
+  return { label: clean };
+}
+
+// src/utils/nicknames.ts
+var NICKNAME_MAX_LEN = 24;
+var NICKNAME_BOND_GATES = {
+  neutral: 10,
+  friendly: 15,
+  playful: 25,
+  affectionate: 40,
+  romantic: 65
+};
+var NICKNAME_UNLOCK_BOND = NICKNAME_BOND_GATES.neutral;
+var ROMANTIC_NICKNAME_RE = /\b(my love|love|beloved|sweetheart|darling|honey|baby|babe|my heart|my dear|wifey|wife|queen of my heart|soulmate|angel|my princess|my queen|lover|boo|mi amor|mon amour|koibito|anata)\b/i;
+var AFFECTIONATE_NICKNAME_RE = /\b(dear|cutie|cute|sweetie|sweet|precious|sunshine|starlight|cupcake|peach|cherry|bunny|pookie|favorite|my fav|best girl|adorable|cuddle|snuggle|lil angel|dearest)\b/i;
+var PLAYFUL_NICKNAME_RE = /\b(nerd|dork|goof|goofball|gremlin|menace|trouble|tease|brat|grumpy|sleepyhead|slowpoke|speedy|turbo|chaos|shorty|boss|chef|professor|captain|mad scientist|egghead|showoff|drama queen|silly|dummy|clumsy|bean|potato|nugget|carrot thief|munchkin|rascal|goober)\b/i;
+var FRIENDLY_NICKNAME_RE = /\b(buddy|pal|bestie|bro|sis|friend|partner|ace|champ|buddy|mate|homie|chief|star|hero|legend|mvp|sidekick|teammate|coach|pro|genius|champ|superstar|twin)\b/i;
+function classifyNicknameTone(rawNickname) {
+  const clean = sanitizeNickname(rawNickname);
+  if (!clean) return "neutral";
+  if (ROMANTIC_NICKNAME_RE.test(clean)) return "romantic";
+  if (AFFECTIONATE_NICKNAME_RE.test(clean)) return "affectionate";
+  if (PLAYFUL_NICKNAME_RE.test(clean)) return "playful";
+  if (FRIENDLY_NICKNAME_RE.test(clean)) return "friendly";
+  if (/[\u{1F495}-\u{1F49F}\u2764\u{1F970}\u{1F618}\u{1F48B}\u{1F48D}]/u.test(clean)) {
+    return "affectionate";
+  }
+  return "neutral";
+}
+function sanitizeNickname(raw) {
+  return String(raw || "").replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g, "").replace(/\s+/g, " ").trim().slice(0, NICKNAME_MAX_LEN);
+}
+
 // server.ts
+function sanitizeEmojiReaction(raw) {
+  if (typeof raw !== "string") return void 0;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 16) return void 0;
+  if (!/\p{Extended_Pictographic}/u.test(trimmed)) return void 0;
+  return trimmed;
+}
 function getRequestUserTimezone(req) {
   const headerTz = String(req.headers["x-user-timezone"] || "").trim();
   if (headerTz && isValidTimezone(headerTz)) return headerTz;
@@ -16788,7 +17719,7 @@ async function callGeminiInteraction(params) {
   }
   throw lastErr instanceof Error ? lastErr : new Error("Gemini is currently busy. Please try again in a few seconds.");
 }
-function roundBond(val, fallback = 0) {
+function roundBond2(val, fallback = 0) {
   const num = Number(val);
   if (!Number.isFinite(num)) return fallback;
   return Math.round(num * 10) / 10;
@@ -16872,7 +17803,7 @@ function normalizeReply(r, validSet, scaleMax = 1.6, likeOpts) {
     };
   }
   if (!validSet.has(r.authorId)) return null;
-  const clampedDelta = typeof r.affinityDelta === "number" ? roundBond(Math.max(-scaleMax, Math.min(scaleMax, r.affinityDelta))) : void 0;
+  const clampedDelta = typeof r.affinityDelta === "number" ? roundBond2(Math.max(-scaleMax, Math.min(scaleMax, r.affinityDelta))) : void 0;
   return {
     authorId: r.authorId,
     content: resolveMentionHandles(r.content),
@@ -16894,7 +17825,7 @@ function normalizeReply(r, validSet, scaleMax = 1.6, likeOpts) {
 }
 function formatCharacterRoster(chars) {
   return chars.map(
-    (c) => `- id="${c.id}" | ${c.name} (@${c.handle}) | ${c.dorm}, ${c.era} | personality: ${c.personality} | voice: ${c.voiceStyle} | intro/vibe: "${c.catchphrase}" | friends: [${c.closeFriends.join(", ")}]${c.loreFacts ? ` | official facts: ${c.loreFacts}` : ""}${c.statusLabel || typeof c.affinity === "number" ? ` | relation to user: ${c.statusLabel || "Acquaintance"} (${c.affinity ?? 0}/100)${c.memories?.length ? ` | memories: [${c.memories.slice(-3).join("; ")}]` : ""}` : ""}`
+    (c) => `- id="${c.id}" | ${c.name} (@${c.handle}) | ${c.dorm}, ${c.era} | personality: ${c.personality} | voice: ${c.voiceStyle} | intro/vibe: "${c.catchphrase}" | friends: [${c.closeFriends.join(", ")}]${c.loreFacts ? ` | official facts: ${c.loreFacts}` : ""}${c.statusLabel || typeof c.affinity === "number" ? ` | relation to user: ${c.statusLabel || "Acquaintance"} (${c.affinity ?? 0}/100)${c.nickname ? ` | user's custom chat nickname for her: "${c.nickname}"` : ""}${c.memories?.length ? ` | memories: [${c.memories.slice(-3).join("; ")}]` : ""}` : ""}`
   ).join("\n");
 }
 function requireApiKey(res) {
@@ -17039,7 +17970,18 @@ async function findSafePostImageFast(charName, postText, timeoutMs = 4200, exclu
   });
 }
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
+  res.json({
+    ok: true,
+    hasKey: Boolean(process.env.GEMINI_API_KEY),
+    storage: getDbStorageStatus()
+  });
+});
+app.get("/api/storage/status", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ok: true,
+    storage: getDbStorageStatus()
+  });
 });
 app.get("/api/calendar/status", (req, res) => {
   const tz = getRequestUserTimezone(req);
@@ -17431,6 +18373,137 @@ app.post("/api/account/backup/restore", async (req, res) => {
   } catch (err) {
     console.error("[UmaX DB] Backup restore failed:", err);
     res.status(500).json({ error: "Failed to restore account backup cleanly." });
+  }
+});
+app.post("/api/universes/:id/save-now", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const universeId = String(req.params.id || "");
+  const { name, state, expectedRevision } = req.body || {};
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, body: { error: "Authentication required." } };
+      }
+      const existing = getUniverseForAccount(account.id, universeId);
+      if (!existing) {
+        return { ok: false, status: 404, body: { error: "Universe not found." } };
+      }
+      let nextUniverse = existing;
+      if (state && typeof state === "object") {
+        const result = updateUniverseForAccount(account, universeId, {
+          name,
+          state,
+          expectedRevision: typeof expectedRevision === "number" ? expectedRevision : void 0
+        });
+        if (!result.ok) {
+          if (result.code === "VERSION_CONFLICT") {
+            return {
+              ok: false,
+              status: result.status,
+              body: {
+                code: result.code,
+                error: result.error,
+                universe: result.latestUniverse,
+                state: result.latestState
+              }
+            };
+          }
+          return {
+            ok: false,
+            status: result.status,
+            body: { code: result.code, error: result.error }
+          };
+        }
+        nextUniverse = result.universe;
+      }
+      const reason = String(req.body?.reason || "manual");
+      const snapshot = createAccountSafetySnapshot(account, reason);
+      const storage = getDbStorageStatus();
+      if (!snapshot) {
+        return {
+          ok: false,
+          status: 503,
+          body: {
+            error: "Changes saved, but creating the safety backup snapshot failed.",
+            universe: toUniverseSummary(nextUniverse),
+            storage
+          }
+        };
+      }
+      return {
+        ok: true,
+        universe: toUniverseSummary(nextUniverse),
+        snapshot,
+        storage,
+        savedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json(out.body);
+      return;
+    }
+    res.json({
+      ok: true,
+      universe: out.universe,
+      snapshot: out.snapshot,
+      storage: out.storage,
+      savedAt: out.savedAt
+    });
+  } catch (err) {
+    console.error("[UmaX DB] Manual save-now failed:", err);
+    res.status(503).json({ error: "Failed to save changes and create backup snapshot." });
+  }
+});
+app.get("/api/account/backups", async (req, res) => {
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return {
+        ok: true,
+        backups: listAccountBackupSnapshots(account),
+        storage: getDbStorageStatus()
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ backups: out.backups, storage: out.storage });
+  } catch (err) {
+    console.error("[UmaX DB] Backup list failed:", err);
+    res.status(500).json({ error: "Failed to load backup history." });
+  }
+});
+app.post("/api/account/backups/:backupId/restore", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const backupId = String(req.params.backupId || "");
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return restoreAccountFromSnapshot(account, backupId);
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out);
+  } catch (err) {
+    console.error("[UmaX DB] Snapshot restore failed:", err);
+    res.status(500).json({ error: "Failed to restore selected backup snapshot." });
   }
 });
 app.get("/api/personas", async (req, res) => {
@@ -18262,9 +19335,9 @@ Return 3 to 5 replies (2\u20134 candidate Umamusume + 1 random fan NPC), big com
       reposts: Math.max(90, Math.min(18e3, Math.round(data.reposts || 620))),
       followerDelta: Math.max(-450, Math.min(4200, Math.round(data.followerDelta || 480))),
       followerReason: data.followerReason?.trim().slice(0, 140) || "Your latest post sparked chatter across Tracen.",
-      humorDelta: roundBond(Math.max(-2.5, Math.min(2.5, Number(data.humorDelta) || 0))),
+      humorDelta: roundBond2(Math.max(-2.5, Math.min(2.5, Number(data.humorDelta) || 0))),
       humorReason: data.humorReason?.trim().slice(0, 120) || void 0,
-      auraDelta: roundBond(Math.max(-2.5, Math.min(2.5, Number(data.auraDelta) || 0))),
+      auraDelta: roundBond2(Math.max(-2.5, Math.min(2.5, Number(data.auraDelta) || 0))),
       auraReason: data.auraReason?.trim().slice(0, 120) || void 0,
       outcomeSummary: data.outcomeSummary?.trim().slice(0, 320) || void 0,
       replies: (data.replies || []).map(
@@ -18389,9 +19462,9 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       userReplyLikes: finalUserReplyLikes,
       followerDelta: Math.max(-180, Math.min(1800, Math.round(data.followerDelta || 140))),
       followerReason: data.followerReason?.trim().slice(0, 120) || "Your reply caught fire in the thread.",
-      humorDelta: roundBond(Math.max(-2, Math.min(2, Number(data.humorDelta) || 0))),
+      humorDelta: roundBond2(Math.max(-2, Math.min(2, Number(data.humorDelta) || 0))),
       humorReason: data.humorReason?.trim().slice(0, 120) || void 0,
-      auraDelta: roundBond(Math.max(-2, Math.min(2, Number(data.auraDelta) || 0))),
+      auraDelta: roundBond2(Math.max(-2, Math.min(2, Number(data.auraDelta) || 0))),
       auraReason: data.auraReason?.trim().slice(0, 120) || void 0,
       replies: (data.replies || []).map(
         (r) => normalizeReply(r, validSet, 1.5, {
@@ -18703,7 +19776,8 @@ app.post("/api/social/dm", async (req, res) => {
       userMessage,
       imageUrl,
       imageUrls,
-      upcomingPlans
+      upcomingPlans,
+      replyTo
     } = req.body;
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
     const { authAccountId, isVerifiedCreator } = extractSessionToken(req) ? await withDbLock(() => {
@@ -18796,6 +19870,7 @@ Character Sheet:
 - Official GameTora facts: ${character.loreFacts || "See personality"}
 - Close circle/rivals: ${(character.closeFriends || []).join(", ") || "Tracen trainees"}
 - Relationship with ${persona.displayName}: ${character.statusLabel || "Online Strangers"} (bond ${(character.affinity ?? 0).toFixed(1)}/100)
+${character.nickname ? `- Custom chat nickname ${persona.displayName} gave you: "${character.nickname}" (your official name is still ${character.name}; stay aware of it naturally without confusing your identity)` : ""}
 - Current mood entering this reply: ${activeMood || "neutral"}
 - Bond temperament tier: ${bondProfile.label} (expected shift: ${bondProfile.gainRange} / ${bondProfile.lossRange})
 ${character.memories?.length ? `- Things you remember:
@@ -18806,16 +19881,21 @@ ${bondStageInstruction}
 ${bondProfile.instruction}${creatorPromptSection}
 
 Rules:
-- "replies": Send 2 to 5 expressive, natural texting bubbles \u2014 punchy yet rich with personality, reactions, ear/tail flavor where fitting, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2\u20135) to the emotional weight of ${persona.displayName}'s message.
+- "replies": Send 2 to 5 expressive, natural texting bubbles \u2014 punchy yet rich with personality, reactions, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2\u20135) to the emotional weight of ${persona.displayName}'s message.
+- PHYSICAL EXPRESSIONS: Do NOT automatically mention ears or tails in ordinary, casual, or informational texts. Reserve subtle physical tells strictly for meaningful emotional peaks (joy/relief, shyness/embarrassment, frustration/tension), varied and true to ${character.name}'s composure. Never invent ears or tails for human NPCs/staff.
 - NEVER output bracketed placeholder text like "[Sending attachment: ...]" or "[Image: ...]". If you want to share a photo/selfie/pic, set "sendPhoto": true instead and our app will attach a real verified image!
 - "learnedPrivateBio": set true ONLY if ${persona.displayName} explicitly shared personal facts about themselves (hobbies, hometown, favorites, origin, secrets) in this DM.
 - "mood": 1\u20133 word mood tag (e.g. "flustered but smitten", "smug", "secretly pleased", "irritated", "curious", "warm").
-- "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist his teasing").
+- "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist the teasing").
 - "affinityDelta": REALISTIC Status-AI DECIMAL bond shift strictly between -1.5 and +1.5 (single decimal like 0.2, 0.4, -0.2, -0.5, 0.0 \u2014 NEVER big +10/+20 jumps!). Strictly obey the BOND DIFFICULTY & MOOD/BOUNDARY rules above!
-- "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted (e.g. "Blushing hard and unable to resist the teasing").
-- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something meaningfully DIFFERENT from "${character.statusLabel || "Online Strangers"}" (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. NEVER repeat the current statusLabel or re-emit it with only capitalization/spacing differences \u2014 omit "relationshipTag" when unchanged.
+- "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted.
+- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something meaningfully DIFFERENT from "${character.statusLabel || "Online Strangers"}". Evaluate emotional warmth, romance, genuine track rivalry, and real conflict SEPARATELY \u2014 NEVER combine "Rivals", "Enemies", or "with tension" with romantic/warm labels unless real rivalry or unresolved conflict actually occurred in the conversation history (playful teasing is NOT rivalry/conflict!). NEVER repeat the current statusLabel or change only capitalization/spacing \u2014 omit "relationshipTag" when unchanged.
+- "userMessageReaction": OPTIONAL single Unicode emoji reaction (e.g. "\u2764\uFE0F", "\u{1F602}", "\u{1F44D}", "\u{1F940}", "\u{1F62D}", "\u{1F440}", "\u{1F525}") ONLY when reacting to ${persona.displayName}'s message feels genuinely natural, funny, sweet, or dramatic. Omit/leave empty for MOST ordinary messages \u2014 be selective!
 - "followsUser": true if she wants to start following ${persona.displayName} now.
 - IMPORTANT: Most DMs are NORMAL conversations. Set proposeActivity to false BY DEFAULT. ONLY set proposeActivity to true if ${persona.displayName} explicitly asks to meet up, hang out, eat together, train together, go on a date, or make a specific plan right now.`;
+    const replyToContext = replyTo?.preview ? `
+[DIRECT REPLY CONTEXT]: ${persona.displayName} is replying specifically to ${replyTo.senderLabel}'s earlier message: "${replyTo.preview.slice(0, 220)}". Make sure your response directly addresses THAT specific message!
+` : "";
     const prompt = `World: ${world.name} (${world.tone})
 ${world.activeEvent ? `Current event: ${world.activeEvent}` : ""}
 User: ${formatPersonaLine(persona, allowPrivateBio)}
@@ -18825,7 +19905,7 @@ ${(recentTimeline || []).slice(0, 5).map((p) => `- ${p.authorName}: ${p.content}
 
 DM history:
 ${(messages || []).slice(-14).map((m) => `${m.sender === "user" ? persona.displayName : character.name}: ${m.text}`).join("\n") || "(first message)"}
-
+${replyToContext}
 Latest message from ${persona.displayName}: "${userMessage}"
 ${dmAttachedCount > 0 ? `(User attached ${dmAttachedCount} real photo${dmAttachedCount === 1 ? "" : "s"}/meme \u2014 react naturally to what you see!)` : ""}
 
@@ -18850,6 +19930,7 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
             affinityDelta: { type: "number" },
             reason: { type: "string" },
             relationshipTag: { type: "string" },
+            userMessageReaction: { type: "string" },
             followsUser: { type: "boolean" },
             learnedPrivateBio: { type: "boolean" },
             sendPhoto: { type: "boolean" },
@@ -18875,9 +19956,28 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       location: (data.activityLocation || "Tracen Campus").slice(0, 50),
       vibe: allowedVibes.has(data.activityVibe || "") ? data.activityVibe : "chill"
     } : void 0;
-    const aiDelta = roundBond(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0)));
+    const aiDelta = roundBond2(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0)));
     const finalAffinityDelta = impersonationEval.kind === "deliberate" ? impersonationEval.bondPenalty : impersonationEval.kind === "joke" ? Math.max(0, aiDelta) : aiDelta;
     const finalReason = impersonationEval.kind !== "none" && impersonationEval.reason ? impersonationEval.reason : data.reason?.trim().slice(0, 120) || void 0;
+    const nextAffinityEstimate = roundBond2(
+      Math.max(-100, Math.min(100, (Number(character.affinity) || 0) + finalAffinityDelta))
+    );
+    const sanitizedRelTag = impersonationEval.kind === "deliberate" || !data.relationshipTag ? void 0 : sanitizeIncomingRelationshipLabel({
+      incomingTag: data.relationshipTag,
+      currentStatusLabel: character.statusLabel,
+      affinity: nextAffinityEstimate,
+      relation: {
+        affinity: nextAffinityEstimate,
+        statusLabel: character.statusLabel || "Online Strangers",
+        memories: character.memories || [],
+        lastReason: finalReason,
+        relationshipDimensions: character.relationshipDimensions ? { ...character.relationshipDimensions } : void 0
+      },
+      recentMessages: (messages || []).map((m) => ({
+        senderId: m.sender === "user" ? "user" : character.id,
+        text: m.text
+      }))
+    }).label;
     res.json({
       reply: cleanBubbles.join(" "),
       replies: cleanBubbles,
@@ -18889,7 +19989,8 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       // Private DMs NEVER grant Humor or Aura rewards (preserved for eligible public social activities)
       humorDelta: 0,
       auraDelta: 0,
-      relationshipTag: impersonationEval.kind === "deliberate" ? void 0 : data.relationshipTag?.trim().slice(0, 48) || void 0,
+      relationshipTag: sanitizedRelTag?.trim().slice(0, 48) || void 0,
+      userMessageReaction: sanitizeEmojiReaction(data.userMessageReaction),
       followsUser: impersonationEval.kind === "deliberate" ? false : Boolean(data.followsUser),
       learnedPrivateBio: Boolean(data.learnedPrivateBio),
       newMemory: creatorMemoryToAdd || data.newMemory?.trim() || void 0,
@@ -18903,6 +20004,63 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       fakeCreatorPenalty: impersonationEval.bondPenalty,
       fakeCreatorReason: impersonationEval.kind !== "none" ? impersonationEval.reason : void 0,
       isSpecialEasterEgg
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+app.post("/api/social/nickname-reaction", async (req, res) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const {
+      persona,
+      character,
+      actorUsername,
+      previousNickname,
+      newNickname
+    } = req.body;
+    const tone = newNickname ? classifyNicknameTone(newNickname) : "neutral";
+    const actionLine = !newNickname ? `${actorUsername} just removed your custom nickname${previousNickname ? ` "${previousNickname}"` : ""} and restored your official name (${character.name}).` : previousNickname ? `${actorUsername} just changed your chat nickname from "${previousNickname}" to "${newNickname}" (tone: ${tone}).` : `${actorUsername} just set your chat nickname to "${newNickname}" (tone: ${tone}).`;
+    const bondStage = getBondStageInstruction({
+      affinity: character.affinity,
+      statusLabel: character.statusLabel,
+      mood: character.mood
+    });
+    const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby reacting in-character inside a chat app after your custom nickname changed.
+Personality: ${character.personality}
+Voice: ${character.voiceStyle}
+Relationship with ${persona.displayName}: ${character.statusLabel || "Online Strangers"} (Bond ${(character.affinity ?? 0).toFixed(1)}/100)
+${bondStage}
+Rules:
+- Respond in 1 to 2 natural, punchy texting bubbles.
+- Match her personality, Bond level, and the nickname's fit \u2014 she may love it, feel shy/flustered, joke about it, be baffled, OR mildly protest/dislike it if it doesn't suit her!
+- Do NOT force ear/tail narration in ordinary reactions. Only mention subtle physical tells if truly emotionally meaningful.`;
+    const interaction = await callGeminiInteraction({
+      input: actionLine,
+      system_instruction: systemInstruction,
+      timeoutMs: 12e3,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            replies: { type: "array", items: { type: "string" } },
+            mood: { type: "string" },
+            affinityDelta: { type: "number" },
+            reason: { type: "string" }
+          },
+          required: ["replies", "mood", "affinityDelta"]
+        }
+      }
+    });
+    const data = extractJson(interaction.output_text, "Could not parse nickname reaction.");
+    res.json({
+      replies: (data.replies || []).map((s) => stripBracketAttachments(String(s || ""))).filter(Boolean).slice(0, 2),
+      mood: data.mood?.trim().slice(0, 32) || "Surprised",
+      affinityDelta: roundBond2(Math.max(-0.5, Math.min(0.6, data.affinityDelta ?? 0))),
+      reason: data.reason?.trim().slice(0, 100) || void 0
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -18993,10 +20151,10 @@ app.post("/api/social/interactive-event", async (req, res) => {
 ${loreContext}
 Bring each character in the cast vividly to life based strictly on her personality, speaking style, GameTora lore facts, and current relationship label (Friends, Rivals, Spicy, Lovers, Enemies, Mentor, etc.).
 Writing quality rules:
-- "narration": Write 2 full, descriptive paragraphs separated by a blank line ("\\n\\n"), roughly 4\u20137 rich sentences total. Ground the moment with sensory details (lighting, weather, ambient campus/crowd sounds, posture, ear and tail tells, shifting glances, tension or warmth, and group chemistry). Never rush or summarize in one short sentence.
+- "narration": Write 2 full, descriptive paragraphs separated by a blank line ("\\n\\n"), roughly 4\u20137 rich sentences total. Ground the moment with sensory details (lighting, weather, ambient campus/crowd sounds, posture, shifting glances, tension or warmth, and group chemistry). Use ear/tail cues only sparingly during meaningful emotional peaks (and NEVER invent ears/tails for human NPCs/staff!). Never rush or summarize in one short sentence.
 - "dialogue": Write 2\u20133 expressive, distinct dialogue turns across the cast reacting to both ${persona.displayName} and each other. Each character's "text" should be 2\u20135 natural, full sentences rich with voice, quirks, hesitation, banter, or emotion (no clipped one-liners).
 - "choices": Offer 3 vivid, distinct next-action choices (10\u201320 words each) strictly matched to the scene tone (${tone}) \u2014 vary the emotional angle (sincere/bold/teasing/tactical) without inserting goofy off-tone jokes during serious or dramatic moments.
-- Update relationship affinity and optional relationshipTag for characters involved.`;
+- Update relationship affinity and optional relationshipTag for characters involved (never attach "Rivals"/"Enemies" to warm/romantic moments without real rivalry or conflict!).`;
     const prompt = `World: ${world.name} (${world.tone})
 Event: ${eventTitle} \u2014 ${eventDescription}
 Tone: ${tone}
@@ -19069,7 +20227,7 @@ React directly and thoroughly to what ${persona.displayName} just said or did, m
       choices: (data.choices || []).slice(0, 3),
       updates: (data.updates || []).filter((u) => validSet.has(u.charId)).map((u) => ({
         ...u,
-        affinityDelta: roundBond(Math.max(-3, Math.min(3, u.affinityDelta ?? 0))),
+        affinityDelta: roundBond2(Math.max(-3, Math.min(3, u.affinityDelta ?? 0))),
         reason: u.reason?.trim().slice(0, 120) || void 0,
         relationshipTag: u.relationshipTag?.trim().slice(0, 48) || void 0
       })),
@@ -19124,7 +20282,7 @@ Rules:
 - Match vibe (${activity.vibe}) authentically. No regular horses exist (only Umamusume).
 - Decimal "affinityDelta" for THIS turn ONLY between ${shouldConclude ? "-3.0 and +3.0" : "-2.2 and +2.2"} (full 3-4 turn plan totals ~3-7%). Include 1-line "reason".
 - Optional "relationshipTag" ONLY if chemistry genuinely shifted.
-- "narration": 1\u20132 crisp, sensory paragraphs (3\u20135 sentences total, separated by "\\n\\n" when 2 paragraphs) showing body language, ear/tail tells, and atmosphere.
+- "narration": 1\u20132 crisp, sensory paragraphs (3\u20135 sentences total, separated by "\\n\\n" when 2 paragraphs) showing atmosphere, expression, and body language. Reserve subtle ear/tail tells strictly for genuine emotional peaks (never repetitive filler, and never on human NPCs/staff).
 - "reply": 2\u20134 natural, deeply in-character spoken sentences.
 - "choices": 3 vivid next-action options (8\u201316 words each) matching "${activity.vibe}" (empty array when concluding).
 - When concluding, write a concise 2-sentence "outcomeSummary" and a realistic short "postCaption".`;
@@ -19166,7 +20324,7 @@ React directly with decimal affinityDelta (-2.2 to +2.2).` : "Open the scene rig
       reply: data.reply,
       choices: (data.choices || []).slice(0, 3),
       mood: data.mood || "Engaged",
-      affinityDelta: roundBond(
+      affinityDelta: roundBond2(
         Math.max(-turnCap, Math.min(turnCap, data.affinityDelta ?? (userInput ? 0.9 : 0.2)))
       ),
       reason: data.reason?.trim().slice(0, 120) || void 0,
@@ -19255,7 +20413,7 @@ Generate ${desired} fresh Quick Scenarios.`;
 app.post("/api/social/group-chat", async (req, res) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls } = req.body;
+    const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls, replyTo } = req.body;
     const validSet = new Set(members.map((m) => m.id));
     const gcAccountId = extractSessionToken(req) ? await withDbLock(() => getAuthenticatedAccount(req)?.id || "") : "";
     const gcImageParts = buildGeminiImageParts({
@@ -19308,16 +20466,22 @@ ${memberRules}
 Rules:
 - Knowledge boundaries: a member ONLY knows her own memories and facts shared in this group chat\u2014NEVER let one Uma automatically know secrets learned only by another Uma!
 - "replies": Generate 3 to 5 punchy, natural texting bubbles across the group! Have 2 to ${Math.min(4, members.length)} distinct members jump in \u2014 reacting BOTH to ${persona.displayName} AND to each other's messages (teasing, arguing, laughing, agreeing, dorm inside jokes, roommate chemistry!). Use ONLY exact member IDs in "charId".
+- PHYSICAL EXPRESSIONS: Do NOT automatically narrate ear/tail movements in ordinary group banter; use subtle physical cues only during meaningful emotional beats (and never invent ears/tails on human NPCs/staff).
+- Custom nicknames: If a member has a custom chat nickname noted in the roster, stay aware of it naturally while keeping everyone's official identity distinct.
+- "reactions": OPTIONAL array of selective emoji reactions ({ charId, emoji }) to ${persona.displayName}'s message (0 to 2 members max, ONLY when genuinely natural/funny/touching \u2014 omit for ordinary messages).
 - NEVER output bracketed placeholders like "[Sending attachment: ...]"! If a member wants to send a real photo/pic/selfie, set "attachPhotoCharId" to her exact member ID.
 - "updates": Return a realistic decimal bond shift ("affinityDelta" strictly -1.5 to +1.5) for EVERY member who reacted, plus a short 1\u20132 word "mood" and concise 1-line "reason". Hard/tsundere characters are harder to gain bond with unless softened!
 - "moodSummary": short 1-line group vibe summary (e.g. "Chaos erupting over rooftop yakisoba plans").`;
+    const groupReplyContext = replyTo?.preview ? `
+[DIRECT REPLY CONTEXT]: ${persona.displayName} is replying specifically to ${replyTo.senderLabel}'s message: "${replyTo.preview.slice(0, 220)}". Focus reactions on THAT specific message.
+` : "";
     const prompt = `World: ${world.name} (${world.tone})
 Group: "${groupName}"
 User: ${formatPersonaLine(persona, allKnowPrivate)}
 
 Recent group history:
 ${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join("\n") || "(group chat just opened!)"}
-
+${groupReplyContext}
 ${persona.displayName}: "${userMessage}"
 ${gcAttachedCount > 0 ? `(User shared ${gcAttachedCount} real photo${gcAttachedCount === 1 ? "" : "s"}/meme in the group chat \u2014 react naturally to what you see!)` : ""}
 
@@ -19359,7 +20523,18 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
               }
             },
             attachPhotoCharId: { type: "string" },
-            moodSummary: { type: "string" }
+            moodSummary: { type: "string" },
+            reactions: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  charId: { type: "string" },
+                  emoji: { type: "string" }
+                },
+                required: ["charId", "emoji"]
+              }
+            }
           },
           required: ["replies", "updates"]
         }
@@ -19372,14 +20547,16 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
     const attachedImg = photoChar ? await findSafePostImageFast(photoChar.name, userMessage, 3800) : null;
     const cleanUpdates = (data.updates || []).filter((u) => validSet.has(u.charId)).map((u) => ({
       charId: u.charId,
-      affinityDelta: roundBond(Math.max(-1.5, Math.min(1.5, u.affinityDelta ?? 0))),
+      affinityDelta: roundBond2(Math.max(-1.5, Math.min(1.5, u.affinityDelta ?? 0))),
       mood: u.mood?.trim().slice(0, 32) || void 0,
       reason: u.reason?.trim().slice(0, 100) || void 0
     }));
+    const cleanReactions = (data.reactions || []).map((r) => ({ charId: r.charId, emoji: sanitizeEmojiReaction(r.emoji) })).filter((r) => Boolean(validSet.has(r.charId) && r.emoji)).slice(0, 2);
     res.json({
       replies: cleanReplies,
       updates: cleanUpdates,
       moodSummary: data.moodSummary?.trim().slice(0, 110) || void 0,
+      reactions: cleanReactions.length > 0 ? cleanReactions : void 0,
       attachment: attachedImg && photoCharId ? {
         charId: photoCharId,
         imageUrl: attachedImg.url,
@@ -19608,9 +20785,9 @@ ${formatCharacterRoster(candidateCharacters)}`;
       userCommentLikes: finalUserLikes,
       followerDelta: typeof data.followerDelta === "number" ? Math.max(-120, Math.min(800, Math.round(data.followerDelta))) : 0,
       followerReason: data.followerReason?.trim().slice(0, 120) || void 0,
-      humorDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
+      humorDelta: roundBond2(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
       humorReason: data.humorReason?.trim().slice(0, 120) || void 0,
-      auraDelta: roundBond(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
+      auraDelta: roundBond2(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
       auraReason: data.auraReason?.trim().slice(0, 120) || void 0,
       replies: rawReplies.map(
         (r) => normalizeReply(r, validSet, 1.5, {

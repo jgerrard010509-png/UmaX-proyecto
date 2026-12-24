@@ -12,6 +12,10 @@ import type {
   WorldState,
 } from '../types/social';
 import { roundBond } from './format';
+import {
+  computeRelationshipDimensions,
+  sanitizeIncomingRelationshipLabel,
+} from './relationshipDimensions';
 
 export interface RelationshipTransition {
   charId: string;
@@ -156,10 +160,19 @@ export function applyRelationUpdatesToMap(
       newFollowers.push(u.authorId);
     }
 
+    const sanitizedIncoming = u.relationshipTag
+      ? sanitizeIncomingRelationshipLabel({
+          incomingTag: u.relationshipTag,
+          currentStatusLabel: cur.statusLabel,
+          affinity,
+          relation: { ...cur, affinity, memories },
+        })
+      : { label: undefined };
+
     const transition = resolveRelationshipTransition({
       currentStatusLabel: cur.statusLabel,
       affinity,
-      incomingTag: u.relationshipTag,
+      incomingTag: sanitizedIncoming.label,
     });
     if (transition.changed) {
       relationshipTransitions.push({
@@ -199,6 +212,16 @@ export function applyRelationUpdatesToMap(
       currentlyFeeling: u.currentlyFeeling || cur.currentlyFeeling,
       memories,
       titleProgress: nextTitleProgress,
+      relationshipDimensions: computeRelationshipDimensions({
+        relation: {
+          ...cur,
+          affinity,
+          statusLabel: transition.nextStatus,
+          lastReason: u.reason || cur.lastReason,
+          memories,
+        },
+        nowIso,
+      }),
       lastInteractedAt: nowIso,
     };
 

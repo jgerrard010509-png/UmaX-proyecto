@@ -539,11 +539,13 @@ async function runRelationshipNotificationTests(baseUrl: string, token: string) 
   }
 
   // Case 4: Genuine relationship transition DOES notify and update canonical status
+  // (Includes real track rivalry evidence so "Secret Lovers and Rivals" is genuinely supported.)
   const genuine = applyRelationUpdatesToMap(relMap, [
     {
       authorId: 'ikuno-dictus',
       affinityDelta: 0.8,
       relationshipTag: 'Secret Lovers and Rivals',
+      memory: 'Challenged me to a match race on turf before confessing.',
       reason: 'Genuine turning point',
     },
   ]);

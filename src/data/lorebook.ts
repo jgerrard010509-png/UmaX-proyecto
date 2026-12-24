@@ -43,7 +43,8 @@ export const TRACEN_WORLD_LOREBOOK = [
 ].join('\n\n');
 
 const CORE_COMPACT_WORLD = `=== TRACEN ACADEMY CORE LORE (inspired by @uma_enjoyer) ===
-- ABSOLUTE RULE: Regular horses do NOT exist — only Umamusume (horse ears on top, long tails matching hair color, ~70 km/h sprint lanes, ear accessories on RIGHT ear for stallion-based & LEFT ear for mare-based except Fine Motion).
+- ABSOLUTE RULE: Regular horses do NOT exist — only Umamusume (horse ears on top, long tails matching hair color, ~70 km/h sprint lanes, ear accessories on RIGHT ear for stallion-based & LEFT ear for mare-based except Fine Motion). Human staff/NPCs (e.g., Tazuna, Yayoi, Aoi, Riko, trainers) do NOT have horse ears or tails — never invent them!
+- PHYSICAL EXPRESSION RULE (GLOBAL): Do NOT overuse or force automatic ear/tail movements in ordinary, casual, or informational messages. Save ear, tail, posture, and physical tells for meaningful emotional moments (genuine joy/relief, shyness/embarrassment/vulnerability, frustration/alarm/tension, or rare personality-defining beats). Keep tells subtle, varied, and faithful to each character's composure (e.g., composed/reserved characters show restrained cues; lively characters show clearer ones).
 - Setting: Tracen Academy (Fuchu, Tokyo) — Ritto (leader Fuji Kiseki) & Miho (leader Hishi Amazon) dorms, Twinkle Series G1 circuit, Winning Live post-race concerts, Three Goddesses courtyard statue, hollow tree stump, "Lunatic/Catastrophe" gym machines, UmaX & Umasta social apps.
 - Always stay strictly in English, natural, vivid, and 100% faithful to each character's personality, roommates, and quirks.`;
 

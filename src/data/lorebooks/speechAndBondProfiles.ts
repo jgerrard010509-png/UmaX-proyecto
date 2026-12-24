@@ -430,7 +430,7 @@ export function getBondStageInstruction(char: {
     bond >= 60 ||
     /\b(lovers?|secret lovers?|crush|spicy|romantic|devoted|soulmate|intimate)\b/.test(statusLower)
   ) {
-    return `VOICE & BOND EVOLUTION [${status} · ${bond.toFixed(1)}/100]${moodLine}: High-trust / romantic intimacy! Her guard is down — weave unmistakable closeness, private affection, lingering glances/ear-tail tells, playful boldness or flustered vulnerability strictly in her true voice & quirks (never flatten into generic mush). Carry her current mood straight into her reply rhythm.`;
+    return `VOICE & BOND EVOLUTION [${status} · ${bond.toFixed(1)}/100]${moodLine}: High-trust / romantic intimacy! Her guard is down — weave unmistakable closeness, private affection, warmth, hesitation, or flustered vulnerability strictly in her true voice & quirks (never flatten into generic mush). Physical cues (glances, posture, or occasional ear/tail tells for Umamusume only) should appear sparingly when emotions genuinely peak, never as repetitive filler. Carry her current mood straight into her reply rhythm.`;
   }
 
   if (bond >= 35 || /\b(close friends?|besties?|friends?|trusted|allies|mentor|mentee)\b/.test(statusLower)) {

@@ -25,6 +25,7 @@ import {
 import {
   authenticateAccount,
   buildPersonaSnapshotFromTemplate,
+  createAccountSafetySnapshot,
   createPersonaForAccount,
   createSessionForAccount,
   createUniverseForAccount,
@@ -33,15 +34,18 @@ import {
   deleteUniverseForAccount,
   exportAccountBackupBundle,
   findAccountByToken,
+  getDbStorageStatus,
   getPersonaForAccount,
   getUniverseForAccount,
   isAuthoritativeCreator,
+  listAccountBackupSnapshots,
   listPersonasForAccount,
   listUniversesForAccount,
   migrateLegacyPersonasForAccount,
   recoverAccountPassword,
   registerAccount,
   restoreAccountBackupBundle,
+  restoreAccountFromSnapshot,
   sanitizeUniverseHandle,
   toGlobalPersonaTemplate,
   toPublicUser,
@@ -76,6 +80,18 @@ import {
   buildPostRaceReactionPromptContext,
   summarizeRecordedRaceResults,
 } from './src/utils/raceSeason.js';
+import { sanitizeIncomingRelationshipLabel } from './src/utils/relationshipDimensions.js';
+import { classifyNicknameTone } from './src/utils/nicknames.js';
+import type { WorldState } from './src/types/social.js';
+
+function sanitizeEmojiReaction(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 16) return undefined;
+  // Require an actual emoji/pictograph character (never plain ASCII words or punctuation)
+  if (!/\p{Extended_Pictographic}/u.test(trimmed)) return undefined;
+  return trimmed;
+}
 
 function getRequestUserTimezone(req: Request): string | undefined {
   const headerTz = String(req.headers['x-user-timezone'] || '').trim();
@@ -261,6 +277,13 @@ interface CharacterBrief {
   knowsCreator?: boolean;
   impersonationStrikes?: number;
   memories?: string[];
+  nickname?: string;
+  relationshipDimensions?: {
+    emotional: number;
+    romantic: number;
+    competitive: number;
+    conflict: number;
+  };
 }
 
 function roundBond(val: unknown, fallback = 0): number {
@@ -430,6 +453,8 @@ function formatCharacterRoster(chars: CharacterBrief[]): string {
         }${
           c.statusLabel || typeof c.affinity === 'number'
             ? ` | relation to user: ${c.statusLabel || 'Acquaintance'} (${c.affinity ?? 0}/100)${
+                c.nickname ? ` | user's custom chat nickname for her: "${c.nickname}"` : ''
+              }${
                 c.memories?.length ? ` | memories: [${c.memories.slice(-3).join('; ')}]` : ''
               }`
             : ''
@@ -624,7 +649,20 @@ async function findSafePostImageFast(
 
 // Health endpoint
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
+  res.json({
+    ok: true,
+    hasKey: Boolean(process.env.GEMINI_API_KEY),
+    storage: getDbStorageStatus(),
+  });
+});
+
+// Explicit storage provider status endpoint (never reports local ephemeral disk as permanent cloud)
+app.get('/api/storage/status', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    ok: true,
+    storage: getDbStorageStatus(),
+  });
 });
 
 // Real-time Japanese cultural calendar & dual-timezone clock status
@@ -1075,6 +1113,147 @@ app.post('/api/account/backup/restore', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('[UmaX DB] Backup restore failed:', err);
     res.status(500).json({ error: 'Failed to restore account backup cleanly.' });
+  }
+});
+
+// Explicit Save Now + verified recoverable snapshot
+app.post('/api/universes/:id/save-now', async (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const universeId = String(req.params.id || '');
+  const { name, state, expectedRevision } = (req.body || {}) as {
+    name?: string;
+    state?: WorldState;
+    expectedRevision?: number;
+  };
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false as const, status: 401, body: { error: 'Authentication required.' } };
+      }
+      const existing = getUniverseForAccount(account.id, universeId);
+      if (!existing) {
+        return { ok: false as const, status: 404, body: { error: 'Universe not found.' } };
+      }
+      let nextUniverse = existing;
+      if (state && typeof state === 'object') {
+        const result = updateUniverseForAccount(account, universeId, {
+          name,
+          state,
+          expectedRevision: typeof expectedRevision === 'number' ? expectedRevision : undefined,
+        });
+        if (!result.ok) {
+          if (result.code === 'VERSION_CONFLICT') {
+            return {
+              ok: false as const,
+              status: result.status,
+              body: {
+                code: result.code,
+                error: result.error,
+                universe: result.latestUniverse,
+                state: result.latestState,
+              },
+            };
+          }
+          return {
+            ok: false as const,
+            status: result.status,
+            body: { code: result.code, error: result.error },
+          };
+        }
+        nextUniverse = result.universe;
+      }
+      const reason = String((req.body as { reason?: string } | undefined)?.reason || 'manual');
+      const snapshot = createAccountSafetySnapshot(account, reason);
+      const storage = getDbStorageStatus();
+      if (!snapshot) {
+        return {
+          ok: false as const,
+          status: 503,
+          body: {
+            error: 'Changes saved, but creating the safety backup snapshot failed.',
+            universe: toUniverseSummary(nextUniverse),
+            storage,
+          },
+        };
+      }
+      return {
+        ok: true as const,
+        universe: toUniverseSummary(nextUniverse),
+        snapshot,
+        storage,
+        savedAt: new Date().toISOString(),
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json(out.body);
+      return;
+    }
+    res.json({
+      ok: true,
+      universe: out.universe,
+      snapshot: out.snapshot,
+      storage: out.storage,
+      savedAt: out.savedAt,
+    });
+  } catch (err) {
+    console.error('[UmaX DB] Manual save-now failed:', err);
+    res.status(503).json({ error: 'Failed to save changes and create backup snapshot.' });
+  }
+});
+
+// Account-scoped backup history list
+app.get('/api/account/backups', async (req: Request, res: Response) => {
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false as const, status: 401, error: 'Authentication required.' };
+      }
+      return {
+        ok: true as const,
+        backups: listAccountBackupSnapshots(account),
+        storage: getDbStorageStatus(),
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ backups: out.backups, storage: out.storage });
+  } catch (err) {
+    console.error('[UmaX DB] Backup list failed:', err);
+    res.status(500).json({ error: 'Failed to load backup history.' });
+  }
+});
+
+// Restore authenticated user's own data from a verified historical backup snapshot
+app.post('/api/account/backups/:backupId/restore', async (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const backupId = String(req.params.backupId || '');
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false as const, status: 401, error: 'Authentication required.' };
+      }
+      return restoreAccountFromSnapshot(account, backupId);
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out);
+  } catch (err) {
+    console.error('[UmaX DB] Snapshot restore failed:', err);
+    res.status(500).json({ error: 'Failed to restore selected backup snapshot.' });
   }
 });
 
@@ -2701,6 +2880,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       imageUrl,
       imageUrls,
       upcomingPlans,
+      replyTo,
     } = req.body as {
       world: { name: string; premise: string; tone: string; activeEvent?: string };
       persona: { displayName: string; handle: string; role: string; bio: string; description?: string; followers?: number };
@@ -2711,6 +2891,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       imageUrl?: string;
       imageUrls?: string[];
       upcomingPlans?: UpcomingPlanRef[];
+      replyTo?: { messageId: string; senderId: string; senderLabel: string; preview: string };
     };
 
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
@@ -2811,6 +2992,7 @@ Character Sheet:
 - Official GameTora facts: ${character.loreFacts || 'See personality'}
 - Close circle/rivals: ${(character.closeFriends || []).join(', ') || 'Tracen trainees'}
 - Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (bond ${(character.affinity ?? 0).toFixed(1)}/100)
+${character.nickname ? `- Custom chat nickname ${persona.displayName} gave you: "${character.nickname}" (your official name is still ${character.name}; stay aware of it naturally without confusing your identity)` : ''}
 - Current mood entering this reply: ${activeMood || 'neutral'}
 - Bond temperament tier: ${bondProfile.label} (expected shift: ${bondProfile.gainRange} / ${bondProfile.lossRange})
 ${character.memories?.length ? `- Things you remember:\n${character.memories.slice(-24).map((m) => `  * ${m}`).join('\n')}` : ''}
@@ -2820,16 +3002,22 @@ ${bondStageInstruction}
 ${bondProfile.instruction}${creatorPromptSection}
 
 Rules:
-- "replies": Send 2 to 5 expressive, natural texting bubbles — punchy yet rich with personality, reactions, ear/tail flavor where fitting, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2–5) to the emotional weight of ${persona.displayName}'s message.
+- "replies": Send 2 to 5 expressive, natural texting bubbles — punchy yet rich with personality, reactions, teasing, hesitation, or banter (never dry, robotic, or generic one-word answers). Match count (2–5) to the emotional weight of ${persona.displayName}'s message.
+- PHYSICAL EXPRESSIONS: Do NOT automatically mention ears or tails in ordinary, casual, or informational texts. Reserve subtle physical tells strictly for meaningful emotional peaks (joy/relief, shyness/embarrassment, frustration/tension), varied and true to ${character.name}'s composure. Never invent ears or tails for human NPCs/staff.
 - NEVER output bracketed placeholder text like "[Sending attachment: ...]" or "[Image: ...]". If you want to share a photo/selfie/pic, set "sendPhoto": true instead and our app will attach a real verified image!
 - "learnedPrivateBio": set true ONLY if ${persona.displayName} explicitly shared personal facts about themselves (hobbies, hometown, favorites, origin, secrets) in this DM.
 - "mood": 1–3 word mood tag (e.g. "flustered but smitten", "smug", "secretly pleased", "irritated", "curious", "warm").
-- "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist his teasing").
+- "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist the teasing").
 - "affinityDelta": REALISTIC Status-AI DECIMAL bond shift strictly between -1.5 and +1.5 (single decimal like 0.2, 0.4, -0.2, -0.5, 0.0 — NEVER big +10/+20 jumps!). Strictly obey the BOND DIFFICULTY & MOOD/BOUNDARY rules above!
-- "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted (e.g. "Blushing hard and unable to resist the teasing").
-- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something meaningfully DIFFERENT from "${character.statusLabel || 'Online Strangers'}" (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. NEVER repeat the current statusLabel or re-emit it with only capitalization/spacing differences — omit "relationshipTag" when unchanged.
+- "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted.
+- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something meaningfully DIFFERENT from "${character.statusLabel || 'Online Strangers'}". Evaluate emotional warmth, romance, genuine track rivalry, and real conflict SEPARATELY — NEVER combine "Rivals", "Enemies", or "with tension" with romantic/warm labels unless real rivalry or unresolved conflict actually occurred in the conversation history (playful teasing is NOT rivalry/conflict!). NEVER repeat the current statusLabel or change only capitalization/spacing — omit "relationshipTag" when unchanged.
+- "userMessageReaction": OPTIONAL single Unicode emoji reaction (e.g. "❤️", "😂", "👍", "🥀", "😭", "👀", "🔥") ONLY when reacting to ${persona.displayName}'s message feels genuinely natural, funny, sweet, or dramatic. Omit/leave empty for MOST ordinary messages — be selective!
 - "followsUser": true if she wants to start following ${persona.displayName} now.
 - IMPORTANT: Most DMs are NORMAL conversations. Set proposeActivity to false BY DEFAULT. ONLY set proposeActivity to true if ${persona.displayName} explicitly asks to meet up, hang out, eat together, train together, go on a date, or make a specific plan right now.`;
+
+    const replyToContext = replyTo?.preview
+      ? `\n[DIRECT REPLY CONTEXT]: ${persona.displayName} is replying specifically to ${replyTo.senderLabel}'s earlier message: "${replyTo.preview.slice(0, 220)}". Make sure your response directly addresses THAT specific message!\n`
+      : '';
 
     const prompt = `World: ${world.name} (${world.tone})
 ${world.activeEvent ? `Current event: ${world.activeEvent}` : ''}
@@ -2840,7 +3028,7 @@ ${(recentTimeline || []).slice(0, 5).map((p) => `- ${p.authorName}: ${p.content}
 
 DM history:
 ${(messages || []).slice(-14).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(first message)'}
-
+${replyToContext}
 Latest message from ${persona.displayName}: "${userMessage}"
 ${dmAttachedCount > 0 ? `(User attached ${dmAttachedCount} real photo${dmAttachedCount === 1 ? '' : 's'}/meme — react naturally to what you see!)` : ''}
 
@@ -2872,6 +3060,7 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
             affinityDelta: { type: 'number' },
             reason: { type: 'string' },
             relationshipTag: { type: 'string' },
+            userMessageReaction: { type: 'string' },
             followsUser: { type: 'boolean' },
             learnedPrivateBio: { type: 'boolean' },
             sendPhoto: { type: 'boolean' },
@@ -2899,6 +3088,7 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       auraDelta?: number;
       auraReason?: string;
       relationshipTag?: string;
+      userMessageReaction?: string;
       followsUser?: boolean;
       learnedPrivateBio?: boolean;
       sendPhoto?: boolean;
@@ -2960,6 +3150,31 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
         ? impersonationEval.reason
         : data.reason?.trim().slice(0, 120) || undefined;
 
+    const nextAffinityEstimate = roundBond(
+      Math.max(-100, Math.min(100, (Number(character.affinity) || 0) + finalAffinityDelta))
+    );
+    const sanitizedRelTag =
+      impersonationEval.kind === 'deliberate' || !data.relationshipTag
+        ? undefined
+        : sanitizeIncomingRelationshipLabel({
+            incomingTag: data.relationshipTag,
+            currentStatusLabel: character.statusLabel,
+            affinity: nextAffinityEstimate,
+            relation: {
+              affinity: nextAffinityEstimate,
+              statusLabel: character.statusLabel || 'Online Strangers',
+              memories: character.memories || [],
+              lastReason: finalReason,
+              relationshipDimensions: character.relationshipDimensions
+                ? { ...character.relationshipDimensions }
+                : undefined,
+            },
+            recentMessages: (messages || []).map((m) => ({
+              senderId: m.sender === 'user' ? 'user' : character.id,
+              text: m.text,
+            })),
+          }).label;
+
     res.json({
       reply: cleanBubbles.join(' '),
       replies: cleanBubbles,
@@ -2971,10 +3186,8 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       // Private DMs NEVER grant Humor or Aura rewards (preserved for eligible public social activities)
       humorDelta: 0,
       auraDelta: 0,
-      relationshipTag:
-        impersonationEval.kind === 'deliberate'
-          ? undefined
-          : data.relationshipTag?.trim().slice(0, 48) || undefined,
+      relationshipTag: sanitizedRelTag?.trim().slice(0, 48) || undefined,
+      userMessageReaction: sanitizeEmojiReaction(data.userMessageReaction),
       followsUser: impersonationEval.kind === 'deliberate' ? false : Boolean(data.followsUser),
       learnedPrivateBio: Boolean(data.learnedPrivateBio),
       newMemory: creatorMemoryToAdd || data.newMemory?.trim() || undefined,
@@ -2988,6 +3201,82 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       fakeCreatorPenalty: impersonationEval.bondPenalty,
       fakeCreatorReason: impersonationEval.kind !== 'none' ? impersonationEval.reason : undefined,
       isSpecialEasterEgg,
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 5b. Personality-based reaction when user sets/changes/removes a custom nickname
+app.post('/api/social/nickname-reaction', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const {
+      persona,
+      character,
+      actorUsername,
+      previousNickname,
+      newNickname,
+    } = req.body as {
+      persona: { displayName: string; handle: string };
+      character: CharacterBrief;
+      actorUsername: string;
+      previousNickname?: string;
+      newNickname?: string;
+    };
+    const tone = newNickname ? classifyNicknameTone(newNickname) : 'neutral';
+    const actionLine = !newNickname
+      ? `${actorUsername} just removed your custom nickname${previousNickname ? ` "${previousNickname}"` : ''} and restored your official name (${character.name}).`
+      : previousNickname
+        ? `${actorUsername} just changed your chat nickname from "${previousNickname}" to "${newNickname}" (tone: ${tone}).`
+        : `${actorUsername} just set your chat nickname to "${newNickname}" (tone: ${tone}).`;
+
+    const bondStage = getBondStageInstruction({
+      affinity: character.affinity,
+      statusLabel: character.statusLabel,
+      mood: character.mood,
+    });
+    const systemInstruction = `You are ${character.name} (@${character.handle}) from Umamusume: Pretty Derby reacting in-character inside a chat app after your custom nickname changed.
+Personality: ${character.personality}
+Voice: ${character.voiceStyle}
+Relationship with ${persona.displayName}: ${character.statusLabel || 'Online Strangers'} (Bond ${(character.affinity ?? 0).toFixed(1)}/100)
+${bondStage}
+Rules:
+- Respond in 1 to 2 natural, punchy texting bubbles.
+- Match her personality, Bond level, and the nickname's fit — she may love it, feel shy/flustered, joke about it, be baffled, OR mildly protest/dislike it if it doesn't suit her!
+- Do NOT force ear/tail narration in ordinary reactions. Only mention subtle physical tells if truly emotionally meaningful.`;
+
+    const interaction = await callGeminiInteraction({
+      input: actionLine,
+      system_instruction: systemInstruction,
+      timeoutMs: 12_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            replies: { type: 'array', items: { type: 'string' } },
+            mood: { type: 'string' },
+            affinityDelta: { type: 'number' },
+            reason: { type: 'string' },
+          },
+          required: ['replies', 'mood', 'affinityDelta'],
+        },
+      },
+    });
+    const data = extractJson<{
+      replies?: string[];
+      mood?: string;
+      affinityDelta?: number;
+      reason?: string;
+    }>(interaction.output_text, 'Could not parse nickname reaction.');
+    res.json({
+      replies: (data.replies || []).map((s) => stripBracketAttachments(String(s || ''))).filter(Boolean).slice(0, 2),
+      mood: data.mood?.trim().slice(0, 32) || 'Surprised',
+      affinityDelta: roundBond(Math.max(-0.5, Math.min(0.6, data.affinityDelta ?? 0))),
+      reason: data.reason?.trim().slice(0, 100) || undefined,
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -3113,10 +3402,10 @@ app.post('/api/social/interactive-event', async (req: Request, res: Response) =>
 ${loreContext}
 Bring each character in the cast vividly to life based strictly on her personality, speaking style, GameTora lore facts, and current relationship label (Friends, Rivals, Spicy, Lovers, Enemies, Mentor, etc.).
 Writing quality rules:
-- "narration": Write 2 full, descriptive paragraphs separated by a blank line ("\\n\\n"), roughly 4–7 rich sentences total. Ground the moment with sensory details (lighting, weather, ambient campus/crowd sounds, posture, ear and tail tells, shifting glances, tension or warmth, and group chemistry). Never rush or summarize in one short sentence.
+- "narration": Write 2 full, descriptive paragraphs separated by a blank line ("\\n\\n"), roughly 4–7 rich sentences total. Ground the moment with sensory details (lighting, weather, ambient campus/crowd sounds, posture, shifting glances, tension or warmth, and group chemistry). Use ear/tail cues only sparingly during meaningful emotional peaks (and NEVER invent ears/tails for human NPCs/staff!). Never rush or summarize in one short sentence.
 - "dialogue": Write 2–3 expressive, distinct dialogue turns across the cast reacting to both ${persona.displayName} and each other. Each character's "text" should be 2–5 natural, full sentences rich with voice, quirks, hesitation, banter, or emotion (no clipped one-liners).
 - "choices": Offer 3 vivid, distinct next-action choices (10–20 words each) strictly matched to the scene tone (${tone}) — vary the emotional angle (sincere/bold/teasing/tactical) without inserting goofy off-tone jokes during serious or dramatic moments.
-- Update relationship affinity and optional relationshipTag for characters involved.`;
+- Update relationship affinity and optional relationshipTag for characters involved (never attach "Rivals"/"Enemies" to warm/romantic moments without real rivalry or conflict!).`;
 
     const prompt = `World: ${world.name} (${world.tone})
 Event: ${eventTitle} — ${eventDescription}
@@ -3280,7 +3569,7 @@ Rules:
 - Match vibe (${activity.vibe}) authentically. No regular horses exist (only Umamusume).
 - Decimal "affinityDelta" for THIS turn ONLY between ${shouldConclude ? '-3.0 and +3.0' : '-2.2 and +2.2'} (full 3-4 turn plan totals ~3-7%). Include 1-line "reason".
 - Optional "relationshipTag" ONLY if chemistry genuinely shifted.
-- "narration": 1–2 crisp, sensory paragraphs (3–5 sentences total, separated by "\\n\\n" when 2 paragraphs) showing body language, ear/tail tells, and atmosphere.
+- "narration": 1–2 crisp, sensory paragraphs (3–5 sentences total, separated by "\\n\\n" when 2 paragraphs) showing atmosphere, expression, and body language. Reserve subtle ear/tail tells strictly for genuine emotional peaks (never repetitive filler, and never on human NPCs/staff).
 - "reply": 2–4 natural, deeply in-character spoken sentences.
 - "choices": 3 vivid next-action options (8–16 words each) matching "${activity.vibe}" (empty array when concluding).
 - When concluding, write a concise 2-sentence "outcomeSummary" and a realistic short "postCaption".`;
@@ -3453,7 +3742,7 @@ Generate ${desired} fresh Quick Scenarios.`;
 app.post('/api/social/group-chat', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
   try {
-    const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls } = req.body as {
+    const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls, replyTo } = req.body as {
       world: { name: string; tone: string; activeEvent?: string };
       persona: { displayName: string; handle: string; role: string; bio?: string; description?: string; followers?: number };
       groupName: string;
@@ -3462,6 +3751,7 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
       userMessage: string;
       imageUrl?: string;
       imageUrls?: string[];
+      replyTo?: { messageId: string; senderId: string; senderLabel: string; preview: string };
     };
 
     const validSet = new Set(members.map((m) => m.id));
@@ -3529,9 +3819,16 @@ ${memberRules}
 Rules:
 - Knowledge boundaries: a member ONLY knows her own memories and facts shared in this group chat—NEVER let one Uma automatically know secrets learned only by another Uma!
 - "replies": Generate 3 to 5 punchy, natural texting bubbles across the group! Have 2 to ${Math.min(4, members.length)} distinct members jump in — reacting BOTH to ${persona.displayName} AND to each other's messages (teasing, arguing, laughing, agreeing, dorm inside jokes, roommate chemistry!). Use ONLY exact member IDs in "charId".
+- PHYSICAL EXPRESSIONS: Do NOT automatically narrate ear/tail movements in ordinary group banter; use subtle physical cues only during meaningful emotional beats (and never invent ears/tails on human NPCs/staff).
+- Custom nicknames: If a member has a custom chat nickname noted in the roster, stay aware of it naturally while keeping everyone's official identity distinct.
+- "reactions": OPTIONAL array of selective emoji reactions ({ charId, emoji }) to ${persona.displayName}'s message (0 to 2 members max, ONLY when genuinely natural/funny/touching — omit for ordinary messages).
 - NEVER output bracketed placeholders like "[Sending attachment: ...]"! If a member wants to send a real photo/pic/selfie, set "attachPhotoCharId" to her exact member ID.
 - "updates": Return a realistic decimal bond shift ("affinityDelta" strictly -1.5 to +1.5) for EVERY member who reacted, plus a short 1–2 word "mood" and concise 1-line "reason". Hard/tsundere characters are harder to gain bond with unless softened!
 - "moodSummary": short 1-line group vibe summary (e.g. "Chaos erupting over rooftop yakisoba plans").`;
+
+    const groupReplyContext = replyTo?.preview
+      ? `\n[DIRECT REPLY CONTEXT]: ${persona.displayName} is replying specifically to ${replyTo.senderLabel}'s message: "${replyTo.preview.slice(0, 220)}". Focus reactions on THAT specific message.\n`
+      : '';
 
     const prompt = `World: ${world.name} (${world.tone})
 Group: "${groupName}"
@@ -3539,7 +3836,7 @@ User: ${formatPersonaLine(persona, allKnowPrivate)}
 
 Recent group history:
 ${(messages || []).slice(-14).map((m) => `${m.sender}: ${m.text}`).join('\n') || '(group chat just opened!)'}
-
+${groupReplyContext}
 ${persona.displayName}: "${userMessage}"
 ${gcAttachedCount > 0 ? `(User shared ${gcAttachedCount} real photo${gcAttachedCount === 1 ? '' : 's'}/meme in the group chat — react naturally to what you see!)` : ''}
 
@@ -3589,6 +3886,17 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
             },
             attachPhotoCharId: { type: 'string' },
             moodSummary: { type: 'string' },
+            reactions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  charId: { type: 'string' },
+                  emoji: { type: 'string' },
+                },
+                required: ['charId', 'emoji'],
+              },
+            },
           },
           required: ['replies', 'updates'],
         },
@@ -3600,6 +3908,7 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
       updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
       attachPhotoCharId?: string;
       moodSummary?: string;
+      reactions?: Array<{ charId: string; emoji: string }>;
     }>(interaction.output_text, 'Could not parse group chat reply.');
 
     const cleanReplies = (data.replies || [])
@@ -3627,10 +3936,16 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
         reason: u.reason?.trim().slice(0, 100) || undefined,
       }));
 
+    const cleanReactions = (data.reactions || [])
+      .map((r) => ({ charId: r.charId, emoji: sanitizeEmojiReaction(r.emoji) }))
+      .filter((r): r is { charId: string; emoji: string } => Boolean(validSet.has(r.charId) && r.emoji))
+      .slice(0, 2);
+
     res.json({
       replies: cleanReplies,
       updates: cleanUpdates,
       moodSummary: data.moodSummary?.trim().slice(0, 110) || undefined,
+      reactions: cleanReactions.length > 0 ? cleanReactions : undefined,
       attachment:
         attachedImg && photoCharId
           ? {

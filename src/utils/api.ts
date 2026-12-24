@@ -3,6 +3,7 @@ import type {
   AuthUser,
   CharacterRelation,
   DirectMessage,
+  MessageReplyRef,
   NpcAuthor,
   PostItem,
   SuggestedActivityRef,
@@ -105,6 +106,44 @@ export async function apiGetMe() {
   return requestJson<{ user: AuthUser | null }>('/api/auth/me', { method: 'GET' });
 }
 
+export interface StorageStatusPayload {
+  storageMode: 'local-json';
+  isPermanentCloud: boolean;
+  ephemeralWarning: boolean;
+  dbReady: boolean;
+  accountCount: number;
+  universeCount: number;
+  backupCount: number;
+  lastSavedAt: string | null;
+}
+
+export interface AccountBackupSummary {
+  id: string;
+  createdAt: string;
+  reason: string;
+  sizeBytes: number;
+  universeCount: number;
+  dmCount: number;
+  personaCount: number;
+  universeNames: string[];
+  isLatest: boolean;
+}
+
+export async function apiGetHealth() {
+  return requestJson<{
+    ok: boolean;
+    hasKey: boolean;
+    storage?: StorageStatusPayload;
+  }>('/api/health', { method: 'GET' });
+}
+
+export async function apiGetStorageStatus() {
+  return requestJson<{
+    ok: boolean;
+    storage: StorageStatusPayload;
+  }>('/api/storage/status', { method: 'GET' });
+}
+
 export async function apiRecoverAccount(params: {
   username: string;
   recoveryCode: string;
@@ -158,6 +197,42 @@ export async function apiSaveUniverse(
       ...(options?.keepalive ? { keepalive: true } : {}),
     }
   );
+}
+
+export async function apiSaveUniverseNow(
+  id: string,
+  payload: {
+    name?: string;
+    state?: WorldState;
+    expectedRevision?: number;
+    reason?: 'manual' | 'auto-5m' | 'milestone';
+  }
+) {
+  return postJson<{
+    ok: boolean;
+    universe: UniverseSummary;
+    snapshot: AccountBackupSummary;
+    storage: StorageStatusPayload;
+    savedAt: string;
+  }>(`/api/universes/${encodeURIComponent(id)}/save-now`, payload);
+}
+
+export async function apiListAccountBackups() {
+  return requestJson<{
+    backups: AccountBackupSummary[];
+    storage: StorageStatusPayload;
+  }>('/api/account/backups', { method: 'GET' });
+}
+
+export async function apiRestoreAccountSnapshot(backupId: string) {
+  return postJson<{
+    ok: boolean;
+    restoredUniverses: number;
+    restoredDms: number;
+    restoredPersonas: number;
+    safetySnapshotId: string | null;
+    restoredFromId: string;
+  }>(`/api/account/backups/${encodeURIComponent(backupId)}/restore`, {});
 }
 
 export async function apiExportAccountBackup() {
@@ -492,6 +567,7 @@ export async function apiSendDirectMessage(params: {
   simClock?: SimulationClockPayload;
   upcomingPlans?: UpcomingPlanSummary[];
   recordedRaceResultsSummary?: string;
+  replyTo?: MessageReplyRef;
 }) {
   return postJson<{
     reply: string;
@@ -506,6 +582,7 @@ export async function apiSendDirectMessage(params: {
     auraDelta?: number;
     auraReason?: string;
     relationshipTag?: string;
+    userMessageReaction?: string;
     followsUser?: boolean;
     learnedPrivateBio?: boolean;
     newMemory?: string;
@@ -535,6 +612,29 @@ export async function apiSendDirectMessage(params: {
     simClock: params.simClock,
     upcomingPlans: params.upcomingPlans,
     recordedRaceResultsSummary: params.recordedRaceResultsSummary,
+    replyTo: params.replyTo,
+  });
+}
+
+export async function apiNicknameReaction(params: {
+  persona: UserPersona;
+  character: UmamusumeCharacter;
+  relation?: CharacterRelation;
+  actorUsername: string;
+  previousNickname?: string;
+  newNickname?: string;
+}) {
+  return postJson<{
+    replies: string[];
+    mood: string;
+    affinityDelta: number;
+    reason?: string;
+  }>('/api/social/nickname-reaction', {
+    persona: { displayName: params.persona.displayName, handle: params.persona.handle },
+    character: serializeCharacterBrief(params.character, params.relation),
+    actorUsername: params.actorUsername,
+    previousNickname: params.previousNickname,
+    newNickname: params.newNickname,
   });
 }
 
@@ -664,11 +764,13 @@ export async function apiSendGroupChatMessage(params: {
   imageUrls?: string[];
   simClock?: SimulationClockPayload;
   recordedRaceResultsSummary?: string;
+  replyTo?: MessageReplyRef;
 }) {
   return postJson<{
     replies: Array<{ charId: string; text: string }>;
     updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
     moodSummary?: string;
+    reactions?: Array<{ charId: string; emoji: string }>;
     attachment?: {
       charId: string;
       imageUrl: string;
@@ -686,6 +788,7 @@ export async function apiSendGroupChatMessage(params: {
     imageUrls: params.imageUrls,
     simClock: params.simClock,
     recordedRaceResultsSummary: params.recordedRaceResultsSummary,
+    replyTo: params.replyTo,
   });
 }
 

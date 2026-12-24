@@ -112,6 +112,28 @@ export interface SuggestedActivityRef {
   vibe: ActivityVibe;
 }
 
+export interface MessageReplyRef {
+  messageId: string;
+  senderId: string;
+  senderLabel: string;
+  preview: string;
+}
+
+export interface MessageReaction {
+  emoji: string;
+  actorId: string; // 'user' or character id
+  actorName?: string;
+  createdAt?: string;
+}
+
+export interface RelationshipDimensions {
+  emotional: number; // 0 to 100 — trust, warmth, closeness
+  romantic: number; // 0 to 100 — affection, crush, romance
+  competitive: number; // 0 to 100 — genuine athletic/track rivalry
+  conflict: number; // 0 to 100 — real tension, hostility, unresolved disagreement
+  updatedAt?: string;
+}
+
 export interface DirectMessage {
   id: string;
   senderId: string; // character id or 'user'
@@ -127,6 +149,10 @@ export interface DirectMessage {
   imageUrls?: string[]; // Multiple image attachments (backward-compatible with imageUrl)
   imageCredit?: string;
   imageSourceUrl?: string;
+  replyTo?: MessageReplyRef;
+  reactions?: MessageReaction[];
+  isSystemNotice?: boolean;
+  systemNoticeKind?: 'nickname';
 }
 
 export interface CharacterTitleProgress {
@@ -141,7 +167,7 @@ export interface CharacterTitleProgress {
 
 export interface CharacterRelation {
   affinity: number; // -100.0 to 100.0 (supports decimals)
-  statusLabel: string; // Dynamic Status-AI chemistry label, e.g. 'Online Strangers', 'Strategic Allies with Tension', 'Secret Lovers and Rivals'
+  statusLabel: string; // Dynamic Status-AI chemistry label, e.g. 'Online Strangers', 'Close Friends', 'Lovers'
   mood: string;
   following: boolean; // user follows this character
   followsUser?: boolean; // this character follows the user
@@ -157,6 +183,9 @@ export interface CharacterRelation {
   lastImpersonationAt?: string;
   unlockedTitles?: string[]; // Non-restrictive special recognition titles earned with this character
   titleProgress?: CharacterTitleProgress; // Universe-isolated interaction counters backing Special Title unlocks
+  nickname?: string; // Custom conversation-only display nickname (never mutates official character name/ID/lore)
+  nicknameSetAt?: string;
+  relationshipDimensions?: RelationshipDimensions; // Evaluated multi-dimensional relationship signals
 }
 
 export interface ActivityLogChange {
@@ -311,6 +340,10 @@ export interface GroupChatMessage {
   imageUrls?: string[]; // Multiple image attachments (backward-compatible with imageUrl)
   imageCredit?: string;
   imageSourceUrl?: string;
+  replyTo?: MessageReplyRef;
+  reactions?: MessageReaction[];
+  isSystemNotice?: boolean;
+  systemNoticeKind?: 'nickname';
 }
 
 export interface GroupChat {

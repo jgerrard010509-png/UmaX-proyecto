@@ -94,6 +94,7 @@ let cachedDbPath = '';
 let cachedDbMtimeMs = -1;
 let cachedDbIno = -1;
 let cachedDbSize = -1;
+let hadPersistedDataForPath = '';
 let dbLockChain: Promise<void> = Promise.resolve();
 let inProcessLockDepth = 0;
 
@@ -474,7 +475,21 @@ export function loadDb(): UmaXDatabase {
     }
   }
 
-  if (!fs.existsSync(dbFile)) {
+  let fileExists = false;
+  try {
+    fs.accessSync(dbFile, fs.constants.F_OK);
+    fileExists = true;
+  } catch (accessErr) {
+    const code = (accessErr as NodeJS.ErrnoException)?.code;
+    if (code && code !== 'ENOENT') {
+      throw new Error(
+        `Database file is inaccessible (${code}). Refusing to initialize an empty database over potential existing data.`
+      );
+    }
+    fileExists = false;
+  }
+
+  if (!fileExists) {
     // NEVER silently wipe with an empty DB if a verified non-empty backup exists!
     const recovered = tryRestoreLatestBackup(true);
     if (recovered) {
@@ -483,11 +498,19 @@ export function loadDb(): UmaXDatabase {
       const migrated = runMigrations(recovered);
       cachedDb = recovered;
       cachedDbPath = dbFile;
+      if (recovered.accounts.length > 0 || recovered.universes.length > 0) {
+        hadPersistedDataForPath = dbFile;
+      }
       saveDb(recovered, { skipAutoBackup: true });
       if (migrated || recovered.sessions.length !== beforeSessions) {
         saveDb(recovered, { skipAutoBackup: true });
       }
       return cachedDb;
+    }
+    if (hadPersistedDataForPath === dbFile) {
+      throw new Error(
+        'Database file disappeared unexpectedly during this session and no valid backup was found. Refusing to overwrite with an empty database.'
+      );
     }
     cachedDb = createEmptyDb();
     cachedDbPath = dbFile;
@@ -507,6 +530,9 @@ export function loadDb(): UmaXDatabase {
     const migrated = runMigrations(loaded);
     cachedDb = loaded;
     cachedDbPath = dbFile;
+    if (loaded.accounts.length > 0 || loaded.universes.length > 0) {
+      hadPersistedDataForPath = dbFile;
+    }
     try {
       const st = fs.statSync(dbFile);
       cachedDbMtimeMs = st.mtimeMs;
@@ -583,6 +609,9 @@ export function saveDb(
   fs.renameSync(tmpFile, dbFile);
   cachedDb = db;
   cachedDbPath = dbFile;
+  if (db.accounts.length > 0 || db.universes.length > 0) {
+    hadPersistedDataForPath = dbFile;
+  }
   try {
     const st = fs.statSync(dbFile);
     cachedDbMtimeMs = st.mtimeMs;
@@ -601,6 +630,273 @@ export function resetDbCacheForTesting(): void {
   cachedDbMtimeMs = -1;
   cachedDbIno = -1;
   cachedDbSize = -1;
+  hadPersistedDataForPath = '';
+}
+
+export interface DbStorageStatus {
+  storageMode: 'local-json';
+  isPermanentCloud: boolean;
+  ephemeralWarning: boolean;
+  dbReady: boolean;
+  accountCount: number;
+  universeCount: number;
+  backupCount: number;
+  lastSavedAt: string | null;
+}
+
+export function getDbStorageStatus(): DbStorageStatus {
+  const ephemeralWarning = Boolean(
+    process.env.K_SERVICE || process.env.K_REVISION || process.env.CLOUD_RUN_TIMEOUT_SECONDS
+  );
+  let backupCount = 0;
+  try {
+    const backupDir = getBackupDir();
+    if (fs.existsSync(backupDir)) {
+      backupCount = fs
+        .readdirSync(backupDir)
+        .filter((f) => f.endsWith('.json') && !f.includes('corrupt')).length;
+    }
+  } catch {
+    backupCount = 0;
+  }
+  let lastSavedAt: string | null = null;
+  try {
+    const dbFile = getDbFile();
+    if (fs.existsSync(dbFile)) {
+      lastSavedAt = fs.statSync(dbFile).mtime.toISOString();
+    }
+  } catch {
+    lastSavedAt = null;
+  }
+  try {
+    const db = loadDb();
+    return {
+      storageMode: 'local-json',
+      isPermanentCloud: false,
+      ephemeralWarning,
+      dbReady: true,
+      accountCount: db.accounts.length,
+      universeCount: db.universes.length,
+      backupCount,
+      lastSavedAt,
+    };
+  } catch {
+    return {
+      storageMode: 'local-json',
+      isPermanentCloud: false,
+      ephemeralWarning,
+      dbReady: false,
+      accountCount: 0,
+      universeCount: 0,
+      backupCount,
+      lastSavedAt,
+    };
+  }
+}
+
+export interface AccountBackupSummary {
+  id: string;
+  createdAt: string;
+  reason: string;
+  sizeBytes: number;
+  universeCount: number;
+  dmCount: number;
+  personaCount: number;
+  universeNames: string[];
+  isLatest: boolean;
+}
+
+const SAFE_BACKUP_ID_RE = /^umax-db-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z-[a-z0-9_-]{1,32}\.json$/i;
+
+function parseBackupMetadata(fileName: string): { createdAt: string; reason: string } {
+  const m = fileName.match(
+    /^umax-db-([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})-([0-9]{2})-([0-9]{2})-([0-9]{3})Z-([a-z0-9_-]+)\.json$/i
+  );
+  if (!m) {
+    return { createdAt: new Date(0).toISOString(), reason: 'auto' };
+  }
+  return {
+    createdAt: `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`,
+    reason: m[6].toLowerCase(),
+  };
+}
+
+function summarizeSnapshotForAccount(
+  filePath: string,
+  fileName: string,
+  accountId: string,
+  parsed: UmaXDatabase
+): AccountBackupSummary | null {
+  const ownedUniverses = parsed.universes.filter((u) => u.accountId === accountId);
+  const ownedPersonas = (parsed.personas || []).filter((p) => p.accountId === accountId);
+  if (ownedUniverses.length === 0 && ownedPersonas.length === 0) return null;
+  let dmCount = 0;
+  for (const u of ownedUniverses) {
+    const dms = u.state?.dms || {};
+    for (const list of Object.values(dms)) {
+      if (Array.isArray(list)) dmCount += list.length;
+    }
+  }
+  const { createdAt, reason } = parseBackupMetadata(fileName);
+  let sizeBytes = 0;
+  try {
+    sizeBytes = fs.statSync(filePath).size;
+  } catch {
+    sizeBytes = 0;
+  }
+  return {
+    id: fileName,
+    createdAt,
+    reason,
+    sizeBytes,
+    universeCount: ownedUniverses.length,
+    dmCount,
+    personaCount: ownedPersonas.length,
+    universeNames: ownedUniverses.map((u) => u.name).slice(0, 6),
+    isLatest: false,
+  };
+}
+
+/**
+ * Lists verified server backup snapshots containing data owned by the given
+ * account. Never exposes filesystem paths or records belonging to other users.
+ */
+export function listAccountBackupSnapshots(account: AccountRecord): AccountBackupSummary[] {
+  ensureDataDir();
+  const backupDir = getBackupDir();
+  if (!fs.existsSync(backupDir)) return [];
+  const files = fs
+    .readdirSync(backupDir)
+    .filter((f) => SAFE_BACKUP_ID_RE.test(f) && !f.includes('corrupt'))
+    .sort()
+    .reverse()
+    .slice(0, 40);
+
+  const out: AccountBackupSummary[] = [];
+  for (const fileName of files) {
+    const fullPath = path.join(backupDir, fileName);
+    const verified = verifyDbFileIntegrity(fullPath);
+    if (!verified) continue;
+    const summary = summarizeSnapshotForAccount(fullPath, fileName, account.id, verified);
+    if (summary) out.push(summary);
+  }
+  if (out.length > 0) out[0].isLatest = true;
+  return out;
+}
+
+/**
+ * Creates a verified safety snapshot immediately and returns its account-scoped
+ * summary (without exposing paths or other users' data).
+ */
+export function createAccountSafetySnapshot(
+  account: AccountRecord,
+  reason = 'manual'
+): AccountBackupSummary | null {
+  const safeReason =
+    String(reason || 'manual')
+      .replace(/[^a-z0-9_-]/gi, '-')
+      .slice(0, 24) || 'manual';
+  const createdPath = createBackupSnapshot(safeReason);
+  if (!createdPath) return null;
+  const fileName = path.basename(createdPath);
+  const verified = verifyDbFileIntegrity(createdPath);
+  if (!verified) return null;
+  const summary = summarizeSnapshotForAccount(createdPath, fileName, account.id, verified);
+  if (summary) summary.isLatest = true;
+  return summary;
+}
+
+/**
+ * Safely restores ONLY the authenticated user's own universes and personas
+ * from a verified historical backup snapshot. Always writes a `pre-restore`
+ * safety snapshot first and never overwrites other accounts or privileges.
+ */
+export function restoreAccountFromSnapshot(
+  account: AccountRecord,
+  backupId: string
+):
+  | {
+      ok: true;
+      restoredUniverses: number;
+      restoredDms: number;
+      restoredPersonas: number;
+      safetySnapshotId: string | null;
+      restoredFromId: string;
+    }
+  | { ok: false; status: number; error: string } {
+  const cleanId = String(backupId || '').trim();
+  if (!SAFE_BACKUP_ID_RE.test(cleanId) || cleanId.includes('..') || cleanId.includes('/') || cleanId.includes('\\')) {
+    return { ok: false, status: 400, error: 'Invalid backup identifier.' };
+  }
+  const backupDir = getBackupDir();
+  const fullPath = path.resolve(backupDir, cleanId);
+  if (!fullPath.startsWith(path.resolve(backupDir) + path.sep)) {
+    return { ok: false, status: 400, error: 'Invalid backup path.' };
+  }
+  if (!fs.existsSync(fullPath)) {
+    return { ok: false, status: 404, error: 'Selected backup snapshot was not found.' };
+  }
+
+  const snapshotDb = verifyDbFileIntegrity(fullPath);
+  if (!snapshotDb) {
+    return { ok: false, status: 422, error: 'Selected backup snapshot failed integrity verification.' };
+  }
+
+  const snapshotUniverses = snapshotDb.universes.filter((u) => u.accountId === account.id);
+  const snapshotPersonas = (snapshotDb.personas || []).filter((p) => p.accountId === account.id);
+  if (snapshotUniverses.length === 0 && snapshotPersonas.length === 0) {
+    return { ok: false, status: 403, error: 'You do not have permission to restore this backup.' };
+  }
+
+  // Always preserve the current state before restoring an older version
+  const preRestorePath = createBackupSnapshot('pre-restore');
+  const safetySnapshotId = preRestorePath ? path.basename(preRestorePath) : null;
+
+  const liveDb = loadDb();
+  const now = new Date().toISOString();
+  let restoredDms = 0;
+
+  // Replace ONLY this account's universes cleanly if snapshot contains universes,
+  // or keep existing universes intact if snapshot had zero universes to avoid accidental wipe.
+  if (snapshotUniverses.length > 0) {
+    const otherUniverses = liveDb.universes.filter((u) => u.accountId !== account.id);
+    const clonedOwned = snapshotUniverses.map((u) => {
+      const clonedState = structuredClone(u.state);
+      const dms = clonedState?.dms || {};
+      for (const list of Object.values(dms)) {
+        if (Array.isArray(list)) restoredDms += list.length;
+      }
+      return {
+        ...u,
+        accountId: account.id,
+        revision: (liveDb.universes.find((lu) => lu.id === u.id)?.revision ?? u.revision ?? 1) + 1,
+        state: clonedState,
+        updatedAt: now,
+      };
+    });
+    liveDb.universes = [...otherUniverses, ...clonedOwned];
+  }
+
+  if (snapshotPersonas.length > 0) {
+    const otherPersonas = (liveDb.personas || []).filter((p) => p.accountId !== account.id);
+    const clonedPersonas = snapshotPersonas.map((p) => ({
+      ...structuredClone(p),
+      accountId: account.id,
+      updatedAt: now,
+    }));
+    liveDb.personas = [...otherPersonas, ...clonedPersonas];
+  }
+
+  saveDb(liveDb, { backupReason: 'post-snapshot-restore' });
+
+  return {
+    ok: true,
+    restoredUniverses: snapshotUniverses.length,
+    restoredDms,
+    restoredPersonas: snapshotPersonas.length,
+    safetySnapshotId,
+    restoredFromId: cleanId,
+  };
 }
 
 function pruneExpiredSessions(db: UmaXDatabase): void {
@@ -1108,6 +1404,8 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         (prevRel.unlockedTitles?.length || 0) > 0 ||
         Boolean(prevRel.titleProgress) ||
         (prevRel.statusLabel && prevRel.statusLabel !== 'Online Strangers') ||
+        Boolean(prevRel.nickname) ||
+        Boolean(prevRel.relationshipDimensions) ||
         Boolean(prevRel.lastInteractedAt)
       ) {
         mergedRelations[charId] = structuredClone(prevRel);

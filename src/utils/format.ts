@@ -440,5 +440,9 @@ export function serializeCharacterBrief(
     knowsCreator: Boolean(relation?.knowsCreator),
     impersonationStrikes: relation?.impersonationStrikes ?? 0,
     memories: relation?.memories?.slice(-14) ?? [],
+    ...(relation?.nickname ? { nickname: relation.nickname } : {}),
+    ...(relation?.relationshipDimensions
+      ? { relationshipDimensions: relation.relationshipDimensions }
+      : {}),
   };
 }

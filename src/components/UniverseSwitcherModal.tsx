@@ -1,13 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Download,
   Globe,
+  History,
   Loader2,
   Pencil,
   Plus,
   RotateCcw,
+  Save,
   Trash2,
   Upload,
   UserPlus,
@@ -16,12 +19,22 @@ import {
 } from 'lucide-react';
 import { CHARACTER_BY_ID } from '../data/characters';
 import type { GlobalPersonaTemplate, UniverseSummary, UserPersona } from '../types/social';
+import type { AccountBackupSummary, StorageStatusPayload } from '../utils/api';
 import { CharacterAvatar } from './CharacterAvatar';
+import { formatSavedTimestamp, type SaveIndicatorState } from './SaveStatusIndicator';
 
 interface UniverseSwitcherModalProps {
   universes: UniverseSummary[];
   activeUniverseId: string | null;
   globalPersonas: GlobalPersonaTemplate[];
+  storageStatus?: StorageStatusPayload | null;
+  saveStatus?: SaveIndicatorState;
+  lastSavedAt?: string | null;
+  backupHistory?: AccountBackupSummary[];
+  backupHistoryLoading?: boolean;
+  onRefreshBackupHistory?: () => Promise<void>;
+  onSaveNow?: () => Promise<void>;
+  onRestoreSnapshot?: (backupId: string) => Promise<void>;
   onSwitchUniverse: (id: string) => void;
   onCreateUniverse: (name: string, personaTemplateId?: string) => void;
   onRenameUniverse: (id: string, name: string) => void;
@@ -52,6 +65,14 @@ export function UniverseSwitcherModal({
   universes,
   activeUniverseId,
   globalPersonas,
+  storageStatus,
+  saveStatus = 'saved',
+  lastSavedAt = null,
+  backupHistory = [],
+  backupHistoryLoading = false,
+  onRefreshBackupHistory,
+  onSaveNow,
+  onRestoreSnapshot,
   onSwitchUniverse,
   onCreateUniverse,
   onRenameUniverse,
@@ -62,18 +83,25 @@ export function UniverseSwitcherModal({
   onOpenPersonaLibrary,
   onClose,
 }: UniverseSwitcherModalProps) {
-  const [step, setStep] = useState<'list' | 'select-persona'>('list');
+  const [step, setStep] = useState<'list' | 'select-persona' | 'backups'>('list');
   const [newName, setNewName] = useState('');
   const [pendingUniverseName, setPendingUniverseName] = useState('');
   const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
-  const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
+  const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | 'save' | 'snapshot-restore' | null>(null);
+  const [confirmSnapshot, setConfirmSnapshot] = useState<AccountBackupSummary | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     type: 'delete' | 'reset';
     universe: UniverseSummary;
   } | null>(null);
+
+  useEffect(() => {
+    if (step === 'backups' && onRefreshBackupHistory) {
+      void onRefreshBackupHistory();
+    }
+  }, [step, onRefreshBackupHistory]);
 
   const handleStartCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +125,7 @@ export function UniverseSwitcherModal({
       >
         <div className="px-5 py-4 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            {step === 'select-persona' && (
+            {step !== 'list' && (
               <button
                 type="button"
                 onClick={() => setStep('list')}
@@ -107,17 +135,25 @@ export function UniverseSwitcherModal({
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <Globe className="w-5 h-5 text-[#1D9BF0] shrink-0" />
+            {step === 'backups' ? (
+              <History className="w-5 h-5 text-[#1D9BF0] shrink-0" />
+            ) : (
+              <Globe className="w-5 h-5 text-[#1D9BF0] shrink-0" />
+            )}
             <div className="min-w-0">
               <h2 className="text-[17px] font-extrabold text-[#0F1419] dark:text-white leading-tight truncate">
                 {step === 'select-persona'
                   ? `Persona for "${pendingUniverseName}"`
-                  : 'Universes'}
+                  : step === 'backups'
+                    ? 'Save History & Backups'
+                    : 'Universes'}
               </h2>
               <p className="text-[12px] text-[#536471] dark:text-[#8B98A5] truncate">
                 {step === 'select-persona'
                   ? 'Reuse an existing saved persona snapshot or create a brand-new identity.'
-                  : 'Each universe has completely independent timelines, DMs, bonds & memories.'}
+                  : step === 'backups'
+                    ? 'Restore earlier snapshots or download a portable backup file.'
+                    : 'Each universe has completely independent timelines, DMs, bonds & memories.'}
               </p>
             </div>
           </div>
@@ -303,18 +339,64 @@ export function UniverseSwitcherModal({
               })}
             </div>
 
-            {/* Portable Account Backup & Disaster Recovery */}
-            <div className="px-5 py-3.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#121519] space-y-2">
+            {/* Save Now, Honest Storage Status & Backup Controls */}
+            <div className="px-5 py-3.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#121519] space-y-2.5">
+              {!storageStatus?.isPermanentCloud && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-300/70 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200 leading-snug">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    <strong>Temporary local server storage:</strong> Hosting containers can reset overnight and wipe local files. Download a backup JSON before closing until permanent cloud storage is connected.
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div>
+                <div className="min-w-0">
                   <div className="text-[12.5px] font-extrabold text-[#0F1419] dark:text-white">
-                    Portable Account Backup
+                    Saves & Backups
                   </div>
                   <p className="text-[11px] text-[#536471] dark:text-[#8B98A5] leading-snug">
-                    Saves all universes, DMs, Bond, memories, Personas & images to your device in case hosting storage resets.
+                    {saveStatus === 'saving'
+                      ? 'Saving...'
+                      : saveStatus === 'offline'
+                        ? 'Offline — changes pending sync.'
+                        : saveStatus === 'error'
+                          ? 'Last save failed. Please retry.'
+                          : lastSavedAt
+                            ? `Last saved: ${formatSavedTimestamp(lastSavedAt)}`
+                            : 'Auto-save active (safety snapshot every 5 min on changes).'}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                  {onSaveNow && (
+                    <button
+                      type="button"
+                      disabled={backupBusy !== null || saveStatus === 'saving'}
+                      onClick={async () => {
+                        setBackupBusy('save');
+                        try {
+                          await onSaveNow();
+                        } finally {
+                          setBackupBusy(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[12px] font-bold disabled:opacity-50"
+                    >
+                      {backupBusy === 'save' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5" />
+                      )}
+                      Save Now
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setStep('backups')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#0F1419] dark:text-white text-[12px] font-bold hover:bg-[#EFF3F4] dark:hover:bg-[#1E2024]"
+                  >
+                    <History className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                    History
+                  </button>
                   <button
                     type="button"
                     disabled={backupBusy !== null}
@@ -346,7 +428,7 @@ export function UniverseSwitcherModal({
                     ) : (
                       <Upload className="w-3.5 h-3.5" />
                     )}
-                    Restore
+                    Import
                   </button>
                   <input
                     ref={restoreInputRef}
@@ -369,6 +451,82 @@ export function UniverseSwitcherModal({
               </div>
             </div>
           </>
+        ) : step === 'backups' ? (
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[12.5px] text-[#536471] dark:text-[#8B98A5]">
+                {backupHistory.length} snapshot(s) available on this server. A safety backup is always created before restoring.
+              </div>
+              {onRefreshBackupHistory && (
+                <button
+                  type="button"
+                  onClick={() => void onRefreshBackupHistory()}
+                  disabled={backupHistoryLoading}
+                  className="text-[12px] font-semibold text-[#1D9BF0] hover:underline shrink-0"
+                >
+                  Refresh
+                </button>
+              )}
+            </div>
+            {backupHistoryLoading ? (
+              <div className="py-10 flex items-center justify-center gap-2 text-[13px] text-[#536471]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#1D9BF0]" />
+                Loading backup versions...
+              </div>
+            ) : backupHistory.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#CFD9DE] dark:border-[#2F3336] p-6 text-center text-[13px] text-[#536471] dark:text-[#8B98A5]">
+                No backup snapshots found yet. Click <strong>Save Now</strong> on the previous screen to create your first recovery point.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {backupHistory.map((snap) => (
+                  <div
+                    key={snap.id}
+                    className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${
+                      snap.isLatest
+                        ? 'border-[#1D9BF0]/60 bg-[#1D9BF0]/[0.05]'
+                        : 'border-[#EFF3F4] dark:border-[#2F3336]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[13.5px] font-bold text-[#0F1419] dark:text-white">
+                          {formatSavedTimestamp(snap.createdAt)}
+                        </span>
+                        {snap.isLatest && (
+                          <span className="text-[10.5px] font-bold text-[#1D9BF0]">
+                            Most recent
+                          </span>
+                        )}
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#536471] dark:text-[#8B98A5]">
+                          {snap.reason.replace(/-/g, ' ')}
+                        </span>
+                      </div>
+                      <div className="text-[12px] text-[#536471] dark:text-[#8B98A5] truncate">
+                        {snap.universeCount} universe(s) · {snap.dmCount} DM(s) · {snap.personaCount} persona(s) · {Math.max(1, Math.round(snap.sizeBytes / 1024))} KB
+                      </div>
+                      {snap.universeNames.length > 0 && (
+                        <div className="text-[11px] text-[#536471] dark:text-[#8B98A5] truncate">
+                          {snap.universeNames.join(', ')}
+                        </div>
+                      )}
+                    </div>
+                    {onRestoreSnapshot && (
+                      <button
+                        type="button"
+                        disabled={backupBusy !== null}
+                        onClick={() => setConfirmSnapshot(snap)}
+                        className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-white hover:bg-[#EFF3F4] dark:hover:bg-[#1E2024] disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         ) : (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
             {/* Option A: Existing Persona */}
@@ -518,6 +676,55 @@ export function UniverseSwitcherModal({
                 }`}
               >
                 {confirmAction.type === 'delete' ? 'Delete universe' : 'Reset universe'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* In-app confirm modal for Backup Snapshot Restore */}
+      {confirmSnapshot && onRestoreSnapshot && (
+        <div
+          className="fixed inset-0 z-[85] bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setConfirmSnapshot(null)}
+        >
+          <div
+            className="w-full max-w-[400px] rounded-3xl bg-white dark:bg-[#14161A] border border-[#EFF3F4] dark:border-[#2F3336] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-[17px] font-extrabold text-[#0F1419] dark:text-white">
+              Restore this backup?
+            </h3>
+            <p className="text-[13px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+              This will restore your universes and personas from{' '}
+              <strong>{formatSavedTimestamp(confirmSnapshot.createdAt)}</strong> (
+              {confirmSnapshot.universeCount} universe(s), {confirmSnapshot.dmCount} DM(s)). A safety snapshot of your current progress will be saved automatically first.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmSnapshot(null)}
+                className="px-4 py-2 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[13px] font-bold text-[#0F1419] dark:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy !== null}
+                onClick={async () => {
+                  const snapId = confirmSnapshot.id;
+                  setBackupBusy('snapshot-restore');
+                  try {
+                    await onRestoreSnapshot(snapId);
+                    setConfirmSnapshot(null);
+                    setStep('list');
+                  } finally {
+                    setBackupBusy(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold disabled:opacity-50"
+              >
+                {backupBusy === 'snapshot-restore' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Restore snapshot
               </button>
             </div>
           </div>

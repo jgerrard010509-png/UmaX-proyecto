@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   CalendarHeart,
   Check,
@@ -8,19 +9,26 @@ import {
   ExternalLink,
   ImagePlus,
   Loader2,
+  Lock,
+  MessageSquare,
+  Pencil,
+  Reply,
   Search,
   Send,
+  Smile,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { formatBondDelta, getRelationshipBadgeClass } from '../data/initialWorld';
+import { insertTextAtCursor } from '../data/emojiCatalog';
 import { CANON_GROUP_PRESETS } from '../data/starterFeedPool';
 import type {
   CharacterRelation,
   DirectMessage,
   GroupChat,
+  MessageReplyRef,
   PortraitStyle,
   SuggestedActivityRef,
 } from '../types/social';
@@ -34,9 +42,18 @@ import {
   type PreparedAttachment,
 } from '../utils/attachments';
 import { apiUploadImage } from '../utils/api';
+import {
+  NICKNAME_MAX_LEN,
+  NICKNAME_UNLOCK_BOND,
+  getConversationDisplayName,
+  validateCustomNickname,
+} from '../utils/nicknames';
 import { CharacterAvatar } from './CharacterAvatar';
+import { EmojiPicker } from './EmojiPicker';
 import type { LightboxImageData } from './ImageViewerModal';
+import { MessageOptionsMenu, MessageReactionPills } from './MessageActionControls';
 import { MultiImageGrid } from './MultiImageGrid';
+import { SaveStatusIndicator, type SaveIndicatorState } from './SaveStatusIndicator';
 
 interface MessagesViewProps {
   dms: Record<string, DirectMessage[]>;
@@ -47,18 +64,40 @@ interface MessagesViewProps {
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSelectActiveChar: (charId: string | null) => void;
   onSelectActiveGroup: (groupId: string | null) => void;
-  onSendDm: (charId: string, text: string, imageUrl?: string, imageUrls?: string[]) => Promise<void>;
+  onSendDm: (
+    charId: string,
+    text: string,
+    imageUrl?: string,
+    imageUrls?: string[],
+    replyTo?: MessageReplyRef
+  ) => Promise<void>;
   onCreateGroupChat: (name: string, memberIds: string[]) => void;
-  onSendGroupMessage: (groupId: string, text: string, imageUrl?: string, imageUrls?: string[]) => Promise<void>;
+  onSendGroupMessage: (
+    groupId: string,
+    text: string,
+    imageUrl?: string,
+    imageUrls?: string[],
+    replyTo?: MessageReplyRef
+  ) => Promise<void>;
+  onToggleDmReaction?: (charId: string, messageId: string, emoji: string) => void;
+  onToggleGroupReaction?: (groupId: string, messageId: string, emoji: string) => void;
+  onSetNickname?: (charId: string, nickname: string | null) => Promise<{ ok: boolean; error?: string }>;
   onSelectCharacterProfile: (charId: string) => void;
   onOpenImage?: (img: LightboxImageData) => void;
   onPlanActivityFromDm: (charId: string, ref?: SuggestedActivityRef) => void;
   onPlanEventFromGroup: (memberIds: string[]) => void;
+  onExitToHome?: () => void;
   sendingCharId: string | null;
   sendingGroupId: string | null;
   autoDmsEnabled?: boolean;
   onToggleAutoDms?: () => void;
   onRequestAutoDm?: () => void;
+  saveStatus?: SaveIndicatorState;
+  lastSavedAt?: string | null;
+  isPermanentCloud?: boolean;
+  saveErrorMessage?: string | null;
+  onSaveNow?: () => void;
+  savingManual?: boolean;
 }
 
 interface MessageGroup {
@@ -67,13 +106,21 @@ interface MessageGroup {
   messages: DirectMessage[];
 }
 
+const MAX_COMPOSER_HEIGHT = 160;
+const NEAR_BOTTOM_THRESHOLD = 140;
+
 function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
   const groups: MessageGroup[] = [];
   for (const m of msgs) {
+    if (m.isSystemNotice) {
+      groups.push({ key: m.id, senderId: '__system__', messages: [m] });
+      continue;
+    }
     const prev = groups[groups.length - 1];
     const sameGroup =
       prev &&
       prev.senderId === m.senderId &&
+      prev.senderId !== '__system__' &&
       ((m.groupId && prev.messages[0]?.groupId === m.groupId) ||
         (!m.groupId &&
           !prev.messages[0]?.groupId &&
@@ -90,7 +137,11 @@ function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
   return groups;
 }
 
-// Image compression & validation handled by src/utils/attachments.ts
+function buildReplyPreview(text: string, hasImage?: boolean): string {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean || clean === '(sent a photo)') return hasImage ? '📷 Photo' : 'Message';
+  return clean.length > 100 ? `${clean.slice(0, 100)}…` : clean;
+}
 
 export function MessagesView({
   dms,
@@ -104,26 +155,90 @@ export function MessagesView({
   onSendDm,
   onCreateGroupChat,
   onSendGroupMessage,
+  onToggleDmReaction,
+  onToggleGroupReaction,
+  onSetNickname,
   onSelectCharacterProfile,
   onOpenImage,
   onPlanActivityFromDm,
   onPlanEventFromGroup,
+  onExitToHome,
   sendingCharId,
   sendingGroupId,
   autoDmsEnabled = true,
   onToggleAutoDms,
   onRequestAutoDm,
+  saveStatus = 'saved',
+  lastSavedAt = null,
+  isPermanentCloud = false,
+  saveErrorMessage = null,
+  onSaveNow,
+  savingManual = false,
 }: MessagesViewProps) {
   const [search, setSearch] = useState('');
-  const [draft, setDraft] = useState('');
+  const [threadFilter, setThreadFilter] = useState('');
+  // Preserve drafts independently per conversation (and across navigation while mounted)
+  const [draftsByConv, setDraftsByConv] = useState<Record<string, string>>({});
   const [draftImages, setDraftImages] = useState<PreparedAttachment[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [pickerMode, setPickerMode] = useState<'none' | 'dm' | 'group'>('none');
   const [groupNameDraft, setGroupNameDraft] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [replyingTo, setReplyingTo] = useState<MessageReplyRef | null>(null);
+  const [openMenuMsgId, setOpenMenuMsgId] = useState<string | null>(null);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [reactionPickerTarget, setReactionPickerTarget] = useState<{
+    kind: 'dm' | 'group';
+    containerId: string;
+    messageId: string;
+  } | null>(null);
+  const [editingNickname, setEditingNickname] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState('');
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const [savingNickname, setSavingNickname] = useState(false);
+  const [unseenCount, setUnseenCount] = useState(0);
+
+  const touchSwipeRef = useRef<{ msgId: string; startX: number; startY: number } | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const nickPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  // Per-conversation scroll positions & last seen message counts
+  const scrollPositionsRef = useRef<Record<string, { scrollTop: number; wasNearBottom: boolean }>>({});
+  const prevMsgCountByConvRef = useRef<Record<string, number>>({});
+  const userJustSentRef = useRef(false);
+  const activeConvKeyRef = useRef<string>('');
+
+  const activeChar = activeCharId ? CHARACTER_BY_ID[activeCharId] : undefined;
+  const activeGroup = activeGroupId ? groupChats.find((g) => g.id === activeGroupId) : undefined;
+  const activeConvKey = activeGroup
+    ? `group:${activeGroup.id}`
+    : activeChar
+      ? `dm:${activeChar.id}`
+      : '';
+  activeConvKeyRef.current = activeConvKey;
+
+  const draft = activeConvKey ? draftsByConv[activeConvKey] ?? '' : '';
+  const setDraftForActive = useCallback(
+    (value: string) => {
+      if (!activeConvKey) return;
+      setDraftsByConv((prev) => (prev[activeConvKey] === value ? prev : { ...prev, [activeConvKey]: value }));
+    },
+    [activeConvKey]
+  );
+
+  // Auto-resize multiline composer textarea smoothly up to MAX_COMPOSER_HEIGHT
+  useLayoutEffect(() => {
+    const el = composerInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextH = Math.min(MAX_COMPOSER_HEIGHT, Math.max(40, el.scrollHeight));
+    el.style.height = `${nextH}px`;
+    el.style.overflowY = el.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden';
+  }, [draft, activeConvKey]);
 
   const threadItems = useMemo(() => {
     const existingDmIds = new Set(
@@ -174,10 +289,24 @@ export function MessagesView({
         createdAt: last?.createdAt || g.createdAt,
       };
     });
-    return [...dmEntries, ...gcEntries, ...mutualEmptyEntries].sort(
+    const all = [...dmEntries, ...gcEntries, ...mutualEmptyEntries].sort(
       (a, b) => b.lastAt - a.lastAt
     );
-  }, [dms, groupChats, relations]);
+    const q = threadFilter.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((item) => {
+      if (item.kind === 'group') {
+        return item.group.name.toLowerCase().includes(q) || item.preview.toLowerCase().includes(q);
+      }
+      const c = CHARACTER_BY_ID[item.id];
+      const displayName = c ? getConversationDisplayName(c, relations[c.id]) : '';
+      return (
+        displayName.toLowerCase().includes(q) ||
+        (c?.name.toLowerCase().includes(q) ?? false) ||
+        (c?.handle.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [dms, groupChats, relations, threadFilter]);
 
   const pickerList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -192,10 +321,9 @@ export function MessagesView({
       .slice(0, 80);
   }, [search]);
 
-  const activeChar = activeCharId ? CHARACTER_BY_ID[activeCharId] : undefined;
-  const activeGroup = activeGroupId ? groupChats.find((g) => g.id === activeGroupId) : undefined;
   const activeMessages = activeCharId ? dms[activeCharId] ?? [] : [];
   const activeRel = activeCharId ? relations[activeCharId] : undefined;
+  const activeMsgCount = activeGroup ? activeGroup.messages.length : activeMessages.length;
   const groupedMessages = useMemo(() => groupMessages(activeMessages), [activeMessages]);
 
   const latestStatusMsg = useMemo(() => {
@@ -213,16 +341,179 @@ export function MessagesView({
   const stripDelta =
     typeof latestStatusMsg?.delta === 'number' ? latestStatusMsg.delta : activeRel?.lastDelta;
 
+  const activeCharDisplayName = activeChar
+    ? getConversationDisplayName(activeChar, activeRel)
+    : '';
+
+  // Close transient popovers on conversation switch (drafts stay preserved per conversation!)
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [
-    activeMessages.length,
-    activeGroup?.messages.length,
-    sendingCharId,
-    sendingGroupId,
-    activeCharId,
-    activeGroupId,
-  ]);
+    setReplyingTo(null);
+    setOpenMenuMsgId(null);
+    setEmojiPickerOpen(false);
+    setReactionPickerTarget(null);
+    setEditingNickname(false);
+    setNicknameError(null);
+    setUnseenCount(0);
+  }, [activeConvKey]);
+
+  useEffect(() => {
+    if (!editingNickname) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (nickPopoverRef.current && !nickPopoverRef.current.contains(e.target as Node)) {
+        setEditingNickname(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditingNickname(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKey, true);
+    };
+  }, [editingNickname]);
+
+  // Close menus on Escape when no other modal handles it
+  useEffect(() => {
+    if (!onExitToHome) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (openMenuMsgId || emojiPickerOpen || reactionPickerTarget || editingNickname) return;
+      // Don't hijack Escape while typing in an input with text/reply
+      if (replyingTo) {
+        setReplyingTo(null);
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [onExitToHome, openMenuMsgId, emojiPickerOpen, reactionPickerTarget, editingNickname, replyingTo]);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    const key = activeConvKeyRef.current;
+    if (!el || !key) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom <= NEAR_BOTTOM_THRESHOLD;
+    scrollPositionsRef.current[key] = {
+      scrollTop: el.scrollTop,
+      wasNearBottom: nearBottom,
+    };
+    if (nearBottom && unseenCount > 0) {
+      setUnseenCount(0);
+    }
+  }, [unseenCount]);
+
+  const scrollToLatest = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    } else {
+      bottomRef.current?.scrollIntoView({ behavior });
+    }
+    setUnseenCount(0);
+    if (activeConvKeyRef.current && el) {
+      scrollPositionsRef.current[activeConvKeyRef.current] = {
+        scrollTop: el.scrollHeight,
+        wasNearBottom: true,
+      };
+    }
+  }, []);
+
+  // Restore scroll position on conversation switch without hijacking readers
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !activeConvKey) return;
+    const saved = scrollPositionsRef.current[activeConvKey];
+    if (saved && !saved.wasNearBottom) {
+      el.scrollTop = saved.scrollTop;
+    } else {
+      el.scrollTop = el.scrollHeight;
+      scrollPositionsRef.current[activeConvKey] = {
+        scrollTop: el.scrollHeight,
+        wasNearBottom: true,
+      };
+    }
+    prevMsgCountByConvRef.current[activeConvKey] = activeMsgCount;
+  }, [activeConvKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Handle newly arrived messages smartly
+  useEffect(() => {
+    if (!activeConvKey) return;
+    const prevCount = prevMsgCountByConvRef.current[activeConvKey] ?? activeMsgCount;
+    prevMsgCountByConvRef.current[activeConvKey] = activeMsgCount;
+    if (activeMsgCount <= prevCount) return;
+
+    const delta = activeMsgCount - prevCount;
+    const el = scrollContainerRef.current;
+    const distanceFromBottom = el
+      ? el.scrollHeight - el.scrollTop - el.clientHeight
+      : 0;
+    const nearBottom = distanceFromBottom <= NEAR_BOTTOM_THRESHOLD;
+
+    if (userJustSentRef.current || nearBottom) {
+      userJustSentRef.current = false;
+      requestAnimationFrame(() => scrollToLatest('smooth'));
+    } else {
+      setUnseenCount((c) => c + delta);
+    }
+  }, [activeMsgCount, activeConvKey, scrollToLatest]);
+
+  // Keep typing indicator visible only when already near bottom
+  useEffect(() => {
+    if (!sendingCharId && !sendingGroupId) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_BOTTOM_THRESHOLD;
+    if (nearBottom) {
+      requestAnimationFrame(() => scrollToLatest('smooth'));
+    }
+  }, [sendingCharId, sendingGroupId, scrollToLatest]);
+
+  const handleInsertEmoji = (emoji: string) => {
+    const input = composerInputRef.current;
+    const { nextText, nextCursor } = insertTextAtCursor({
+      text: draft,
+      insertion: emoji,
+      selectionStart: input?.selectionStart ?? draft.length,
+      selectionEnd: input?.selectionEnd ?? draft.length,
+    });
+    setDraftForActive(nextText);
+    requestAnimationFrame(() => {
+      if (composerInputRef.current) {
+        composerInputRef.current.focus();
+        composerInputRef.current.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
+
+  const handleSwipeStart = (msgId: string, e: React.TouchEvent) => {
+    const t = e.touches[0];
+    if (!t) return;
+    touchSwipeRef.current = { msgId, startX: t.clientX, startY: t.clientY };
+  };
+
+  const handleSwipeEnd = (ref: MessageReplyRef, e: React.TouchEvent) => {
+    const start = touchSwipeRef.current;
+    touchSwipeRef.current = null;
+    if (!start || start.msgId !== ref.messageId) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - start.startX;
+    const dy = t.clientY - start.startY;
+    // Trigger reply only on deliberate horizontal left swipe without interfering with vertical scroll
+    if (dx <= -56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      setReplyingTo(ref);
+      composerInputRef.current?.focus();
+    }
+  };
+
+  const resolveActorLabel = (actorId: string, actorName?: string) => {
+    if (actorId === 'user') return 'You';
+    if (actorName) return actorName;
+    const c = CHARACTER_BY_ID[actorId];
+    return c ? getConversationDisplayName(c, relations[actorId]) : actorId;
+  };
 
   const addImageFiles = async (files: File[]) => {
     if (files.length === 0) return;
@@ -276,34 +567,55 @@ export function MessagesView({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendCurrentMessage = async () => {
     const text = draft.trim();
     if ((!text && draftImages.length === 0) || uploadingImage) return;
     const urls = draftImages.map((a) => a.url);
     const primaryUrl = urls[0];
+    const currentReply = replyingTo || undefined;
     if (activeGroup && !sendingGroupId) {
-      setDraft('');
+      userJustSentRef.current = true;
+      setDraftForActive('');
       setDraftImages([]);
+      setReplyingTo(null);
+      setEmojiPickerOpen(false);
       setAttachmentError(null);
       await onSendGroupMessage(
         activeGroup.id,
         text || '(sent a photo)',
         primaryUrl,
-        urls.length > 0 ? urls : undefined
+        urls.length > 0 ? urls : undefined,
+        currentReply
       );
       return;
     }
     if (activeCharId && !sendingCharId) {
-      setDraft('');
+      userJustSentRef.current = true;
+      setDraftForActive('');
       setDraftImages([]);
+      setReplyingTo(null);
+      setEmojiPickerOpen(false);
       setAttachmentError(null);
       await onSendDm(
         activeCharId,
         text || '(sent a photo)',
         primaryUrl,
-        urls.length > 0 ? urls : undefined
+        urls.length > 0 ? urls : undefined,
+        currentReply
       );
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendCurrentMessage();
+  };
+
+  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter sends message; Shift+Enter inserts a newline
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void sendCurrentMessage();
     }
   };
 
@@ -335,8 +647,102 @@ export function MessagesView({
 
   const hasActivePane = Boolean(activeChar || activeGroup);
 
+  const renderComposerExtras = (kind: 'dm' | 'group') => (
+    <>
+      {emojiPickerOpen && (
+        <EmojiPicker
+          onSelect={(emoji) => handleInsertEmoji(emoji)}
+          onClose={() => setEmojiPickerOpen(false)}
+        />
+      )}
+      {reactionPickerTarget && reactionPickerTarget.kind === kind && (
+        <EmojiPicker
+          onSelect={(emoji) => {
+            if (kind === 'dm') {
+              onToggleDmReaction?.(
+                reactionPickerTarget.containerId,
+                reactionPickerTarget.messageId,
+                emoji
+              );
+            } else {
+              onToggleGroupReaction?.(
+                reactionPickerTarget.containerId,
+                reactionPickerTarget.messageId,
+                emoji
+              );
+            }
+            setReactionPickerTarget(null);
+          }}
+          onClose={() => setReactionPickerTarget(null)}
+        />
+      )}
+      {replyingTo && (
+        <div className="px-4 pt-2.5 flex items-center justify-between gap-2 text-[12px]">
+          <div className="min-w-0 flex-1 px-3 py-1.5 rounded-xl bg-[#EFF3F4] dark:bg-[#16181C] border-l-2 border-[#1D9BF0]">
+            <div className="flex items-center gap-1 font-bold text-[#1D9BF0] text-[11px] truncate">
+              <Reply className="w-3 h-3 shrink-0" />
+              <span className="truncate">Replying to {replyingTo.senderLabel}</span>
+            </div>
+            <div className="text-[#536471] dark:text-[#A1A9B2] truncate">
+              {replyingTo.preview}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyingTo(null)}
+            aria-label="Cancel reply"
+            className="p-1.5 rounded-full text-[#536471] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+      {(draftImages.length > 0 || uploadingImage || attachmentError) && (
+        <div className="px-4 pt-2.5 space-y-1.5">
+          {draftImages.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {draftImages.map((att, idx) => (
+                <div key={att.id} className="relative inline-block">
+                  <img
+                    src={att.url}
+                    alt={att.name || `Attachment ${idx + 1}`}
+                    className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDraftImages((prev) => prev.filter((_, i) => i !== idx))}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
+                    aria-label={`Remove attachment ${idx + 1}`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+              {uploadingImage && (
+                <div className="h-14 w-14 rounded-xl border border-[#CFD9DE] dark:border-[#2F3336] flex items-center justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1D9BF0]" />
+                </div>
+              )}
+            </div>
+          )}
+          {draftImages.length === 0 && uploadingImage && (
+            <div className="flex items-center gap-1.5 text-[11px] text-[#1D9BF0]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Uploading image...</span>
+            </div>
+          )}
+          {attachmentError && (
+            <div className="text-[11px] font-medium text-rose-600 dark:text-[#F43F5E]">
+              {attachmentError}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
-    <div className="flex h-[calc(100vh-56px)] lg:h-[calc(100vh-57px)] overflow-hidden pb-14 lg:pb-0">
+    <div className="fixed inset-0 z-40 flex flex-col bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA] overflow-hidden">
       <input
         ref={fileInputRef}
         type="file"
@@ -345,734 +751,523 @@ export function MessagesView({
         className="hidden"
         onChange={handleAttachFile}
       />
-      {/* Thread List / DM & Group Picker */}
-      <div
-        className={`${
-          hasActivePane ? 'hidden sm:flex' : 'flex'
-        } flex-col w-full sm:w-[245px] md:w-[265px] shrink-0 border-r border-[#EFF3F4] dark:border-[#2F3336]`}
-      >
-        <div className="p-3 border-b border-[#EFF3F4] dark:border-[#2F3336] space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-              {pickerMode === 'dm'
-                ? 'New message'
-                : pickerMode === 'group'
-                  ? 'New group'
-                  : `Chats (${threadItems.length})`}
-            </span>
-            {pickerMode !== 'none' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPickerMode('none');
-                  setSearch('');
-                }}
-                className="text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
-              >
-                Back
-              </button>
-            ) : (
-              <div className="flex items-center gap-2">
+
+      {/* Full-Screen Top App Bar */}
+      <div className="h-[54px] px-3 sm:px-5 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-white/95 dark:bg-black/95 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <MessageSquare className="w-5 h-5 text-[#1D9BF0] shrink-0" />
+          <h1 className="text-[18px] font-extrabold tracking-tight truncate">Messages</h1>
+          <span className="hidden sm:inline text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5]">
+            {threadItems.length} chat{threadItems.length === 1 ? '' : 's'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+          <div className="hidden md:flex">
+            <SaveStatusIndicator
+              compact
+              status={saveStatus}
+              lastSavedAt={lastSavedAt}
+              isPermanentCloud={isPermanentCloud}
+              errorMessage={saveErrorMessage}
+              onSaveNow={onSaveNow}
+              savingManual={savingManual}
+            />
+          </div>
+          {onExitToHome && (
+            <button
+              type="button"
+              onClick={onExitToHome}
+              title="Back to Home"
+              aria-label="Close Messages and return to Home"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+              <span className="hidden sm:inline">Home</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Two-Pane Full-Screen Workspace */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        {/* Thread List Sidebar */}
+        <aside
+          className={`${
+            hasActivePane ? 'hidden md:flex' : 'flex'
+          } flex-col w-full md:w-[300px] lg:w-[340px] shrink-0 border-r border-[#EFF3F4] dark:border-[#2F3336] min-h-0 bg-white dark:bg-black`}
+        >
+          <div className="p-3.5 border-b border-[#EFF3F4] dark:border-[#2F3336] space-y-2.5 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                {pickerMode === 'dm'
+                  ? 'New message'
+                  : pickerMode === 'group'
+                    ? 'New group'
+                    : `Conversations (${threadItems.length})`}
+              </span>
+              {pickerMode !== 'none' ? (
                 <button
                   type="button"
                   onClick={() => {
-                    setPickerMode('group');
+                    setPickerMode('none');
                     setSearch('');
                   }}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
-                  title="Create a group chat"
+                  className="text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
                 >
-                  <Users className="w-3.5 h-3.5" />
-                  Group
+                  Back
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickerMode('dm');
-                    setSearch('');
-                  }}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  New
-                </button>
+              ) : (
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerMode('group');
+                      setSearch('');
+                    }}
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
+                    title="Create a group chat"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    Group
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerMode('dm');
+                      setSearch('');
+                    }}
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline whitespace-nowrap"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    New
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {pickerMode === 'none' && (
+              <>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#536471] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={threadFilter}
+                    onChange={(e) => setThreadFilter(e.target.value)}
+                    placeholder="Filter chats..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#16181C] text-[13px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                  />
+                </div>
+                {onToggleAutoDms && (
+                  <div className="flex items-center justify-between gap-2 pt-0.5 text-[11.5px]">
+                    <button
+                      type="button"
+                      onClick={onToggleAutoDms}
+                      className={`font-semibold transition-colors ${
+                        autoDmsEnabled
+                          ? 'text-emerald-600 dark:text-[#22C55E]'
+                          : 'text-[#536471] dark:text-[#71767B]'
+                      }`}
+                      title="Let Umas text you first spontaneously"
+                    >
+                      Auto-texts: {autoDmsEnabled ? 'On' : 'Off'}
+                    </button>
+                    {onRequestAutoDm && threadItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={onRequestAutoDm}
+                        className="text-[#1D9BF0] hover:underline font-semibold"
+                        title="Have a mutual or contact text you right now"
+                      >
+                        Trigger text
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {pickerMode === 'group' && (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={groupNameDraft}
+                  onChange={(e) => setGroupNameDraft(e.target.value)}
+                  placeholder="Group name (optional)"
+                  className="w-full px-3 py-1.5 rounded-xl bg-[#EFF3F4] dark:bg-[#202327] text-xs text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {CANON_GROUP_PRESETS.slice(0, 6).map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        onCreateGroupChat(preset.name, preset.memberIds);
+                        setPickerMode('none');
+                        setSearch('');
+                      }}
+                      className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1D9BF0]/10 hover:bg-[#1D9BF0]/20 text-[#1D9BF0] transition-colors"
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#536471]">
+                  <span>Pick 2–5 Umas ({selectedMemberIds.length}/5)</span>
+                  <button
+                    type="button"
+                    disabled={selectedMemberIds.length < 2}
+                    onClick={handleConfirmCreateGroup}
+                    className="px-2.5 py-1 rounded-full bg-[#1D9BF0] text-white font-bold disabled:opacity-40"
+                  >
+                    Create
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {pickerMode !== 'none' && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#536471] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search 175 characters..."
+                  className="w-full pl-8 pr-2.5 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-xs text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                />
               </div>
             )}
           </div>
 
-          {pickerMode === 'none' && onToggleAutoDms && (
-            <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={onToggleAutoDms}
-                className={`font-semibold transition-colors ${
-                  autoDmsEnabled
-                    ? 'text-emerald-600 dark:text-[#22C55E]'
-                    : 'text-[#536471] dark:text-[#71767B]'
-                }`}
-                title="Let Umas text you first spontaneously"
-              >
-                Auto-texts: {autoDmsEnabled ? 'On' : 'Off'}
-              </button>
-              {onRequestAutoDm && threadItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onRequestAutoDm}
-                  className="text-[#1D9BF0] hover:underline font-semibold"
-                  title="Have a mutual or contact text you right now"
-                >
-                  Trigger text
-                </button>
-              )}
-            </div>
-          )}
-
-          {pickerMode === 'group' && (
-            <div className="space-y-2">
-              <input
-                type="text"
-                value={groupNameDraft}
-                onChange={(e) => setGroupNameDraft(e.target.value)}
-                placeholder="Group name (optional)"
-                className="w-full px-3 py-1.5 rounded-xl bg-[#EFF3F4] dark:bg-[#202327] text-xs text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-              />
-              <div className="flex flex-wrap gap-1">
-                {CANON_GROUP_PRESETS.slice(0, 6).map((preset) => (
-                  <button
-                    key={preset.name}
-                    type="button"
-                    onClick={() => {
-                      onCreateGroupChat(preset.name, preset.memberIds);
-                      setPickerMode('none');
-                      setSearch('');
-                    }}
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1D9BF0]/10 hover:bg-[#1D9BF0]/20 text-[#1D9BF0] transition-colors"
-                  >
-                    {preset.name}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[#536471]">
-                <span>Pick 2–5 Umas ({selectedMemberIds.length}/5)</span>
-                <button
-                  type="button"
-                  disabled={selectedMemberIds.length < 2}
-                  onClick={handleConfirmCreateGroup}
-                  className="px-2.5 py-1 rounded-full bg-[#1D9BF0] text-white font-bold disabled:opacity-40"
-                >
-                  Create
-                </button>
-              </div>
-            </div>
-          )}
-
-          {pickerMode !== 'none' && (
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#536471] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search 175 characters..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-xs text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
-          {pickerMode !== 'none' ? (
-            pickerList.map((c) => {
-              const checked = selectedMemberIds.includes(c.id);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    if (pickerMode === 'group') {
-                      toggleMember(c.id);
-                    } else {
-                      onSelectActiveGroup(null);
-                      onSelectActiveChar(c.id);
-                      setPickerMode('none');
-                    }
-                  }}
-                  className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition-colors ${
-                    pickerMode === 'group' && checked
-                      ? 'bg-[#1D9BF0]/10'
-                      : 'hover:bg-[#F7F9F9] dark:hover:bg-[#16181C]'
-                  }`}
-                >
-                  <CharacterAvatar
-                    character={c}
-                    portraitStyle={getPortraitStyle(c.id)}
-                    size="sm"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                      {c.name}
-                    </div>
-                    <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                      @{c.handle}
-                    </div>
-                  </div>
-                  {pickerMode === 'group' && checked && (
-                    <Check className="w-4 h-4 text-[#1D9BF0] shrink-0" />
-                  )}
-                </button>
-              );
-            })
-          ) : threadItems.length === 0 ? (
-            <div className="p-5 text-center text-xs text-[#536471] dark:text-[#71767B] leading-relaxed">
-              No chats yet. Tap <strong>New</strong> for a DM or <strong>Group</strong> to chat with a squad.
-            </div>
-          ) : (
-            threadItems.map((item) => {
-              if (item.kind === 'group') {
-                const g = item.group;
-                const isSelected = activeGroupId === g.id;
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+            {pickerMode !== 'none' ? (
+              pickerList.map((c) => {
+                const checked = selectedMemberIds.includes(c.id);
                 return (
                   <button
-                    key={g.id}
+                    key={c.id}
                     type="button"
                     onClick={() => {
-                      onSelectActiveChar(null);
-                      onSelectActiveGroup(g.id);
+                      if (pickerMode === 'group') {
+                        toggleMember(c.id);
+                      } else {
+                        onSelectActiveGroup(null);
+                        onSelectActiveChar(c.id);
+                        setPickerMode('none');
+                      }
                     }}
-                    className={`w-full px-3 py-3 flex items-start gap-2.5 text-left transition-colors ${
-                      isSelected
-                        ? 'bg-[#EFF3F4] dark:bg-[#16181C]'
-                        : 'hover:bg-[#F7F9F9] dark:hover:bg-[#080808]'
+                    className={`w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left transition-colors ${
+                      pickerMode === 'group' && checked
+                        ? 'bg-[#1D9BF0]/10'
+                        : 'hover:bg-[#F7F9F9] dark:hover:bg-[#16181C]'
                     }`}
                   >
-                    <div className="flex items-center -space-x-2 shrink-0 pt-0.5">
-                      {g.memberIds.slice(0, 2).map((mid) => {
-                        const mc = CHARACTER_BY_ID[mid];
-                        if (!mc) return null;
-                        return (
-                          <CharacterAvatar
-                            key={mid}
-                            character={mc}
-                            portraitStyle={getPortraitStyle(mid)}
-                            size="xs"
-                            className="ring-2 ring-white dark:ring-black"
-                          />
-                        );
-                      })}
+                    <CharacterAvatar
+                      character={c}
+                      portraitStyle={getPortraitStyle(c.id)}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13.5px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                        {c.name}
+                      </div>
+                      <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
+                        @{c.handle}
+                      </div>
                     </div>
+                    {pickerMode === 'group' && checked && (
+                      <Check className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                    )}
+                  </button>
+                );
+              })
+            ) : threadItems.length === 0 ? (
+              <div className="p-6 text-center text-[13px] text-[#536471] dark:text-[#71767B] leading-relaxed">
+                {threadFilter.trim()
+                  ? 'No conversations match your filter.'
+                  : <>No chats yet. Tap <strong>New</strong> for a DM or <strong>Group</strong> to chat with a squad.</>}
+              </div>
+            ) : (
+              threadItems.map((item) => {
+                if (item.kind === 'group') {
+                  const g = item.group;
+                  const isSelected = activeGroupId === g.id;
+                  const hasDraft = Boolean(draftsByConv[`group:${g.id}`]?.trim());
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectActiveChar(null);
+                        onSelectActiveGroup(g.id);
+                      }}
+                      className={`w-full px-3.5 py-3 flex items-start gap-3 text-left transition-colors ${
+                        isSelected
+                          ? 'bg-[#EFF3F4] dark:bg-[#16181C] border-r-2 border-[#1D9BF0]'
+                          : 'hover:bg-[#F7F9F9] dark:hover:bg-[#0D0F12]'
+                      }`}
+                    >
+                      <div className="flex items-center -space-x-2 shrink-0 pt-0.5">
+                        {g.memberIds.slice(0, 2).map((mid) => {
+                          const mc = CHARACTER_BY_ID[mid];
+                          if (!mc) return null;
+                          return (
+                            <CharacterAvatar
+                              key={mid}
+                              character={mc}
+                              portraitStyle={getPortraitStyle(mid)}
+                              size="xs"
+                              className="ring-2 ring-white dark:ring-black"
+                            />
+                          );
+                        })}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                            {g.name}
+                          </span>
+                          <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
+                            {formatRelativeTime(item.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[12.5px] text-[#536471] dark:text-[#71767B] truncate">
+                          {hasDraft ? (
+                            <span className="text-[#1D9BF0] font-semibold">Draft: </span>
+                          ) : null}
+                          {hasDraft ? draftsByConv[`group:${g.id}`] : item.preview}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                }
+                const c = CHARACTER_BY_ID[item.id];
+                if (!c) return null;
+                const isSelected = !activeGroupId && activeCharId === item.id;
+                const hasDraft = Boolean(draftsByConv[`dm:${item.id}`]?.trim());
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectActiveGroup(null);
+                      onSelectActiveChar(item.id);
+                    }}
+                    className={`w-full px-3.5 py-3 flex items-start gap-3 text-left transition-colors ${
+                      isSelected
+                        ? 'bg-[#EFF3F4] dark:bg-[#16181C] border-r-2 border-[#1D9BF0]'
+                        : 'hover:bg-[#F7F9F9] dark:hover:bg-[#0D0F12]'
+                    }`}
+                  >
+                    <CharacterAvatar
+                      character={c}
+                      portraitStyle={getPortraitStyle(c.id)}
+                      size="sm"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                          {g.name}
+                        <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                          {getConversationDisplayName(c, relations[c.id])}
                         </span>
                         <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
                           {formatRelativeTime(item.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                        {item.preview}
+                      <p className="mt-0.5 text-[12.5px] text-[#536471] dark:text-[#71767B] truncate">
+                        {hasDraft ? (
+                          <span className="text-[#1D9BF0] font-semibold">Draft: </span>
+                        ) : null}
+                        {hasDraft ? draftsByConv[`dm:${item.id}`] : item.preview}
                       </p>
                     </div>
                   </button>
                 );
-              }
-              const c = CHARACTER_BY_ID[item.id];
-              if (!c) return null;
-              const isSelected = !activeGroupId && activeCharId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectActiveGroup(null);
-                    onSelectActiveChar(item.id);
-                  }}
-                  className={`w-full px-3 py-3 flex items-start gap-2.5 text-left transition-colors ${
-                    isSelected
-                      ? 'bg-[#EFF3F4] dark:bg-[#16181C]'
-                      : 'hover:bg-[#F7F9F9] dark:hover:bg-[#080808]'
-                  }`}
-                >
-                  <CharacterAvatar
-                    character={c}
-                    portraitStyle={getPortraitStyle(c.id)}
-                    size="sm"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                        {c.name}
-                      </span>
-                      <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
-                        {formatRelativeTime(item.createdAt)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                      {item.preview}
-                    </p>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* Chat Pane */}
-      <div className={`${hasActivePane ? 'flex' : 'hidden sm:flex'} flex-col flex-1 min-w-0`}>
-        {activeGroup ? (
-          <>
-            {/* Group Chat Header */}
-            <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
-              <button
-                type="button"
-                onClick={() => onSelectActiveGroup(null)}
-                className="sm:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
-                aria-label="Back"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <div className="flex items-center -space-x-2 shrink-0">
-                {activeGroup.memberIds.slice(0, 4).map((mid) => {
-                  const mc = CHARACTER_BY_ID[mid];
-                  if (!mc) return null;
-                  return (
-                    <button
-                      key={mid}
-                      type="button"
-                      onClick={() => onSelectCharacterProfile(mid)}
-                      title={mc.name}
-                      className="rounded-full ring-2 ring-white dark:ring-black hover:z-10"
-                    >
-                      <CharacterAvatar
-                        character={mc}
-                        portraitStyle={getPortraitStyle(mid)}
-                        size="xs"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                  {activeGroup.name}
-                </div>
-                <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                  {activeGroup.memberIds
-                    .map((id) => CHARACTER_BY_ID[id]?.name?.split(' ')[0] || id)
-                    .join(', ')}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onPlanEventFromGroup(activeGroup.memberIds)}
-                className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
-              >
-                <Compass className="w-3.5 h-3.5 text-[#1D9BF0]" />
-                Group Event
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectActiveGroup(null)}
-                title="Close chat"
-                aria-label="Close chat"
-                className="hidden sm:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#0F1419] dark:hover:text-[#E7E9EA] transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Group Chat Messages */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3.5">
-              {activeGroup.messages.length === 0 && (
-                <div className="py-10 text-center space-y-2">
-                  <p className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA]">
-                    {activeGroup.name} is live!
-                  </p>
-                  <p className="text-[13px] text-[#536471] dark:text-[#71767B] max-w-xs mx-auto">
-                    Send a message to spark banter, gossip, or plan an outing with everyone in the group.
-                  </p>
-                </div>
-              )}
-
-              {activeGroup.messages.map((m) => {
-                const isUser = m.senderId === 'user';
-                const senderChar = !isUser ? CHARACTER_BY_ID[m.senderId] : undefined;
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col animate-post-reveal ${
-                      isUser ? 'items-end' : 'items-start'
-                    }`}
-                  >
-                    {!isUser && senderChar && (
-                      <span className="ml-8 mb-0.5 text-[11px] font-semibold text-[#536471] dark:text-[#8B98A5]">
-                        {senderChar.name}
-                      </span>
-                    )}
-                    <div
-                      className={`flex items-end gap-2 max-w-[88%] ${
-                        isUser ? 'flex-row-reverse' : 'flex-row'
-                      }`}
-                    >
-                      {!isUser && senderChar && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectCharacterProfile(senderChar.id)}
-                          className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
-                        >
-                          <CharacterAvatar
-                            character={senderChar}
-                            portraitStyle={getPortraitStyle(senderChar.id)}
-                            size="xs"
-                          />
-                        </button>
-                      )}
-                      <div
-                        className={`flex flex-col gap-1.5 ${
-                          isUser ? 'items-end' : 'items-start'
-                        }`}
-                      >
-                        {m.text && m.text !== '(sent a photo)' && (
-                          <div
-                            className={`px-3.5 py-2 text-[14px] leading-snug break-words rounded-2xl ${
-                              isUser
-                                ? 'bg-[#1D9BF0] text-white rounded-br-sm'
-                                : 'bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-bl-sm'
-                            }`}
-                          >
-                            {m.text}
-                          </div>
-                        )}
-                        {(() => {
-                          const imgs = getNormalizedImageList(m);
-                          if (imgs.length === 0) return null;
-                          return (
-                            <div className="space-y-1 max-w-[260px]">
-                              <MultiImageGrid
-                                images={imgs}
-                                compact
-                                authorName={isUser ? 'You' : senderChar?.name || 'Uma'}
-                                authorHandle={isUser ? 'you' : senderChar?.handle || 'tracen'}
-                                caption={m.text !== '(sent a photo)' ? m.text : undefined}
-                                credit={m.imageCredit}
-                                sourceUrl={m.imageSourceUrl}
-                                onOpenImage={onOpenImage}
-                              />
-                              {m.imageCredit && (
-                                <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
-                                  {m.imageSourceUrl ? (
-                                    <a
-                                      href={m.imageSourceUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center gap-1 hover:underline"
-                                    >
-                                      {m.imageCredit}
-                                      <ExternalLink className="w-2.5 h-2.5" />
-                                    </a>
-                                  ) : (
-                                    m.imageCredit
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {sendingGroupId === activeGroup.id && (
-                <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] pl-1">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
-                  <span>Members are typing...</span>
-                </div>
-              )}
-              <div ref={bottomRef} />
-            </div>
-
-            {/* Group Mood & Bond Delta Strip */}
-            {(activeGroup.lastMoodSummary || (activeGroup.lastDeltas?.length ?? 0) > 0) && (
-              <div className="px-4 py-2 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] space-y-1 shrink-0">
-                {activeGroup.lastMoodSummary && (
-                  <div className="text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] truncate">
-                    {activeGroup.lastMoodSummary}
-                  </div>
-                )}
-                {activeGroup.lastDeltas && activeGroup.lastDeltas.length > 0 && (
-                  <div className="flex items-center gap-3 flex-wrap">
-                    {activeGroup.lastDeltas.map((d) => {
-                      const mc = CHARACTER_BY_ID[d.charId];
-                      if (!mc) return null;
-                      return (
-                        <span
-                          key={d.charId}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F1419] dark:text-[#E7E9EA]"
-                          title={d.reason || d.mood}
-                        >
-                          <span className="truncate max-w-[90px]">
-                            {mc.name.split(' ')[0]}
-                          </span>
-                          <span
-                            className={`tabular-nums ${
-                              d.delta > 0
-                                ? 'text-emerald-600 dark:text-[#22C55E]'
-                                : d.delta < 0
-                                  ? 'text-rose-600 dark:text-[#F43F5E]'
-                                  : 'text-[#536471]'
-                            }`}
-                          >
-                            {formatBondDelta(d.delta)}
-                          </span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              })
             )}
+          </div>
+        </aside>
 
-            <div
-              onPaste={handleComposerPaste}
-              className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
-            >
-              {(draftImages.length > 0 || uploadingImage || attachmentError) && (
-                <div className="px-3 pt-2.5 space-y-1.5">
-                  {draftImages.length > 0 && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {draftImages.map((att, idx) => (
-                        <div key={att.id} className="relative inline-block">
-                          <img
-                            src={att.url}
-                            alt={att.name || `Attachment ${idx + 1}`}
-                            className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDraftImages((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
-                            aria-label={`Remove attachment ${idx + 1}`}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                      {uploadingImage && (
-                        <div className="h-14 w-14 rounded-xl border border-[#CFD9DE] dark:border-[#2F3336] flex items-center justify-center">
-                          <Loader2 className="w-4 h-4 animate-spin text-[#1D9BF0]" />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {draftImages.length === 0 && uploadingImage && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#1D9BF0]">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Uploading image...</span>
-                    </div>
-                  )}
-                  {attachmentError && (
-                    <div className="text-[11px] font-medium text-rose-600 dark:text-[#F43F5E]">
-                      {attachmentError}
-                    </div>
-                  )}
-                </div>
-              )}
-              <form onSubmit={handleSubmit} className="p-3 flex items-center gap-2">
+        {/* Active Chat Pane */}
+        <section
+          className={`${
+            hasActivePane ? 'flex' : 'hidden md:flex'
+          } flex-col flex-1 min-w-0 min-h-0 overflow-hidden bg-white dark:bg-black`}
+        >
+          {activeGroup ? (
+            <>
+              {/* Group Chat Header */}
+              <div className="px-4 sm:px-6 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
                 <button
                   type="button"
-                  disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
-                  title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
-                  aria-label="Attach images"
+                  onClick={() => onSelectActiveGroup(null)}
+                  className="md:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
+                  aria-label="Back to conversations"
                 >
-                  <ImagePlus className="w-4 h-4" />
+                  <ArrowLeft className="w-5 h-5" />
                 </button>
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder={`Message ${activeGroup.name}...`}
-                  className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    (!draft.trim() && draftImages.length === 0) ||
-                    uploadingImage ||
-                    Boolean(sendingGroupId)
-                  }
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
-                  aria-label="Send group message"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              </form>
-            </div>
-          </>
-        ) : !activeChar ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <p className="font-bold text-lg text-[#0F1419] dark:text-[#E7E9EA]">
-              Select a conversation
-            </p>
-            <p className="mt-1 text-[14px] text-[#536471] dark:text-[#71767B] max-w-xs">
-              Chat 1-on-1 with any of the 175 characters or start a multi-Uma group chat.
-            </p>
-            <div className="mt-4 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPickerMode('dm')}
-                className="px-4 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold transition-colors"
-              >
-                New message
-              </button>
-              <button
-                type="button"
-                onClick={() => setPickerMode('group')}
-                className="px-4 py-2 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#0F1419] dark:text-[#E7E9EA] text-[13px] font-bold hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors"
-              >
-                New group
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Compact Status AI Header */}
-            <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
-              <button
-                type="button"
-                onClick={() => onSelectActiveChar(null)}
-                className="sm:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
-                aria-label="Back"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectCharacterProfile(activeChar.id)}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left group"
-              >
-                <CharacterAvatar
-                  character={activeChar}
-                  portraitStyle={getPortraitStyle(activeChar.id)}
-                  size="sm"
-                />
-                <div className="min-w-0">
-                  <div className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline truncate flex items-center gap-1.5">
-                    <span className="truncate">{activeChar.name}</span>
-                    {activeRel?.statusLabel && (
-                      <span
-                        className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRelationshipBadgeClass(
-                          activeRel.statusLabel
-                        )}`}
+                <div className="flex items-center -space-x-2 shrink-0">
+                  {activeGroup.memberIds.slice(0, 4).map((mid) => {
+                    const mc = CHARACTER_BY_ID[mid];
+                    if (!mc) return null;
+                    return (
+                      <button
+                        key={mid}
+                        type="button"
+                        onClick={() => onSelectCharacterProfile(mid)}
+                        title={mc.name}
+                        className="rounded-full ring-2 ring-white dark:ring-black hover:z-10"
                       >
-                        {activeRel.statusLabel}
-                      </span>
-                    )}
+                        <CharacterAvatar
+                          character={mc}
+                          portraitStyle={getPortraitStyle(mid)}
+                          size="xs"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-[15.5px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                    {activeGroup.name}
                   </div>
                   <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
-                    @{activeChar.handle}
+                    {activeGroup.memberIds
+                      .map((id) => {
+                        const mc = CHARACTER_BY_ID[id];
+                        if (!mc) return id;
+                        const relNick = relations[id]?.nickname?.trim();
+                        return relNick || mc.name.split(' ')[0];
+                      })
+                      .join(', ')}
                   </div>
                 </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onPlanActivityFromDm(activeChar.id)}
-                className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
-              >
-                <CalendarHeart className="w-3.5 h-3.5 text-[#1D9BF0]" />
-                Plan
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectActiveChar(null)}
-                title="Close chat"
-                aria-label="Close chat"
-                className="hidden sm:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#0F1419] dark:hover:text-[#E7E9EA] transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => onPlanEventFromGroup(activeGroup.memberIds)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+                >
+                  <Compass className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                  <span className="hidden sm:inline">Group Event</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectActiveGroup(null)}
+                  title="Close conversation"
+                  aria-label="Close conversation"
+                  className="hidden md:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#0F1419] dark:hover:text-[#E7E9EA] transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-            {/* Grouped Multi-Bubble Chat Feed */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
-              {activeMessages.length === 0 && (
-                <div className="py-10 text-center space-y-2">
-                  <div className="flex justify-center">
-                    <CharacterAvatar
-                      character={activeChar}
-                      portraitStyle={getPortraitStyle(activeChar.id)}
-                      size="lg"
-                    />
-                  </div>
-                  <p className="font-bold text-[15px] text-[#0F1419] dark:text-[#E7E9EA]">
-                    {activeChar.name}
-                  </p>
-                  <p className="text-[13px] text-[#536471] dark:text-[#71767B] max-w-xs mx-auto">
-                    {activeChar.bio}
-                  </p>
-                </div>
-              )}
+              {/* Group Chat Messages Scroll Region */}
+              <div className="relative flex-1 min-h-0 flex flex-col">
+                <div
+                  ref={scrollContainerRef}
+                  onScroll={handleScroll}
+                  className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 lg:px-8 py-5"
+                >
+                  <div className="max-w-[920px] mx-auto space-y-4">
+                    {activeGroup.messages.length === 0 && (
+                      <div className="py-16 text-center space-y-2">
+                        <p className="font-bold text-[16px] text-[#0F1419] dark:text-[#E7E9EA]">
+                          {activeGroup.name} is live!
+                        </p>
+                        <p className="text-[13.5px] text-[#536471] dark:text-[#71767B] max-w-sm mx-auto">
+                          Send a message to spark banter, gossip, or plan an outing with everyone in the group.
+                        </p>
+                      </div>
+                    )}
 
-              {groupedMessages.map((group) => {
-                const isUser = group.senderId === 'user';
-                const lastMsg = group.messages[group.messages.length - 1];
-                const activityRef = !isUser ? lastMsg?.suggestedActivity : undefined;
-
-                return (
-                  <div
-                    key={group.key}
-                    className={`flex flex-col animate-post-reveal ${
-                      isUser ? 'items-end' : 'items-start'
-                    }`}
-                  >
-                    <div
-                      className={`flex items-end gap-2 max-w-[88%] ${
-                        isUser ? 'flex-row-reverse' : 'flex-row'
-                      }`}
-                    >
-                      {!isUser && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectCharacterProfile(activeChar.id)}
-                          className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
+                    {activeGroup.messages.map((m) => {
+                      if (m.isSystemNotice) {
+                        return (
+                          <div key={m.id} className="flex justify-center py-1">
+                            <span className="px-3 py-1 rounded-full bg-[#EFF3F4] dark:bg-[#16181C] border border-[#CFD9DE]/50 dark:border-[#2F3336] text-[11.5px] font-medium text-[#536471] dark:text-[#8B98A5] text-center max-w-[90%] break-words">
+                              {m.text}
+                            </span>
+                          </div>
+                        );
+                      }
+                      const isUser = m.senderId === 'user';
+                      const senderChar = !isUser ? CHARACTER_BY_ID[m.senderId] : undefined;
+                      const senderDisplayName = isUser
+                        ? 'You'
+                        : senderChar
+                          ? getConversationDisplayName(senderChar, relations[senderChar.id])
+                          : 'Uma';
+                      const replyRef: MessageReplyRef = {
+                        messageId: m.id,
+                        senderId: m.senderId,
+                        senderLabel: senderDisplayName,
+                        preview: buildReplyPreview(m.text, getNormalizedImageList(m).length > 0),
+                      };
+                      const userReactionEmoji = m.reactions?.find((r) => r.actorId === 'user')?.emoji;
+                      return (
+                        <div
+                          key={m.id}
+                          className={`group/msg flex flex-col animate-post-reveal ${
+                            isUser ? 'items-end' : 'items-start'
+                          }`}
+                          onTouchStart={(e) => handleSwipeStart(m.id, e)}
+                          onTouchEnd={(e) => handleSwipeEnd(replyRef, e)}
                         >
-                          <CharacterAvatar
-                            character={activeChar}
-                            portraitStyle={getPortraitStyle(activeChar.id)}
-                            size="xs"
-                          />
-                        </button>
-                      )}
-                      <div
-                        className={`flex flex-col gap-1 ${
-                          isUser ? 'items-end' : 'items-start'
-                        }`}
-                      >
-                        {group.messages.map((m, idx) => {
-                          const isLast = idx === group.messages.length - 1;
-                          return (
+                          {!isUser && senderChar && (
+                            <span className="ml-9 mb-1 text-[11.5px] font-semibold text-[#536471] dark:text-[#8B98A5] truncate max-w-[85%]">
+                              {senderDisplayName}
+                              {relations[senderChar.id]?.nickname && (
+                                <span className="ml-1 font-normal opacity-75">
+                                  (@{senderChar.handle})
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          <div
+                            className={`flex items-end gap-2 max-w-[min(85%,680px)] min-w-0 ${
+                              isUser ? 'flex-row-reverse' : 'flex-row'
+                            }`}
+                          >
+                            {!isUser && senderChar && (
+                              <button
+                                type="button"
+                                onClick={() => onSelectCharacterProfile(senderChar.id)}
+                                className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
+                              >
+                                <CharacterAvatar
+                                  character={senderChar}
+                                  portraitStyle={getPortraitStyle(senderChar.id)}
+                                  size="xs"
+                                />
+                              </button>
+                            )}
                             <div
-                              key={m.id}
-                              className={`flex flex-col gap-1.5 ${
+                              className={`flex flex-col gap-1 min-w-0 max-w-full ${
                                 isUser ? 'items-end' : 'items-start'
                               }`}
                             >
+                              {m.replyTo && (
+                                <div
+                                  className={`max-w-full px-3 py-1.5 rounded-xl border-l-2 text-[11.5px] leading-snug overflow-hidden ${
+                                    isUser
+                                      ? 'bg-[#1D9BF0]/10 border-[#1D9BF0] text-[#536471] dark:text-[#A1A9B2]'
+                                      : 'bg-[#F7F9F9] dark:bg-[#16181C] border-[#8B98A5] text-[#536471] dark:text-[#8B98A5]'
+                                  }`}
+                                >
+                                  <span className="font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                                    {m.replyTo.senderLabel}:{' '}
+                                  </span>
+                                  <span className="line-clamp-2 break-words [overflow-wrap:anywhere]">
+                                    {m.replyTo.preview}
+                                  </span>
+                                </div>
+                              )}
                               {m.text && m.text !== '(sent a photo)' && (
                                 <div
-                                  className={`px-3.5 py-2 text-[14px] leading-snug break-words ${
+                                  className={`max-w-full px-4 py-2.5 text-[14.5px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl ${
                                     isUser
-                                      ? `bg-[#1D9BF0] text-white rounded-2xl ${
-                                          isLast ? 'rounded-br-sm' : ''
-                                        }`
-                                      : `bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-2xl ${
-                                          isLast ? 'rounded-bl-sm' : ''
-                                        }`
+                                      ? 'bg-[#1D9BF0] text-white rounded-br-sm'
+                                      : 'bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-bl-sm'
                                   }`}
                                 >
                                   {m.text}
@@ -1082,12 +1277,12 @@ export function MessagesView({
                                 const imgs = getNormalizedImageList(m);
                                 if (imgs.length === 0) return null;
                                 return (
-                                  <div className="space-y-1 max-w-[260px]">
+                                  <div className="space-y-1 max-w-[320px] w-full">
                                     <MultiImageGrid
                                       images={imgs}
                                       compact
-                                      authorName={isUser ? 'You' : activeChar.name}
-                                      authorHandle={isUser ? 'you' : activeChar.handle}
+                                      authorName={isUser ? 'You' : senderChar?.name || 'Uma'}
+                                      authorHandle={isUser ? 'you' : senderChar?.handle || 'tracen'}
                                       caption={m.text !== '(sent a photo)' ? m.text : undefined}
                                       credit={m.imageCredit}
                                       sourceUrl={m.imageSourceUrl}
@@ -1113,174 +1308,761 @@ export function MessagesView({
                                   </div>
                                 );
                               })()}
+                              <MessageReactionPills
+                                reactions={m.reactions}
+                                isUser={isUser}
+                                onToggleUserReaction={(emoji) =>
+                                  onToggleGroupReaction?.(activeGroup.id, m.id, emoji)
+                                }
+                                resolveActorLabel={resolveActorLabel}
+                              />
                             </div>
+                            <MessageOptionsMenu
+                              isUser={isUser}
+                              open={openMenuMsgId === m.id}
+                              onToggle={() =>
+                                setOpenMenuMsgId((cur) => (cur === m.id ? null : m.id))
+                              }
+                              onClose={() => setOpenMenuMsgId(null)}
+                              onReply={() => {
+                                setReplyingTo(replyRef);
+                                composerInputRef.current?.focus();
+                              }}
+                              onReact={(emoji) =>
+                                onToggleGroupReaction?.(activeGroup.id, m.id, emoji)
+                              }
+                              onOpenFullEmojiPicker={() =>
+                                setReactionPickerTarget({
+                                  kind: 'group',
+                                  containerId: activeGroup.id,
+                                  messageId: m.id,
+                                })
+                              }
+                              userReactionEmoji={userReactionEmoji}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {sendingGroupId === activeGroup.id && (
+                      <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] pl-1">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
+                        <span>Members are typing...</span>
+                      </div>
+                    )}
+                    <div ref={bottomRef} />
+                  </div>
+                </div>
+
+                {unseenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => scrollToLatest('smooth')}
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[12px] font-bold shadow-lg"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                    {unseenCount} new message{unseenCount === 1 ? '' : 's'}
+                  </button>
+                )}
+              </div>
+
+              {/* Group Mood & Bond Delta Strip */}
+              {(activeGroup.lastMoodSummary || (activeGroup.lastDeltas?.length ?? 0) > 0) && (
+                <div className="px-4 sm:px-6 py-2 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] shrink-0">
+                  <div className="max-w-[920px] mx-auto space-y-1">
+                    {activeGroup.lastMoodSummary && (
+                      <div className="text-[12px] font-semibold text-[#536471] dark:text-[#8B98A5] truncate">
+                        {activeGroup.lastMoodSummary}
+                      </div>
+                    )}
+                    {activeGroup.lastDeltas && activeGroup.lastDeltas.length > 0 && (
+                      <div className="flex items-center gap-3 flex-wrap">
+                        {activeGroup.lastDeltas.map((d) => {
+                          const mc = CHARACTER_BY_ID[d.charId];
+                          if (!mc) return null;
+                          return (
+                            <span
+                              key={d.charId}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F1419] dark:text-[#E7E9EA]"
+                              title={d.reason || d.mood}
+                            >
+                              <span className="truncate max-w-[110px]">
+                                {mc.name.split(' ')[0]}
+                              </span>
+                              <span
+                                className={`tabular-nums ${
+                                  d.delta > 0
+                                    ? 'text-emerald-600 dark:text-[#22C55E]'
+                                    : d.delta < 0
+                                      ? 'text-rose-600 dark:text-[#F43F5E]'
+                                      : 'text-[#536471]'
+                                }`}
+                              >
+                                {formatBondDelta(d.delta)}
+                              </span>
+                            </span>
                           );
                         })}
                       </div>
-                    </div>
-
-                    {activityRef && (
-                      <button
-                        type="button"
-                        onClick={() => onPlanActivityFromDm(activeChar.id, activityRef)}
-                        className="mt-2 ml-8 max-w-[82%] p-3 rounded-2xl border border-[#1D9BF0]/30 bg-[#1D9BF0]/5 hover:bg-[#1D9BF0]/10 text-left transition-colors"
-                      >
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1D9BF0] uppercase tracking-wider">
-                          <CalendarHeart className="w-3.5 h-3.5" />
-                          Suggested plan
-                        </div>
-                        <div className="mt-0.5 text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-                          {activityRef.title}
-                        </div>
-                        <div className="text-[12px] text-[#536471] dark:text-[#8B98A5]">
-                          {activityRef.location} · {activityRef.vibe}
-                        </div>
-                      </button>
                     )}
+                  </div>
+                </div>
+              )}
 
-                    <span
-                      className={`mt-1 text-[11px] text-[#536471] dark:text-[#71767B] inline-flex items-center gap-1 ${
-                        isUser ? 'pr-1' : 'pl-8'
-                      }`}
+              {/* Multiline Expanding Composer */}
+              <div
+                onPaste={handleComposerPaste}
+                className="relative border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
+              >
+                <div className="max-w-[920px] mx-auto">
+                  {renderComposerExtras('group')}
+                  <form onSubmit={handleSubmit} className="px-3 sm:px-4 py-3 flex items-end gap-2">
+                    <button
+                      type="button"
+                      disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="p-2.5 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
+                      title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
+                      aria-label="Attach images"
                     >
-                      {formatRelativeTime(lastMsg.createdAt)}
-                      {isUser && (
-                        <>
-                          <CheckCheck className="w-3.5 h-3.5 text-[#1D9BF0]" />
-                          <span className="text-[#1D9BF0]">Seen</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-
-              {sendingCharId === activeChar.id && (
-                <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] pl-1">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
-                  <span>{activeChar.name} is typing...</span>
+                      <ImagePlus className="w-4.5 h-4.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReactionPickerTarget(null);
+                        setEmojiPickerOpen((v) => !v);
+                      }}
+                      className={`p-2.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0 ${
+                        emojiPickerOpen
+                          ? 'text-[#1D9BF0] bg-[#1D9BF0]/10'
+                          : 'text-[#536471] dark:text-[#8B98A5]'
+                      }`}
+                      title="Insert emoji"
+                      aria-label="Open emoji picker"
+                    >
+                      <Smile className="w-4.5 h-4.5" />
+                    </button>
+                    <textarea
+                      ref={composerInputRef}
+                      rows={1}
+                      value={draft}
+                      onChange={(e) => setDraftForActive(e.target.value)}
+                      onKeyDown={handleComposerKeyDown}
+                      placeholder={`Message ${activeGroup.name}... (Shift+Enter for new line)`}
+                      className="flex-1 min-w-0 resize-none px-4 py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        (!draft.trim() && draftImages.length === 0) ||
+                        uploadingImage ||
+                        Boolean(sendingGroupId)
+                      }
+                      className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
+                      aria-label="Send group message"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </form>
                 </div>
-              )}
-              <div ref={bottomRef} />
-            </div>
-
-            {/* Status AI Mood & Bond Delta Strip */}
-            {(stripMood || (typeof stripDelta === 'number' && stripDelta !== 0)) && (
-              <div className="px-4 py-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] flex items-center gap-3 shrink-0">
-                <CharacterAvatar
-                  character={activeChar}
-                  portraitStyle={getPortraitStyle(activeChar.id)}
-                  size="sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] leading-tight">
-                    Currently feeling{' '}
-                    <span className="text-[#1D9BF0]">
-                      {(stripMood || 'Neutral').toLowerCase()}
-                    </span>
-                  </div>
-                  {stripReason && (
-                    <div className="mt-0.5 text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug line-clamp-2">
-                      {stripReason}
-                    </div>
-                  )}
-                </div>
-                {typeof stripDelta === 'number' && stripDelta !== 0 && (
-                  <span
-                    className={`shrink-0 text-[13px] font-extrabold tabular-nums tracking-tight ${
-                      stripDelta > 0
-                        ? 'text-emerald-600 dark:text-[#22C55E]'
-                        : 'text-rose-600 dark:text-[#F43F5E]'
-                    }`}
-                  >
-                    {formatBondDelta(stripDelta)}
-                  </span>
-                )}
               </div>
-            )}
-
-            {/* Input Bar */}
-            <div
-              onPaste={handleComposerPaste}
-              className="border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
-            >
-              {(draftImages.length > 0 || uploadingImage || attachmentError) && (
-                <div className="px-3 pt-2.5 space-y-1.5">
-                  {draftImages.length > 0 && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {draftImages.map((att, idx) => (
-                        <div key={att.id} className="relative inline-block">
-                          <img
-                            src={att.url}
-                            alt={att.name || `Attachment ${idx + 1}`}
-                            className="h-14 w-14 object-cover rounded-xl border border-[#CFD9DE] dark:border-[#2F3336]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDraftImages((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center"
-                            aria-label={`Remove attachment ${idx + 1}`}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                      {uploadingImage && (
-                        <div className="h-14 w-14 rounded-xl border border-[#CFD9DE] dark:border-[#2F3336] flex items-center justify-center">
-                          <Loader2 className="w-4 h-4 animate-spin text-[#1D9BF0]" />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {draftImages.length === 0 && uploadingImage && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#1D9BF0]">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Uploading image...</span>
-                    </div>
-                  )}
-                  {attachmentError && (
-                    <div className="text-[11px] font-medium text-rose-600 dark:text-[#F43F5E]">
-                      {attachmentError}
-                    </div>
-                  )}
-                </div>
-              )}
-              <form onSubmit={handleSubmit} className="p-3 flex items-center gap-2">
+            </>
+          ) : !activeChar ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <div className="w-14 h-14 rounded-full bg-[#1D9BF0]/10 flex items-center justify-center mb-4">
+                <MessageSquare className="w-7 h-7 text-[#1D9BF0]" />
+              </div>
+              <p className="font-extrabold text-xl text-[#0F1419] dark:text-[#E7E9EA]">
+                Select a conversation
+              </p>
+              <p className="mt-1.5 text-[14px] text-[#536471] dark:text-[#71767B] max-w-sm">
+                Chat 1-on-1 with any of the 175 characters or start a multi-Uma group chat in full-screen comfort.
+              </p>
+              <div className="mt-5 flex items-center gap-2.5">
                 <button
                   type="button"
-                  disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-2 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
-                  title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
-                  aria-label="Attach images"
+                  onClick={() => setPickerMode('dm')}
+                  className="px-5 py-2.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13.5px] font-bold transition-colors"
                 >
-                  <ImagePlus className="w-4 h-4" />
+                  New message
                 </button>
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder={`Message ${activeChar.name}...`}
-                  className="flex-1 min-w-0 px-4 py-2 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-                />
                 <button
-                  type="submit"
-                  disabled={
-                    (!draft.trim() && draftImages.length === 0) ||
-                    uploadingImage ||
-                    Boolean(sendingCharId)
-                  }
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
-                  aria-label="Send message"
+                  type="button"
+                  onClick={() => setPickerMode('group')}
+                  className="px-5 py-2.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#0F1419] dark:text-[#E7E9EA] text-[13.5px] font-bold hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors"
                 >
-                  <Send className="w-4 h-4" />
+                  New group
                 </button>
-              </form>
+              </div>
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              {/* DM Header */}
+              <div className="px-4 sm:px-6 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
+                <button
+                  type="button"
+                  onClick={() => onSelectActiveChar(null)}
+                  className="md:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
+                  aria-label="Back to conversations"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectCharacterProfile(activeChar.id)}
+                  className="flex items-center gap-3 min-w-0 flex-1 text-left group"
+                >
+                  <CharacterAvatar
+                    character={activeChar}
+                    portraitStyle={getPortraitStyle(activeChar.id)}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-[15.5px] text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline truncate flex items-center gap-2 flex-wrap">
+                      <span className="truncate">{activeCharDisplayName}</span>
+                      {activeRel?.statusLabel && (
+                        <span
+                          className={`shrink-0 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                            activeRel.statusLabel
+                          )}`}
+                        >
+                          {activeRel.statusLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
+                      @{activeChar.handle}
+                      {activeRel?.nickname && (
+                        <span className="ml-1.5 opacity-80">({activeChar.name})</span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+                {onSetNickname && (() => {
+                  const currentBond = Number(activeRel?.affinity ?? 0);
+                  const nicknameUnlocked = currentBond >= NICKNAME_UNLOCK_BOND;
+                  const progressPct = Math.min(100, Math.round((currentBond / NICKNAME_UNLOCK_BOND) * 100));
+                  return (
+                    <div ref={nickPopoverRef} className="relative shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNicknameDraft(activeRel?.nickname || '');
+                          setNicknameError(null);
+                          setEditingNickname((v) => !v);
+                        }}
+                        title={
+                          nicknameUnlocked
+                            ? 'Set or edit conversation nickname'
+                            : `Custom nicknames unlock at ${NICKNAME_UNLOCK_BOND}% Bond (currently ${currentBond.toFixed(1)}%)`
+                        }
+                        aria-label={nicknameUnlocked ? 'Edit nickname' : 'Nickname locked by Bond'}
+                        className={`inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors ${
+                          nicknameUnlocked
+                            ? 'border-[#CFD9DE] dark:border-[#333639] text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#1D9BF0]'
+                            : 'border-[#CFD9DE]/70 dark:border-[#2F3336] text-[#8B98A5] dark:text-[#6B7280] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]'
+                        }`}
+                      >
+                        {nicknameUnlocked ? (
+                          <Pencil className="w-3.5 h-3.5" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      {editingNickname && (
+                        <div className="absolute right-0 top-full mt-2 z-[75] w-[280px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#CFD9DE] dark:border-[#2F3336] bg-white dark:bg-[#16181C] shadow-2xl p-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12px] font-bold text-[#0F1419] dark:text-white inline-flex items-center gap-1.5">
+                              {!nicknameUnlocked && <Lock className="w-3.5 h-3.5 text-amber-500" />}
+                              Chat nickname
+                            </span>
+                            {activeRel?.nickname && (
+                              <button
+                                type="button"
+                                disabled={savingNickname}
+                                onClick={async () => {
+                                  setSavingNickname(true);
+                                  try {
+                                    await onSetNickname(activeChar.id, null);
+                                    setEditingNickname(false);
+                                  } finally {
+                                    setSavingNickname(false);
+                                  }
+                                }}
+                                className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </div>
+                          {!nicknameUnlocked ? (
+                            <div className="space-y-2">
+                              <p className="text-[11.5px] leading-relaxed text-[#536471] dark:text-[#A1A9B2]">
+                                Custom nicknames for{' '}
+                                <span className="font-semibold text-[#0F1419] dark:text-white">
+                                  {activeChar.name}
+                                </span>{' '}
+                                unlock at <span className="font-bold">{NICKNAME_UNLOCK_BOND}% Bond</span>{' '}
+                                (currently <span className="font-bold">{currentBond.toFixed(1)}%</span>).
+                              </p>
+                              <div className="h-1.5 w-full rounded-full bg-[#EFF3F4] dark:bg-[#2F3336] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-amber-500 transition-all"
+                                  style={{ width: `${progressPct}%` }}
+                                />
+                              </div>
+                              <p className="text-[10.5px] text-[#536471] dark:text-[#71767B]">
+                                Higher tiers unlock later: Friendly (15%), Playful (25%), Affectionate (40%), Romantic (65%).
+                              </p>
+                            </div>
+                          ) : (
+                            <>
+                              <form
+                                onSubmit={async (e) => {
+                                  e.preventDefault();
+                                  const check = validateCustomNickname({
+                                    rawNickname: nicknameDraft,
+                                    character: activeChar,
+                                    relation: activeRel,
+                                  });
+                                  if (!check.ok) {
+                                    setNicknameError(check.error || 'Invalid nickname.');
+                                    return;
+                                  }
+                                  setSavingNickname(true);
+                                  setNicknameError(null);
+                                  try {
+                                    const res = await onSetNickname(activeChar.id, check.sanitized);
+                                    if (!res.ok) setNicknameError(res.error || 'Could not update nickname.');
+                                    else setEditingNickname(false);
+                                  } finally {
+                                    setSavingNickname(false);
+                                  }
+                                }}
+                                className="flex items-center gap-1.5"
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={nicknameDraft}
+                                  onChange={(e) => {
+                                    setNicknameDraft(e.target.value);
+                                    setNicknameError(null);
+                                  }}
+                                  maxLength={NICKNAME_MAX_LEN}
+                                  placeholder={activeChar.name.split(' ')[0]}
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-[#EFF3F4] dark:bg-black border border-[#CFD9DE] dark:border-[#333639] text-[12.5px] text-[#0F1419] dark:text-white focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={savingNickname || !nicknameDraft.trim()}
+                                  className="px-2.5 py-1.5 rounded-xl bg-[#1D9BF0] text-white text-[12px] font-bold disabled:opacity-40"
+                                >
+                                  Save
+                                </button>
+                              </form>
+                              {nicknameError ? (
+                                <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                  {nicknameError}
+                                </p>
+                              ) : (
+                                <p className="text-[10.5px] text-[#536471] dark:text-[#71767B]">
+                                  Friendly (15%+), playful (25%+), affectionate (40%+), and romantic (65%+) tones unlock as Bond grows.
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+                <button
+                  type="button"
+                  onClick={() => onPlanActivityFromDm(activeChar.id)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+                >
+                  <CalendarHeart className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                  <span className="hidden sm:inline">Plan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectActiveChar(null)}
+                  title="Close conversation"
+                  aria-label="Close conversation"
+                  className="hidden md:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] hover:text-[#0F1419] dark:hover:text-[#E7E9EA] transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* DM Messages Scroll Region */}
+              <div className="relative flex-1 min-h-0 flex flex-col">
+                <div
+                  ref={scrollContainerRef}
+                  onScroll={handleScroll}
+                  className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 lg:px-8 py-5"
+                >
+                  <div className="max-w-[920px] mx-auto space-y-5">
+                    {activeMessages.length === 0 && (
+                      <div className="py-16 text-center space-y-2.5">
+                        <div className="flex justify-center">
+                          <CharacterAvatar
+                            character={activeChar}
+                            portraitStyle={getPortraitStyle(activeChar.id)}
+                            size="lg"
+                          />
+                        </div>
+                        <p className="font-bold text-[16px] text-[#0F1419] dark:text-[#E7E9EA]">
+                          {activeChar.name}
+                        </p>
+                        <p className="text-[13.5px] text-[#536471] dark:text-[#71767B] max-w-sm mx-auto leading-relaxed">
+                          {activeChar.bio}
+                        </p>
+                      </div>
+                    )}
+
+                    {groupedMessages.map((group) => {
+                      if (group.senderId === '__system__') {
+                        const sysMsg = group.messages[0];
+                        return (
+                          <div key={group.key} className="flex justify-center py-1">
+                            <span className="px-3 py-1 rounded-full bg-[#EFF3F4] dark:bg-[#16181C] border border-[#CFD9DE]/50 dark:border-[#2F3336] text-[11.5px] font-medium text-[#536471] dark:text-[#8B98A5] text-center max-w-[90%] break-words">
+                              {sysMsg.text}
+                            </span>
+                          </div>
+                        );
+                      }
+                      const isUser = group.senderId === 'user';
+                      const lastMsg = group.messages[group.messages.length - 1];
+                      const activityRef = !isUser ? lastMsg?.suggestedActivity : undefined;
+
+                      return (
+                        <div
+                          key={group.key}
+                          className={`flex flex-col animate-post-reveal ${
+                            isUser ? 'items-end' : 'items-start'
+                          }`}
+                        >
+                          <div
+                            className={`flex items-end gap-2.5 max-w-[min(85%,680px)] min-w-0 ${
+                              isUser ? 'flex-row-reverse' : 'flex-row'
+                            }`}
+                          >
+                            {!isUser && (
+                              <button
+                                type="button"
+                                onClick={() => onSelectCharacterProfile(activeChar.id)}
+                                className="shrink-0 mb-0.5 rounded-full hover:opacity-90"
+                              >
+                                <CharacterAvatar
+                                  character={activeChar}
+                                  portraitStyle={getPortraitStyle(activeChar.id)}
+                                  size="xs"
+                                />
+                              </button>
+                            )}
+                            <div
+                              className={`flex flex-col gap-1.5 min-w-0 max-w-full ${
+                                isUser ? 'items-end' : 'items-start'
+                              }`}
+                            >
+                              {group.messages.map((m, idx) => {
+                                const isLast = idx === group.messages.length - 1;
+                                const replyRef: MessageReplyRef = {
+                                  messageId: m.id,
+                                  senderId: m.senderId,
+                                  senderLabel: isUser ? 'You' : activeCharDisplayName,
+                                  preview: buildReplyPreview(
+                                    m.text,
+                                    getNormalizedImageList(m).length > 0
+                                  ),
+                                };
+                                const userReactionEmoji = m.reactions?.find(
+                                  (r) => r.actorId === 'user'
+                                )?.emoji;
+                                return (
+                                  <div
+                                    key={m.id}
+                                    className={`group/msg flex flex-col gap-1 min-w-0 max-w-full ${
+                                      isUser ? 'items-end' : 'items-start'
+                                    }`}
+                                    onTouchStart={(e) => handleSwipeStart(m.id, e)}
+                                    onTouchEnd={(e) => handleSwipeEnd(replyRef, e)}
+                                  >
+                                    {m.replyTo && (
+                                      <div
+                                        className={`max-w-full px-3 py-1.5 rounded-xl border-l-2 text-[11.5px] leading-snug overflow-hidden ${
+                                          isUser
+                                            ? 'bg-[#1D9BF0]/10 border-[#1D9BF0] text-[#536471] dark:text-[#A1A9B2]'
+                                            : 'bg-[#F7F9F9] dark:bg-[#16181C] border-[#8B98A5] text-[#536471] dark:text-[#8B98A5]'
+                                        }`}
+                                      >
+                                        <span className="font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                                          {m.replyTo.senderLabel}:{' '}
+                                        </span>
+                                        <span className="line-clamp-2 break-words [overflow-wrap:anywhere]">
+                                          {m.replyTo.preview}
+                                        </span>
+                                      </div>
+                                    )}
+                                    <div
+                                      className={`flex items-center gap-1.5 min-w-0 max-w-full ${
+                                        isUser ? 'flex-row-reverse' : 'flex-row'
+                                      }`}
+                                    >
+                                      <div
+                                        className={`flex flex-col gap-1.5 min-w-0 max-w-full ${
+                                          isUser ? 'items-end' : 'items-start'
+                                        }`}
+                                      >
+                                        {m.text && m.text !== '(sent a photo)' && (
+                                          <div
+                                            className={`max-w-full px-4 py-2.5 text-[14.5px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
+                                              isUser
+                                                ? `bg-[#1D9BF0] text-white rounded-2xl ${
+                                                    isLast ? 'rounded-br-sm' : ''
+                                                  }`
+                                                : `bg-[#EFF3F4] dark:bg-[#202327] text-[#0F1419] dark:text-[#E7E9EA] rounded-2xl ${
+                                                    isLast ? 'rounded-bl-sm' : ''
+                                                  }`
+                                            }`}
+                                          >
+                                            {m.text}
+                                          </div>
+                                        )}
+                                        {(() => {
+                                          const imgs = getNormalizedImageList(m);
+                                          if (imgs.length === 0) return null;
+                                          return (
+                                            <div className="space-y-1 max-w-[320px] w-full">
+                                              <MultiImageGrid
+                                                images={imgs}
+                                                compact
+                                                authorName={isUser ? 'You' : activeChar.name}
+                                                authorHandle={isUser ? 'you' : activeChar.handle}
+                                                caption={m.text !== '(sent a photo)' ? m.text : undefined}
+                                                credit={m.imageCredit}
+                                                sourceUrl={m.imageSourceUrl}
+                                                onOpenImage={onOpenImage}
+                                              />
+                                              {m.imageCredit && (
+                                                <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] px-1">
+                                                  {m.imageSourceUrl ? (
+                                                    <a
+                                                      href={m.imageSourceUrl}
+                                                      target="_blank"
+                                                      rel="noreferrer"
+                                                      className="inline-flex items-center gap-1 hover:underline"
+                                                    >
+                                                      {m.imageCredit}
+                                                      <ExternalLink className="w-2.5 h-2.5" />
+                                                    </a>
+                                                  ) : (
+                                                    m.imageCredit
+                                                  )}
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })()}
+                                      </div>
+                                      <MessageOptionsMenu
+                                        isUser={isUser}
+                                        open={openMenuMsgId === m.id}
+                                        onToggle={() =>
+                                          setOpenMenuMsgId((cur) => (cur === m.id ? null : m.id))
+                                        }
+                                        onClose={() => setOpenMenuMsgId(null)}
+                                        onReply={() => {
+                                          setReplyingTo(replyRef);
+                                          composerInputRef.current?.focus();
+                                        }}
+                                        onReact={(emoji) =>
+                                          onToggleDmReaction?.(activeChar.id, m.id, emoji)
+                                        }
+                                        onOpenFullEmojiPicker={() =>
+                                          setReactionPickerTarget({
+                                            kind: 'dm',
+                                            containerId: activeChar.id,
+                                            messageId: m.id,
+                                          })
+                                        }
+                                        userReactionEmoji={userReactionEmoji}
+                                      />
+                                    </div>
+                                    <MessageReactionPills
+                                      reactions={m.reactions}
+                                      isUser={isUser}
+                                      onToggleUserReaction={(emoji) =>
+                                        onToggleDmReaction?.(activeChar.id, m.id, emoji)
+                                      }
+                                      resolveActorLabel={resolveActorLabel}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {activityRef && (
+                            <button
+                              type="button"
+                              onClick={() => onPlanActivityFromDm(activeChar.id, activityRef)}
+                              className="mt-2 ml-9 max-w-[min(82%,460px)] p-3 rounded-2xl border border-[#1D9BF0]/30 bg-[#1D9BF0]/5 hover:bg-[#1D9BF0]/10 text-left transition-colors"
+                            >
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1D9BF0] uppercase tracking-wider">
+                                <CalendarHeart className="w-3.5 h-3.5" />
+                                Suggested plan
+                              </div>
+                              <div className="mt-0.5 text-[13.5px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                                {activityRef.title}
+                              </div>
+                              <div className="text-[12px] text-[#536471] dark:text-[#8B98A5]">
+                                {activityRef.location} · {activityRef.vibe}
+                              </div>
+                            </button>
+                          )}
+
+                          <span
+                            className={`mt-1 text-[11px] text-[#536471] dark:text-[#71767B] inline-flex items-center gap-1 ${
+                              isUser ? 'pr-1' : 'pl-9'
+                            }`}
+                          >
+                            {formatRelativeTime(lastMsg.createdAt)}
+                            {isUser && (
+                              <>
+                                <CheckCheck className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                                <span className="text-[#1D9BF0]">Seen</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+
+                    {sendingCharId === activeChar.id && (
+                      <div className="flex items-center gap-2 text-xs text-[#536471] dark:text-[#71767B] pl-1">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1D9BF0]" />
+                        <span>{activeCharDisplayName} is typing...</span>
+                      </div>
+                    )}
+                    <div ref={bottomRef} />
+                  </div>
+                </div>
+
+                {unseenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => scrollToLatest('smooth')}
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[12px] font-bold shadow-lg"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                    {unseenCount} new message{unseenCount === 1 ? '' : 's'}
+                  </button>
+                )}
+              </div>
+
+              {/* Status AI Mood & Bond Delta Strip */}
+              {(stripMood || (typeof stripDelta === 'number' && stripDelta !== 0)) && (
+                <div className="px-4 sm:px-6 py-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] shrink-0">
+                  <div className="max-w-[920px] mx-auto flex items-center gap-3">
+                    <CharacterAvatar
+                      character={activeChar}
+                      portraitStyle={getPortraitStyle(activeChar.id)}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] leading-tight">
+                        Currently feeling{' '}
+                        <span className="text-[#1D9BF0]">
+                          {(stripMood || 'Neutral').toLowerCase()}
+                        </span>
+                      </div>
+                      {stripReason && (
+                        <div className="mt-0.5 text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug line-clamp-2">
+                          {stripReason}
+                        </div>
+                      )}
+                    </div>
+                    {typeof stripDelta === 'number' && stripDelta !== 0 && (
+                      <span
+                        className={`shrink-0 text-[13px] font-extrabold tabular-nums tracking-tight ${
+                          stripDelta > 0
+                            ? 'text-emerald-600 dark:text-[#22C55E]'
+                            : 'text-rose-600 dark:text-[#F43F5E]'
+                        }`}
+                      >
+                        {formatBondDelta(stripDelta)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Multiline Expanding Composer */}
+              <div
+                onPaste={handleComposerPaste}
+                className="relative border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
+              >
+                <div className="max-w-[920px] mx-auto">
+                  {renderComposerExtras('dm')}
+                  <form onSubmit={handleSubmit} className="px-3 sm:px-4 py-3 flex items-end gap-2">
+                    <button
+                      type="button"
+                      disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="p-2.5 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
+                      title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
+                      aria-label="Attach images"
+                    >
+                      <ImagePlus className="w-4.5 h-4.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReactionPickerTarget(null);
+                        setEmojiPickerOpen((v) => !v);
+                      }}
+                      className={`p-2.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0 ${
+                        emojiPickerOpen
+                          ? 'text-[#1D9BF0] bg-[#1D9BF0]/10'
+                          : 'text-[#536471] dark:text-[#8B98A5]'
+                      }`}
+                      title="Insert emoji"
+                      aria-label="Open emoji picker"
+                    >
+                      <Smile className="w-4.5 h-4.5" />
+                    </button>
+                    <textarea
+                      ref={composerInputRef}
+                      rows={1}
+                      value={draft}
+                      onChange={(e) => setDraftForActive(e.target.value)}
+                      onKeyDown={handleComposerKeyDown}
+                      placeholder={`Message ${activeCharDisplayName}... (Shift+Enter for new line)`}
+                      className="flex-1 min-w-0 resize-none px-4 py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        (!draft.trim() && draftImages.length === 0) ||
+                        uploadingImage ||
+                        Boolean(sendingCharId)
+                      }
+                      className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white disabled:opacity-40 transition-colors shrink-0"
+                      aria-label="Send message"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
       </div>
     </div>
   );

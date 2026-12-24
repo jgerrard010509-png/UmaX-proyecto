@@ -45,6 +45,7 @@ import type {
   GroupChatDelta,
   GroupChatMessage,
   InteractiveEventTurn,
+  MessageReplyRef,
   OutcomePopupData,
   PortraitStyle,
   PostItem,
@@ -74,16 +75,21 @@ import {
   apiGenerateScenarios,
   apiGenerateStory,
   apiGetMe,
+  apiGetStorageStatus,
   apiGetUniverse,
   apiInteractiveEventTurn,
+  apiListAccountBackups,
   apiListPersonas,
   apiListUniverses,
   apiLogout,
+  apiNicknameReaction,
   apiProactiveDm,
   apiReactToPost,
   apiReplyInThread,
   apiRestoreAccountBackup,
+  apiRestoreAccountSnapshot,
   apiSaveUniverse,
+  apiSaveUniverseNow,
   apiSendDirectMessage,
   apiSendGroupChatMessage,
   apiStarterWelcomeDm,
@@ -92,6 +98,8 @@ import {
   apiUpdatePersona,
   apiUploadImage,
   setAuthToken,
+  type AccountBackupSummary,
+  type StorageStatusPayload,
 } from './utils/api';
 import {
   MAX_POST_IMAGES,
@@ -146,6 +154,9 @@ import {
   hasRelationshipLabelChanged,
   type RelationUpdateInput,
 } from './utils/relationshipTransitions';
+import { recalculateCharacterRelationship } from './utils/relationshipDimensions';
+import { formatNicknameSystemNotice, validateCustomNickname } from './utils/nicknames';
+import { applyCharacterReaction, toggleUserReaction } from './utils/messageReactions';
 import {
   clearUnsavedDraftFromStorage,
   executeUniverseSaveWithRecovery,
@@ -168,6 +179,7 @@ import { PersonaSetupModal } from './components/PersonaSetupModal';
 import { PostCard } from './components/PostCard';
 import { PostDetailView } from './components/PostDetailView';
 import { ProfileView } from './components/ProfileView';
+import { SaveStatusIndicator, type SaveIndicatorState } from './components/SaveStatusIndicator';
 import { StoriesBar } from './components/StoriesBar';
 import { CreateStoryModal, StoryViewerModal } from './components/StoryViewerModal';
 import { UniverseSwitcherModal } from './components/UniverseSwitcherModal';
@@ -364,6 +376,17 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [outcomePopup, setOutcomePopup] = useState<OutcomePopupData | null>(null);
   const [showActivityLogModal, setShowActivityLogModal] = useState(false);
+
+  // Part 8: Honest Save Status, Manual Save Now & Backup History state
+  const [storageStatus, setStorageStatus] = useState<StorageStatusPayload | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+  const [isSavingNow, setIsSavingNow] = useState(false);
+  const [isManualSaving, setIsManualSaving] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [backupHistory, setBackupHistory] = useState<AccountBackupSummary[]>([]);
+  const [backupHistoryLoading, setBackupHistoryLoading] = useState(false);
 
   // Stories & proactive auto-DM state
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
@@ -620,56 +643,62 @@ export default function App() {
     const seq = options?.seq ?? ++saveSeqRef.current;
 
     const run = async (): Promise<boolean> => {
-      const expectedRevision = universeRevisionsRef.current[targetUniverseId];
-      const outcome = await executeUniverseSaveWithRecovery({
-        adapter: {
-          saveUniverse: (id, patch, reqOpts) => apiSaveUniverse(id, patch, reqOpts),
-        },
-        userId: uid,
-        universeId: targetUniverseId,
-        snapshot,
-        expectedRevision,
-        allowDestructiveReset: options?.allowDestructiveReset,
-        isUnloadFlush: Boolean(options?.keepalive),
-        onRevisionUpdate: (rev) => {
-          universeRevisionsRef.current[targetUniverseId] = rev;
-        },
-      });
+      setIsSavingNow(true);
+      try {
+        const expectedRevision = universeRevisionsRef.current[targetUniverseId];
+        const outcome = await executeUniverseSaveWithRecovery({
+          adapter: {
+            saveUniverse: (id, patch, reqOpts) => apiSaveUniverse(id, patch, reqOpts),
+          },
+          userId: uid,
+          universeId: targetUniverseId,
+          snapshot,
+          expectedRevision,
+          allowDestructiveReset: options?.allowDestructiveReset,
+          isUnloadFlush: Boolean(options?.keepalive),
+          onRevisionUpdate: (rev) => {
+            universeRevisionsRef.current[targetUniverseId] = rev;
+          },
+        });
 
-      if (outcome.ok && outcome.universe) {
-        if (outcome.reconciledState && activeUniverseId === targetUniverseId) {
-          suppressNextSaveRef.current = true;
-          setState(hydrateLoadedUniverse(outcome.reconciledState));
-        }
-        if (seq >= latestSavedSeqRef.current) {
-          latestSavedSeqRef.current = seq;
-          if (seq === saveSeqRef.current) {
-            dirtySaveRef.current = false;
+        if (outcome.ok && outcome.universe) {
+          if (outcome.reconciledState && activeUniverseId === targetUniverseId) {
+            suppressNextSaveRef.current = true;
+            setState(hydrateLoadedUniverse(outcome.reconciledState));
           }
-          setUniverses((prev) =>
-            prev.map((u) => (u.id === outcome.universe!.id ? outcome.universe! : u))
-          );
+          if (seq >= latestSavedSeqRef.current) {
+            latestSavedSeqRef.current = seq;
+            if (seq === saveSeqRef.current) {
+              dirtySaveRef.current = false;
+            }
+            setUniverses((prev) =>
+              prev.map((u) => (u.id === outcome.universe!.id ? outcome.universe! : u))
+            );
+          }
+          pendingSaveRetryableRef.current = false;
+          setPendingSaveError(null);
+          setLastSavedAt(outcome.universe.updatedAt || new Date().toISOString());
+          return true;
         }
-        pendingSaveRetryableRef.current = false;
-        setPendingSaveError(null);
-        return true;
-      }
 
-      const classified = outcome.error;
-      pendingSaveRetryableRef.current = Boolean(classified?.retryable);
-      const displayMsg = classified
-        ? `Save failed: ${classified.userMessage}`
-        : 'Could not save your universe progress to the server.';
-      setPendingSaveError(displayMsg);
+        const classified = outcome.error;
+        pendingSaveRetryableRef.current = Boolean(classified?.retryable);
+        const displayMsg = classified
+          ? `Save failed: ${classified.userMessage}`
+          : 'Could not save your universe progress to the server.';
+        setPendingSaveError(displayMsg);
 
-      if (classified && !classified.retryable) {
-        const now = Date.now();
-        if (now - lastSaveErrorAtRef.current > 8000) {
-          lastSaveErrorAtRef.current = now;
-          setErrorMsg(classified.userMessage);
+        if (classified && !classified.retryable) {
+          const now = Date.now();
+          if (now - lastSaveErrorAtRef.current > 8000) {
+            lastSaveErrorAtRef.current = now;
+            setErrorMsg(classified.userMessage);
+          }
         }
+        return false;
+      } finally {
+        setIsSavingNow(false);
       }
-      return false;
     };
 
     const nextTask = activeSaveChainRef.current.then(run, run);
@@ -711,6 +740,7 @@ export default function App() {
         }
         setUniverses(listRes.universes);
         setActiveUniverseId(preferred.id);
+        setLastSavedAt(loaded.universe.updatedAt || null);
         rememberActiveUniverse(user.id, preferred.id);
         setState(withDraft);
         if (withDraft.whoToFollowOrder) {
@@ -720,6 +750,9 @@ export default function App() {
         apiListPersonas()
           .then((pRes) => setGlobalPersonas(pRes.personas || []))
           .catch(() => setGlobalPersonas([]));
+        apiGetStorageStatus()
+          .then((sRes) => setStorageStatus(sRes.storage))
+          .catch(() => {});
         setUniverseReady(true);
         if (recoveredCount > 0) {
           showToast(`Recovered ${recoveredCount} unsaved DM message(s) and syncing now...`);
@@ -934,6 +967,52 @@ export default function App() {
     }, 12_000);
     return () => window.clearInterval(timer);
   }, [authUser, activeUniverseId, universeReady, pendingSaveError]);
+
+  // Track real browser connectivity for honest offline save indicator
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Periodic 5-minute safety snapshot ONLY when there are changes since last snapshot
+  const lastSnapshotAtRef = useRef<number>(Date.now());
+  const snapshotDirtyRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!authUser || !activeUniverseId || !universeReady) return;
+    snapshotDirtyRef.current = true;
+  }, [state, authUser, activeUniverseId, universeReady]);
+
+  useEffect(() => {
+    if (!authUser || !activeUniverseId || !universeReady) return;
+    const timer = window.setInterval(() => {
+      if (!snapshotDirtyRef.current || isOffline || isSavingNow || isManualSaving) return;
+      if (Date.now() - lastSnapshotAtRef.current < 5 * 60 * 1000) return;
+      void apiSaveUniverseNow(activeUniverseId, {
+        state: stateRef.current,
+        expectedRevision: universeRevisionsRef.current[activeUniverseId],
+        reason: 'auto-5m',
+      })
+        .then((res) => {
+          snapshotDirtyRef.current = false;
+          lastSnapshotAtRef.current = Date.now();
+          universeRevisionsRef.current[res.universe.id] = res.universe.revision || 1;
+          setUniverses((prev) => prev.map((u) => (u.id === res.universe.id ? res.universe : u)));
+          setStorageStatus(res.storage);
+          setLastSavedAt(res.savedAt);
+          setPendingSaveError(null);
+        })
+        .catch(() => {
+          // Leave snapshotDirtyRef true so the next cycle retries
+        });
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [authUser, activeUniverseId, universeReady, isOffline, isSavingNow, isManualSaving]);
 
   // Attach real verified multi-source solo fanart to starter stories missing imageUrl (skipping text-only gradient stories)
   useEffect(() => {
@@ -1222,6 +1301,230 @@ export default function App() {
     });
     const name = CHARACTER_BY_ID[charId]?.name || 'Character';
     showToast(`${name}: ${clean}`);
+  };
+
+  const handleRecalculateRelationship = (charId: string) => {
+    const character = CHARACTER_BY_ID[charId];
+    if (!character) return;
+    const rel = stateRef.current.relations[charId];
+    if (!rel) {
+      showToast(`${character.name}: relationship is up to date.`);
+      return;
+    }
+    const result = recalculateCharacterRelationship({
+      relation: rel,
+      recentMessages: stateRef.current.dms[charId] || [],
+    });
+    immediateSaveNeededRef.current = true;
+    setState((prev) => ({
+      ...prev,
+      relations: {
+        ...prev.relations,
+        [charId]: result.nextRelation,
+      },
+    }));
+    if (result.updated) {
+      showToast(`${character.name}: adjusted "${result.previousLabel}" → "${result.nextLabel}"`);
+    } else {
+      showToast(`${character.name}: "${result.nextLabel}" matches your Bond & history.`);
+    }
+  };
+
+  const handleSetNickname = async (
+    charId: string,
+    rawNickname: string | null
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const character = CHARACTER_BY_ID[charId];
+    if (!character) return { ok: false, error: 'Character not found.' };
+    const currentRel = stateRef.current.relations[charId] || {
+      affinity: 0,
+      statusLabel: 'Online Strangers',
+      mood: 'Neutral',
+      following: false,
+      followsUser: false,
+      memories: [],
+    };
+    const previousNickname = currentRel.nickname?.trim() || undefined;
+    let nextNickname: string | undefined;
+
+    if (rawNickname !== null && rawNickname.trim() !== '') {
+      const check = validateCustomNickname({
+        rawNickname,
+        character,
+        relation: currentRel,
+      });
+      if (!check.ok) {
+        return { ok: false, error: check.error || 'Invalid nickname.' };
+      }
+      nextNickname = check.sanitized;
+    }
+
+    if (previousNickname === nextNickname) {
+      return { ok: true };
+    }
+
+    const nowIso = new Date().toISOString();
+    const actorUsername = authUser?.username || stateRef.current.persona.handle || 'user';
+    const noticeText = formatNicknameSystemNotice({
+      actorUsername,
+      characterHandle: character.handle,
+      characterName: character.name,
+      previousNickname,
+      nextNickname,
+    });
+    const dmNotice: DirectMessage = {
+      id: createId('dmsys'),
+      senderId: 'user',
+      text: noticeText,
+      createdAt: nowIso,
+      isSystemNotice: true,
+      systemNoticeKind: 'nickname',
+    };
+    const groupNotice: GroupChatMessage = {
+      id: createId('gsys'),
+      senderId: 'user',
+      text: noticeText,
+      createdAt: nowIso,
+      isSystemNotice: true,
+      systemNoticeKind: 'nickname',
+    };
+
+    immediateSaveNeededRef.current = true;
+    setState((prev) => {
+      const cur = prev.relations[charId] || currentRel;
+      const updatedRel = {
+        ...cur,
+        nickname: nextNickname,
+        nicknameSetAt: nextNickname ? nowIso : undefined,
+        lastInteractedAt: nowIso,
+      };
+      const nextState: WorldState = {
+        ...prev,
+        relations: {
+          ...prev.relations,
+          [charId]: updatedRel,
+        },
+        dms: {
+          ...prev.dms,
+          [charId]: [...(prev.dms[charId] || []), dmNotice],
+        },
+        groupChats: (prev.groupChats || []).map((g) =>
+          g.memberIds.includes(charId)
+            ? { ...g, messages: [...g.messages, groupNotice] }
+            : g
+        ),
+      };
+      saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+      return nextState;
+    });
+
+    showToast(noticeText);
+
+    // Trigger natural in-character reaction without blocking the nickname update
+    void (async () => {
+      try {
+        const res = await apiNicknameReaction({
+          persona: stateRef.current.persona,
+          character,
+          relation: stateRef.current.relations[charId],
+          actorUsername,
+          previousNickname,
+          newNickname: nextNickname,
+        });
+        const reactionBubbles = (res.replies || []).filter(Boolean);
+        if (reactionBubbles.length === 0) return;
+        const baseMs = Date.now();
+        const groupId = createId('dmg');
+        const replyMsgs: DirectMessage[] = reactionBubbles.map((bubbleText, idx) => ({
+          id: createId('dm'),
+          groupId,
+          senderId: charId,
+          text: bubbleText,
+          createdAt: new Date(baseMs + idx * 900).toISOString(),
+          ...(idx === reactionBubbles.length - 1
+            ? {
+                mood: res.mood,
+                delta: roundBond(res.affinityDelta ?? 0),
+                deltaReason: res.reason,
+              }
+            : {}),
+        }));
+        immediateSaveNeededRef.current = true;
+        setState((prev) => {
+          const applied = applyRelationUpdates(prev.relations, [
+            {
+              authorId: charId,
+              affinityDelta: res.affinityDelta,
+              mood: res.mood,
+              reason: res.reason,
+            },
+          ]);
+          const nextState: WorldState = {
+            ...prev,
+            dms: {
+              ...prev.dms,
+              [charId]: [...(prev.dms[charId] || []), ...replyMsgs],
+            },
+            relations: applied.relations,
+          };
+          saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+          return nextState;
+        });
+      } catch {
+        // Keep nickname + system notice persisted even if AI reaction is unavailable
+      }
+    })();
+
+    return { ok: true };
+  };
+
+  const handleToggleDmReaction = (charId: string, messageId: string, emoji: string) => {
+    immediateSaveNeededRef.current = true;
+    setState((prev) => {
+      const thread = prev.dms[charId];
+      if (!thread) return prev;
+      const nextThread = thread.map((m) =>
+        m.id === messageId
+          ? {
+              ...m,
+              reactions: toggleUserReaction(m.reactions, emoji, 'user', 'You'),
+            }
+          : m
+      );
+      const nextState: WorldState = {
+        ...prev,
+        dms: { ...prev.dms, [charId]: nextThread },
+      };
+      saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+      return nextState;
+    });
+  };
+
+  const handleToggleGroupReaction = (groupId: string, messageId: string, emoji: string) => {
+    immediateSaveNeededRef.current = true;
+    setState((prev) => {
+      const groups = prev.groupChats || [];
+      const nextGroups = groups.map((g) => {
+        if (g.id !== groupId) return g;
+        return {
+          ...g,
+          messages: g.messages.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  reactions: toggleUserReaction(m.reactions, emoji, 'user', 'You'),
+                }
+              : m
+          ),
+        };
+      });
+      const nextState: WorldState = {
+        ...prev,
+        groupChats: nextGroups,
+      };
+      saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+      return nextState;
+    });
   };
 
   // --- ACTIONS (ALL UNLIMITED, ZERO ENERGY!) ---
@@ -2442,7 +2745,8 @@ export default function App() {
     charId: string,
     text: string,
     imageUrl?: string,
-    imageUrls?: string[]
+    imageUrls?: string[],
+    replyTo?: MessageReplyRef
   ) => {
     const character = CHARACTER_BY_ID[charId];
     if (!character || sendingDmCharId) return;
@@ -2458,6 +2762,7 @@ export default function App() {
       text,
       imageUrl: normalizedUrls?.[0],
       imageUrls: normalizedUrls,
+      ...(replyTo ? { replyTo } : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -2500,6 +2805,7 @@ export default function App() {
         userMessage: text,
         imageUrl: normalizedUrls?.[0],
         imageUrls: normalizedUrls,
+        replyTo,
         simClock: buildSimulationClockPayload(
           state.dayNumber,
           state.timeOfDayHour ?? 9,
@@ -2590,11 +2896,27 @@ export default function App() {
         dmRelationshipTransition = applied.relationshipTransitions.find(
           (t) => t.charId === charId
         );
+        const existingThreadWithAiReaction = res.userMessageReaction
+          ? (prev.dms[charId] || []).map((m) =>
+              m.id === userMsg.id
+                ? {
+                    ...m,
+                    reactions: applyCharacterReaction(
+                      m.reactions,
+                      charId,
+                      res.userMessageReaction!,
+                      prev.relations[charId]?.nickname || character.name
+                    ),
+                  }
+                : m
+            )
+          : prev.dms[charId] || [];
+
         const nextState: WorldState = {
           ...prev,
           dms: {
             ...prev.dms,
-            [charId]: [...(prev.dms[charId] || []), ...replyMsgs],
+            [charId]: [...existingThreadWithAiReaction, ...replyMsgs],
           },
           relations: applied.relations,
           activityLog:
@@ -2690,7 +3012,8 @@ export default function App() {
     groupId: string,
     text: string,
     imageUrl?: string,
-    imageUrls?: string[]
+    imageUrls?: string[],
+    replyTo?: MessageReplyRef
   ) => {
     const group = (state.groupChats || []).find((g) => g.id === groupId);
     if (!group || sendingGroupId) return;
@@ -2710,6 +3033,7 @@ export default function App() {
       text,
       imageUrl: normalizedUrls?.[0],
       imageUrls: normalizedUrls,
+      ...(replyTo ? { replyTo } : {}),
       createdAt: new Date().toISOString(),
     };
 
@@ -2742,6 +3066,7 @@ export default function App() {
         userMessage: text,
         imageUrl: normalizedUrls?.[0],
         imageUrls: normalizedUrls,
+        replyTo,
         simClock: buildSimulationClockPayload(
           state.dayNumber,
           state.timeOfDayHour ?? 9,
@@ -2810,16 +3135,33 @@ export default function App() {
         }
         const nextState: WorldState = {
           ...prev,
-          groupChats: (prev.groupChats || []).map((g) =>
-            g.id === groupId
-              ? {
-                  ...g,
-                  messages: [...g.messages, ...replyMsgs],
-                  lastMoodSummary: res.moodSummary || g.lastMoodSummary,
-                  lastDeltas: deltas.length > 0 ? deltas : g.lastDeltas,
-                }
-              : g
-          ),
+          groupChats: (prev.groupChats || []).map((g) => {
+            if (g.id !== groupId) return g;
+            const msgsWithAiReactions =
+              res.reactions && res.reactions.length > 0
+                ? g.messages.map((m) => {
+                    if (m.id !== userMsg.id) return m;
+                    let reactions = m.reactions || [];
+                    for (const rx of res.reactions!) {
+                      const mc = CHARACTER_BY_ID[rx.charId];
+                      if (!mc) continue;
+                      reactions = applyCharacterReaction(
+                        reactions,
+                        rx.charId,
+                        rx.emoji,
+                        prev.relations[rx.charId]?.nickname || mc.name
+                      );
+                    }
+                    return { ...m, reactions };
+                  })
+                : g.messages;
+            return {
+              ...g,
+              messages: [...msgsWithAiReactions, ...replyMsgs],
+              lastMoodSummary: res.moodSummary || g.lastMoodSummary,
+              lastDeltas: deltas.length > 0 ? deltas : g.lastDeltas,
+            };
+          }),
           relations: applied.relations,
           activityLog:
             applied.changes.length > 0
@@ -3953,6 +4295,78 @@ export default function App() {
     }
   };
 
+  const handleRefreshBackupHistory = async () => {
+    if (!authUser) return;
+    setBackupHistoryLoading(true);
+    try {
+      const res = await apiListAccountBackups();
+      setBackupHistory(res.backups || []);
+      if (res.storage) setStorageStatus(res.storage);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not load backup history.');
+    } finally {
+      setBackupHistoryLoading(false);
+    }
+  };
+
+  const handleManualSaveNow = async () => {
+    if (!authUser || !activeUniverseId) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true);
+      setErrorMsg('You appear to be offline. Changes remain pending until you reconnect.');
+      return;
+    }
+    setIsManualSaving(true);
+    try {
+      await flushActiveUniverseSave();
+      const res = await apiSaveUniverseNow(activeUniverseId, {
+        state: stateRef.current,
+        expectedRevision: universeRevisionsRef.current[activeUniverseId],
+        reason: 'manual',
+      });
+      snapshotDirtyRef.current = false;
+      dirtySaveRef.current = false;
+      lastSnapshotAtRef.current = Date.now();
+      universeRevisionsRef.current[res.universe.id] = res.universe.revision || 1;
+      setUniverses((prev) => prev.map((u) => (u.id === res.universe.id ? res.universe : u)));
+      setStorageStatus(res.storage);
+      setLastSavedAt(res.savedAt);
+      setPendingSaveError(null);
+      const timeLabel = new Date(res.savedAt).toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      showToast(
+        res.storage.isPermanentCloud
+          ? `Saved to cloud & backed up at ${timeLabel}`
+          : `Saved to temporary server disk & snapshot created (${timeLabel})`
+      );
+      void apiListAccountBackups()
+        .then((bRes) => setBackupHistory(bRes.backups || []))
+        .catch(() => {});
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Save failed.';
+      setPendingSaveError(`Save failed: ${msg}`);
+      setErrorMsg(`Save failed — unsaved changes may remain. (${msg})`);
+    } finally {
+      setIsManualSaving(false);
+    }
+  };
+
+  const handleRestoreSnapshot = async (backupId: string) => {
+    if (!authUser) return;
+    try {
+      const res = await apiRestoreAccountSnapshot(backupId);
+      await loadAccountUniverses(authUser);
+      await handleRefreshBackupHistory();
+      showToast(
+        `Restored ${res.restoredUniverses} universe(s) & ${res.restoredDms} DM(s) (safety backup saved first)`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to restore selected backup snapshot.');
+    }
+  };
+
   const handleExportBackup = async () => {
     if (!authUser) return;
     await flushActiveUniverseSave();
@@ -4028,6 +4442,9 @@ export default function App() {
     setAuthUser(null);
     setAuthConnectionError(null);
     setPendingSaveError(null);
+    setLastSavedAt(null);
+    setBackupHistory([]);
+    setStorageStatus(null);
     setUniverses([]);
     setActiveUniverseId(null);
     universeRevisionsRef.current = {};
@@ -4708,6 +5125,14 @@ export default function App() {
     );
   }
 
+  const saveIndicatorState: SaveIndicatorState = isOffline
+    ? 'offline'
+    : pendingSaveError
+      ? 'error'
+      : isSavingNow || isManualSaving
+        ? 'saving'
+        : 'saved';
+
   return (
     <div className="min-h-screen bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]">
       <div className="max-w-[1265px] mx-auto flex min-h-screen">
@@ -4841,6 +5266,14 @@ export default function App() {
                 {globalPersonas.length}
               </span>
             </button>
+            <SaveStatusIndicator
+              status={saveIndicatorState}
+              lastSavedAt={lastSavedAt}
+              isPermanentCloud={Boolean(storageStatus?.isPermanentCloud)}
+              errorMessage={pendingSaveError}
+              onSaveNow={() => void handleManualSaveNow()}
+              savingManual={isManualSaving}
+            />
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
@@ -5531,15 +5964,25 @@ export default function App() {
               onSendDm={handleSendDm}
               onCreateGroupChat={handleCreateGroupChat}
               onSendGroupMessage={handleSendGroupMessage}
+              onToggleDmReaction={handleToggleDmReaction}
+              onToggleGroupReaction={handleToggleGroupReaction}
+              onSetNickname={handleSetNickname}
               onSelectCharacterProfile={setSelectedCharId}
               onOpenImage={setLightboxImage}
               onPlanActivityFromDm={handlePlanActivityFromDm}
               onPlanEventFromGroup={handlePlanEventFromGroup}
+              onExitToHome={() => setActiveTab('feed')}
               sendingCharId={sendingDmCharId}
               sendingGroupId={sendingGroupId}
               autoDmsEnabled={state.autoDmsEnabled !== false}
               onToggleAutoDms={handleToggleAutoDms}
               onRequestAutoDm={() => void handleTriggerProactiveDm('wanted to check in on you', true)}
+              saveStatus={saveIndicatorState}
+              lastSavedAt={lastSavedAt}
+              isPermanentCloud={Boolean(storageStatus?.isPermanentCloud)}
+              saveErrorMessage={pendingSaveError}
+              onSaveNow={() => void handleManualSaveNow()}
+              savingManual={isManualSaving}
             />
           )}
 
@@ -5961,6 +6404,8 @@ export default function App() {
           currentPortraitStyle={getPortraitStyle(selectedCharacter.id)}
           onChangeCharacterPortrait={handleChangeCharacterPortrait}
           onChangeRelationshipLabel={handleChangeRelationshipLabel}
+          onSetNickname={handleSetNickname}
+          onRecalculateRelationship={handleRecalculateRelationship}
           onClose={() => setSelectedCharId(null)}
           onToggleFollow={handleToggleFollow}
           onStartDm={openDmWith}
@@ -6082,6 +6527,14 @@ export default function App() {
           universes={universes}
           activeUniverseId={activeUniverseId}
           globalPersonas={globalPersonas}
+          storageStatus={storageStatus}
+          saveStatus={saveIndicatorState}
+          lastSavedAt={lastSavedAt}
+          backupHistory={backupHistory}
+          backupHistoryLoading={backupHistoryLoading}
+          onRefreshBackupHistory={handleRefreshBackupHistory}
+          onSaveNow={handleManualSaveNow}
+          onRestoreSnapshot={handleRestoreSnapshot}
           onSwitchUniverse={handleSwitchUniverse}
           onCreateUniverse={handleCreateUniverse}
           onRenameUniverse={handleRenameUniverse}
