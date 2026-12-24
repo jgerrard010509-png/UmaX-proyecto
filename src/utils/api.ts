@@ -59,10 +59,14 @@ async function requestJson<T>(
       status?: number;
       code?: string;
       requiresConfirm?: boolean;
+      latestUniverse?: UniverseSummary;
+      latestState?: WorldState;
     };
     err.status = res.status;
     err.code = data.code;
     err.requiresConfirm = Boolean(data.requiresConfirm);
+    if (data.universe) err.latestUniverse = data.universe;
+    if (data.state) err.latestState = data.state;
     throw err;
   }
   return data as T;
@@ -137,7 +141,12 @@ export async function apiGetUniverse(id: string) {
 
 export async function apiSaveUniverse(
   id: string,
-  patch: { name?: string; state?: WorldState },
+  patch: {
+    name?: string;
+    state?: WorldState;
+    expectedRevision?: number;
+    allowDestructiveReset?: boolean;
+  },
   options?: { keepalive?: boolean }
 ) {
   return requestJson<{ universe: UniverseSummary }>(
@@ -149,6 +158,25 @@ export async function apiSaveUniverse(
       ...(options?.keepalive ? { keepalive: true } : {}),
     }
   );
+}
+
+export async function apiExportAccountBackup() {
+  return requestJson<import('../types/social').PortableBackupBundle>(
+    '/api/account/backup/export',
+    { method: 'GET' }
+  );
+}
+
+export async function apiRestoreAccountBackup(bundle: unknown) {
+  return postJson<{
+    ok: boolean;
+    universesCreated: number;
+    universesMerged: number;
+    dmsPreservedOrRestored: number;
+    personasRestored: number;
+    attachmentsRestored: number;
+    preRestoreBackup: string | null;
+  }>('/api/account/backup/restore', bundle);
 }
 
 export async function apiGetCalendarStatus() {

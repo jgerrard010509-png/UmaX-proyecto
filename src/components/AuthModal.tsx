@@ -58,10 +58,12 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
     isNewAccount: boolean;
   } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [duplicateAccountHint, setDuplicateAccountHint] = useState(false);
 
   const resetFeedback = () => {
     setError(null);
     setReservedDialog(null);
+    setDuplicateAccountHint(false);
   };
 
   const handleCopyCode = async (code: string) => {
@@ -157,6 +159,9 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
             `The handle @${CREATOR_CANONICAL_HANDLE} is reserved exclusively for the verified UmaX creator account.`,
         });
       } else {
+        if (typed.code === 'DUPLICATE_ACCOUNT' || typed.code === 'USERNAME_TAKEN') {
+          setDuplicateAccountHint(true);
+        }
         setError(typed.message || 'Registration failed.');
       }
     } finally {
@@ -315,8 +320,32 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] text-rose-600 dark:text-rose-400">
-            {error}
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] text-rose-600 dark:text-rose-400 space-y-2">
+            <div>{error}</div>
+            {duplicateAccountHint && tab === 'register' && (
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('login');
+                    resetFeedback();
+                  }}
+                  className="px-3 py-1 rounded-full bg-[#0F1419] dark:bg-white text-white dark:text-[#0F1419] text-[12px] font-bold"
+                >
+                  Go to Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('recover');
+                    resetFeedback();
+                  }}
+                  className="px-3 py-1 rounded-full border border-rose-500/40 text-[12px] font-bold"
+                >
+                  Recover password
+                </button>
+              </div>
+            )}
           </div>
         )}
 

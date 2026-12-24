@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Download,
   Globe,
+  Loader2,
   Pencil,
   Plus,
   RotateCcw,
   Trash2,
+  Upload,
   UserPlus,
   UserRound,
   X,
@@ -24,6 +27,8 @@ interface UniverseSwitcherModalProps {
   onRenameUniverse: (id: string, name: string) => void;
   onResetUniverse: (id: string) => void;
   onDeleteUniverse: (id: string) => void;
+  onExportBackup: () => Promise<void>;
+  onRestoreBackup: (file: File) => Promise<void>;
   onOpenPersonaLibrary: () => void;
   onClose: () => void;
 }
@@ -52,6 +57,8 @@ export function UniverseSwitcherModal({
   onRenameUniverse,
   onResetUniverse,
   onDeleteUniverse,
+  onExportBackup,
+  onRestoreBackup,
   onOpenPersonaLibrary,
   onClose,
 }: UniverseSwitcherModalProps) {
@@ -61,6 +68,8 @@ export function UniverseSwitcherModal({
   const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | null>(null);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     type: 'delete' | 'reset';
     universe: UniverseSummary;
@@ -292,6 +301,72 @@ export function UniverseSwitcherModal({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Portable Account Backup & Disaster Recovery */}
+            <div className="px-5 py-3.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#121519] space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <div className="text-[12.5px] font-extrabold text-[#0F1419] dark:text-white">
+                    Portable Account Backup
+                  </div>
+                  <p className="text-[11px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                    Saves all universes, DMs, Bond, memories, Personas & images to your device in case hosting storage resets.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={backupBusy !== null}
+                    onClick={async () => {
+                      setBackupBusy('export');
+                      try {
+                        await onExportBackup();
+                      } finally {
+                        setBackupBusy(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419] text-[12px] font-bold hover:opacity-90 disabled:opacity-50"
+                  >
+                    {backupBusy === 'export' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    Download (.json)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={backupBusy !== null}
+                    onClick={() => restoreInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#0F1419] dark:text-white text-[12px] font-bold hover:bg-[#EFF3F4] dark:hover:bg-[#1E2024] disabled:opacity-50"
+                  >
+                    {backupBusy === 'restore' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    Restore
+                  </button>
+                  <input
+                    ref={restoreInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setBackupBusy('restore');
+                      try {
+                        await onRestoreBackup(file);
+                      } finally {
+                        setBackupBusy(null);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
             </div>
           </>
         ) : (

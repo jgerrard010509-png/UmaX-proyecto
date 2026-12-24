@@ -427,6 +427,7 @@ export interface AuthUser {
 export interface UniverseSummary {
   id: string;
   name: string;
+  revision?: number;
   dayNumber: number;
   starterCharId?: string;
   personaDisplayName?: string;
@@ -438,6 +439,39 @@ export interface UniverseSummary {
   bondCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PortableBackupAttachment {
+  filename: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  base64: string;
+}
+
+export interface PortableBackupUniverse {
+  id: string;
+  name: string;
+  revision?: number;
+  state: WorldState;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PortableBackupBundle {
+  format: 'umax-portable-backup-v1';
+  exportedAt: string;
+  checksumSha256: string;
+  account: {
+    id: string;
+    username: string;
+    publicHandle: string;
+    isCreator: boolean;
+    createdAt: string;
+  };
+  universes: PortableBackupUniverse[];
+  personas: GlobalPersonaTemplate[];
+  uploads: PortableBackupAttachment[];
 }
 
 export type ActiveTab =

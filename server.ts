@@ -31,6 +31,7 @@ import {
   deletePersonaForAccount,
   deleteSessionByToken,
   deleteUniverseForAccount,
+  exportAccountBackupBundle,
   findAccountByToken,
   getPersonaForAccount,
   getUniverseForAccount,
@@ -40,12 +41,14 @@ import {
   migrateLegacyPersonasForAccount,
   recoverAccountPassword,
   registerAccount,
+  restoreAccountBackupBundle,
   sanitizeUniverseHandle,
   toGlobalPersonaTemplate,
   toPublicUser,
   toUniverseSummary,
   updatePersonaForAccount,
   updateUniverseForAccount,
+  withDbLock,
   type AccountRecord,
 } from './server/db.js';
 import { evaluateCreatorRecognition } from './src/easter-eggs/CreatorRecognition.js';
@@ -482,6 +485,7 @@ function formatUpstreamError(err: unknown): { status: number; message: string } 
 
 const app = express();
 app.set('trust proxy', 1);
+app.use('/api/account/backup/restore', express.json({ limit: '30mb' }));
 app.use(express.json({ limit: '12mb' }));
 
 const SESSION_COOKIE_NAME = 'umax_session';
@@ -646,7 +650,7 @@ app.get('/api/calendar/status', (req: Request, res: Response) => {
 // AUTHENTICATION & CREATOR RESERVATION ROUTES
 // ============================================================
 
-app.post('/api/auth/register', (req: Request, res: Response) => {
+app.post('/api/auth/register', async (req: Request, res: Response) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -656,29 +660,45 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
     publicHandle?: string;
     password?: string;
   };
-  const result = registerAccount({
-    username: String(username || ''),
-    publicHandle: String(publicHandle || ''),
-    password: String(password || ''),
-  });
-  if (!result.ok) {
-    res.status(result.status).json({
-      code: result.code,
-      requiresConfirm: Boolean(result.requiresConfirm),
-      error: result.error,
+  try {
+    const out = await withDbLock(() => {
+      const result = registerAccount({
+        username: String(username || ''),
+        publicHandle: String(publicHandle || ''),
+        password: String(password || ''),
+      });
+      if (!result.ok) {
+        return { ok: false as const, result };
+      }
+      const session = createSessionForAccount(result.account.id);
+      return {
+        ok: true as const,
+        user: toPublicUser(result.account),
+        token: session.token,
+        recoveryCode: result.recoveryCode,
+      };
     });
-    return;
+    if (!out.ok) {
+      res.status(out.result.status).json({
+        code: out.result.code,
+        requiresConfirm: Boolean(out.result.requiresConfirm),
+        error: out.result.error,
+      });
+      return;
+    }
+    setSessionCookie(req, res, out.token);
+    res.status(201).json({
+      user: out.user,
+      token: out.token,
+      recoveryCode: out.recoveryCode,
+    });
+  } catch (err) {
+    console.error('[UmaX Auth] Registration persistence failure:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable during registration. Please retry.' });
   }
-  const session = createSessionForAccount(result.account.id);
-  setSessionCookie(req, res, session.token);
-  res.status(201).json({
-    user: toPublicUser(result.account),
-    token: session.token,
-    recoveryCode: result.recoveryCode,
-  });
 });
 
-app.post('/api/auth/login', (req: Request, res: Response) => {
+app.post('/api/auth/login', async (req: Request, res: Response) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -687,40 +707,60 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
     username?: string;
     password?: string;
   };
-  const account = authenticateAccount(String(username || ''), String(password || ''));
-  if (!account) {
-    res.status(401).json({ error: 'Invalid username or password.' });
-    return;
+  try {
+    const out = await withDbLock(() => {
+      const account = authenticateAccount(String(username || ''), String(password || ''));
+      if (!account) return null;
+      const session = createSessionForAccount(account.id);
+      return {
+        user: toPublicUser(account),
+        token: session.token,
+      };
+    });
+    if (!out) {
+      res.status(401).json({ error: 'Invalid username or password.' });
+      return;
+    }
+    setSessionCookie(req, res, out.token);
+    res.json(out);
+  } catch (err) {
+    console.error('[UmaX Auth] Sign-in database failure:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable. Please retry.' });
   }
-  const session = createSessionForAccount(account.id);
-  setSessionCookie(req, res, session.token);
-  res.json({
-    user: toPublicUser(account),
-    token: session.token,
-  });
 });
 
-app.post('/api/auth/logout', (req: Request, res: Response) => {
+app.post('/api/auth/logout', async (req: Request, res: Response) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
   }
   const token = extractSessionToken(req);
-  deleteSessionByToken(token);
+  try {
+    await withDbLock(() => {
+      deleteSessionByToken(token);
+    });
+  } catch (err) {
+    console.error('[UmaX Auth] Logout session cleanup error:', err);
+  }
   clearSessionCookie(req, res);
   res.json({ ok: true });
 });
 
 app.get('/api/auth/me', (req: Request, res: Response) => {
-  const account = getAuthenticatedAccount(req);
-  if (!account) {
-    res.json({ user: null });
-    return;
+  try {
+    const account = getAuthenticatedAccount(req);
+    if (!account) {
+      res.json({ user: null });
+      return;
+    }
+    res.json({ user: toPublicUser(account) });
+  } catch (err) {
+    console.error('[UmaX Auth] /api/auth/me database error:', err);
+    res.status(503).json({ error: 'Unable to verify session right now. Please retry.' });
   }
-  res.json({ user: toPublicUser(account) });
 });
 
-app.post('/api/auth/recover', (req: Request, res: Response) => {
+app.post('/api/auth/recover', async (req: Request, res: Response) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -730,23 +770,39 @@ app.post('/api/auth/recover', (req: Request, res: Response) => {
     recoveryCode?: string;
     newPassword?: string;
   };
-  const result = recoverAccountPassword({
-    username: String(username || ''),
-    recoveryCode: String(recoveryCode || ''),
-    newPassword: String(newPassword || ''),
-  });
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
-    return;
+  try {
+    const out = await withDbLock(() => {
+      const result = recoverAccountPassword({
+        username: String(username || ''),
+        recoveryCode: String(recoveryCode || ''),
+        newPassword: String(newPassword || ''),
+      });
+      if (!result.ok) {
+        return { ok: false as const, status: result.status, error: result.error };
+      }
+      const session = createSessionForAccount(result.account.id);
+      return {
+        ok: true as const,
+        user: toPublicUser(result.account),
+        token: session.token,
+        nextRecoveryCode: result.nextRecoveryCode,
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    setSessionCookie(req, res, out.token);
+    res.json({
+      ok: true,
+      user: out.user,
+      token: out.token,
+      nextRecoveryCode: out.nextRecoveryCode,
+    });
+  } catch (err) {
+    console.error('[UmaX Auth] Recovery database failure:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable during recovery. Please retry.' });
   }
-  const session = createSessionForAccount(result.account.id);
-  setSessionCookie(req, res, session.token);
-  res.json({
-    ok: true,
-    user: toPublicUser(result.account),
-    token: session.token,
-    nextRecoveryCode: result.nextRecoveryCode,
-  });
 });
 
 // ============================================================
@@ -754,13 +810,20 @@ app.post('/api/auth/recover', (req: Request, res: Response) => {
 // ============================================================
 
 app.get('/api/universes', (req: Request, res: Response) => {
-  const account = requireAuth(req, res);
+  let account: AccountRecord | null = null;
+  try {
+    account = requireAuth(req, res);
+  } catch (err) {
+    console.error('[UmaX DB] Failed to verify user in GET /api/universes:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable.' });
+    return;
+  }
   if (!account) return;
   const list = listUniversesForAccount(account.id).map(toUniverseSummary);
   res.json({ universes: list });
 });
 
-app.post('/api/universes', (req: Request, res: Response) => {
+app.post('/api/universes', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
   const { name, state, personaTemplateId } = (req.body || {}) as {
@@ -806,7 +869,9 @@ app.post('/api/universes', (req: Request, res: Response) => {
     sanitizedState.persona.handle = account.publicHandle;
   }
   try {
-    const created = createUniverseForAccount(account, String(name || 'New Universe'), sanitizedState);
+    const created = await withDbLock(() =>
+      createUniverseForAccount(account, String(name || 'New Universe'), sanitizedState)
+    );
     res.status(201).json({ universe: toUniverseSummary(created), state: created.state });
   } catch (err) {
     console.error('[UmaX DB] Failed to create universe:', err);
@@ -825,12 +890,14 @@ app.get('/api/universes/:id', (req: Request, res: Response) => {
   res.json({ universe: toUniverseSummary(found), state: found.state });
 });
 
-app.put('/api/universes/:id', (req: Request, res: Response) => {
+app.put('/api/universes/:id', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
   const universeId = String(req.params.id || '');
-  const { name, state } = (req.body || {}) as {
+  const { name, state, expectedRevision, allowDestructiveReset } = (req.body || {}) as {
     name?: string;
+    expectedRevision?: number;
+    allowDestructiveReset?: boolean;
     state?: Record<string, unknown> & { persona?: { handle?: string } };
   };
 
@@ -848,25 +915,43 @@ app.put('/api/universes/:id', (req: Request, res: Response) => {
   }
 
   try {
-    const updated = updateUniverseForAccount(account, universeId, {
-      name: typeof name === 'string' ? name : undefined,
-      state: safeState,
-    });
-    if (!updated) {
-      res.status(404).json({ error: 'Universe not found.' });
+    const result = await withDbLock(() =>
+      updateUniverseForAccount(account, universeId, {
+        name: typeof name === 'string' ? name : undefined,
+        state: safeState,
+        expectedRevision:
+          typeof expectedRevision === 'number' && Number.isFinite(expectedRevision)
+            ? expectedRevision
+            : undefined,
+        allowDestructiveReset: Boolean(allowDestructiveReset),
+      })
+    );
+    if (!result.ok) {
+      if (result.status === 409) {
+        res.status(409).json({
+          code: result.code,
+          error: result.error,
+          universe: result.latestUniverse,
+          state: result.latestState,
+        });
+        return;
+      }
+      res.status(result.status).json({ code: result.code, error: result.error });
       return;
     }
-    res.json({ universe: toUniverseSummary(updated) });
+    res.json({ universe: toUniverseSummary(result.universe) });
   } catch (err) {
     console.error('[UmaX DB] Failed to save universe:', err);
     res.status(500).json({ error: 'Failed to persist universe state to disk.' });
   }
 });
 
-app.delete('/api/universes/:id', (req: Request, res: Response) => {
+app.delete('/api/universes/:id', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const deleted = deleteUniverseForAccount(account.id, String(req.params.id || ''));
+  const deleted = await withDbLock(() =>
+    deleteUniverseForAccount(account.id, String(req.params.id || ''))
+  );
   if (!deleted) {
     res.status(404).json({ error: 'Universe not found.' });
     return;
@@ -875,40 +960,83 @@ app.delete('/api/universes/:id', (req: Request, res: Response) => {
 });
 
 // ============================================================
+// ACCOUNT-SCOPED PORTABLE BACKUP EXPORT & RESTORE ROUTES
+// ============================================================
+
+app.get('/api/account/backup/export', (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  try {
+    const bundle = exportAccountBackupBundle(account);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const safeUser = account.username.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 24) || 'user';
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="umax-backup-${safeUser}-${stamp}.json"`
+    );
+    res.json(bundle);
+  } catch (err) {
+    console.error('[UmaX DB] Backup export failed:', err);
+    res.status(500).json({ error: 'Failed to export account backup.' });
+  }
+});
+
+app.post('/api/account/backup/restore', async (req: Request, res: Response) => {
+  const account = requireAuth(req, res);
+  if (!account) return;
+  try {
+    const result = await withDbLock(() => restoreAccountBackupBundle(account, req.body));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    console.error('[UmaX DB] Backup restore failed:', err);
+    res.status(500).json({ error: 'Failed to restore account backup cleanly.' });
+  }
+});
+
+// ============================================================
 // GLOBAL PERSONA LIBRARY ROUTES (STRICT ACCOUNT OWNERSHIP)
 // ============================================================
 
-app.get('/api/personas', (req: Request, res: Response) => {
+app.get('/api/personas', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const personas = listPersonasForAccount(account).map(toGlobalPersonaTemplate);
+  const personas = await withDbLock(() =>
+    listPersonasForAccount(account).map(toGlobalPersonaTemplate)
+  );
   res.json({ personas });
 });
 
-app.post('/api/personas/migrate', (req: Request, res: Response) => {
+app.post('/api/personas/migrate', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const result = migrateLegacyPersonasForAccount(account);
+  const result = await withDbLock(() => migrateLegacyPersonasForAccount(account));
   res.json({
     importedCount: result.importedCount,
     personas: result.personas.map(toGlobalPersonaTemplate),
   });
 });
 
-app.post('/api/personas', (req: Request, res: Response) => {
+app.post('/api/personas', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const result = createPersonaForAccount(account, (req.body || {}) as {
-    label?: string;
-    displayName: string;
-    handle: string;
-    role?: string;
-    bio?: string;
-    description?: string;
-    avatarUrl?: string;
-    bannerUrl?: string;
-    avatarColor?: string;
-  });
+  const result = await withDbLock(() =>
+    createPersonaForAccount(account, (req.body || {}) as {
+      label?: string;
+      displayName: string;
+      handle: string;
+      role?: string;
+      bio?: string;
+      description?: string;
+      avatarUrl?: string;
+      bannerUrl?: string;
+      avatarColor?: string;
+    })
+  );
   if (!result.ok) {
     res.status(result.status).json({
       code: result.code,
@@ -920,23 +1048,25 @@ app.post('/api/personas', (req: Request, res: Response) => {
   res.status(201).json({ persona: toGlobalPersonaTemplate(result.persona) });
 });
 
-app.put('/api/personas/:id', (req: Request, res: Response) => {
+app.put('/api/personas/:id', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const result = updatePersonaForAccount(
-    account,
-    String(req.params.id || ''),
-    (req.body || {}) as {
-      label?: string;
-      displayName?: string;
-      handle?: string;
-      role?: string;
-      bio?: string;
-      description?: string;
-      avatarUrl?: string;
-      bannerUrl?: string;
-      avatarColor?: string;
-    }
+  const result = await withDbLock(() =>
+    updatePersonaForAccount(
+      account,
+      String(req.params.id || ''),
+      (req.body || {}) as {
+        label?: string;
+        displayName?: string;
+        handle?: string;
+        role?: string;
+        bio?: string;
+        description?: string;
+        avatarUrl?: string;
+        bannerUrl?: string;
+        avatarColor?: string;
+      }
+    )
   );
   if (!result.ok) {
     res.status(result.status).json({
@@ -949,10 +1079,12 @@ app.put('/api/personas/:id', (req: Request, res: Response) => {
   res.json({ persona: toGlobalPersonaTemplate(result.persona) });
 });
 
-app.delete('/api/personas/:id', (req: Request, res: Response) => {
+app.delete('/api/personas/:id', async (req: Request, res: Response) => {
   const account = requireAuth(req, res);
   if (!account) return;
-  const deleted = deletePersonaForAccount(account.id, String(req.params.id || ''));
+  const deleted = await withDbLock(() =>
+    deletePersonaForAccount(account.id, String(req.params.id || ''))
+  );
   if (!deleted) {
     res.status(404).json({ error: 'Saved persona not found.' });
     return;
@@ -3790,7 +3922,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+export { app };
+
+if (process.env.UMAX_TEST_MODE !== '1') {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

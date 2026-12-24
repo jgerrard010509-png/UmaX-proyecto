@@ -73,6 +73,7 @@ import {
   apiDeletePersona,
   apiDeleteUniverse,
   apiExpandReplies,
+  apiExportAccountBackup,
   apiFetchStoryImages,
   apiGenerateFeedWave,
   apiGenerateScenarios,
@@ -86,6 +87,7 @@ import {
   apiProactiveDm,
   apiReactToPost,
   apiReplyInThread,
+  apiRestoreAccountBackup,
   apiSaveUniverse,
   apiSendDirectMessage,
   apiSendGroupChatMessage,
@@ -371,6 +373,8 @@ export default function App() {
   // Auth & Independent Multi-Universe Save Slots
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [authConnectionError, setAuthConnectionError] = useState<string | null>(null);
+  const [pendingSaveError, setPendingSaveError] = useState<string | null>(null);
   const [universes, setUniverses] = useState<UniverseSummary[]>([]);
   const [activeUniverseId, setActiveUniverseId] = useState<string | null>(null);
   const [universeReady, setUniverseReady] = useState(false);
@@ -383,8 +387,13 @@ export default function App() {
   const dirtySaveRef = useRef<boolean>(false);
   const lastSaveErrorAtRef = useRef<number>(0);
   const suppressNextSaveRef = useRef<boolean>(false);
+  const immediateSaveNeededRef = useRef<boolean>(false);
+  const universeRevisionsRef = useRef<Record<string, number>>({});
+  const activeSaveChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const getActiveUniverseStorageKey = (userId: string) => `umax_active_universe_${userId}`;
+  const getUnsavedDraftStorageKey = (userId: string, universeId: string) =>
+    `umax_unsaved_draft_${userId}_${universeId}`;
   const rememberActiveUniverse = (userId: string | undefined, universeId: string | null) => {
     if (!userId) return;
     try {
@@ -403,6 +412,187 @@ export default function App() {
     } catch {
       return null;
     }
+  };
+
+  // Emergency client-side DM/group draft backup (NEVER stores auth tokens or credentials)
+  const saveUnsavedDraft = (userId: string | undefined, universeId: string | null, snap: WorldState) => {
+    if (!userId || !universeId) return;
+    try {
+      const payload = {
+        universeId,
+        updatedAt: new Date().toISOString(),
+        dms: snap.dms || {},
+        groupChats: (snap.groupChats || []).map((g) => ({
+          id: g.id,
+          name: g.name,
+          memberIds: g.memberIds,
+          messages: g.messages || [],
+          createdAt: g.createdAt,
+          lastMoodSummary: g.lastMoodSummary,
+          lastDeltas: g.lastDeltas,
+        })),
+      };
+      localStorage.setItem(getUnsavedDraftStorageKey(userId, universeId), JSON.stringify(payload));
+    } catch {
+      // ignore quota/storage errors
+    }
+  };
+
+  const clearUnsavedDraft = (userId: string | undefined, universeId: string | null) => {
+    if (!userId || !universeId) return;
+    try {
+      localStorage.removeItem(getUnsavedDraftStorageKey(userId, universeId));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const mergeChronologicalItems = <T extends { id: string; createdAt?: string }>(
+    baseItems: T[] = [],
+    extraItems: T[] = []
+  ): T[] => {
+    const map = new Map<string, { item: T; order: number }>();
+    let order = 0;
+    for (const m of baseItems) {
+      if (m && typeof m.id === 'string') map.set(m.id, { item: m, order: order++ });
+    }
+    for (const m of extraItems) {
+      if (m && typeof m.id === 'string') {
+        const prev = map.get(m.id);
+        map.set(m.id, { item: m, order: prev ? prev.order : order++ });
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => {
+        const ta = a.item.createdAt ? Date.parse(a.item.createdAt) : 0;
+        const tb = b.item.createdAt ? Date.parse(b.item.createdAt) : 0;
+        if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
+        return a.order - b.order;
+      })
+      .map((e) => e.item);
+  };
+
+  const mergeUnsavedDraftIntoState = (
+    userId: string,
+    universeId: string,
+    hydrated: WorldState
+  ): { state: WorldState; recoveredCount: number } => {
+    try {
+      const raw = localStorage.getItem(getUnsavedDraftStorageKey(userId, universeId));
+      if (!raw) return { state: hydrated, recoveredCount: 0 };
+      const draft = JSON.parse(raw) as {
+        universeId?: string;
+        dms?: Record<string, DirectMessage[]>;
+        groupChats?: GroupChat[];
+      };
+      if (!draft || draft.universeId !== universeId) {
+        return { state: hydrated, recoveredCount: 0 };
+      }
+      let recoveredCount = 0;
+      const mergedDms: Record<string, DirectMessage[]> = { ...(hydrated.dms || {}) };
+      for (const [cid, draftThread] of Object.entries(draft.dms || {})) {
+        if (!Array.isArray(draftThread) || draftThread.length === 0) continue;
+        const existingThread = mergedDms[cid] || [];
+        const existingIds = new Set(existingThread.map((m) => m.id));
+        const missing = draftThread.filter((m) => m && m.id && !existingIds.has(m.id));
+        if (missing.length > 0) {
+          recoveredCount += missing.length;
+          mergedDms[cid] = mergeChronologicalItems(existingThread, draftThread);
+        }
+      }
+      const existingGroups = Array.isArray(hydrated.groupChats) ? [...hydrated.groupChats] : [];
+      const groupById = new Map(existingGroups.map((g) => [g.id, g]));
+      for (const dg of draft.groupChats || []) {
+        if (!dg || !dg.id) continue;
+        const prevG = groupById.get(dg.id);
+        if (!prevG) {
+          recoveredCount += dg.messages?.length || 1;
+          groupById.set(dg.id, dg);
+        } else {
+          const prevIds = new Set((prevG.messages || []).map((m) => m.id));
+          const missing = (dg.messages || []).filter((m) => m && m.id && !prevIds.has(m.id));
+          if (missing.length > 0) {
+            recoveredCount += missing.length;
+            groupById.set(dg.id, {
+              ...prevG,
+              messages: mergeChronologicalItems(prevG.messages || [], dg.messages || []),
+            });
+          }
+        }
+      }
+      if (recoveredCount === 0) {
+        clearUnsavedDraft(userId, universeId);
+        return { state: hydrated, recoveredCount: 0 };
+      }
+      return {
+        state: {
+          ...hydrated,
+          dms: mergedDms,
+          groupChats: Array.from(groupById.values()),
+        },
+        recoveredCount,
+      };
+    } catch {
+      return { state: hydrated, recoveredCount: 0 };
+    }
+  };
+
+  const reconcileConflictWorldState = (serverState: WorldState, localState: WorldState): WorldState => {
+    const mergedDms: Record<string, DirectMessage[]> = { ...(localState.dms || {}) };
+    for (const [cid, sThread] of Object.entries(serverState.dms || {})) {
+      mergedDms[cid] = mergeChronologicalItems(sThread || [], mergedDms[cid] || []);
+    }
+    const groupById = new Map<string, GroupChat>();
+    for (const sg of serverState.groupChats || []) {
+      if (sg?.id) groupById.set(sg.id, sg);
+    }
+    for (const lg of localState.groupChats || []) {
+      if (!lg?.id) continue;
+      const sg = groupById.get(lg.id);
+      groupById.set(
+        lg.id,
+        sg
+          ? {
+              ...sg,
+              ...lg,
+              messages: mergeChronologicalItems(sg.messages || [], lg.messages || []),
+            }
+          : lg
+      );
+    }
+    const mergedRelations: WorldState['relations'] = {
+      ...(serverState.relations || {}),
+      ...(localState.relations || {}),
+    };
+    for (const [cid, sRel] of Object.entries(serverState.relations || {})) {
+      const lRel = mergedRelations[cid];
+      if (!lRel) {
+        mergedRelations[cid] = sRel;
+        continue;
+      }
+      mergedRelations[cid] = {
+        ...lRel,
+        affinity: Math.max(sRel.affinity ?? 0, lRel.affinity ?? 0),
+        knowsCreator: Boolean(sRel.knowsCreator || lRel.knowsCreator),
+        creatorRevealedAt: lRel.creatorRevealedAt || sRel.creatorRevealedAt,
+        knowsPrivateBio: Boolean(sRel.knowsPrivateBio || lRel.knowsPrivateBio),
+        unlockedTitles: Array.from(
+          new Set([...(sRel.unlockedTitles || []), ...(lRel.unlockedTitles || [])])
+        ),
+        memories: Array.from(new Set([...(sRel.memories || []), ...(lRel.memories || [])])),
+      };
+    }
+    return {
+      ...serverState,
+      ...localState,
+      world: {
+        ...(localState.world || serverState.world),
+        name: serverState.world?.name || localState.world?.name || 'UmaX',
+      },
+      dms: mergedDms,
+      groupChats: Array.from(groupById.values()),
+      relations: mergedRelations,
+    };
   };
 
   const hasLegacyLocalSave = useMemo(() => {
@@ -563,6 +753,127 @@ export default function App() {
     );
   };
 
+  const syncUniverseRevisions = (list: UniverseSummary[]) => {
+    for (const u of list) {
+      if (typeof u.revision === 'number' && u.revision >= 1) {
+        universeRevisionsRef.current[u.id] = u.revision;
+      } else if (!universeRevisionsRef.current[u.id]) {
+        universeRevisionsRef.current[u.id] = 1;
+      }
+    }
+  };
+
+  const persistUniverseStateNow = (
+    targetUniverseId: string,
+    snapshot: WorldState,
+    options?: {
+      seq?: number;
+      allowDestructiveReset?: boolean;
+      keepalive?: boolean;
+      userId?: string;
+    }
+  ): Promise<boolean> => {
+    const uid = options?.userId ?? authUser?.id;
+    const seq = options?.seq ?? ++saveSeqRef.current;
+
+    const run = async (): Promise<boolean> => {
+      const expectedRevision = universeRevisionsRef.current[targetUniverseId];
+      try {
+        const res = await apiSaveUniverse(
+          targetUniverseId,
+          {
+            state: snapshot,
+            ...(typeof expectedRevision === 'number' ? { expectedRevision } : {}),
+            ...(options?.allowDestructiveReset ? { allowDestructiveReset: true } : {}),
+          },
+          options?.keepalive ? { keepalive: true } : undefined
+        );
+        if (typeof res.universe.revision === 'number') {
+          universeRevisionsRef.current[targetUniverseId] = res.universe.revision;
+        } else if (typeof expectedRevision === 'number') {
+          universeRevisionsRef.current[targetUniverseId] = expectedRevision + 1;
+        }
+        if (seq >= latestSavedSeqRef.current) {
+          latestSavedSeqRef.current = seq;
+          if (seq === saveSeqRef.current) {
+            dirtySaveRef.current = false;
+          }
+          setUniverses((prev) =>
+            prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+          );
+        }
+        setPendingSaveError(null);
+        clearUnsavedDraft(uid, targetUniverseId);
+        return true;
+      } catch (err) {
+        const apiErr = err as Error & {
+          status?: number;
+          code?: string;
+          latestUniverse?: UniverseSummary;
+          latestState?: WorldState;
+        };
+        if (
+          apiErr.status === 409 &&
+          apiErr.code === 'VERSION_CONFLICT' &&
+          apiErr.latestUniverse &&
+          apiErr.latestState &&
+          !options?.allowDestructiveReset
+        ) {
+          const latestRev = apiErr.latestUniverse.revision ?? (expectedRevision ? expectedRevision + 1 : 2);
+          universeRevisionsRef.current[targetUniverseId] = latestRev;
+          const reconciled = reconcileConflictWorldState(apiErr.latestState, snapshot);
+          try {
+            const retryRes = await apiSaveUniverse(targetUniverseId, {
+              state: reconciled,
+              expectedRevision: latestRev,
+            });
+            if (typeof retryRes.universe.revision === 'number') {
+              universeRevisionsRef.current[targetUniverseId] = retryRes.universe.revision;
+            }
+            if (seq >= latestSavedSeqRef.current) {
+              latestSavedSeqRef.current = seq;
+              if (seq === saveSeqRef.current) dirtySaveRef.current = false;
+              setUniverses((prev) =>
+                prev.map((u) => (u.id === retryRes.universe.id ? retryRes.universe : u))
+              );
+            }
+            setPendingSaveError(null);
+            clearUnsavedDraft(uid, targetUniverseId);
+            return true;
+          } catch (retryErr) {
+            saveUnsavedDraft(uid, targetUniverseId, reconciled);
+            const msg =
+              retryErr instanceof Error
+                ? retryErr.message
+                : 'Could not reconcile concurrent universe update.';
+            setPendingSaveError(msg);
+            return false;
+          }
+        }
+
+        saveUnsavedDraft(uid, targetUniverseId, snapshot);
+        const msg =
+          err instanceof Error
+            ? `Save failed: ${err.message}`
+            : 'Could not save your universe progress to the server.';
+        setPendingSaveError(msg);
+        const now = Date.now();
+        if (now - lastSaveErrorAtRef.current > 8000) {
+          lastSaveErrorAtRef.current = now;
+          setErrorMsg(msg);
+        }
+        return false;
+      }
+    };
+
+    const nextTask = activeSaveChainRef.current.then(run, run);
+    activeSaveChainRef.current = nextTask.then(
+      () => undefined,
+      () => undefined
+    );
+    return nextTask;
+  };
+
   const loadAccountUniverses = async (
     user: AuthUser,
     options?: { importLegacyLocal?: boolean }
@@ -571,27 +882,42 @@ export default function App() {
     try {
       const listRes = await apiListUniverses();
       if (listRes.universes.length > 0) {
+        syncUniverseRevisions(listRes.universes);
         const preferredId = getRememberedActiveUniverse(user.id);
         const preferred =
           (preferredId && listRes.universes.find((u) => u.id === preferredId)) ||
           listRes.universes[0];
         const loaded = await apiGetUniverse(preferred.id);
-        const hydrated = hydrateLoadedUniverse(loaded.state);
-        suppressNextSaveRef.current = true;
-        dirtySaveRef.current = false;
+        syncUniverseRevisions([loaded.universe]);
+        const hydratedBase = hydrateLoadedUniverse(loaded.state);
+        const { state: withDraft, recoveredCount } = mergeUnsavedDraftIntoState(
+          user.id,
+          preferred.id,
+          hydratedBase
+        );
+        if (recoveredCount > 0) {
+          dirtySaveRef.current = true;
+          immediateSaveNeededRef.current = true;
+          suppressNextSaveRef.current = false;
+        } else {
+          suppressNextSaveRef.current = true;
+          dirtySaveRef.current = false;
+        }
         setUniverses(listRes.universes);
         setActiveUniverseId(preferred.id);
         rememberActiveUniverse(user.id, preferred.id);
-        setState(hydrated);
-        if (hydrated.whoToFollowOrder) {
-          setWhoToFollowOrder(hydrated.whoToFollowOrder);
+        setState(withDraft);
+        if (withDraft.whoToFollowOrder) {
+          setWhoToFollowOrder(withDraft.whoToFollowOrder);
         }
         storyImagesAttemptedRef.current.clear();
-        // Load & one-time migrate account-level Global Persona Library
         apiListPersonas()
           .then((pRes) => setGlobalPersonas(pRes.personas || []))
           .catch(() => setGlobalPersonas([]));
         setUniverseReady(true);
+        if (recoveredCount > 0) {
+          showToast(`Recovered ${recoveredCount} unsaved DM message(s) and syncing now...`);
+        }
         return;
       }
 
@@ -617,6 +943,15 @@ export default function App() {
         name: 'Universe 1',
         state: initial,
       });
+      if (options?.importLegacyLocal) {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+        } catch {
+          // ignore storage cleanup errors
+        }
+      }
+      syncUniverseRevisions([created.universe]);
       const hydrated = hydrateLoadedUniverse(created.state);
       suppressNextSaveRef.current = true;
       dirtySaveRef.current = false;
@@ -638,23 +973,52 @@ export default function App() {
     }
   };
 
-  // Bootstrap server-verified session on mount
-  useEffect(() => {
-    let cancelled = false;
-    apiGetMe()
-      .then(async (res) => {
-        if (cancelled) return;
+  const bootstrapAuthSession = async () => {
+    setAuthConnectionError(null);
+    const delays = [0, 600, 1400];
+    let lastErr: unknown = null;
+    for (let i = 0; i < delays.length; i++) {
+      if (delays[i] > 0) {
+        await new Promise((r) => setTimeout(r, delays[i]));
+      }
+      try {
+        const res = await apiGetMe();
+        setAuthConnectionError(null);
         if (res.user) {
           setAuthUser(res.user);
           await loadAccountUniverses(res.user);
+        } else {
+          setAuthUser(null);
         }
-      })
-      .catch(() => {
-        // Not signed in
-      })
-      .finally(() => {
-        if (!cancelled) setAuthChecked(true);
-      });
+        setAuthChecked(true);
+        return;
+      } catch (err) {
+        const status = (err as { status?: number })?.status;
+        // 401/403 means genuinely not authenticated — go cleanly to AuthModal
+        if (status === 401 || status === 403) {
+          setAuthConnectionError(null);
+          setAuthUser(null);
+          setAuthChecked(true);
+          return;
+        }
+        lastErr = err;
+      }
+    }
+    setAuthConnectionError(
+      lastErr instanceof Error
+        ? lastErr.message
+        : 'Server is restarting or temporarily unreachable.'
+    );
+    setAuthChecked(true);
+  };
+
+  // Bootstrap server-verified session on mount (with bounded retry so transient restarts never force re-register)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (cancelled) return;
+      await bootstrapAuthSession();
+    })();
     return () => {
       cancelled = true;
     };
@@ -679,36 +1043,29 @@ export default function App() {
     }
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
     }
     dirtySaveRef.current = true;
     const targetUniverseId = activeUniverseId;
     const snapshot = state;
     const seq = ++saveSeqRef.current;
+    const isImmediate = immediateSaveNeededRef.current;
+    immediateSaveNeededRef.current = false;
+
+    if (isImmediate) {
+      void persistUniverseStateNow(targetUniverseId, snapshot, {
+        seq,
+        userId: authUser.id,
+      });
+      return;
+    }
+
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
-      apiSaveUniverse(targetUniverseId, { state: snapshot })
-        .then((res) => {
-          if (seq >= latestSavedSeqRef.current) {
-            latestSavedSeqRef.current = seq;
-            if (seq === saveSeqRef.current) {
-              dirtySaveRef.current = false;
-            }
-            setUniverses((prev) =>
-              prev.map((u) => (u.id === res.universe.id ? res.universe : u))
-            );
-          }
-        })
-        .catch((err) => {
-          const now = Date.now();
-          if (now - lastSaveErrorAtRef.current > 8000) {
-            lastSaveErrorAtRef.current = now;
-            setErrorMsg(
-              err instanceof Error
-                ? `Save failed: ${err.message}`
-                : 'Could not save your universe progress to the server.'
-            );
-          }
-        });
+      void persistUniverseStateNow(targetUniverseId, snapshot, {
+        seq,
+        userId: authUser.id,
+      });
     }, 250);
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
@@ -720,30 +1077,17 @@ export default function App() {
     if (!authUser || !activeUniverseId || !universeReady) return;
     const flushWithKeepalive = () => {
       if (!dirtySaveRef.current) return;
+      saveUnsavedDraft(authUser.id, activeUniverseId, stateRef.current);
       if (saveTimerRef.current) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
       const seq = ++saveSeqRef.current;
-      apiSaveUniverse(
-        activeUniverseId,
-        { state: stateRef.current },
-        { keepalive: true }
-      )
-        .then((res) => {
-          if (seq >= latestSavedSeqRef.current) {
-            latestSavedSeqRef.current = seq;
-            if (seq === saveSeqRef.current) {
-              dirtySaveRef.current = false;
-            }
-            setUniverses((prev) =>
-              prev.map((u) => (u.id === res.universe.id ? res.universe : u))
-            );
-          }
-        })
-        .catch(() => {
-          // keep dirtySaveRef true so the next lifecycle event can retry
-        });
+      void persistUniverseStateNow(activeUniverseId, stateRef.current, {
+        seq,
+        keepalive: true,
+        userId: authUser.id,
+      });
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushWithKeepalive();
@@ -2376,6 +2720,16 @@ export default function App() {
     };
 
     const existingMsgs = state.dms[charId] || [];
+    const nextWithUserMsg: WorldState = {
+      ...stateRef.current,
+      dms: {
+        ...stateRef.current.dms,
+        [charId]: [...(stateRef.current.dms[charId] || []), userMsg],
+      },
+      totalActions: stateRef.current.totalActions + 1,
+    };
+    saveUnsavedDraft(authUser?.id, activeUniverseId, nextWithUserMsg);
+    immediateSaveNeededRef.current = true;
     setState((prev) => ({
       ...prev,
       dms: {
@@ -2467,6 +2821,7 @@ export default function App() {
       let dmChanges: ActivityLogChange[] = [];
       let dmTitleToasts: string[] = [];
       const dmMentionsRace = isRaceMentionText(text);
+      immediateSaveNeededRef.current = true;
       setState((prev) => {
         const applied = applyRelationUpdates(prev.relations, [
           {
@@ -2489,7 +2844,7 @@ export default function App() {
         ]);
         dmChanges = applied.changes;
         dmTitleToasts = applied.unlockedTitleMessages;
-        return {
+        const nextState: WorldState = {
           ...prev,
           dms: {
             ...prev.dms,
@@ -2511,7 +2866,13 @@ export default function App() {
               ? [...makeFollowNotifs(applied.newFollowers, prev.relations), ...prev.notifications].slice(0, 50)
               : prev.notifications,
         };
+        saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+        return nextState;
       });
+      // Wait for React commit + serialized server save confirmation
+      await new Promise((r) => setTimeout(r, 30));
+      await activeSaveChainRef.current;
+
       pushOutcomePopup({
         summary: res.reason || res.moodDetail,
         changes: dmChanges,
@@ -2540,6 +2901,9 @@ export default function App() {
         window.setTimeout(() => showToast(dmTitleToasts[0]), 2200);
       }
     } catch (err) {
+      // Even if the AI reply failed, flush the user's outgoing DM immediately to the server
+      await new Promise((r) => setTimeout(r, 30));
+      await activeSaveChainRef.current;
       setErrorMsg(err instanceof Error ? err.message : 'Failed to send direct message.');
     } finally {
       setSendingDmCharId(null);
@@ -2601,6 +2965,7 @@ export default function App() {
     };
 
     const existingMsgs = group.messages || [];
+    immediateSaveNeededRef.current = true;
     setState((prev) => ({
       ...prev,
       groupChats: (prev.groupChats || []).map((g) =>
@@ -2675,6 +3040,7 @@ export default function App() {
         }));
 
       let grpChanges: ActivityLogChange[] = [];
+      immediateSaveNeededRef.current = true;
       setState((prev) => {
         const applied = applyRelationUpdates(
           prev.relations,
@@ -2693,7 +3059,7 @@ export default function App() {
         if (groupTitleToasts.length > 0) {
           window.setTimeout(() => showToast(groupTitleToasts[0]), 0);
         }
-        return {
+        const nextState: WorldState = {
           ...prev,
           groupChats: (prev.groupChats || []).map((g) =>
             g.id === groupId
@@ -2717,12 +3083,19 @@ export default function App() {
                 })
               : prev.activityLog,
         };
+        saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+        return nextState;
       });
+      await new Promise((r) => setTimeout(r, 30));
+      await activeSaveChainRef.current;
+
       pushOutcomePopup({
         summary: res.moodSummary,
         changes: grpChanges,
       });
     } catch (err) {
+      await new Promise((r) => setTimeout(r, 30));
+      await activeSaveChainRef.current;
       setErrorMsg(
         err instanceof Error ? err.message : 'Failed to send group chat message.'
       );
@@ -3530,6 +3903,8 @@ export default function App() {
 
   const handleResetWorld = () => {
     const nextState = buildResetStateForActive();
+    suppressNextSaveRef.current = true;
+    clearUnsavedDraft(authUser?.id, activeUniverseId);
     setState(nextState);
     if (nextState.whoToFollowOrder) {
       setWhoToFollowOrder(nextState.whoToFollowOrder);
@@ -3549,24 +3924,10 @@ export default function App() {
     setPersonaModalMode('starter');
     setShowPersonaModal(true);
     if (activeUniverseId) {
-      const seq = ++saveSeqRef.current;
-      apiSaveUniverse(activeUniverseId, { state: nextState })
-        .then((res) => {
-          if (seq >= latestSavedSeqRef.current) {
-            latestSavedSeqRef.current = seq;
-            if (seq === saveSeqRef.current) dirtySaveRef.current = false;
-            setUniverses((prev) =>
-              prev.map((u) => (u.id === res.universe.id ? res.universe : u))
-            );
-          }
-        })
-        .catch((err) => {
-          setErrorMsg(
-            err instanceof Error
-              ? `Failed to save reset universe: ${err.message}`
-              : 'Failed to save reset universe.'
-          );
-        });
+      void persistUniverseStateNow(activeUniverseId, nextState, {
+        allowDestructiveReset: true,
+        userId: authUser?.id,
+      });
     }
     showToast('Universe reset — fresh feed & pick your Day 1 Uma!');
   };
@@ -3577,23 +3938,14 @@ export default function App() {
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
+      dirtySaveRef.current = true;
     }
-    const seq = ++saveSeqRef.current;
-    try {
-      const res = await apiSaveUniverse(activeUniverseId, { state: stateRef.current });
-      if (seq >= latestSavedSeqRef.current) {
-        latestSavedSeqRef.current = seq;
-        if (seq === saveSeqRef.current) dirtySaveRef.current = false;
-        setUniverses((prev) =>
-          prev.map((u) => (u.id === res.universe.id ? res.universe : u))
-        );
-      }
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? `Failed to save active universe: ${err.message}`
-          : 'Failed to save active universe.'
-      );
+    if (dirtySaveRef.current) {
+      await persistUniverseStateNow(activeUniverseId, stateRef.current, {
+        userId: authUser.id,
+      });
+    } else {
+      await activeSaveChainRef.current;
     }
   };
 
@@ -3605,13 +3957,23 @@ export default function App() {
     await flushActiveUniverseSave();
     try {
       const loaded = await apiGetUniverse(targetId);
-      const hydrated = hydrateLoadedUniverse(loaded.state);
-      suppressNextSaveRef.current = true;
-      dirtySaveRef.current = false;
+      syncUniverseRevisions([loaded.universe]);
+      const hydratedBase = hydrateLoadedUniverse(loaded.state);
+      const merged = authUser
+        ? mergeUnsavedDraftIntoState(authUser.id, targetId, hydratedBase)
+        : { state: hydratedBase, recoveredCount: 0 };
+      if (merged.recoveredCount > 0) {
+        dirtySaveRef.current = true;
+        immediateSaveNeededRef.current = true;
+        suppressNextSaveRef.current = false;
+      } else {
+        suppressNextSaveRef.current = true;
+        dirtySaveRef.current = false;
+      }
       setActiveUniverseId(targetId);
       rememberActiveUniverse(authUser?.id, targetId);
-      setState(hydrated);
-      setWhoToFollowOrder(hydrated.whoToFollowOrder || buildShuffledCharOrder());
+      setState(merged.state);
+      setWhoToFollowOrder(merged.state.whoToFollowOrder || buildShuffledCharOrder());
       storyImagesAttemptedRef.current.clear();
       resetTransientUiState();
       setSelectedPostId(null);
@@ -3620,7 +3982,11 @@ export default function App() {
       setActiveGroupId(null);
       setShowUniverseModal(false);
       setActiveTab('feed');
-      showToast(`Switched to ${loaded.universe.name}`);
+      showToast(
+        merged.recoveredCount > 0
+          ? `Switched to ${loaded.universe.name} (recovered ${merged.recoveredCount} unsaved DM(s))`
+          : `Switched to ${loaded.universe.name}`
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to switch universe.');
     }
@@ -3642,6 +4008,7 @@ export default function App() {
         state: fresh,
         personaTemplateId,
       });
+      syncUniverseRevisions([created.universe]);
       const hydrated = hydrateLoadedUniverse(created.state);
       suppressNextSaveRef.current = true;
       dirtySaveRef.current = false;
@@ -3751,11 +4118,47 @@ export default function App() {
   };
 
   const handleRenameUniverse = async (id: string, name: string) => {
+    if (id === activeUniverseId) {
+      await flushActiveUniverseSave();
+    }
     try {
-      const res = await apiSaveUniverse(id, { name });
+      const expectedRevision = universeRevisionsRef.current[id];
+      const res = await apiSaveUniverse(id, {
+        name,
+        ...(typeof expectedRevision === 'number' ? { expectedRevision } : {}),
+      });
+      if (typeof res.universe.revision === 'number') {
+        universeRevisionsRef.current[id] = res.universe.revision;
+      }
       setUniverses((prev) => prev.map((u) => (u.id === id ? res.universe : u)));
+      if (id === activeUniverseId) {
+        suppressNextSaveRef.current = true;
+        setState((prev) => ({
+          ...prev,
+          world: { ...prev.world, name: res.universe.name },
+        }));
+      }
       showToast(`Renamed to "${res.universe.name}"`);
     } catch (err) {
+      const apiErr = err as Error & { status?: number; latestUniverse?: UniverseSummary };
+      if (apiErr.status === 409 && apiErr.latestUniverse) {
+        universeRevisionsRef.current[id] = apiErr.latestUniverse.revision ?? 1;
+        try {
+          const retry = await apiSaveUniverse(id, {
+            name,
+            expectedRevision: universeRevisionsRef.current[id],
+          });
+          if (typeof retry.universe.revision === 'number') {
+            universeRevisionsRef.current[id] = retry.universe.revision;
+          }
+          setUniverses((prev) => prev.map((u) => (u.id === id ? retry.universe : u)));
+          showToast(`Renamed to "${retry.universe.name}"`);
+          return;
+        } catch (retryErr) {
+          showToast(retryErr instanceof Error ? retryErr.message : 'Failed to rename universe.');
+          return;
+        }
+      }
       showToast(err instanceof Error ? err.message : 'Failed to rename universe.');
     }
   };
@@ -3775,11 +4178,54 @@ export default function App() {
     };
     fresh.personaConfigured = false;
     try {
-      const res = await apiSaveUniverse(id, { state: fresh });
+      const expectedRevision = universeRevisionsRef.current[id];
+      const res = await apiSaveUniverse(id, {
+        state: fresh,
+        allowDestructiveReset: true,
+        ...(typeof expectedRevision === 'number' ? { expectedRevision } : {}),
+      });
+      if (typeof res.universe.revision === 'number') {
+        universeRevisionsRef.current[id] = res.universe.revision;
+      }
+      clearUnsavedDraft(authUser.id, id);
       setUniverses((prev) => prev.map((u) => (u.id === id ? res.universe : u)));
       showToast(`Reset "${res.universe.name}" to a fresh Day 1`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to reset universe.');
+    }
+  };
+
+  const handleExportBackup = async () => {
+    if (!authUser) return;
+    await flushActiveUniverseSave();
+    try {
+      const bundle = await apiExportAccountBackup();
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = `umax-portable-backup-${authUser.username}-${dateStr}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Portable account backup downloaded!');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to export portable backup.');
+    }
+  };
+
+  const handleRestoreBackup = async (file: File) => {
+    if (!authUser) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await apiRestoreAccountBackup(parsed);
+      await loadAccountUniverses(authUser);
+      showToast(
+        `Restored backup: ${res.universesCreated} new, ${res.universesMerged} merged, ${res.dmsPreservedOrRestored} DMs intact`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to restore portable backup.');
     }
   };
 
@@ -3790,10 +4236,13 @@ export default function App() {
     }
     try {
       await apiDeleteUniverse(id);
+      clearUnsavedDraft(authUser?.id, id);
+      delete universeRevisionsRef.current[id];
       const remaining = universes.filter((u) => u.id !== id);
       setUniverses(remaining);
       if (id === activeUniverseId && remaining.length > 0) {
         const next = await apiGetUniverse(remaining[0].id);
+        syncUniverseRevisions([next.universe]);
         const hydrated = hydrateLoadedUniverse(next.state);
         suppressNextSaveRef.current = true;
         dirtySaveRef.current = false;
@@ -3819,8 +4268,11 @@ export default function App() {
     resetTransientUiState();
     setAuthToken(null);
     setAuthUser(null);
+    setAuthConnectionError(null);
+    setPendingSaveError(null);
     setUniverses([]);
     setActiveUniverseId(null);
+    universeRevisionsRef.current = {};
     setUniverseReady(false);
     setSelectedPostId(null);
     setSelectedCharId(null);
@@ -4448,11 +4900,38 @@ export default function App() {
     );
   }
 
+  if (authConnectionError && !authUser) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center p-4">
+        <div className="w-full max-w-[400px] rounded-3xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#0E1013] p-6 text-center space-y-4 shadow-xl">
+          <div className="text-[18px] font-extrabold text-[#0F1419] dark:text-white">
+            Reconnecting to UmaX
+          </div>
+          <p className="text-[13px] text-[#536471] dark:text-[#8B98A5] leading-relaxed">
+            {authConnectionError}. Your account was not signed out — please retry before creating a new account.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthChecked(false);
+              void bootstrapAuthSession();
+            }}
+            className="w-full py-2.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[14px] font-bold inline-flex items-center justify-center gap-2"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Retry connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!authUser) {
     return (
       <AuthModal
         hasLegacyLocalSave={hasLegacyLocalSave}
         onAuthenticated={async (user, options) => {
+          setAuthConnectionError(null);
           setAuthUser(user);
           await loadAccountUniverses(user, {
             importLegacyLocal: options?.importLegacyLocal,
@@ -4822,6 +5301,26 @@ export default function App() {
               </button>
             </div>
           </header>
+
+          {/* Pending Save Retry Banner (only shown when a server save actually failed) */}
+          {pendingSaveError && activeUniverseId && (
+            <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-900 flex items-center justify-between gap-3 text-[12.5px] text-amber-900 dark:text-amber-200">
+              <span>
+                Unsaved changes cached locally ({pendingSaveError}).
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void persistUniverseStateNow(activeUniverseId, stateRef.current, {
+                    userId: authUser?.id,
+                  });
+                }}
+                className="shrink-0 px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-bold"
+              >
+                Retry save
+              </button>
+            </div>
+          )}
 
           {/* Error Banner */}
           {errorMsg && (
@@ -5820,6 +6319,8 @@ export default function App() {
           onRenameUniverse={handleRenameUniverse}
           onResetUniverse={handleResetSpecificUniverse}
           onDeleteUniverse={handleDeleteUniverse}
+          onExportBackup={handleExportBackup}
+          onRestoreBackup={handleRestoreBackup}
           onOpenPersonaLibrary={() => {
             setShowUniverseModal(false);
             setShowPersonaLibraryModal(true);

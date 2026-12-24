@@ -1,13 +1,26 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { GlobalPersonaTemplate, UserPersona, WorldState } from '../src/types/social.js';
+import type {
+  CharacterRelation,
+  DirectMessage,
+  GlobalPersonaTemplate,
+  GroupChat,
+  GroupChatMessage,
+  PortableBackupBundle,
+  UserPersona,
+  WorldState,
+} from '../src/types/social.js';
 import {
   CREATOR_CANONICAL_HANDLE,
   CREATOR_CANONICAL_USERNAME,
   isReservedCreatorHandle,
   normalizeIdentityToken,
 } from '../src/easter-eggs/CreatorRecognition.js';
+import {
+  listAccountUploadsForBackup,
+  restoreAccountUploadFromBackup,
+} from './attachments.js';
 
 export interface AccountRecord {
   id: string;
@@ -35,6 +48,7 @@ export interface UniverseRecord {
   id: string;
   accountId: string;
   name: string;
+  revision: number;
   state: WorldState;
   createdAt: string;
   updatedAt: string;
@@ -66,50 +80,136 @@ export interface UmaXDatabase {
   personas: GlobalPersonaRecord[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const BACKUP_DIR = path.join(DATA_DIR, 'backups');
-const DB_FILE = path.join(DATA_DIR, 'umax-db.json');
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const SCRYPT_KEYLEN = 64;
-const MAX_ROLLING_BACKUPS = 10;
+const MAX_ROLLING_BACKUPS = 20;
 const AUTO_BACKUP_INTERVAL_MS = 1000 * 60 * 5; // Every 5 minutes max on active writes
-const CURRENT_DB_VERSION = 4;
+const CURRENT_DB_VERSION = 5;
 
 let lastAutoBackupAt = 0;
+let cachedDb: UmaXDatabase | null = null;
+let cachedDbPath = '';
+let cachedDbMtimeMs = -1;
+let dbLockChain: Promise<void> = Promise.resolve();
+
+function getDataDir(): string {
+  const override = process.env.UMAX_DATA_DIR?.trim();
+  return override ? path.resolve(override) : path.resolve(process.cwd(), 'data');
+}
+
+function getBackupDir(): string {
+  return path.join(getDataDir(), 'backups');
+}
+
+function getDbFile(): string {
+  return path.join(getDataDir(), 'umax-db.json');
+}
+
+/**
+ * Serializes all read-modify-write database mutations inside this Node process
+ * so concurrent requests (e.g. parallel registration or overlapping auto-saves)
+ * cannot clobber each other.
+ */
+export async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
+  const previous = dbLockChain;
+  let release!: () => void;
+  dbLockChain = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
 
 function ensureDataDir(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dataDir = getDataDir();
+  const backupDir = getBackupDir();
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
   }
-  if (!fs.existsSync(BACKUP_DIR)) {
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  if (!fs.existsSync(backupDir)) {
+    fs.mkdirSync(backupDir, { recursive: true });
+  }
+}
+
+function verifyParsedDbObject(parsed: unknown): parsed is Partial<UmaXDatabase> {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+  const obj = parsed as Partial<UmaXDatabase>;
+  if (!Array.isArray(obj.accounts) || !Array.isArray(obj.universes)) return false;
+  for (const acc of obj.accounts) {
+    if (!acc || typeof acc.id !== 'string' || typeof acc.usernameNormalized !== 'string') {
+      return false;
+    }
+  }
+  for (const uni of obj.universes) {
+    if (!uni || typeof uni.id !== 'string' || typeof uni.accountId !== 'string') {
+      return false;
+    }
+  }
+  return true;
+}
+
+function verifyDbFileIntegrity(filePath: string): UmaXDatabase | null {
+  try {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    if (!raw || raw.trim().length < 2) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!verifyParsedDbObject(parsed)) return null;
+    return normalizeLoadedDb(parsed);
+  } catch {
+    return null;
   }
 }
 
 function createBackupSnapshot(reason: string): string | null {
   try {
     ensureDataDir();
-    if (!fs.existsSync(DB_FILE)) return null;
-    const safeReason = reason.replace(/[^a-z0-9_-]/gi, '-').slice(0, 32);
+    const dbFile = getDbFile();
+    const backupDir = getBackupDir();
+    if (!fs.existsSync(dbFile)) return null;
+    // Never snapshot corrupt source files as good backups
+    const sourceCheck = verifyDbFileIntegrity(dbFile);
+    if (!sourceCheck) return null;
+    if (reason === 'auto' && sourceCheck.accounts.length === 0 && sourceCheck.universes.length === 0) {
+      return null;
+    }
+
+    const safeReason = reason.replace(/[^a-z0-9_-]/gi, '-').slice(0, 32) || 'auto';
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const backupFile = path.join(BACKUP_DIR, `umax-db-${stamp}-${safeReason}.json`);
-    fs.copyFileSync(DB_FILE, backupFile);
+    const backupFile = path.join(backupDir, `umax-db-${stamp}-${safeReason}.json`);
+    const tmpBackup = `${backupFile}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
+    fs.copyFileSync(dbFile, tmpBackup);
+    const verified = verifyDbFileIntegrity(tmpBackup);
+    if (!verified) {
+      try {
+        fs.unlinkSync(tmpBackup);
+      } catch {
+        // ignore
+      }
+      return null;
+    }
+    fs.renameSync(tmpBackup, backupFile);
     try {
       fs.chmodSync(backupFile, 0o600);
     } catch {
       // ignore chmod failures on filesystems that disallow it
     }
     lastAutoBackupAt = Date.now();
-    // Prune oldest automatic backups while keeping latest MAX_ROLLING_BACKUPS
-    const entries = fs
-      .readdirSync(BACKUP_DIR)
-      .filter((f) => f.startsWith('umax-db-') && f.endsWith('.json') && !f.includes('-corrupt-'))
+
+    // Only prune older `-auto.json` rolling backups after verifying the new backup,
+    // and NEVER delete protected pre-migration / pre-restore / pre-destructive / manual backups.
+    const autoEntries = fs
+      .readdirSync(backupDir)
+      .filter((f) => f.startsWith('umax-db-') && f.endsWith('-auto.json'))
       .sort();
-    while (entries.length > MAX_ROLLING_BACKUPS) {
-      const oldest = entries.shift();
+    while (autoEntries.length > MAX_ROLLING_BACKUPS) {
+      const oldest = autoEntries.shift();
       if (oldest) {
         try {
-          fs.unlinkSync(path.join(BACKUP_DIR, oldest));
+          fs.unlinkSync(path.join(backupDir, oldest));
         } catch {
           // ignore
         }
@@ -126,30 +226,33 @@ export function createManualBackup(reason = 'manual'): string | null {
   return createBackupSnapshot(reason);
 }
 
-function tryRestoreLatestBackup(): UmaXDatabase | null {
+function tryRestoreLatestBackup(preferNonEmpty = true): UmaXDatabase | null {
   try {
     ensureDataDir();
+    const backupDir = getBackupDir();
     const backups = fs
-      .readdirSync(BACKUP_DIR)
-      .filter((f) => f.startsWith('umax-db-') && f.endsWith('.json') && !f.includes('-corrupt-'))
+      .readdirSync(backupDir)
+      .filter((f) => f.startsWith('umax-db-') && f.endsWith('.json') && !f.startsWith('umax-db-corrupt-'))
       .sort()
       .reverse();
+
+    let emptyFallback: UmaXDatabase | null = null;
     for (const file of backups) {
-      try {
-        const raw = fs.readFileSync(path.join(BACKUP_DIR, file), 'utf8');
-        const parsed = JSON.parse(raw) as Partial<UmaXDatabase>;
-        if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.universes)) {
-          console.warn(`[UmaX DB] Recovered database from backup: ${file}`);
-          return normalizeLoadedDb(parsed);
-        }
-      } catch {
-        continue;
+      const verified = verifyDbFileIntegrity(path.join(backupDir, file));
+      if (!verified) continue;
+      if (!preferNonEmpty || verified.accounts.length > 0 || verified.universes.length > 0) {
+        console.warn(`[UmaX DB] Recovered database from verified backup: ${file}`);
+        return verified;
       }
+      if (!emptyFallback) emptyFallback = verified;
     }
+    if (emptyFallback) {
+      console.warn('[UmaX DB] Recovered database from empty fallback backup.');
+    }
+    return emptyFallback;
   } catch {
-    // ignore
+    return null;
   }
-  return null;
 }
 
 function createEmptyDb(): UmaXDatabase {
@@ -164,17 +267,21 @@ function createEmptyDb(): UmaXDatabase {
 }
 
 function normalizeLoadedDb(parsed: Partial<UmaXDatabase>): UmaXDatabase {
+  const universes = Array.isArray(parsed.universes)
+    ? parsed.universes.map((u) => ({
+        ...u,
+        revision: Number((u as Partial<UniverseRecord>).revision) || 1,
+      }))
+    : [];
   return {
     version: Number(parsed.version) || 1,
     creatorAccountId: typeof parsed.creatorAccountId === 'string' ? parsed.creatorAccountId : null,
     accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
     sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-    universes: Array.isArray(parsed.universes) ? parsed.universes : [],
+    universes,
     personas: Array.isArray(parsed.personas) ? parsed.personas : [],
   };
 }
-
-let cachedDb: UmaXDatabase | null = null;
 
 function runMigrations(db: UmaXDatabase): boolean {
   let dirty = false;
@@ -188,8 +295,6 @@ function runMigrations(db: UmaXDatabase): boolean {
       const deduped = deduplicateAccountPersonasInMemory(db, account);
       if (deduped > 0) dirty = true;
       if (account.legacyPersonasMigrated === undefined) {
-        // Accounts that already have personas have already been migrated once;
-        // prevent deleted templates from being silently resurrected on next GET /api/personas.
         const hasAny = db.personas.some((p) => p.accountId === account.id);
         if (hasAny) {
           account.legacyPersonasMigrated = true;
@@ -226,6 +331,21 @@ function runMigrations(db: UmaXDatabase): boolean {
         dirty = true;
       }
     }
+    db.version = 4;
+    dirty = true;
+  }
+
+  // Migration v5:
+  // Initialize monotonic `revision` on all universes for anti-stale-overwrite protection
+  // without altering names, DMs, Bond, memories, or creator state.
+  if (db.version < 5) {
+    createBackupSnapshot('pre-v5-migration');
+    for (const uni of db.universes) {
+      if (typeof uni.revision !== 'number' || !Number.isFinite(uni.revision) || uni.revision < 1) {
+        uni.revision = 1;
+        dirty = true;
+      }
+    }
     db.version = CURRENT_DB_VERSION;
     dirty = true;
   }
@@ -234,21 +354,54 @@ function runMigrations(db: UmaXDatabase): boolean {
 }
 
 export function loadDb(): UmaXDatabase {
-  if (cachedDb) return cachedDb;
   ensureDataDir();
-  if (!fs.existsSync(DB_FILE)) {
+  const dbFile = getDbFile();
+
+  if (cachedDb && cachedDbPath === dbFile && fs.existsSync(dbFile)) {
+    try {
+      const mtime = fs.statSync(dbFile).mtimeMs;
+      if (mtime === cachedDbMtimeMs) {
+        return cachedDb;
+      }
+    } catch {
+      // fall through to reload from disk
+    }
+  }
+
+  if (!fs.existsSync(dbFile)) {
+    // NEVER silently wipe with an empty DB if a verified non-empty backup exists!
+    const recovered = tryRestoreLatestBackup(true);
+    if (recovered) {
+      const beforeSessions = recovered.sessions.length;
+      pruneExpiredSessions(recovered);
+      const migrated = runMigrations(recovered);
+      cachedDb = recovered;
+      cachedDbPath = dbFile;
+      saveDb(recovered, { skipAutoBackup: true });
+      if (migrated || recovered.sessions.length !== beforeSessions) {
+        saveDb(recovered, { skipAutoBackup: true });
+      }
+      return cachedDb;
+    }
     cachedDb = createEmptyDb();
-    saveDb(cachedDb);
+    cachedDbPath = dbFile;
+    saveDb(cachedDb, { skipAutoBackup: true });
     return cachedDb;
   }
+
   try {
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<UmaXDatabase>;
+    const raw = fs.readFileSync(dbFile, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    if (!verifyParsedDbObject(parsed)) {
+      throw new Error('Database JSON failed structural validation');
+    }
     const loaded = normalizeLoadedDb(parsed);
     const beforeSessions = loaded.sessions.length;
     pruneExpiredSessions(loaded);
     const migrated = runMigrations(loaded);
     cachedDb = loaded;
+    cachedDbPath = dbFile;
+    cachedDbMtimeMs = fs.statSync(dbFile).mtimeMs;
     if (migrated || loaded.sessions.length !== beforeSessions) {
       saveDb(loaded);
     }
@@ -257,15 +410,16 @@ export function loadDb(): UmaXDatabase {
     // NEVER silently replace a corrupt DB file with an empty DB!
     try {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const corruptPath = path.join(BACKUP_DIR, `umax-db-corrupt-${stamp}.json`);
-      fs.copyFileSync(DB_FILE, corruptPath);
+      const corruptPath = path.join(getBackupDir(), `umax-db-corrupt-${stamp}.json`);
+      fs.copyFileSync(dbFile, corruptPath);
       console.error(`[UmaX DB] Corrupt database backed up to ${corruptPath}`, err);
     } catch {
       // ignore backup copy error
     }
-    const recovered = tryRestoreLatestBackup();
+    const recovered = tryRestoreLatestBackup(true);
     if (recovered) {
       cachedDb = recovered;
+      cachedDbPath = dbFile;
       saveDb(recovered, { skipAutoBackup: true });
       return cachedDb;
     }
@@ -280,14 +434,15 @@ export function saveDb(
   options?: { skipAutoBackup?: boolean; backupReason?: string }
 ): void {
   ensureDataDir();
+  const dbFile = getDbFile();
   if (
     !options?.skipAutoBackup &&
-    fs.existsSync(DB_FILE) &&
+    fs.existsSync(dbFile) &&
     (options?.backupReason || Date.now() - lastAutoBackupAt >= AUTO_BACKUP_INTERVAL_MS)
   ) {
     createBackupSnapshot(options?.backupReason || 'auto');
   }
-  const tmpFile = `${DB_FILE}.${process.pid}.${Date.now()}.tmp`;
+  const tmpFile = `${dbFile}.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}.tmp`;
   const payload = JSON.stringify(db, null, 2);
   const fd = fs.openSync(tmpFile, 'w', 0o600);
   try {
@@ -296,12 +451,34 @@ export function saveDb(
   } finally {
     fs.closeSync(fd);
   }
-  fs.renameSync(tmpFile, DB_FILE);
+  // Verify written temp file before replacing live DB
+  const verified = verifyDbFileIntegrity(tmpFile);
+  if (
+    !verified ||
+    verified.accounts.length !== db.accounts.length ||
+    verified.universes.length !== db.universes.length
+  ) {
+    try {
+      fs.unlinkSync(tmpFile);
+    } catch {
+      // ignore
+    }
+    throw new Error('Aborted save: temporary database file failed integrity verification.');
+  }
+  fs.renameSync(tmpFile, dbFile);
   cachedDb = db;
+  cachedDbPath = dbFile;
+  try {
+    cachedDbMtimeMs = fs.statSync(dbFile).mtimeMs;
+  } catch {
+    cachedDbMtimeMs = -1;
+  }
 }
 
 export function resetDbCacheForTesting(): void {
   cachedDb = null;
+  cachedDbPath = '';
+  cachedDbMtimeMs = -1;
 }
 
 function pruneExpiredSessions(db: UmaXDatabase): void {
@@ -451,6 +628,7 @@ export interface RegisterError {
     | 'INVALID_USERNAME'
     | 'INVALID_HANDLE'
     | 'INVALID_PASSWORD'
+    | 'DUPLICATE_ACCOUNT'
     | 'USERNAME_TAKEN'
     | 'HANDLE_TAKEN'
     | 'RESERVED_HANDLE';
@@ -489,14 +667,34 @@ export function registerAccount(params: {
     return {
       ok: false,
       status: 409,
-      code: 'USERNAME_TAKEN',
-      error: 'That username is already registered.',
+      code: 'DUPLICATE_ACCOUNT',
+      error:
+        usernameNorm === CREATOR_CANONICAL_USERNAME
+          ? 'The creator account "sahnenmann" is already registered. Please sign in or use Recover instead of creating a duplicate.'
+          : 'An account with that username already exists. Please sign in instead.',
     };
   }
 
   // First legitimate account registered with username 'sahnenmann' becomes the exclusive creator!
   const isClaimingCreatorAccount =
     !db.creatorAccountId && usernameNorm === CREATOR_CANONICAL_USERNAME;
+  if (db.creatorAccountId && usernameNorm === CREATOR_CANONICAL_USERNAME) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'DUPLICATE_ACCOUNT',
+      error: 'The reserved creator account is already registered.',
+    };
+  }
+  if (!isClaimingCreatorAccount && isReservedCreatorHandle(cleanUsername)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'RESERVED_HANDLE',
+      requiresConfirm: true,
+      error: `That username resembles the reserved identity of the verified UmaX creator account (${CREATOR_CANONICAL_USERNAME} / @${CREATOR_CANONICAL_HANDLE}).`,
+    };
+  }
 
   let cleanHandle = sanitizeHandleInput(params.publicHandle);
   if (!cleanHandle) {
@@ -645,6 +843,7 @@ export function toUniverseSummary(u: UniverseRecord) {
   return {
     id: u.id,
     name: u.name,
+    revision: u.revision || 1,
     dayNumber: st.dayNumber || 1,
     starterCharId: st.starterCharId,
     personaDisplayName: st.persona?.displayName || undefined,
@@ -680,11 +879,16 @@ export function createUniverseForAccount(
   const db = loadDb();
   const now = new Date().toISOString();
   const cleanName = (name || 'New Universe').trim().slice(0, 48) || 'New Universe';
+  const nextState = structuredClone(state);
+  if (nextState.world) {
+    nextState.world.name = cleanName;
+  }
   const rec: UniverseRecord = {
     id: `uni_${crypto.randomBytes(8).toString('hex')}`,
     accountId: account.id,
     name: cleanName,
-    state,
+    revision: 1,
+    state: nextState,
     createdAt: now,
     updatedAt: now,
   };
@@ -693,33 +897,426 @@ export function createUniverseForAccount(
   return rec;
 }
 
+function mergeMessagesChronologically<T extends { id: string; createdAt?: string }>(
+  existing: T[] = [],
+  incoming: T[] = []
+): T[] {
+  const byId = new Map<string, { item: T; order: number }>();
+  let order = 0;
+  for (const msg of existing) {
+    if (msg && typeof msg.id === 'string') {
+      byId.set(msg.id, { item: msg, order: order++ });
+    }
+  }
+  for (const msg of incoming) {
+    if (msg && typeof msg.id === 'string') {
+      const prev = byId.get(msg.id);
+      byId.set(msg.id, { item: msg, order: prev ? prev.order : order++ });
+    }
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => {
+      const ta = a.item.createdAt ? Date.parse(a.item.createdAt) : 0;
+      const tb = b.item.createdAt ? Date.parse(b.item.createdAt) : 0;
+      if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
+      return a.order - b.order;
+    })
+    .map((entry) => entry.item);
+}
+
+function mergeUniverseStateNonDestructively(existing: WorldState, incoming: WorldState): WorldState {
+  const merged = structuredClone(incoming);
+
+  // Never drop existing DMs or truncate historical DM threads
+  const mergedDms: Record<string, DirectMessage[]> = { ...(merged.dms || {}) };
+  for (const [charId, existingThread] of Object.entries(existing.dms || {})) {
+    if (!Array.isArray(existingThread) || existingThread.length === 0) continue;
+    const incomingThread = Array.isArray(mergedDms[charId]) ? mergedDms[charId] : [];
+    mergedDms[charId] = mergeMessagesChronologically(existingThread, incomingThread);
+  }
+  merged.dms = mergedDms;
+
+  // Never drop existing group chats or historical group chat messages
+  const existingGroups = Array.isArray(existing.groupChats) ? existing.groupChats : [];
+  const incomingGroups = Array.isArray(merged.groupChats) ? merged.groupChats : [];
+  const groupById = new Map<string, GroupChat>();
+  for (const g of existingGroups) {
+    if (g && g.id) groupById.set(g.id, structuredClone(g));
+  }
+  for (const g of incomingGroups) {
+    if (!g || !g.id) continue;
+    const prev = groupById.get(g.id);
+    if (!prev) {
+      groupById.set(g.id, g);
+    } else {
+      groupById.set(g.id, {
+        ...prev,
+        ...g,
+        messages: mergeMessagesChronologically<GroupChatMessage>(prev.messages || [], g.messages || []),
+      });
+    }
+  }
+  merged.groupChats = Array.from(groupById.values());
+
+  // Preserve creator recognition, private bio knowledge, and unlocked Special Titles
+  const mergedRelations: Record<string, CharacterRelation> = { ...(merged.relations || {}) };
+  for (const [charId, prevRel] of Object.entries(existing.relations || {})) {
+    const nextRel = mergedRelations[charId];
+    if (!nextRel) {
+      if (
+        (prevRel.affinity ?? 0) !== 0 ||
+        prevRel.following ||
+        prevRel.followsUser ||
+        prevRel.knowsCreator ||
+        (prevRel.memories?.length || 0) > 0 ||
+        (prevRel.unlockedTitles?.length || 0) > 0
+      ) {
+        mergedRelations[charId] = structuredClone(prevRel);
+      }
+      continue;
+    }
+    if (prevRel.knowsCreator && !nextRel.knowsCreator) {
+      nextRel.knowsCreator = true;
+      nextRel.creatorRevealedAt = prevRel.creatorRevealedAt || nextRel.creatorRevealedAt;
+    }
+    if (prevRel.knowsPrivateBio && !nextRel.knowsPrivateBio) {
+      nextRel.knowsPrivateBio = true;
+    }
+    if (Array.isArray(prevRel.unlockedTitles) && prevRel.unlockedTitles.length > 0) {
+      nextRel.unlockedTitles = Array.from(
+        new Set([...(nextRel.unlockedTitles || []), ...prevRel.unlockedTitles])
+      );
+    }
+  }
+  merged.relations = mergedRelations;
+
+  return merged;
+}
+
+export type UpdateUniverseResult =
+  | { ok: true; universe: UniverseRecord }
+  | {
+      ok: false;
+      status: 404 | 409;
+      code: 'NOT_FOUND' | 'VERSION_CONFLICT';
+      error: string;
+      latestUniverse?: ReturnType<typeof toUniverseSummary>;
+      latestState?: WorldState;
+    };
+
 export function updateUniverseForAccount(
   account: AccountRecord,
   universeId: string,
-  patch: { name?: string; state?: WorldState }
-): UniverseRecord | null {
+  patch: {
+    name?: string;
+    state?: WorldState;
+    expectedRevision?: number;
+    allowDestructiveReset?: boolean;
+  }
+): UpdateUniverseResult {
   const db = loadDb();
   const rec = db.universes.find((u) => u.id === universeId && u.accountId === account.id);
-  if (!rec) return null;
+  if (!rec) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      error: 'Universe not found.',
+    };
+  }
+
+  const currentRev = rec.revision || 1;
+  if (typeof patch.expectedRevision === 'number' && patch.expectedRevision !== currentRev) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'VERSION_CONFLICT',
+      error: 'Server has a newer save for this universe. Reconciling before saving.',
+      latestUniverse: toUniverseSummary(rec),
+      latestState: rec.state,
+    };
+  }
+
+  if (patch.allowDestructiveReset) {
+    createBackupSnapshot('pre-destructive');
+  }
+
   if (typeof patch.name === 'string') {
     const clean = patch.name.trim().slice(0, 48);
-    if (clean) rec.name = clean;
+    if (clean) {
+      rec.name = clean;
+      if (rec.state?.world) {
+        rec.state.world.name = clean;
+      }
+    }
   }
+
   if (patch.state && typeof patch.state === 'object') {
-    rec.state = patch.state;
+    rec.state = patch.allowDestructiveReset
+      ? structuredClone(patch.state)
+      : mergeUniverseStateNonDestructively(rec.state, patch.state);
+    if (rec.state?.world) {
+      rec.state.world.name = rec.name;
+    }
   }
+
+  rec.revision = currentRev + 1;
   rec.updatedAt = new Date().toISOString();
   saveDb(db);
-  return rec;
+  return { ok: true, universe: rec };
 }
 
 export function deleteUniverseForAccount(accountId: string, universeId: string): boolean {
   const db = loadDb();
   const idx = db.universes.findIndex((u) => u.id === universeId && u.accountId === accountId);
   if (idx === -1) return false;
+  createBackupSnapshot('pre-destructive');
   db.universes.splice(idx, 1);
   saveDb(db);
   return true;
+}
+
+// ============================================================
+// ACCOUNT-SCOPED PORTABLE BACKUP EXPORT & IDEMPOTENT RESTORE
+// ============================================================
+
+function computePortableBundleChecksum(payload: {
+  account: PortableBackupBundle['account'];
+  universes: PortableBackupBundle['universes'];
+  personas: PortableBackupBundle['personas'];
+  uploads: PortableBackupBundle['uploads'];
+}): string {
+  return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
+
+export function exportAccountBackupBundle(account: AccountRecord): PortableBackupBundle {
+  const db = loadDb();
+  const creator = isAuthoritativeCreator(account);
+  const accountPayload: PortableBackupBundle['account'] = {
+    id: account.id,
+    username: account.username,
+    publicHandle: account.publicHandle,
+    isCreator: creator,
+    createdAt: account.createdAt,
+  };
+  const universes: PortableBackupBundle['universes'] = db.universes
+    .filter((u) => u.accountId === account.id)
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
+      revision: u.revision || 1,
+      state: structuredClone(u.state),
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt,
+    }));
+  const personas = (db.personas || [])
+    .filter((p) => p.accountId === account.id)
+    .map(toGlobalPersonaTemplate);
+  const uploads = listAccountUploadsForBackup(account.id);
+  const checksumSha256 = computePortableBundleChecksum({
+    account: accountPayload,
+    universes,
+    personas,
+    uploads,
+  });
+  return {
+    format: 'umax-portable-backup-v1',
+    exportedAt: new Date().toISOString(),
+    checksumSha256,
+    account: accountPayload,
+    universes,
+    personas,
+    uploads,
+  };
+}
+
+function remapUploadUrlsDeep<T>(value: T, oldAccountId: string, newAccountId: string): T {
+  if (!oldAccountId || !newAccountId || oldAccountId === newAccountId) return value;
+  const oldPrefix = `/api/uploads/${oldAccountId}/`;
+  const newPrefix = `/api/uploads/${newAccountId}/`;
+  if (typeof value === 'string') {
+    return (value.includes(oldPrefix) ? value.split(oldPrefix).join(newPrefix) : value) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => remapUploadUrlsDeep(item, oldAccountId, newAccountId)) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = remapUploadUrlsDeep(v, oldAccountId, newAccountId);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+export function restoreAccountBackupBundle(
+  account: AccountRecord,
+  bundle: unknown
+):
+  | {
+      ok: true;
+      universesCreated: number;
+      universesMerged: number;
+      dmsPreservedOrRestored: number;
+      personasRestored: number;
+      attachmentsRestored: number;
+      preRestoreBackup: string | null;
+    }
+  | { ok: false; status: number; error: string } {
+  if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
+    return { ok: false, status: 400, error: 'Invalid backup file format.' };
+  }
+  const b = bundle as Partial<PortableBackupBundle>;
+  if (b.format !== 'umax-portable-backup-v1' || !b.account || !Array.isArray(b.universes)) {
+    return { ok: false, status: 400, error: 'Unsupported backup file format.' };
+  }
+
+  // Enforce same-username ownership if backup specifies an account username
+  const backupUserNorm = normalizeIdentityToken(String(b.account.username || ''));
+  if (backupUserNorm && backupUserNorm !== account.usernameNormalized) {
+    return {
+      ok: false,
+      status: 403,
+      error: `This backup belongs to account "${b.account.username}", not "${account.username}".`,
+    };
+  }
+
+  if (b.checksumSha256) {
+    const expected = computePortableBundleChecksum({
+      account: b.account,
+      universes: b.universes,
+      personas: Array.isArray(b.personas) ? b.personas : [],
+      uploads: Array.isArray(b.uploads) ? b.uploads : [],
+    });
+    if (expected !== b.checksumSha256) {
+      return { ok: false, status: 400, error: 'Backup integrity checksum verification failed.' };
+    }
+  }
+
+  const db = loadDb();
+  const preRestoreBackup = createBackupSnapshot('pre-restore');
+
+  let universesCreated = 0;
+  let universesMerged = 0;
+  let dmsPreservedOrRestored = 0;
+  let personasRestored = 0;
+  let attachmentsRestored = 0;
+
+  for (const incomingUni of b.universes) {
+    if (!incomingUni || typeof incomingUni.id !== 'string' || !incomingUni.state) continue;
+    const remappedIncomingState =
+      b.account.id && b.account.id !== account.id
+        ? remapUploadUrlsDeep(structuredClone(incomingUni.state), b.account.id, account.id)
+        : incomingUni.state;
+    const ownedExisting = db.universes.find(
+      (u) => u.id === incomingUni.id && u.accountId === account.id
+    );
+    const conflictingOtherOwner = db.universes.find(
+      (u) => u.id === incomingUni.id && u.accountId !== account.id
+    );
+
+    if (ownedExisting) {
+      // Idempotent merge: never overwrite newer server messages or non-default custom universe name!
+      const mergedState = mergeUniverseStateNonDestructively(ownedExisting.state, remappedIncomingState);
+      const existingName = ownedExisting.name;
+      const incomingName = (incomingUni.name || '').trim().slice(0, 48);
+      if (
+        incomingName &&
+        incomingName !== 'Universe 1' &&
+        (existingName === 'Universe 1' || !existingName)
+      ) {
+        ownedExisting.name = incomingName;
+      }
+      if (mergedState.world) {
+        mergedState.world.name = ownedExisting.name;
+      }
+      ownedExisting.state = mergedState;
+      ownedExisting.revision = (ownedExisting.revision || 1) + 1;
+      ownedExisting.updatedAt = new Date().toISOString();
+      universesMerged++;
+      dmsPreservedOrRestored += Object.values(mergedState.dms || {}).reduce(
+        (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+    } else {
+      const targetId = conflictingOtherOwner
+        ? `uni_${crypto.randomBytes(8).toString('hex')}`
+        : incomingUni.id;
+      const cleanName = (incomingUni.name || 'Restored Universe').trim().slice(0, 48) || 'Restored Universe';
+      const nextState = structuredClone(remappedIncomingState);
+      if (nextState.world) {
+        nextState.world.name = cleanName;
+      }
+      db.universes.push({
+        id: targetId,
+        accountId: account.id,
+        name: cleanName,
+        revision: Number(incomingUni.revision) || 1,
+        state: nextState,
+        createdAt: incomingUni.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      universesCreated++;
+      dmsPreservedOrRestored += Object.values(nextState.dms || {}).reduce(
+        (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+    }
+  }
+
+  // Restore Global Persona templates idempotently
+  const isCreator = isAuthoritativeCreator(account);
+  for (const tpl of Array.isArray(b.personas) ? b.personas : []) {
+    if (!tpl || !tpl.displayName) continue;
+    const sourceKey = normalizePersonaSourceKey(
+      { displayName: tpl.displayName, handle: tpl.handle || account.publicHandle },
+      isCreator
+    );
+    const exists = (db.personas || []).some(
+      (p) => p.accountId === account.id && (p.id === tpl.id || normalizePersonaSourceKey(p, isCreator) === sourceKey)
+    );
+    if (!exists) {
+      db.personas.push({
+        id: db.personas.some((p) => p.id === tpl.id)
+          ? `per_${crypto.randomBytes(8).toString('hex')}`
+          : tpl.id,
+        accountId: account.id,
+        label: String(tpl.label || tpl.displayName).slice(0, 40),
+        displayName: String(tpl.displayName).slice(0, 32),
+        handle: sanitizeHandleInput(tpl.handle || account.publicHandle) || account.publicHandle,
+        role: String(tpl.role || 'Tracen Trainer').slice(0, 40),
+        bio: String(tpl.bio || '').slice(0, 200),
+        description: String(tpl.description || '').slice(0, 800),
+        avatarUrl: sanitizePersonaImageUrl(tpl.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
+        bannerUrl: sanitizePersonaImageUrl(tpl.bannerUrl, MAX_BANNER_DATA_URL_LEN) || undefined,
+        avatarColor: sanitizeAvatarColor(tpl.avatarColor),
+        sourceKey,
+        createdAt: tpl.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      personasRestored++;
+    }
+  }
+
+  // Restore attachments safely into account's own directory
+  for (const att of Array.isArray(b.uploads) ? b.uploads : []) {
+    const res = restoreAccountUploadFromBackup(account.id, att);
+    if (res.ok && !res.skippedExisting) {
+      attachmentsRestored++;
+    }
+  }
+
+  saveDb(db, { backupReason: 'post-restore' });
+  return {
+    ok: true,
+    universesCreated,
+    universesMerged,
+    dmsPreservedOrRestored,
+    personasRestored,
+    attachmentsRestored,
+    preRestoreBackup,
+  };
 }
 
 // ============================================================

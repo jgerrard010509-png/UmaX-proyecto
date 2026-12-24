@@ -12,6 +12,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import type { PortableBackupAttachment } from '../src/types/social.js';
 
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB decoded max per image
 export const MAX_ATTACHMENTS_PER_MESSAGE = 4;
@@ -31,8 +32,13 @@ const SAFE_ACCOUNT_ID_RE = /^acc_[a-f0-9]{16,32}$/;
 const SAFE_FILENAME_RE = /^(post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif)$/;
 const LOCAL_UPLOAD_URL_RE = /^\/api\/uploads\/(acc_[a-f0-9]{16,32})\/((post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif))$/;
 
+function getDataRoot(): string {
+  const override = process.env.UMAX_DATA_DIR?.trim();
+  return override ? path.resolve(override) : path.resolve(process.cwd(), 'data');
+}
+
 function getUploadsRoot(): string {
-  return path.resolve(process.cwd(), 'data', 'uploads');
+  return path.join(getDataRoot(), 'uploads');
 }
 
 function sniffImageFormat(buf: Buffer): { ext: 'png' | 'jpg' | 'webp' | 'gif'; mime: string } | null {
@@ -229,4 +235,79 @@ export function buildGeminiImageParts(params: {
     }
   }
   return parts;
+}
+
+export function listAccountUploadsForBackup(accountId: string): PortableBackupAttachment[] {
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) return [];
+  const accountDir = path.resolve(getUploadsRoot(), accountId);
+  if (!accountDir.startsWith(getUploadsRoot() + path.sep) || !fs.existsSync(accountDir)) {
+    return [];
+  }
+  const out: PortableBackupAttachment[] = [];
+  for (const filename of fs.readdirSync(accountDir)) {
+    if (!SAFE_FILENAME_RE.test(filename)) continue;
+    const filePath = path.resolve(accountDir, filename);
+    if (!filePath.startsWith(accountDir + path.sep)) continue;
+    try {
+      const buf = fs.readFileSync(filePath);
+      if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) continue;
+      const detected = sniffImageFormat(buf);
+      if (!detected) continue;
+      out.push({
+        filename,
+        mime: detected.mime,
+        size: buf.length,
+        sha256: crypto.createHash('sha256').update(buf).digest('hex'),
+        base64: buf.toString('base64'),
+      });
+    } catch {
+      // skip unreadable file
+    }
+  }
+  return out;
+}
+
+export function restoreAccountUploadFromBackup(
+  accountId: string,
+  item: PortableBackupAttachment
+): { ok: true; filename: string; skippedExisting: boolean } | { ok: false; error: string } {
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
+    return { ok: false, error: 'Invalid account id.' };
+  }
+  if (!item || typeof item.filename !== 'string' || !SAFE_FILENAME_RE.test(item.filename)) {
+    return { ok: false, error: 'Invalid attachment filename.' };
+  }
+  if (typeof item.base64 !== 'string' || !item.base64) {
+    return { ok: false, error: 'Missing attachment content.' };
+  }
+  const buf = Buffer.from(item.base64, 'base64');
+  if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) {
+    return { ok: false, error: 'Attachment size out of bounds.' };
+  }
+  const detected = sniffImageFormat(buf);
+  if (!detected) {
+    return { ok: false, error: 'Attachment failed magic-byte image validation.' };
+  }
+  if (item.sha256) {
+    const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
+    if (actualSha !== item.sha256) {
+      return { ok: false, error: 'Attachment checksum mismatch.' };
+    }
+  }
+  const accountDir = path.resolve(getUploadsRoot(), accountId);
+  if (!accountDir.startsWith(getUploadsRoot() + path.sep)) {
+    return { ok: false, error: 'Invalid account directory.' };
+  }
+  fs.mkdirSync(accountDir, { recursive: true });
+  const targetPath = path.resolve(accountDir, item.filename);
+  if (!targetPath.startsWith(accountDir + path.sep)) {
+    return { ok: false, error: 'Invalid target file path.' };
+  }
+  if (fs.existsSync(targetPath)) {
+    return { ok: true, filename: item.filename, skippedExisting: true };
+  }
+  const tmpPath = `${targetPath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  fs.writeFileSync(tmpPath, buf, { mode: 0o600 });
+  fs.renameSync(tmpPath, targetPath);
+  return { ok: true, filename: item.filename, skippedExisting: false };
 }
