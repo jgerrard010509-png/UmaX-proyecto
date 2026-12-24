@@ -716,15 +716,21 @@ export function CharacterProfileModal({
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       {entry.steps.map((st, idx) => (
-                                        <span
-                                          key={`${entry.id}-step-${idx}`}
-                                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                                            st.met
-                                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                              : 'border-[#CFD9DE] dark:border-[#2F3336] bg-white dark:bg-black text-[#536471] dark:text-[#8B98A5]'
-                                          }`}
-                                        >
-                                          {st.label}: {st.current}/{st.target}
+                                        <span key={`${entry.id}-step-${idx}`} className="inline-flex items-center gap-1.5">
+                                          {idx > 0 && entry.matchMode === 'any' && (
+                                            <span className="text-[10px] font-bold uppercase text-[#536471] dark:text-[#8B98A5]">
+                                              or
+                                            </span>
+                                          )}
+                                          <span
+                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                              st.met
+                                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                                : 'border-[#CFD9DE] dark:border-[#2F3336] bg-white dark:bg-black text-[#536471] dark:text-[#8B98A5]'
+                                            }`}
+                                          >
+                                            {st.label}: {st.current}/{st.target}
+                                          </span>
                                         </span>
                                       ))}
                                     </div>

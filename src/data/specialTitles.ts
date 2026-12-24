@@ -81,6 +81,7 @@ export interface EvaluatedCharacterTitle {
   description: string;
   requirementText: string;
   conditionType: string;
+  matchMode: 'all' | 'any';
   unlocked: boolean;
   alwaysPublic: boolean;
   hidden: boolean;
@@ -230,7 +231,15 @@ export function evaluateLorebookTitle(
     return { met: false, overallPct: 0, steps: [] };
   }
 
-  const met = steps.every((s) => s.met);
+  const isAnyMode = entry.matchMode === 'any';
+  const met = isAnyMode ? steps.some((s) => s.met) : steps.every((s) => s.met);
+  if (isAnyMode) {
+    const maxPct = steps.reduce(
+      (mx, s) => Math.max(mx, Math.min(1, s.current / Math.max(1, s.target))),
+      0
+    );
+    return { met, overallPct: met ? 100 : Math.round(maxPct * 100), steps };
+  }
   const sumPct = steps.reduce((acc, s) => acc + Math.min(1, s.current / Math.max(1, s.target)), 0);
   const overallPct = Math.round((sumPct / steps.length) * 100);
   return { met, overallPct, steps };
@@ -395,6 +404,7 @@ export function getCharacterTitleDetails(
         ? 'Requirements hidden until discovered.'
         : entry.requirementText,
       conditionType: entry.conditionType,
+      matchMode: entry.matchMode === 'any' ? 'any' : 'all',
       unlocked,
       alwaysPublic: Boolean(entry.alwaysPublic),
       hidden: Boolean(entry.hidden),

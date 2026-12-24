@@ -31,11 +31,7 @@ import {
   getStatusLabelForAffinity,
 } from './data/initialWorld';
 import { pickRandomScenarios, type QuickScenarioDef } from './data/starterFeedPool';
-import {
-  evaluateNewUnlockedTitles,
-  getNewUnlockedTitleNotifications,
-  mergeTitleProgress,
-} from './data/specialTitles';
+import { evaluateNewUnlockedTitles } from './data/specialTitles';
 import type {
   ActiveTab,
   ActivityLogChange,
@@ -43,7 +39,6 @@ import type {
   ActivityPlan,
   ActivityTurn,
   ActivityVibe,
-  CharacterTitleProgress,
   DirectMessage,
   GlobalPersonaTemplate,
   GroupChat,
@@ -145,6 +140,18 @@ import {
   loadRecentImageIds,
   rememberImageIds,
 } from './utils/storyLikes';
+import {
+  applyRelationUpdatesToMap,
+  cleanRelationshipLabel,
+  hasRelationshipLabelChanged,
+  type RelationUpdateInput,
+} from './utils/relationshipTransitions';
+import {
+  clearUnsavedDraftFromStorage,
+  executeUniverseSaveWithRecovery,
+  mergeUnsavedDraftIntoState as mergeSavedDraftIntoWorldState,
+  saveUnsavedDraftToStorage,
+} from './utils/saveRecovery';
 import { ActivitiesView } from './components/ActivitiesView';
 import { ActivityLogModal } from './components/ActivityLogModal';
 import { AuthModal } from './components/AuthModal';
@@ -388,12 +395,12 @@ export default function App() {
   const lastSaveErrorAtRef = useRef<number>(0);
   const suppressNextSaveRef = useRef<boolean>(false);
   const immediateSaveNeededRef = useRef<boolean>(false);
+  const pendingSaveRetryableRef = useRef<boolean>(false);
+  const [isRetryingSave, setIsRetryingSave] = useState<boolean>(false);
   const universeRevisionsRef = useRef<Record<string, number>>({});
   const activeSaveChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const getActiveUniverseStorageKey = (userId: string) => `umax_active_universe_${userId}`;
-  const getUnsavedDraftStorageKey = (userId: string, universeId: string) =>
-    `umax_unsaved_draft_${userId}_${universeId}`;
   const rememberActiveUniverse = (userId: string | undefined, universeId: string | null) => {
     if (!userId) return;
     try {
@@ -414,62 +421,13 @@ export default function App() {
     }
   };
 
-  // Emergency client-side DM/group draft backup (NEVER stores auth tokens or credentials)
+  // Emergency client-side DM/group/relation draft backup (NEVER stores auth tokens or credentials)
   const saveUnsavedDraft = (userId: string | undefined, universeId: string | null, snap: WorldState) => {
-    if (!userId || !universeId) return;
-    try {
-      const payload = {
-        universeId,
-        updatedAt: new Date().toISOString(),
-        dms: snap.dms || {},
-        groupChats: (snap.groupChats || []).map((g) => ({
-          id: g.id,
-          name: g.name,
-          memberIds: g.memberIds,
-          messages: g.messages || [],
-          createdAt: g.createdAt,
-          lastMoodSummary: g.lastMoodSummary,
-          lastDeltas: g.lastDeltas,
-        })),
-      };
-      localStorage.setItem(getUnsavedDraftStorageKey(userId, universeId), JSON.stringify(payload));
-    } catch {
-      // ignore quota/storage errors
-    }
+    saveUnsavedDraftToStorage(userId, universeId, snap);
   };
 
   const clearUnsavedDraft = (userId: string | undefined, universeId: string | null) => {
-    if (!userId || !universeId) return;
-    try {
-      localStorage.removeItem(getUnsavedDraftStorageKey(userId, universeId));
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const mergeChronologicalItems = <T extends { id: string; createdAt?: string }>(
-    baseItems: T[] = [],
-    extraItems: T[] = []
-  ): T[] => {
-    const map = new Map<string, { item: T; order: number }>();
-    let order = 0;
-    for (const m of baseItems) {
-      if (m && typeof m.id === 'string') map.set(m.id, { item: m, order: order++ });
-    }
-    for (const m of extraItems) {
-      if (m && typeof m.id === 'string') {
-        const prev = map.get(m.id);
-        map.set(m.id, { item: m, order: prev ? prev.order : order++ });
-      }
-    }
-    return Array.from(map.values())
-      .sort((a, b) => {
-        const ta = a.item.createdAt ? Date.parse(a.item.createdAt) : 0;
-        const tb = b.item.createdAt ? Date.parse(b.item.createdAt) : 0;
-        if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
-        return a.order - b.order;
-      })
-      .map((e) => e.item);
+    clearUnsavedDraftFromStorage(userId, universeId);
   };
 
   const mergeUnsavedDraftIntoState = (
@@ -477,122 +435,7 @@ export default function App() {
     universeId: string,
     hydrated: WorldState
   ): { state: WorldState; recoveredCount: number } => {
-    try {
-      const raw = localStorage.getItem(getUnsavedDraftStorageKey(userId, universeId));
-      if (!raw) return { state: hydrated, recoveredCount: 0 };
-      const draft = JSON.parse(raw) as {
-        universeId?: string;
-        dms?: Record<string, DirectMessage[]>;
-        groupChats?: GroupChat[];
-      };
-      if (!draft || draft.universeId !== universeId) {
-        return { state: hydrated, recoveredCount: 0 };
-      }
-      let recoveredCount = 0;
-      const mergedDms: Record<string, DirectMessage[]> = { ...(hydrated.dms || {}) };
-      for (const [cid, draftThread] of Object.entries(draft.dms || {})) {
-        if (!Array.isArray(draftThread) || draftThread.length === 0) continue;
-        const existingThread = mergedDms[cid] || [];
-        const existingIds = new Set(existingThread.map((m) => m.id));
-        const missing = draftThread.filter((m) => m && m.id && !existingIds.has(m.id));
-        if (missing.length > 0) {
-          recoveredCount += missing.length;
-          mergedDms[cid] = mergeChronologicalItems(existingThread, draftThread);
-        }
-      }
-      const existingGroups = Array.isArray(hydrated.groupChats) ? [...hydrated.groupChats] : [];
-      const groupById = new Map(existingGroups.map((g) => [g.id, g]));
-      for (const dg of draft.groupChats || []) {
-        if (!dg || !dg.id) continue;
-        const prevG = groupById.get(dg.id);
-        if (!prevG) {
-          recoveredCount += dg.messages?.length || 1;
-          groupById.set(dg.id, dg);
-        } else {
-          const prevIds = new Set((prevG.messages || []).map((m) => m.id));
-          const missing = (dg.messages || []).filter((m) => m && m.id && !prevIds.has(m.id));
-          if (missing.length > 0) {
-            recoveredCount += missing.length;
-            groupById.set(dg.id, {
-              ...prevG,
-              messages: mergeChronologicalItems(prevG.messages || [], dg.messages || []),
-            });
-          }
-        }
-      }
-      if (recoveredCount === 0) {
-        clearUnsavedDraft(userId, universeId);
-        return { state: hydrated, recoveredCount: 0 };
-      }
-      return {
-        state: {
-          ...hydrated,
-          dms: mergedDms,
-          groupChats: Array.from(groupById.values()),
-        },
-        recoveredCount,
-      };
-    } catch {
-      return { state: hydrated, recoveredCount: 0 };
-    }
-  };
-
-  const reconcileConflictWorldState = (serverState: WorldState, localState: WorldState): WorldState => {
-    const mergedDms: Record<string, DirectMessage[]> = { ...(localState.dms || {}) };
-    for (const [cid, sThread] of Object.entries(serverState.dms || {})) {
-      mergedDms[cid] = mergeChronologicalItems(sThread || [], mergedDms[cid] || []);
-    }
-    const groupById = new Map<string, GroupChat>();
-    for (const sg of serverState.groupChats || []) {
-      if (sg?.id) groupById.set(sg.id, sg);
-    }
-    for (const lg of localState.groupChats || []) {
-      if (!lg?.id) continue;
-      const sg = groupById.get(lg.id);
-      groupById.set(
-        lg.id,
-        sg
-          ? {
-              ...sg,
-              ...lg,
-              messages: mergeChronologicalItems(sg.messages || [], lg.messages || []),
-            }
-          : lg
-      );
-    }
-    const mergedRelations: WorldState['relations'] = {
-      ...(serverState.relations || {}),
-      ...(localState.relations || {}),
-    };
-    for (const [cid, sRel] of Object.entries(serverState.relations || {})) {
-      const lRel = mergedRelations[cid];
-      if (!lRel) {
-        mergedRelations[cid] = sRel;
-        continue;
-      }
-      mergedRelations[cid] = {
-        ...lRel,
-        affinity: Math.max(sRel.affinity ?? 0, lRel.affinity ?? 0),
-        knowsCreator: Boolean(sRel.knowsCreator || lRel.knowsCreator),
-        creatorRevealedAt: lRel.creatorRevealedAt || sRel.creatorRevealedAt,
-        knowsPrivateBio: Boolean(sRel.knowsPrivateBio || lRel.knowsPrivateBio),
-        unlockedTitles: Array.from(
-          new Set([...(sRel.unlockedTitles || []), ...(lRel.unlockedTitles || [])])
-        ),
-        memories: Array.from(new Set([...(sRel.memories || []), ...(lRel.memories || [])])),
-      };
-    }
-    return {
-      ...serverState,
-      ...localState,
-      world: {
-        ...(localState.world || serverState.world),
-        name: serverState.world?.name || localState.world?.name || 'UmaX',
-      },
-      dms: mergedDms,
-      groupChats: Array.from(groupById.values()),
-      relations: mergedRelations,
-    };
+    return mergeSavedDraftIntoWorldState(userId, universeId, hydrated);
   };
 
   const hasLegacyLocalSave = useMemo(() => {
@@ -778,20 +621,25 @@ export default function App() {
 
     const run = async (): Promise<boolean> => {
       const expectedRevision = universeRevisionsRef.current[targetUniverseId];
-      try {
-        const res = await apiSaveUniverse(
-          targetUniverseId,
-          {
-            state: snapshot,
-            ...(typeof expectedRevision === 'number' ? { expectedRevision } : {}),
-            ...(options?.allowDestructiveReset ? { allowDestructiveReset: true } : {}),
-          },
-          options?.keepalive ? { keepalive: true } : undefined
-        );
-        if (typeof res.universe.revision === 'number') {
-          universeRevisionsRef.current[targetUniverseId] = res.universe.revision;
-        } else if (typeof expectedRevision === 'number') {
-          universeRevisionsRef.current[targetUniverseId] = expectedRevision + 1;
+      const outcome = await executeUniverseSaveWithRecovery({
+        adapter: {
+          saveUniverse: (id, patch, reqOpts) => apiSaveUniverse(id, patch, reqOpts),
+        },
+        userId: uid,
+        universeId: targetUniverseId,
+        snapshot,
+        expectedRevision,
+        allowDestructiveReset: options?.allowDestructiveReset,
+        isUnloadFlush: Boolean(options?.keepalive),
+        onRevisionUpdate: (rev) => {
+          universeRevisionsRef.current[targetUniverseId] = rev;
+        },
+      });
+
+      if (outcome.ok && outcome.universe) {
+        if (outcome.reconciledState && activeUniverseId === targetUniverseId) {
+          suppressNextSaveRef.current = true;
+          setState(hydrateLoadedUniverse(outcome.reconciledState));
         }
         if (seq >= latestSavedSeqRef.current) {
           latestSavedSeqRef.current = seq;
@@ -799,71 +647,29 @@ export default function App() {
             dirtySaveRef.current = false;
           }
           setUniverses((prev) =>
-            prev.map((u) => (u.id === res.universe.id ? res.universe : u))
+            prev.map((u) => (u.id === outcome.universe!.id ? outcome.universe! : u))
           );
         }
+        pendingSaveRetryableRef.current = false;
         setPendingSaveError(null);
-        clearUnsavedDraft(uid, targetUniverseId);
         return true;
-      } catch (err) {
-        const apiErr = err as Error & {
-          status?: number;
-          code?: string;
-          latestUniverse?: UniverseSummary;
-          latestState?: WorldState;
-        };
-        if (
-          apiErr.status === 409 &&
-          apiErr.code === 'VERSION_CONFLICT' &&
-          apiErr.latestUniverse &&
-          apiErr.latestState &&
-          !options?.allowDestructiveReset
-        ) {
-          const latestRev = apiErr.latestUniverse.revision ?? (expectedRevision ? expectedRevision + 1 : 2);
-          universeRevisionsRef.current[targetUniverseId] = latestRev;
-          const reconciled = reconcileConflictWorldState(apiErr.latestState, snapshot);
-          try {
-            const retryRes = await apiSaveUniverse(targetUniverseId, {
-              state: reconciled,
-              expectedRevision: latestRev,
-            });
-            if (typeof retryRes.universe.revision === 'number') {
-              universeRevisionsRef.current[targetUniverseId] = retryRes.universe.revision;
-            }
-            if (seq >= latestSavedSeqRef.current) {
-              latestSavedSeqRef.current = seq;
-              if (seq === saveSeqRef.current) dirtySaveRef.current = false;
-              setUniverses((prev) =>
-                prev.map((u) => (u.id === retryRes.universe.id ? retryRes.universe : u))
-              );
-            }
-            setPendingSaveError(null);
-            clearUnsavedDraft(uid, targetUniverseId);
-            return true;
-          } catch (retryErr) {
-            saveUnsavedDraft(uid, targetUniverseId, reconciled);
-            const msg =
-              retryErr instanceof Error
-                ? retryErr.message
-                : 'Could not reconcile concurrent universe update.';
-            setPendingSaveError(msg);
-            return false;
-          }
-        }
+      }
 
-        saveUnsavedDraft(uid, targetUniverseId, snapshot);
-        const msg =
-          err instanceof Error
-            ? `Save failed: ${err.message}`
-            : 'Could not save your universe progress to the server.';
-        setPendingSaveError(msg);
+      const classified = outcome.error;
+      pendingSaveRetryableRef.current = Boolean(classified?.retryable);
+      const displayMsg = classified
+        ? `Save failed: ${classified.userMessage}`
+        : 'Could not save your universe progress to the server.';
+      setPendingSaveError(displayMsg);
+
+      if (classified && !classified.retryable) {
         const now = Date.now();
         if (now - lastSaveErrorAtRef.current > 8000) {
           lastSaveErrorAtRef.current = now;
-          setErrorMsg(msg);
+          setErrorMsg(classified.userMessage);
         }
-        return false;
       }
+      return false;
     };
 
     const nextTask = activeSaveChainRef.current.then(run, run);
@@ -1072,10 +878,10 @@ export default function App() {
     };
   }, [state, authUser, activeUniverseId, universeReady]);
 
-  // Flush unsaved universe state on tab hide / refresh / page exit using keepalive
+  // Flush unsaved universe state cleanly on tab hide (full async PUT) & page exit (size-capped keepalive)
   useEffect(() => {
     if (!authUser || !activeUniverseId || !universeReady) return;
-    const flushWithKeepalive = () => {
+    const flushDirtyState = (isUnload: boolean) => {
       if (!dirtySaveRef.current) return;
       saveUnsavedDraft(authUser.id, activeUniverseId, stateRef.current);
       if (saveTimerRef.current) {
@@ -1085,22 +891,49 @@ export default function App() {
       const seq = ++saveSeqRef.current;
       void persistUniverseStateNow(activeUniverseId, stateRef.current, {
         seq,
-        keepalive: true,
+        keepalive: isUnload,
         userId: authUser.id,
       });
     };
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') flushWithKeepalive();
+      if (document.visibilityState === 'hidden') flushDirtyState(false);
     };
-    window.addEventListener('pagehide', flushWithKeepalive);
-    window.addEventListener('beforeunload', flushWithKeepalive);
+    const handlePageExit = () => flushDirtyState(true);
+    const handleOnline = () => {
+      if (dirtySaveRef.current || pendingSaveRetryableRef.current) {
+        const seq = ++saveSeqRef.current;
+        void persistUniverseStateNow(activeUniverseId, stateRef.current, {
+          seq,
+          userId: authUser.id,
+        });
+      }
+    };
+    window.addEventListener('pagehide', handlePageExit);
+    window.addEventListener('beforeunload', handlePageExit);
+    window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      window.removeEventListener('pagehide', flushWithKeepalive);
-      window.removeEventListener('beforeunload', flushWithKeepalive);
+      window.removeEventListener('pagehide', handlePageExit);
+      window.removeEventListener('beforeunload', handlePageExit);
+      window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [authUser, activeUniverseId, universeReady]);
+
+  // Bounded automatic background recovery when a transient network/server save error occurred
+  useEffect(() => {
+    if (!authUser || !activeUniverseId || !universeReady || !pendingSaveError) return;
+    if (!pendingSaveRetryableRef.current) return;
+    const timer = window.setInterval(() => {
+      if (!pendingSaveRetryableRef.current || !dirtySaveRef.current) return;
+      const seq = ++saveSeqRef.current;
+      void persistUniverseStateNow(activeUniverseId, stateRef.current, {
+        seq,
+        userId: authUser.id,
+      });
+    }, 12_000);
+    return () => window.clearInterval(timer);
+  }, [authUser, activeUniverseId, universeReady, pendingSaveError]);
 
   // Attach real verified multi-source solo fanart to starter stories missing imageUrl (skipping text-only gradient stories)
   useEffect(() => {
@@ -1283,106 +1116,8 @@ export default function App() {
   // Helper to apply decimal relation updates cleanly (ignores NPC fan accounts)
   const applyRelationUpdates = (
     prevRelations: WorldState['relations'],
-    updates: Array<{
-      authorId: string;
-      affinityDelta?: number;
-      relationshipTag?: string;
-      mood?: string;
-      memory?: string;
-      reason?: string;
-      followsUser?: boolean;
-      currentlyFeeling?: string;
-      knowsPrivateBio?: boolean;
-      knowsCreator?: boolean;
-      impersonationStrikes?: number;
-      titleProgressDelta?: Partial<CharacterTitleProgress>;
-    }>
-  ): {
-    relations: WorldState['relations'];
-    changes: ActivityLogChange[];
-    newFollowers: string[];
-    unlockedTitleMessages: string[];
-  } => {
-    const next = { ...prevRelations };
-    const changes: ActivityLogChange[] = [];
-    const newFollowers: string[] = [];
-    const unlockedTitleMessages: string[] = [];
-    for (const u of updates) {
-      if (u.authorId === 'npc' || !CHARACTER_BY_ID[u.authorId]) continue;
-      const cur = next[u.authorId] || {
-        affinity: 0,
-        statusLabel: 'Online Strangers',
-        mood: 'Neutral',
-        following: false,
-        followsUser: false,
-        memories: [],
-      };
-      const delta = roundBond(u.affinityDelta ?? 0);
-      const affinity = roundBond(Math.max(-100, Math.min(100, cur.affinity + delta)));
-      const memories =
-        u.memory && !cur.memories.includes(u.memory)
-          ? [...cur.memories, u.memory].slice(-24)
-          : cur.memories;
-      const nowFollows = Boolean(cur.followsUser || u.followsUser);
-      if (nowFollows && !cur.followsUser) {
-        newFollowers.push(u.authorId);
-      }
-      const nextStatus =
-        u.relationshipTag || getStatusLabelForAffinity(affinity, cur.statusLabel);
-      const nowKnowsCreator = Boolean(cur.knowsCreator || u.knowsCreator);
-      const nextStrikes =
-        typeof u.impersonationStrikes === 'number'
-          ? Math.max(cur.impersonationStrikes ?? 0, u.impersonationStrikes)
-          : cur.impersonationStrikes;
-      const nextTitleProgress = u.titleProgressDelta
-        ? mergeTitleProgress(cur.titleProgress, u.titleProgressDelta)
-        : cur.titleProgress;
-      const nextRelBase = {
-        ...cur,
-        affinity,
-        statusLabel: nextStatus,
-        mood: u.mood || cur.mood,
-        followsUser: nowFollows,
-        knowsPrivateBio: Boolean(cur.knowsPrivateBio || u.knowsPrivateBio),
-        knowsCreator: nowKnowsCreator,
-        creatorRevealedAt:
-          nowKnowsCreator && !cur.knowsCreator
-            ? new Date().toISOString()
-            : cur.creatorRevealedAt,
-        impersonationStrikes: nextStrikes,
-        lastImpersonationAt:
-          typeof u.impersonationStrikes === 'number' &&
-          u.impersonationStrikes > (cur.impersonationStrikes ?? 0)
-            ? new Date().toISOString()
-            : cur.lastImpersonationAt,
-        lastDelta: delta !== 0 ? delta : cur.lastDelta,
-        lastReason: u.reason || cur.lastReason,
-        currentlyFeeling: u.currentlyFeeling || cur.currentlyFeeling,
-        memories,
-        titleProgress: nextTitleProgress,
-        lastInteractedAt: new Date().toISOString(),
-      };
-      const prevTitles = cur.unlockedTitles;
-      const nextTitles = evaluateNewUnlockedTitles(u.authorId, nextRelBase);
-      const gainedMsgs = getNewUnlockedTitleNotifications(u.authorId, prevTitles, nextTitles);
-      if (gainedMsgs.length > 0) {
-        unlockedTitleMessages.push(...gainedMsgs);
-      }
-      next[u.authorId] = {
-        ...nextRelBase,
-        unlockedTitles: nextTitles,
-      };
-      if (delta !== 0 || u.reason) {
-        changes.push({
-          charId: u.authorId,
-          delta,
-          reason: u.reason,
-          statusLabel: u.relationshipTag,
-        });
-      }
-    }
-    return { relations: next, changes, newFollowers, unlockedTitleMessages };
-  };
+    updates: RelationUpdateInput[]
+  ) => applyRelationUpdatesToMap(prevRelations, updates);
 
   const isRaceMentionText = (text: string): boolean =>
     /\b(g1|g2|g3|derby|yushun|arima|tenno\s*sho|japan\s*cup|satsuki|kikuka|oka\s*sho|shuka|oaks|takamatsu|takarazuka|yasuda|mile\s*cs|sprinters|victoria\s*mile|february\s*stakes|champions\s*cup|osaka\s*hai|queen\s*elizabeth|hopeful\s*stakes|asahi\s*hai|kimpai|jcc|race\s*day|grand\s*prix|triple\s*crown|triple\s*tiara)\b/i.test(
@@ -1457,6 +1192,10 @@ export default function App() {
     }));
 
   const handleChangeRelationshipLabel = (charId: string, label: string) => {
+    const clean = cleanRelationshipLabel(label);
+    if (!clean) return;
+    const prevLabel = stateRef.current.relations[charId]?.statusLabel || 'Online Strangers';
+    if (!hasRelationshipLabelChanged(prevLabel, clean)) return;
     setState((prev) => {
       const cur = prev.relations[charId] || {
         affinity: 0,
@@ -1466,20 +1205,23 @@ export default function App() {
         followsUser: false,
         memories: [],
       };
+      if (!hasRelationshipLabelChanged(cur.statusLabel, clean)) {
+        return prev;
+      }
       return {
         ...prev,
         relations: {
           ...prev.relations,
           [charId]: {
             ...cur,
-            statusLabel: label,
+            statusLabel: clean,
             lastInteractedAt: new Date().toISOString(),
           },
         },
       };
     });
     const name = CHARACTER_BY_ID[charId]?.name || 'Character';
-    showToast(`${name}: ${label}`);
+    showToast(`${name}: ${clean}`);
   };
 
   // --- ACTIONS (ALL UNLIMITED, ZERO ENERGY!) ---
@@ -2820,6 +2562,7 @@ export default function App() {
 
       let dmChanges: ActivityLogChange[] = [];
       let dmTitleToasts: string[] = [];
+      let dmRelationshipTransition: { fromLabel: string; toLabel: string } | undefined;
       const dmMentionsRace = isRaceMentionText(text);
       immediateSaveNeededRef.current = true;
       setState((prev) => {
@@ -2844,6 +2587,9 @@ export default function App() {
         ]);
         dmChanges = applied.changes;
         dmTitleToasts = applied.unlockedTitleMessages;
+        dmRelationshipTransition = applied.relationshipTransitions.find(
+          (t) => t.charId === charId
+        );
         const nextState: WorldState = {
           ...prev,
           dms: {
@@ -2891,12 +2637,15 @@ export default function App() {
         showToast(`${character.name} recognized you as the verified UmaX creator!`);
       } else if (res.creatorStatus === 'fake_claim' && (res.fakeCreatorPenalty ?? 0) < 0) {
         showToast(`${character.name}: fake creator claim penalized (${res.fakeCreatorPenalty}%)`);
-      } else if (res.relationshipTag) {
-        showToast(`${character.name}: now ${res.relationshipTag}`);
+      } else if (dmRelationshipTransition) {
+        showToast(`${character.name}: now ${dmRelationshipTransition.toLabel}`);
       } else if (dmTitleToasts.length > 0) {
         showToast(dmTitleToasts[0]);
       }
-      if (dmTitleToasts.length > 0 && (res.isSpecialEasterEgg || res.revealedCreator || res.relationshipTag)) {
+      if (
+        dmTitleToasts.length > 0 &&
+        (res.isSpecialEasterEgg || res.revealedCreator || dmRelationshipTransition)
+      ) {
         // Ensure non-duplicate toast visibility when a title unlocks alongside another message
         window.setTimeout(() => showToast(dmTitleToasts[0]), 2200);
       }
@@ -3225,6 +2974,7 @@ export default function App() {
 
       let finalAwardedDelta = 0;
       let activityTitleToasts: string[] = [];
+      let activityRelTransition: { fromLabel: string; toLabel: string } | undefined;
       setState((prev) => {
         const currentPlan = prev.activities.find((a) => a.id === activity.id);
         const startAff =
@@ -3280,6 +3030,9 @@ export default function App() {
           },
         ]);
         activityTitleToasts = applied.unlockedTitleMessages;
+        activityRelTransition = applied.relationshipTransitions.find(
+          (t) => t.charId === character.id
+        );
         const newAffinity = roundBond(applied.relations[character.id]?.affinity ?? 0);
 
         return {
@@ -3294,7 +3047,7 @@ export default function App() {
                     turns: [...(a.turns || []), ...addedTurns],
                     suggestedChoices: [],
                     outcomeSummary: res.outcomeSummary || a.outcomeSummary,
-                    relationshipShift: res.relationshipTag || a.relationshipShift,
+                    relationshipShift: activityRelTransition?.toLabel || a.relationshipShift,
                     startingAffinity: startAff,
                     endingAffinity: newAffinity,
                     bondDelta: roundBond(newAffinity - startAff),
@@ -3317,7 +3070,7 @@ export default function App() {
               id: createId('notif'),
               type: 'activity' as const,
               actorId: character.id,
-              text: `wrapped up "${activity.title}" with you${res.relationshipTag ? ` (${res.relationshipTag})` : ''}`,
+              text: `wrapped up "${activity.title}" with you${activityRelTransition ? ` (${activityRelTransition.toLabel})` : ''}`,
               createdAt: now,
               read: false,
             },
@@ -3334,11 +3087,16 @@ export default function App() {
               charId: character.id,
               delta: finalAwardedDelta,
               reason: res.reason,
-              statusLabel: res.relationshipTag,
+              ...(activityRelTransition ? { statusLabel: activityRelTransition.toLabel } : {}),
             },
           ],
         });
-        showToast(activityTitleToasts[0] || `Completed "${activity.title}"`);
+        showToast(
+          activityTitleToasts[0] ||
+            (activityRelTransition
+              ? `${character.name}: now ${activityRelTransition.toLabel}`
+              : `Completed "${activity.title}"`)
+        );
       }
     } catch (err) {
       if (userInput) {
@@ -5310,14 +5068,24 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  void persistUniverseStateNow(activeUniverseId, stateRef.current, {
-                    userId: authUser?.id,
-                  });
+                disabled={isRetryingSave}
+                onClick={async () => {
+                  setIsRetryingSave(true);
+                  try {
+                    const ok = await persistUniverseStateNow(activeUniverseId, stateRef.current, {
+                      userId: authUser?.id,
+                    });
+                    if (ok) {
+                      showToast('Saved cached changes to the server');
+                    }
+                  } finally {
+                    setIsRetryingSave(false);
+                  }
                 }}
-                className="shrink-0 px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-bold"
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[12px] font-bold"
               >
-                Retry save
+                {isRetryingSave && <Loader2 className="w-3 h-3 animate-spin" />}
+                {isRetryingSave ? 'Saving...' : 'Retry save'}
               </button>
             </div>
           )}

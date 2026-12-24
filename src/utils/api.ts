@@ -143,7 +143,7 @@ export async function apiSaveUniverse(
   id: string,
   patch: {
     name?: string;
-    state?: WorldState;
+    state?: WorldState | Partial<WorldState>;
     expectedRevision?: number;
     allowDestructiveReset?: boolean;
   },

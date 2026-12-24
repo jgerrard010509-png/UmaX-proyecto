@@ -6853,9 +6853,9 @@ function computeNpcStoryCommentLikes(playerCommentLikes) {
 }
 
 // server/db.ts
-import crypto from "crypto";
-import fs from "fs";
-import path from "path";
+import crypto2 from "crypto";
+import fs2 from "fs";
+import path2 from "path";
 
 // src/easter-eggs/CreatorRecognition.ts
 var CREATOR_CANONICAL_USERNAME = "sahnenmann";
@@ -7004,43 +7004,456 @@ function evaluateCreatorRecognition(params) {
   };
 }
 
+// server/attachments.ts
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+var MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+var MAX_ATTACHMENTS_PER_MESSAGE = 4;
+var ALLOWED_EXTENSIONS = /* @__PURE__ */ new Set(["png", "jpg", "webp", "gif"]);
+var EXT_TO_MIME = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif"
+};
+var SAFE_ACCOUNT_ID_RE = /^acc_[a-f0-9]{16,32}$/;
+var SAFE_FILENAME_RE = /^(post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif)$/;
+var LOCAL_UPLOAD_URL_RE = /^\/api\/uploads\/(acc_[a-f0-9]{16,32})\/((post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif))$/;
+function getDataRoot() {
+  const override = process.env.UMAX_DATA_DIR?.trim();
+  return override ? path.resolve(override) : path.resolve(process.cwd(), "data");
+}
+function getUploadsRoot() {
+  return path.join(getDataRoot(), "uploads");
+}
+function sniffImageFormat(buf) {
+  if (buf.length < 12) return null;
+  if (buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10) {
+    return { ext: "png", mime: "image/png" };
+  }
+  if (buf[0] === 255 && buf[1] === 216 && buf[2] === 255) {
+    return { ext: "jpg", mime: "image/jpeg" };
+  }
+  const head6 = buf.subarray(0, 6).toString("ascii");
+  if (head6 === "GIF87a" || head6 === "GIF89a") {
+    return { ext: "gif", mime: "image/gif" };
+  }
+  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") {
+    return { ext: "webp", mime: "image/webp" };
+  }
+  return null;
+}
+function saveValidatedImageUpload(params) {
+  const { accountId, scope, dataUrl } = params;
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
+    return { ok: false, status: 400, error: "Invalid account identifier." };
+  }
+  if (scope !== "post" && scope !== "dm") {
+    return { ok: false, status: 400, error: "Invalid upload scope." };
+  }
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
+    return { ok: false, status: 400, error: "Invalid image payload." };
+  }
+  const match = dataUrl.match(/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    return { ok: false, status: 400, error: "Only base64 PNG, JPEG, WebP, or GIF images are allowed." };
+  }
+  const buf = Buffer.from(match[1], "base64");
+  if (buf.length === 0) {
+    return { ok: false, status: 400, error: "Image file is empty." };
+  }
+  if (buf.length > MAX_UPLOAD_BYTES) {
+    return { ok: false, status: 413, error: "Each image must be 3 MB or smaller." };
+  }
+  const detected = sniffImageFormat(buf);
+  if (!detected) {
+    return { ok: false, status: 400, error: "File content is not a valid PNG, JPEG, WebP, or GIF image." };
+  }
+  const hash = crypto.createHash("sha256").update(buf).digest("hex").slice(0, 32);
+  const filename = `${scope}-${hash}.${detected.ext}`;
+  const accountDir = path.join(getUploadsRoot(), accountId);
+  const filePath = path.join(accountDir, filename);
+  fs.mkdirSync(accountDir, { recursive: true });
+  const existed = fs.existsSync(filePath);
+  if (!existed) {
+    const tmpPath = `${filePath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmpPath, buf, { mode: 384 });
+    fs.renameSync(tmpPath, filePath);
+  }
+  return {
+    ok: true,
+    url: `/api/uploads/${accountId}/${filename}`,
+    hash,
+    mime: detected.mime,
+    size: buf.length,
+    deduplicated: existed
+  };
+}
+function resolveUploadedImageForAccount(params) {
+  const { requesterAccountId, targetAccountId, filename } = params;
+  if (!SAFE_ACCOUNT_ID_RE.test(targetAccountId) || !SAFE_FILENAME_RE.test(filename)) {
+    return { ok: false, status: 400, error: "Invalid attachment path." };
+  }
+  if (requesterAccountId !== targetAccountId) {
+    return { ok: false, status: 403, error: "You do not have permission to view this attachment." };
+  }
+  const ext = filename.split(".").pop()?.toLowerCase() || "";
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    return { ok: false, status: 400, error: "Unsupported file type." };
+  }
+  const root = getUploadsRoot();
+  const resolved = path.resolve(root, targetAccountId, filename);
+  if (!resolved.startsWith(root + path.sep)) {
+    return { ok: false, status: 400, error: "Invalid path." };
+  }
+  if (!fs.existsSync(resolved)) {
+    return { ok: false, status: 404, error: "Attachment not found." };
+  }
+  const scope = filename.startsWith("dm-") ? "dm" : "post";
+  return {
+    ok: true,
+    filePath: resolved,
+    mime: EXT_TO_MIME[ext] || "application/octet-stream",
+    scope
+  };
+}
+function buildGeminiImageParts(params) {
+  const maxCount = params.maxCount ?? MAX_ATTACHMENTS_PER_MESSAGE;
+  const combined = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const raw of [params.legacyImageUrl, ...params.imageUrls || []]) {
+    const clean = typeof raw === "string" ? raw.trim() : "";
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      combined.push(clean);
+    }
+    if (combined.length >= maxCount) break;
+  }
+  const parts = [];
+  for (const ref of combined) {
+    if (ref.startsWith("data:image/")) {
+      const m = ref.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+      if (m) {
+        parts.push({ type: "image", mime_type: m[1], data: m[2] });
+      }
+      continue;
+    }
+    const localMatch = ref.match(LOCAL_UPLOAD_URL_RE);
+    if (localMatch) {
+      const resolved = resolveUploadedImageForAccount({
+        requesterAccountId: params.requesterAccountId,
+        targetAccountId: localMatch[1],
+        filename: localMatch[2]
+      });
+      if (resolved.ok) {
+        try {
+          const data = fs.readFileSync(resolved.filePath).toString("base64");
+          parts.push({ type: "image", mime_type: resolved.mime, data });
+        } catch {
+        }
+      }
+    }
+  }
+  return parts;
+}
+function listAccountUploadsForBackup(accountId) {
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) return [];
+  const accountDir = path.resolve(getUploadsRoot(), accountId);
+  if (!accountDir.startsWith(getUploadsRoot() + path.sep) || !fs.existsSync(accountDir)) {
+    return [];
+  }
+  const out = [];
+  for (const filename of fs.readdirSync(accountDir)) {
+    if (!SAFE_FILENAME_RE.test(filename)) continue;
+    const filePath = path.resolve(accountDir, filename);
+    if (!filePath.startsWith(accountDir + path.sep)) continue;
+    try {
+      const buf = fs.readFileSync(filePath);
+      if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) continue;
+      const detected = sniffImageFormat(buf);
+      if (!detected) continue;
+      out.push({
+        filename,
+        mime: detected.mime,
+        size: buf.length,
+        sha256: crypto.createHash("sha256").update(buf).digest("hex"),
+        base64: buf.toString("base64")
+      });
+    } catch {
+    }
+  }
+  return out;
+}
+function validateBackupAttachmentItem(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return { ok: false, error: "Malformed attachment entry." };
+  }
+  const att = item;
+  if (typeof att.filename !== "string" || !SAFE_FILENAME_RE.test(att.filename)) {
+    return { ok: false, error: "Invalid attachment filename." };
+  }
+  if (typeof att.mime !== "string" || !Object.values(EXT_TO_MIME).includes(att.mime)) {
+    return { ok: false, error: "Invalid attachment MIME type." };
+  }
+  if (typeof att.size !== "number" || !Number.isInteger(att.size) || att.size <= 0 || att.size > MAX_UPLOAD_BYTES) {
+    return { ok: false, error: "Invalid attachment size metadata." };
+  }
+  if (typeof att.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(att.sha256)) {
+    return { ok: false, error: "Attachment entry is missing a valid SHA-256 checksum." };
+  }
+  const maxB64Len = Math.ceil(MAX_UPLOAD_BYTES * 4 / 3) + 16;
+  if (typeof att.base64 !== "string" || att.base64.length === 0 || att.base64.length > maxB64Len || !/^[A-Za-z0-9+/=]+$/.test(att.base64)) {
+    return { ok: false, error: "Invalid attachment base64 payload." };
+  }
+  const buf = Buffer.from(att.base64, "base64");
+  if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES || buf.length !== att.size) {
+    return { ok: false, error: "Attachment decoded size mismatch or out of bounds." };
+  }
+  const detected = sniffImageFormat(buf);
+  if (!detected) {
+    return { ok: false, error: "Attachment failed magic-byte image validation." };
+  }
+  const fileExt = att.filename.split(".").pop()?.toLowerCase() || "";
+  if (detected.mime !== att.mime || detected.ext !== fileExt) {
+    return { ok: false, error: "Attachment content type does not match extension or metadata." };
+  }
+  const actualSha = crypto.createHash("sha256").update(buf).digest("hex");
+  if (actualSha !== att.sha256.toLowerCase()) {
+    return { ok: false, error: "Attachment checksum mismatch." };
+  }
+  return {
+    ok: true,
+    value: {
+      filename: att.filename,
+      buf,
+      mime: detected.mime,
+      size: buf.length,
+      sha256: actualSha
+    }
+  };
+}
+function restoreAccountUploadFromBackup(accountId, item) {
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
+    return { ok: false, error: "Invalid account id." };
+  }
+  let validated;
+  if ("buf" in item && Buffer.isBuffer(item.buf)) {
+    validated = item;
+  } else {
+    const check = validateBackupAttachmentItem(item);
+    if (!check.ok) return { ok: false, error: check.error };
+    validated = check.value;
+  }
+  const accountDir = path.resolve(getUploadsRoot(), accountId);
+  if (!accountDir.startsWith(getUploadsRoot() + path.sep)) {
+    return { ok: false, error: "Invalid account directory." };
+  }
+  fs.mkdirSync(accountDir, { recursive: true });
+  const targetPath = path.resolve(accountDir, validated.filename);
+  if (!targetPath.startsWith(accountDir + path.sep)) {
+    return { ok: false, error: "Invalid target file path." };
+  }
+  if (fs.existsSync(targetPath)) {
+    return { ok: true, filename: validated.filename, targetPath, skippedExisting: true };
+  }
+  const tmpPath = `${targetPath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmpPath, validated.buf, { mode: 384 });
+  fs.renameSync(tmpPath, targetPath);
+  return { ok: true, filename: validated.filename, targetPath, skippedExisting: false };
+}
+
 // server/db.ts
-var DATA_DIR = path.resolve(process.cwd(), "data");
-var BACKUP_DIR = path.join(DATA_DIR, "backups");
-var DB_FILE = path.join(DATA_DIR, "umax-db.json");
 var SESSION_TTL_MS = 1e3 * 60 * 60 * 24 * 30;
 var SCRYPT_KEYLEN = 64;
-var MAX_ROLLING_BACKUPS = 10;
+var MAX_ROLLING_BACKUPS = 20;
 var AUTO_BACKUP_INTERVAL_MS = 1e3 * 60 * 5;
-var CURRENT_DB_VERSION = 4;
+var CURRENT_DB_VERSION = 5;
 var lastAutoBackupAt = 0;
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+var cachedDb = null;
+var cachedDbPath = "";
+var cachedDbMtimeMs = -1;
+var cachedDbIno = -1;
+var cachedDbSize = -1;
+var dbLockChain = Promise.resolve();
+var inProcessLockDepth = 0;
+function getDataDir() {
+  const override = process.env.UMAX_DATA_DIR?.trim();
+  return override ? path2.resolve(override) : path2.resolve(process.cwd(), "data");
+}
+function getBackupDir() {
+  return path2.join(getDataDir(), "backups");
+}
+function getDbFile() {
+  return path2.join(getDataDir(), "umax-db.json");
+}
+function getDbLockFile() {
+  return path2.join(getDataDir(), ".umax-db.lock");
+}
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    const code = err?.code;
+    return code === "EPERM";
   }
-  if (!fs.existsSync(BACKUP_DIR)) {
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+}
+async function acquireInterProcessLock(timeoutMs = 6e3) {
+  ensureDataDir();
+  const lockFile = getDbLockFile();
+  const token = `${process.pid}-${crypto2.randomBytes(4).toString("hex")}`;
+  const deadline = Date.now() + timeoutMs;
+  while (true) {
+    try {
+      const fd = fs2.openSync(lockFile, "wx", 384);
+      try {
+        fs2.writeFileSync(
+          fd,
+          JSON.stringify({ pid: process.pid, token, acquiredAt: Date.now() }),
+          "utf8"
+        );
+      } finally {
+        fs2.closeSync(fd);
+      }
+      return token;
+    } catch (err) {
+      const code = err?.code;
+      if (code !== "EEXIST") throw err;
+      try {
+        const raw = fs2.readFileSync(lockFile, "utf8");
+        const info = JSON.parse(raw);
+        const ageMs = Date.now() - Number(info.acquiredAt || 0);
+        const deadOwner = typeof info.pid === "number" && !isPidAlive(info.pid);
+        if (deadOwner || ageMs > 15e3) {
+          fs2.unlinkSync(lockFile);
+          continue;
+        }
+      } catch {
+        try {
+          const st = fs2.statSync(lockFile);
+          if (Date.now() - st.mtimeMs > 15e3) {
+            fs2.unlinkSync(lockFile);
+            continue;
+          }
+        } catch {
+          continue;
+        }
+      }
+      if (Date.now() >= deadline) {
+        throw new Error("Timed out waiting for local database file lock.");
+      }
+      await new Promise((r) => setTimeout(r, 12 + Math.floor(Math.random() * 14)));
+    }
+  }
+}
+function releaseInterProcessLock(expectedToken) {
+  const lockFile = getDbLockFile();
+  try {
+    const raw = fs2.readFileSync(lockFile, "utf8");
+    const info = JSON.parse(raw);
+    if (info.token === expectedToken) {
+      fs2.unlinkSync(lockFile);
+    }
+  } catch {
+  }
+}
+async function withDbLock(fn) {
+  const previous = dbLockChain;
+  let releaseChain;
+  dbLockChain = new Promise((resolve) => {
+    releaseChain = resolve;
+  });
+  await previous;
+  let lockToken = null;
+  try {
+    if (inProcessLockDepth === 0) {
+      lockToken = await acquireInterProcessLock();
+    }
+    inProcessLockDepth++;
+    return await fn();
+  } finally {
+    inProcessLockDepth = Math.max(0, inProcessLockDepth - 1);
+    if (lockToken !== null && inProcessLockDepth === 0) {
+      releaseInterProcessLock(lockToken);
+    }
+    releaseChain();
+  }
+}
+function ensureDataDir() {
+  const dataDir = getDataDir();
+  const backupDir = getBackupDir();
+  if (!fs2.existsSync(dataDir)) {
+    fs2.mkdirSync(dataDir, { recursive: true });
+  }
+  if (!fs2.existsSync(backupDir)) {
+    fs2.mkdirSync(backupDir, { recursive: true });
+  }
+}
+function verifyParsedDbObject(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+  const obj = parsed;
+  if (!Array.isArray(obj.accounts) || !Array.isArray(obj.universes)) return false;
+  for (const acc of obj.accounts) {
+    if (!acc || typeof acc.id !== "string" || typeof acc.usernameNormalized !== "string") {
+      return false;
+    }
+  }
+  for (const uni of obj.universes) {
+    if (!uni || typeof uni.id !== "string" || typeof uni.accountId !== "string") {
+      return false;
+    }
+  }
+  return true;
+}
+function verifyDbFileIntegrity(filePath) {
+  try {
+    const raw = fs2.readFileSync(filePath, "utf8");
+    if (!raw || raw.trim().length < 2) return null;
+    const parsed = JSON.parse(raw);
+    if (!verifyParsedDbObject(parsed)) return null;
+    return normalizeLoadedDb(parsed);
+  } catch {
+    return null;
   }
 }
 function createBackupSnapshot(reason) {
   try {
     ensureDataDir();
-    if (!fs.existsSync(DB_FILE)) return null;
-    const safeReason = reason.replace(/[^a-z0-9_-]/gi, "-").slice(0, 32);
+    const dbFile = getDbFile();
+    const backupDir = getBackupDir();
+    if (!fs2.existsSync(dbFile)) return null;
+    const sourceCheck = verifyDbFileIntegrity(dbFile);
+    if (!sourceCheck) return null;
+    if (reason === "auto" && sourceCheck.accounts.length === 0 && sourceCheck.universes.length === 0) {
+      return null;
+    }
+    const safeReason = reason.replace(/[^a-z0-9_-]/gi, "-").slice(0, 32) || "auto";
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-    const backupFile = path.join(BACKUP_DIR, `umax-db-${stamp}-${safeReason}.json`);
-    fs.copyFileSync(DB_FILE, backupFile);
+    const backupFile = path2.join(backupDir, `umax-db-${stamp}-${safeReason}.json`);
+    const tmpBackup = `${backupFile}.${process.pid}.${crypto2.randomBytes(3).toString("hex")}.tmp`;
+    fs2.copyFileSync(dbFile, tmpBackup);
+    const verified = verifyDbFileIntegrity(tmpBackup);
+    if (!verified) {
+      try {
+        fs2.unlinkSync(tmpBackup);
+      } catch {
+      }
+      return null;
+    }
+    fs2.renameSync(tmpBackup, backupFile);
     try {
-      fs.chmodSync(backupFile, 384);
+      fs2.chmodSync(backupFile, 384);
     } catch {
     }
     lastAutoBackupAt = Date.now();
-    const entries = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith("umax-db-") && f.endsWith(".json") && !f.includes("-corrupt-")).sort();
-    while (entries.length > MAX_ROLLING_BACKUPS) {
-      const oldest = entries.shift();
+    const autoEntries = fs2.readdirSync(backupDir).filter((f) => f.startsWith("umax-db-") && f.endsWith("-auto.json")).sort();
+    while (autoEntries.length > MAX_ROLLING_BACKUPS) {
+      const oldest = autoEntries.shift();
       if (oldest) {
         try {
-          fs.unlinkSync(path.join(BACKUP_DIR, oldest));
+          fs2.unlinkSync(path2.join(backupDir, oldest));
         } catch {
         }
       }
@@ -7051,25 +7464,28 @@ function createBackupSnapshot(reason) {
     return null;
   }
 }
-function tryRestoreLatestBackup() {
+function tryRestoreLatestBackup(preferNonEmpty = true) {
   try {
     ensureDataDir();
-    const backups = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith("umax-db-") && f.endsWith(".json") && !f.includes("-corrupt-")).sort().reverse();
+    const backupDir = getBackupDir();
+    const backups = fs2.readdirSync(backupDir).filter((f) => f.startsWith("umax-db-") && f.endsWith(".json") && !f.startsWith("umax-db-corrupt-")).sort().reverse();
+    let emptyFallback = null;
     for (const file of backups) {
-      try {
-        const raw = fs.readFileSync(path.join(BACKUP_DIR, file), "utf8");
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.universes)) {
-          console.warn(`[UmaX DB] Recovered database from backup: ${file}`);
-          return normalizeLoadedDb(parsed);
-        }
-      } catch {
-        continue;
+      const verified = verifyDbFileIntegrity(path2.join(backupDir, file));
+      if (!verified) continue;
+      if (!preferNonEmpty || verified.accounts.length > 0 || verified.universes.length > 0) {
+        console.warn(`[UmaX DB] Recovered database from verified backup: ${file}`);
+        return verified;
       }
+      if (!emptyFallback) emptyFallback = verified;
     }
+    if (emptyFallback) {
+      console.warn("[UmaX DB] Recovered database from empty fallback backup.");
+    }
+    return emptyFallback;
   } catch {
+    return null;
   }
-  return null;
 }
 function createEmptyDb() {
   return {
@@ -7082,16 +7498,19 @@ function createEmptyDb() {
   };
 }
 function normalizeLoadedDb(parsed) {
+  const universes = Array.isArray(parsed.universes) ? parsed.universes.map((u) => ({
+    ...u,
+    revision: Number(u.revision) || 1
+  })) : [];
   return {
     version: Number(parsed.version) || 1,
     creatorAccountId: typeof parsed.creatorAccountId === "string" ? parsed.creatorAccountId : null,
     accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
     sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-    universes: Array.isArray(parsed.universes) ? parsed.universes : [],
+    universes,
     personas: Array.isArray(parsed.personas) ? parsed.personas : []
   };
 }
-var cachedDb = null;
 function runMigrations(db) {
   let dirty = false;
   if (db.version < 3) {
@@ -7131,27 +7550,75 @@ function runMigrations(db) {
         dirty = true;
       }
     }
+    db.version = 4;
+    dirty = true;
+  }
+  if (db.version < 5) {
+    createBackupSnapshot("pre-v5-migration");
+    for (const uni of db.universes) {
+      if (typeof uni.revision !== "number" || !Number.isFinite(uni.revision) || uni.revision < 1) {
+        uni.revision = 1;
+        dirty = true;
+      }
+    }
     db.version = CURRENT_DB_VERSION;
     dirty = true;
   }
   return dirty;
 }
 function loadDb() {
-  if (cachedDb) return cachedDb;
   ensureDataDir();
-  if (!fs.existsSync(DB_FILE)) {
+  const dbFile = getDbFile();
+  if (cachedDb && cachedDbPath === dbFile && fs2.existsSync(dbFile)) {
+    try {
+      const st = fs2.statSync(dbFile);
+      if (st.mtimeMs === cachedDbMtimeMs && st.ino === cachedDbIno && st.size === cachedDbSize) {
+        return cachedDb;
+      }
+    } catch {
+    }
+  }
+  if (!fs2.existsSync(dbFile)) {
+    const recovered = tryRestoreLatestBackup(true);
+    if (recovered) {
+      const beforeSessions = recovered.sessions.length;
+      pruneExpiredSessions(recovered);
+      const migrated = runMigrations(recovered);
+      cachedDb = recovered;
+      cachedDbPath = dbFile;
+      saveDb(recovered, { skipAutoBackup: true });
+      if (migrated || recovered.sessions.length !== beforeSessions) {
+        saveDb(recovered, { skipAutoBackup: true });
+      }
+      return cachedDb;
+    }
     cachedDb = createEmptyDb();
-    saveDb(cachedDb);
+    cachedDbPath = dbFile;
+    saveDb(cachedDb, { skipAutoBackup: true });
     return cachedDb;
   }
   try {
-    const raw = fs.readFileSync(DB_FILE, "utf8");
+    const raw = fs2.readFileSync(dbFile, "utf8");
     const parsed = JSON.parse(raw);
+    if (!verifyParsedDbObject(parsed)) {
+      throw new Error("Database JSON failed structural validation");
+    }
     const loaded = normalizeLoadedDb(parsed);
     const beforeSessions = loaded.sessions.length;
     pruneExpiredSessions(loaded);
     const migrated = runMigrations(loaded);
     cachedDb = loaded;
+    cachedDbPath = dbFile;
+    try {
+      const st = fs2.statSync(dbFile);
+      cachedDbMtimeMs = st.mtimeMs;
+      cachedDbIno = st.ino;
+      cachedDbSize = st.size;
+    } catch {
+      cachedDbMtimeMs = -1;
+      cachedDbIno = -1;
+      cachedDbSize = -1;
+    }
     if (migrated || loaded.sessions.length !== beforeSessions) {
       saveDb(loaded);
     }
@@ -7159,14 +7626,15 @@ function loadDb() {
   } catch (err) {
     try {
       const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-      const corruptPath = path.join(BACKUP_DIR, `umax-db-corrupt-${stamp}.json`);
-      fs.copyFileSync(DB_FILE, corruptPath);
+      const corruptPath = path2.join(getBackupDir(), `umax-db-corrupt-${stamp}.json`);
+      fs2.copyFileSync(dbFile, corruptPath);
       console.error(`[UmaX DB] Corrupt database backed up to ${corruptPath}`, err);
     } catch {
     }
-    const recovered = tryRestoreLatestBackup();
+    const recovered = tryRestoreLatestBackup(true);
     if (recovered) {
       cachedDb = recovered;
+      cachedDbPath = dbFile;
       saveDb(recovered, { skipAutoBackup: true });
       return cachedDb;
     }
@@ -7177,28 +7645,48 @@ function loadDb() {
 }
 function saveDb(db, options) {
   ensureDataDir();
-  if (!options?.skipAutoBackup && fs.existsSync(DB_FILE) && (options?.backupReason || Date.now() - lastAutoBackupAt >= AUTO_BACKUP_INTERVAL_MS)) {
+  const dbFile = getDbFile();
+  if (!options?.skipAutoBackup && fs2.existsSync(dbFile) && (options?.backupReason || Date.now() - lastAutoBackupAt >= AUTO_BACKUP_INTERVAL_MS)) {
     createBackupSnapshot(options?.backupReason || "auto");
   }
-  const tmpFile = `${DB_FILE}.${process.pid}.${Date.now()}.tmp`;
+  const tmpFile = `${dbFile}.${process.pid}.${Date.now()}.${crypto2.randomBytes(3).toString("hex")}.tmp`;
   const payload = JSON.stringify(db, null, 2);
-  const fd = fs.openSync(tmpFile, "w", 384);
+  const fd = fs2.openSync(tmpFile, "w", 384);
   try {
-    fs.writeFileSync(fd, payload, "utf8");
-    fs.fsyncSync(fd);
+    fs2.writeFileSync(fd, payload, "utf8");
+    fs2.fsyncSync(fd);
   } finally {
-    fs.closeSync(fd);
+    fs2.closeSync(fd);
   }
-  fs.renameSync(tmpFile, DB_FILE);
+  const verified = verifyDbFileIntegrity(tmpFile);
+  if (!verified || verified.accounts.length !== db.accounts.length || verified.universes.length !== db.universes.length) {
+    try {
+      fs2.unlinkSync(tmpFile);
+    } catch {
+    }
+    throw new Error("Aborted save: temporary database file failed integrity verification.");
+  }
+  fs2.renameSync(tmpFile, dbFile);
   cachedDb = db;
+  cachedDbPath = dbFile;
+  try {
+    const st = fs2.statSync(dbFile);
+    cachedDbMtimeMs = st.mtimeMs;
+    cachedDbIno = st.ino;
+    cachedDbSize = st.size;
+  } catch {
+    cachedDbMtimeMs = -1;
+    cachedDbIno = -1;
+    cachedDbSize = -1;
+  }
 }
 function pruneExpiredSessions(db) {
   const now = Date.now();
   db.sessions = db.sessions.filter((s) => new Date(s.expiresAt).getTime() > now);
 }
 function hashSecret(secret) {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(secret, salt, SCRYPT_KEYLEN).toString("hex");
+  const salt = crypto2.randomBytes(16).toString("hex");
+  const derived = crypto2.scryptSync(secret, salt, SCRYPT_KEYLEN).toString("hex");
   return `scrypt:${salt}:${derived}`;
 }
 function verifySecret(secret, storedHash) {
@@ -7209,19 +7697,19 @@ function verifySecret(secret, storedHash) {
   if (!salt || !hashHex) return false;
   try {
     const expected = Buffer.from(hashHex, "hex");
-    const derived = crypto.scryptSync(secret, salt, expected.length);
+    const derived = crypto2.scryptSync(secret, salt, expected.length);
     if (expected.length !== derived.length) return false;
-    return crypto.timingSafeEqual(expected, derived);
+    return crypto2.timingSafeEqual(expected, derived);
   } catch {
     return false;
   }
 }
 function hashSessionToken(rawToken) {
-  return crypto.createHash("sha256").update(rawToken).digest("hex");
+  return crypto2.createHash("sha256").update(rawToken).digest("hex");
 }
 function generateRecoveryCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.randomBytes(12);
+  const bytes = crypto2.randomBytes(12);
   let raw = "";
   for (let i = 0; i < 12; i++) {
     raw += alphabet[bytes[i] % alphabet.length];
@@ -7260,7 +7748,7 @@ function isAuthoritativeCreator(account) {
 function createSessionForAccount(accountId) {
   const db = loadDb();
   pruneExpiredSessions(db);
-  const rawToken = crypto.randomBytes(32).toString("base64url");
+  const rawToken = crypto2.randomBytes(32).toString("base64url");
   const now = /* @__PURE__ */ new Date();
   const expires = new Date(now.getTime() + SESSION_TTL_MS);
   db.sessions.push({
@@ -7316,11 +7804,28 @@ function registerAccount(params) {
     return {
       ok: false,
       status: 409,
-      code: "USERNAME_TAKEN",
-      error: "That username is already registered."
+      code: "DUPLICATE_ACCOUNT",
+      error: usernameNorm === CREATOR_CANONICAL_USERNAME ? 'The creator account "sahnenmann" is already registered. Please sign in or use Recover instead of creating a duplicate.' : "An account with that username already exists. Please sign in instead."
     };
   }
   const isClaimingCreatorAccount = !db.creatorAccountId && usernameNorm === CREATOR_CANONICAL_USERNAME;
+  if (db.creatorAccountId && usernameNorm === CREATOR_CANONICAL_USERNAME) {
+    return {
+      ok: false,
+      status: 409,
+      code: "DUPLICATE_ACCOUNT",
+      error: "The reserved creator account is already registered."
+    };
+  }
+  if (!isClaimingCreatorAccount && isReservedCreatorHandle(cleanUsername)) {
+    return {
+      ok: false,
+      status: 403,
+      code: "RESERVED_HANDLE",
+      requiresConfirm: true,
+      error: `That username resembles the reserved identity of the verified UmaX creator account (${CREATOR_CANONICAL_USERNAME} / @${CREATOR_CANONICAL_HANDLE}).`
+    };
+  }
   let cleanHandle = sanitizeHandleInput(params.publicHandle);
   if (!cleanHandle) {
     return {
@@ -7371,7 +7876,7 @@ function registerAccount(params) {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const recoveryCode = generateRecoveryCode();
   const account = {
-    id: `acc_${crypto.randomBytes(12).toString("hex")}`,
+    id: `acc_${crypto2.randomBytes(12).toString("hex")}`,
     username: isClaimingCreatorAccount ? CREATOR_CANONICAL_USERNAME : cleanUsername,
     usernameNormalized: usernameNorm,
     publicHandle: cleanHandle,
@@ -7439,6 +7944,7 @@ function toUniverseSummary(u) {
   return {
     id: u.id,
     name: u.name,
+    revision: u.revision || 1,
     dayNumber: st.dayNumber || 1,
     starterCharId: st.starterCharId,
     personaDisplayName: st.persona?.displayName || void 0,
@@ -7465,11 +7971,16 @@ function createUniverseForAccount(account, name, state) {
   const db = loadDb();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const cleanName = (name || "New Universe").trim().slice(0, 48) || "New Universe";
+  const nextState = structuredClone(state);
+  if (nextState.world) {
+    nextState.world.name = cleanName;
+  }
   const rec = {
-    id: `uni_${crypto.randomBytes(8).toString("hex")}`,
+    id: `uni_${crypto2.randomBytes(8).toString("hex")}`,
     accountId: account.id,
     name: cleanName,
-    state,
+    revision: 1,
+    state: nextState,
     createdAt: now,
     updatedAt: now
   };
@@ -7477,28 +7988,465 @@ function createUniverseForAccount(account, name, state) {
   saveDb(db);
   return rec;
 }
+function mergeMessagesChronologically(existing = [], incoming = []) {
+  const byId = /* @__PURE__ */ new Map();
+  let order = 0;
+  for (const msg of existing) {
+    if (msg && typeof msg.id === "string") {
+      byId.set(msg.id, { item: msg, order: order++ });
+    }
+  }
+  for (const msg of incoming) {
+    if (msg && typeof msg.id === "string") {
+      const prev = byId.get(msg.id);
+      byId.set(msg.id, { item: msg, order: prev ? prev.order : order++ });
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const ta = a.item.createdAt ? Date.parse(a.item.createdAt) : 0;
+    const tb = b.item.createdAt ? Date.parse(b.item.createdAt) : 0;
+    if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
+    return a.order - b.order;
+  }).map((entry) => entry.item);
+}
+function mergeUniverseStateNonDestructively(existing, incoming) {
+  const base = structuredClone(existing);
+  const inc = structuredClone(incoming);
+  const merged = {
+    ...base,
+    ...inc,
+    world: inc.world && typeof inc.world === "object" ? { ...base.world || {}, ...inc.world } : base.world,
+    persona: inc.persona && typeof inc.persona === "object" ? { ...base.persona || {}, ...inc.persona } : base.persona
+  };
+  const mergedDms = { ...merged.dms || {} };
+  for (const [charId, existingThread] of Object.entries(existing.dms || {})) {
+    if (!Array.isArray(existingThread) || existingThread.length === 0) continue;
+    const incomingThread = Array.isArray(mergedDms[charId]) ? mergedDms[charId] : [];
+    mergedDms[charId] = mergeMessagesChronologically(existingThread, incomingThread);
+  }
+  merged.dms = mergedDms;
+  const existingGroups = Array.isArray(existing.groupChats) ? existing.groupChats : [];
+  const incomingGroups = Array.isArray(merged.groupChats) ? merged.groupChats : [];
+  const groupById = /* @__PURE__ */ new Map();
+  for (const g of existingGroups) {
+    if (g && g.id) groupById.set(g.id, structuredClone(g));
+  }
+  for (const g of incomingGroups) {
+    if (!g || !g.id) continue;
+    const prev = groupById.get(g.id);
+    if (!prev) {
+      groupById.set(g.id, g);
+    } else {
+      groupById.set(g.id, {
+        ...prev,
+        ...g,
+        messages: mergeMessagesChronologically(prev.messages || [], g.messages || [])
+      });
+    }
+  }
+  merged.groupChats = Array.from(groupById.values());
+  const mergedRelations = { ...merged.relations || {} };
+  for (const [charId, prevRel] of Object.entries(existing.relations || {})) {
+    const nextRel = mergedRelations[charId];
+    if (!nextRel) {
+      if ((prevRel.affinity ?? 0) !== 0 || prevRel.following || prevRel.followsUser || prevRel.knowsCreator || prevRel.knowsPrivateBio || (prevRel.memories?.length || 0) > 0 || (prevRel.unlockedTitles?.length || 0) > 0 || Boolean(prevRel.titleProgress) || prevRel.statusLabel && prevRel.statusLabel !== "Online Strangers" || Boolean(prevRel.lastInteractedAt)) {
+        mergedRelations[charId] = structuredClone(prevRel);
+      }
+      continue;
+    }
+    if (prevRel.knowsCreator && !nextRel.knowsCreator) {
+      nextRel.knowsCreator = true;
+      nextRel.creatorRevealedAt = prevRel.creatorRevealedAt || nextRel.creatorRevealedAt;
+    }
+    if (prevRel.knowsPrivateBio && !nextRel.knowsPrivateBio) {
+      nextRel.knowsPrivateBio = true;
+    }
+    if (prevRel.titleProgress) {
+      const p = prevRel.titleProgress;
+      const n = nextRel.titleProgress || {};
+      nextRel.titleProgress = {
+        dmCount: Math.max(p.dmCount ?? 0, n.dmCount ?? 0),
+        replyCount: Math.max(p.replyCount ?? 0, n.replyCount ?? 0),
+        groupChatCount: Math.max(p.groupChatCount ?? 0, n.groupChatCount ?? 0),
+        eventCount: Math.max(p.eventCount ?? 0, n.eventCount ?? 0),
+        activityCount: Math.max(p.activityCount ?? 0, n.activityCount ?? 0),
+        raceInteractions: Math.max(p.raceInteractions ?? 0, n.raceInteractions ?? 0),
+        hiddenTriggerMet: Boolean(p.hiddenTriggerMet || n.hiddenTriggerMet)
+      };
+    }
+    if (Array.isArray(prevRel.unlockedTitles) && prevRel.unlockedTitles.length > 0) {
+      nextRel.unlockedTitles = Array.from(
+        /* @__PURE__ */ new Set([...nextRel.unlockedTitles || [], ...prevRel.unlockedTitles])
+      );
+    }
+  }
+  merged.relations = mergedRelations;
+  return merged;
+}
 function updateUniverseForAccount(account, universeId, patch) {
   const db = loadDb();
   const rec = db.universes.find((u) => u.id === universeId && u.accountId === account.id);
-  if (!rec) return null;
+  if (!rec) {
+    return {
+      ok: false,
+      status: 404,
+      code: "NOT_FOUND",
+      error: "Universe not found."
+    };
+  }
+  const currentRev = rec.revision || 1;
+  if (typeof patch.expectedRevision === "number" && patch.expectedRevision !== currentRev) {
+    return {
+      ok: false,
+      status: 409,
+      code: "VERSION_CONFLICT",
+      error: "Server has a newer save for this universe. Reconciling before saving.",
+      latestUniverse: toUniverseSummary(rec),
+      latestState: rec.state
+    };
+  }
+  if (patch.allowDestructiveReset) {
+    createBackupSnapshot("pre-destructive");
+  }
   if (typeof patch.name === "string") {
     const clean = patch.name.trim().slice(0, 48);
-    if (clean) rec.name = clean;
+    if (clean) {
+      rec.name = clean;
+      if (rec.state?.world) {
+        rec.state.world.name = clean;
+      }
+    }
   }
   if (patch.state && typeof patch.state === "object") {
-    rec.state = patch.state;
+    rec.state = patch.allowDestructiveReset ? structuredClone(patch.state) : mergeUniverseStateNonDestructively(rec.state, patch.state);
+    if (rec.state?.world) {
+      rec.state.world.name = rec.name;
+    }
   }
+  rec.revision = currentRev + 1;
   rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
   saveDb(db);
-  return rec;
+  return { ok: true, universe: rec };
 }
 function deleteUniverseForAccount(accountId, universeId) {
   const db = loadDb();
   const idx = db.universes.findIndex((u) => u.id === universeId && u.accountId === accountId);
   if (idx === -1) return false;
+  createBackupSnapshot("pre-destructive");
   db.universes.splice(idx, 1);
   saveDb(db);
   return true;
+}
+var MAX_BACKUP_UNIVERSES = 50;
+var MAX_BACKUP_PERSONAS = 100;
+var MAX_BACKUP_UPLOADS = 100;
+var MAX_BACKUP_TOTAL_UPLOAD_BYTES = 25 * 1024 * 1024;
+var MAX_BACKUP_SERIALIZED_CHARS = 28 * 1024 * 1024;
+function isPlainObject(v) {
+  return Boolean(v && typeof v === "object" && !Array.isArray(v));
+}
+function validateBackupUniverseState(state) {
+  if (!isPlainObject(state)) {
+    return "Universe state must be a valid object.";
+  }
+  if (!isPlainObject(state.world) || typeof state.world.name !== "string") {
+    return "Universe state is missing valid world metadata.";
+  }
+  if (!isPlainObject(state.persona) || typeof state.persona.displayName !== "string" || typeof state.persona.handle !== "string") {
+    return "Universe state is missing valid persona metadata.";
+  }
+  if (state.dms !== void 0) {
+    if (!isPlainObject(state.dms)) {
+      return "Universe DMs field must be an object.";
+    }
+    for (const [charId, thread] of Object.entries(state.dms)) {
+      if (!charId || !Array.isArray(thread)) {
+        return "Each DM thread in backup must be an array.";
+      }
+      for (const msg of thread) {
+        if (!isPlainObject(msg) || typeof msg.id !== "string" || !msg.id || typeof msg.senderId !== "string" || typeof msg.text !== "string") {
+          return "Backup contains an invalid DM message record.";
+        }
+      }
+    }
+  }
+  if (state.groupChats !== void 0) {
+    if (!Array.isArray(state.groupChats)) {
+      return "Universe groupChats field must be an array.";
+    }
+    for (const grp of state.groupChats) {
+      if (!isPlainObject(grp) || typeof grp.id !== "string" || !Array.isArray(grp.messages)) {
+        return "Backup contains a malformed group chat.";
+      }
+    }
+  }
+  if (state.relations !== void 0 && !isPlainObject(state.relations)) {
+    return "Universe relations field must be an object.";
+  }
+  return null;
+}
+function computePortableBundleChecksum(payload) {
+  return crypto2.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+function exportAccountBackupBundle(account) {
+  const db = loadDb();
+  const creator = isAuthoritativeCreator(account);
+  const accountPayload = {
+    id: account.id,
+    username: account.username,
+    publicHandle: account.publicHandle,
+    isCreator: creator,
+    createdAt: account.createdAt
+  };
+  const universes = db.universes.filter((u) => u.accountId === account.id).map((u) => ({
+    id: u.id,
+    name: u.name,
+    revision: u.revision || 1,
+    state: structuredClone(u.state),
+    createdAt: u.createdAt,
+    updatedAt: u.updatedAt
+  }));
+  const personas = (db.personas || []).filter((p) => p.accountId === account.id).map(toGlobalPersonaTemplate);
+  const uploads = listAccountUploadsForBackup(account.id);
+  const checksumSha256 = computePortableBundleChecksum({
+    account: accountPayload,
+    universes,
+    personas,
+    uploads
+  });
+  return {
+    format: "umax-portable-backup-v1",
+    exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    checksumSha256,
+    account: accountPayload,
+    universes,
+    personas,
+    uploads
+  };
+}
+function remapUploadUrlsDeep(value, oldAccountId, newAccountId) {
+  if (!oldAccountId || !newAccountId || oldAccountId === newAccountId) return value;
+  const oldPrefix = `/api/uploads/${oldAccountId}/`;
+  const newPrefix = `/api/uploads/${newAccountId}/`;
+  if (typeof value === "string") {
+    return value.includes(oldPrefix) ? value.split(oldPrefix).join(newPrefix) : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => remapUploadUrlsDeep(item, oldAccountId, newAccountId));
+  }
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = remapUploadUrlsDeep(v, oldAccountId, newAccountId);
+    }
+    return out;
+  }
+  return value;
+}
+function restoreAccountBackupBundle(account, bundle) {
+  if (!isPlainObject(bundle)) {
+    return { ok: false, status: 400, error: "Invalid backup file format." };
+  }
+  const b = bundle;
+  if (b.format !== "umax-portable-backup-v1") {
+    return { ok: false, status: 400, error: "Unsupported backup file format." };
+  }
+  if (typeof b.exportedAt !== "string" || Number.isNaN(Date.parse(b.exportedAt))) {
+    return { ok: false, status: 400, error: "Backup is missing a valid exportedAt timestamp." };
+  }
+  if (typeof b.checksumSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(b.checksumSha256)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Backup is missing a required valid SHA-256 checksum."
+    };
+  }
+  if (!isPlainObject(b.account) || typeof b.account.id !== "string" || !b.account.id.trim() || typeof b.account.username !== "string" || !b.account.username.trim() || typeof b.account.publicHandle !== "string" || typeof b.account.isCreator !== "boolean" || typeof b.account.createdAt !== "string") {
+    return { ok: false, status: 400, error: "Backup is missing required account metadata." };
+  }
+  const backupUserNorm = normalizeIdentityToken(b.account.username);
+  if (!backupUserNorm || backupUserNorm !== account.usernameNormalized) {
+    return {
+      ok: false,
+      status: 403,
+      error: `This backup belongs to account "${b.account.username}", not "${account.username}".`
+    };
+  }
+  if (!Array.isArray(b.universes) || !Array.isArray(b.personas) || !Array.isArray(b.uploads)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Backup must include valid universes, personas, and uploads arrays."
+    };
+  }
+  if (b.universes.length > MAX_BACKUP_UNIVERSES) {
+    return { ok: false, status: 413, error: "Backup exceeds maximum supported universe count." };
+  }
+  if (b.personas.length > MAX_BACKUP_PERSONAS) {
+    return { ok: false, status: 413, error: "Backup exceeds maximum supported persona count." };
+  }
+  if (b.uploads.length > MAX_BACKUP_UPLOADS) {
+    return { ok: false, status: 413, error: "Backup exceeds maximum supported attachment count." };
+  }
+  const serializedLen = JSON.stringify(bundle).length;
+  if (serializedLen > MAX_BACKUP_SERIALIZED_CHARS) {
+    return { ok: false, status: 413, error: "Backup payload exceeds maximum size limit." };
+  }
+  const expectedChecksum = computePortableBundleChecksum({
+    account: b.account,
+    universes: b.universes,
+    personas: b.personas,
+    uploads: b.uploads
+  });
+  if (expectedChecksum !== b.checksumSha256.toLowerCase()) {
+    return { ok: false, status: 400, error: "Backup integrity checksum verification failed." };
+  }
+  for (const u of b.universes) {
+    if (!isPlainObject(u) || typeof u.id !== "string" || !u.id.trim() || u.id.length > 128 || typeof u.name !== "string" || !u.name.trim() || typeof u.revision !== "number" || !Number.isFinite(u.revision) || u.revision < 1 || typeof u.createdAt !== "string" || typeof u.updatedAt !== "string") {
+      return { ok: false, status: 400, error: "Backup contains a malformed universe entry." };
+    }
+    const stateErr = validateBackupUniverseState(u.state);
+    if (stateErr) {
+      return { ok: false, status: 400, error: stateErr };
+    }
+  }
+  for (const tpl of b.personas) {
+    if (!isPlainObject(tpl) || typeof tpl.displayName !== "string" || !tpl.displayName.trim() || typeof tpl.handle !== "string") {
+      return { ok: false, status: 400, error: "Backup contains a malformed persona template." };
+    }
+  }
+  const validatedUploads = [];
+  let totalUploadBytes = 0;
+  for (const att of b.uploads) {
+    const check = validateBackupAttachmentItem(att);
+    if (!check.ok) {
+      return { ok: false, status: 400, error: check.error };
+    }
+    totalUploadBytes += check.value.size;
+    if (totalUploadBytes > MAX_BACKUP_TOTAL_UPLOAD_BYTES) {
+      return { ok: false, status: 413, error: "Total backup attachment bytes exceed limit." };
+    }
+    validatedUploads.push(check.value);
+  }
+  const db = loadDb();
+  const workingDb = structuredClone(db);
+  const preRestoreBackup = createBackupSnapshot("pre-restore");
+  let universesCreated = 0;
+  let universesMerged = 0;
+  let dmsPreservedOrRestored = 0;
+  let personasRestored = 0;
+  let attachmentsRestored = 0;
+  for (const incomingUni of b.universes) {
+    const remappedIncomingState = b.account.id && b.account.id !== account.id ? remapUploadUrlsDeep(structuredClone(incomingUni.state), b.account.id, account.id) : structuredClone(incomingUni.state);
+    const ownedExisting = workingDb.universes.find(
+      (u) => u.id === incomingUni.id && u.accountId === account.id
+    );
+    const conflictingOtherOwner = workingDb.universes.find(
+      (u) => u.id === incomingUni.id && u.accountId !== account.id
+    );
+    if (ownedExisting) {
+      const mergedState = mergeUniverseStateNonDestructively(ownedExisting.state, remappedIncomingState);
+      const existingName = ownedExisting.name;
+      const incomingName = incomingUni.name.trim().slice(0, 48);
+      if (incomingName && incomingName !== "Universe 1" && (existingName === "Universe 1" || !existingName)) {
+        ownedExisting.name = incomingName;
+      }
+      if (mergedState.world) {
+        mergedState.world.name = ownedExisting.name;
+      }
+      ownedExisting.state = mergedState;
+      ownedExisting.revision = (ownedExisting.revision || 1) + 1;
+      ownedExisting.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      universesMerged++;
+      dmsPreservedOrRestored += Object.values(mergedState.dms || {}).reduce(
+        (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+    } else {
+      const targetId = conflictingOtherOwner ? `uni_${crypto2.randomBytes(8).toString("hex")}` : incomingUni.id;
+      const cleanName = incomingUni.name.trim().slice(0, 48) || "Restored Universe";
+      const nextState = structuredClone(remappedIncomingState);
+      if (nextState.world) {
+        nextState.world.name = cleanName;
+      }
+      workingDb.universes.push({
+        id: targetId,
+        accountId: account.id,
+        name: cleanName,
+        revision: Number(incomingUni.revision) || 1,
+        state: nextState,
+        createdAt: incomingUni.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      universesCreated++;
+      dmsPreservedOrRestored += Object.values(nextState.dms || {}).reduce(
+        (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+    }
+  }
+  const isCreator = isAuthoritativeCreator(account);
+  for (const tpl of b.personas) {
+    const sourceKey = normalizePersonaSourceKey(
+      { displayName: tpl.displayName, handle: tpl.handle || account.publicHandle },
+      isCreator
+    );
+    const exists = (workingDb.personas || []).some(
+      (p) => p.accountId === account.id && (p.id === tpl.id || normalizePersonaSourceKey(p, isCreator) === sourceKey)
+    );
+    if (!exists) {
+      const safeHandleRes = sanitizeUniverseHandle(account, tpl.handle || account.publicHandle);
+      const safeHandle = safeHandleRes.ok ? safeHandleRes.handle : account.publicHandle;
+      workingDb.personas.push({
+        id: typeof tpl.id === "string" && tpl.id.trim() && !workingDb.personas.some((p) => p.id === tpl.id) ? tpl.id : `per_${crypto2.randomBytes(8).toString("hex")}`,
+        accountId: account.id,
+        label: String(tpl.label || tpl.displayName).slice(0, 40),
+        displayName: tpl.displayName.trim().slice(0, 32),
+        handle: safeHandle,
+        role: String(tpl.role || "Tracen Trainer").slice(0, 40),
+        bio: String(tpl.bio || "").slice(0, 200),
+        description: String(tpl.description || "").slice(0, 800),
+        avatarUrl: sanitizePersonaImageUrl(tpl.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
+        bannerUrl: sanitizePersonaImageUrl(tpl.bannerUrl, MAX_BANNER_DATA_URL_LEN) || void 0,
+        avatarColor: sanitizeAvatarColor(tpl.avatarColor),
+        sourceKey,
+        createdAt: tpl.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      personasRestored++;
+    }
+  }
+  const newlyWrittenFiles = [];
+  try {
+    for (const att of validatedUploads) {
+      const res = restoreAccountUploadFromBackup(account.id, att);
+      if (!res.ok) {
+        throw new Error(res.error);
+      }
+      if (!res.skippedExisting) {
+        newlyWrittenFiles.push(res.targetPath);
+        attachmentsRestored++;
+      }
+    }
+    saveDb(workingDb, { backupReason: "post-restore" });
+  } catch (err) {
+    for (const fp of newlyWrittenFiles) {
+      try {
+        fs2.unlinkSync(fp);
+      } catch {
+      }
+    }
+    throw err;
+  }
+  return {
+    ok: true,
+    universesCreated,
+    universesMerged,
+    dmsPreservedOrRestored,
+    personasRestored,
+    attachmentsRestored,
+    preRestoreBackup
+  };
 }
 var MAX_AVATAR_DATA_URL_LEN = 12e5;
 var MAX_BANNER_DATA_URL_LEN = 24e5;
@@ -7662,7 +8610,7 @@ function migrateLegacyPersonasForAccount(account) {
     if (seenKeys.has(sourceKey)) continue;
     seenKeys.add(sourceKey);
     const rec = {
-      id: `per_${crypto.randomBytes(8).toString("hex")}`,
+      id: `per_${crypto2.randomBytes(8).toString("hex")}`,
       accountId: account.id,
       label: displayName,
       displayName,
@@ -7750,7 +8698,7 @@ function createPersonaForAccount(account, input) {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const label = String(input.label || displayName).trim().slice(0, 40) || displayName;
   const rec = {
-    id: `per_${crypto.randomBytes(8).toString("hex")}`,
+    id: `per_${crypto2.randomBytes(8).toString("hex")}`,
     accountId: account.id,
     label,
     displayName,
@@ -10355,6 +11303,1518 @@ function getDualClockContext(now = /* @__PURE__ */ new Date(), userTimezone) {
   };
 }
 
+// src/data/historicalRaceRecords.ts
+var HISTORICAL_G1_WINNERS = [
+  // February Stakes (Dirt 1600m, Tokyo)
+  {
+    raceId: "february-stakes",
+    year: 2002,
+    winnerName: "Agnes Digital",
+    winnerCharId: "agnes-digital",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Captured Japan\u2019s premier winter dirt mile, showcasing rare turf-and-dirt versatility.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "february-stakes",
+    year: 2010,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Controlled the pace over Tokyo\u2019s dirt mile to lead a fierce sand generation.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "february-stakes",
+    year: 2011,
+    winnerName: "Transcend",
+    winnerCharId: "transcend",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Won wire-to-wire style over Tokyo\u2019s long sandy stretch.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "february-stakes",
+    year: 2014,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Pulled off a historic upset win, beginning his record-setting 11 G1/JpnI dirt run.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "february-stakes",
+    year: 2015,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Became the first winner to successfully defend the February Stakes back-to-back.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Takamatsunomiya Kinen (Turf 1200m, Chukyo — upgraded to G1 in 1996)
+  {
+    raceId: "takamatsunomiya-kinen",
+    year: 2e3,
+    winnerName: "King Halo",
+    winnerCharId: "king-halo",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "1200m",
+    historicalNote: "Long-awaited G1 breakthrough down Chukyo\u2019s stretch after years battling elite Golden Generation peers.",
+    verified: true,
+    sourceRef: "JRA / Umamusume Wiki"
+  },
+  // Osaka Hai (Turf 2000m, Hanshin — upgraded to G1 in 2017)
+  {
+    raceId: "osaka-hai",
+    year: 2017,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Won the inaugural running of the Osaka Hai after its promotion to G1 status.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Oka Sho (Turf 1600m, Hanshin)
+  {
+    raceId: "oka-sho",
+    year: 1986,
+    winnerName: "Mejiro Ramonu",
+    winnerCharId: "mejiro-ramonu",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "First leg of Japan\u2019s very first Fillies\u2019 Triple Crown (Triple Tiara).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "oka-sho",
+    year: 2007,
+    winnerName: "Daiwa Scarlet",
+    winnerCharId: "daiwa-scarlet",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Defeated longtime rival Vodka in a classic Oka Sho duel.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "oka-sho",
+    year: 2012,
+    winnerName: "Gentildonna",
+    winnerCharId: "gentildonna",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Launched her Triple Tiara sweep over rival Verxina.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "oka-sho",
+    year: 2018,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Unleashed a blistering late charge to open her Triple Tiara campaign.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "oka-sho",
+    year: 2019,
+    winnerName: "Gran Alegria",
+    winnerCharId: "gran-alegria",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Dominated the mile fillies classic with overpowering cruising speed.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "oka-sho",
+    year: 2020,
+    winnerName: "Daring Tact",
+    winnerCharId: "daring-tact",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Splashed through heavy rain to start the first undefeated Fillies\u2019 Triple Tiara.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Satsuki Sho (Turf 2000m, Nakayama)
+  {
+    raceId: "satsuki-sho",
+    year: 1983,
+    winnerName: "Mr. C.B.",
+    winnerCharId: "mr-cb",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Opened his daring deep-closing Triple Crown run.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 1984,
+    winnerName: "Symboli Rudolf",
+    winnerCharId: "symboli-rudolf",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Began Japan\u2019s first undefeated Triple Crown campaign.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 1991,
+    winnerName: "Tokai Teio",
+    winnerCharId: "tokai-teio",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Unbeaten spring star following in sire Symboli Rudolf\u2019s footsteps.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 1992,
+    winnerName: "Mihono Bourbon",
+    winnerCharId: "mihono-bourbon",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Wired the field cleanly with relentless mechanical speed.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 1994,
+    winnerName: "Narita Brian",
+    winnerCharId: "narita-brian",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Swept the opening Triple Crown leg in commanding style.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 2e3,
+    winnerName: "Air Shakur",
+    winnerCharId: "air-shakur",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Edged out rivals in a fierce spring classic.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 2011,
+    winnerName: "Orfevre",
+    winnerCharId: "orfevre",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Held at Tokyo Racecourse in 2011; launched Orfevre\u2019s Triple Crown sweep.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 2012,
+    winnerName: "Gold Ship",
+    winnerCharId: "gold-ship",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Stormed down the muddy inside rail from dead last to win in unforgettable fashion.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 2015,
+    winnerName: "Duramente",
+    winnerCharId: "duramente",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Drifted wide out of the final turn and still burst clear with stunning acceleration.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "satsuki-sho",
+    year: 2021,
+    winnerName: "Efforia",
+    winnerCharId: "efforia",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Claimed the 2021 opening classic undefeated.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Tenno Sho (Spring) (Turf 3200m, Kyoto)
+  {
+    raceId: "tenno-sho-spring",
+    year: 1988,
+    winnerName: "Tamamo Cross",
+    winnerCharId: "tamamo-cross",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Captured the Spring shield before completing the same-year Spring-Autumn Tenno Sho double.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 1991,
+    winnerName: "Mejiro McQueen",
+    winnerCharId: "mejiro-mcqueen",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "First of consecutive Spring Tenno Sho staying masterpieces.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 1992,
+    winnerName: "Mejiro McQueen",
+    winnerCharId: "mejiro-mcqueen",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Defeated undefeated rival Tokai Teio to secure back-to-back Tenno Sho (Spring) crowns.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 1999,
+    winnerName: "Special Week",
+    winnerCharId: "special-week",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Secured the Spring Tenno Sho as part of his historic 1999 double.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 2e3,
+    winnerName: "T.M. Opera O",
+    winnerCharId: "tm-opera-o",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Pillar of his legendary undefeated 8-for-8 sweep in 2000.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 2015,
+    winnerName: "Gold Ship",
+    winnerCharId: "gold-ship",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Out-stayed the field in his sixth and final JRA G1 triumph.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 2016,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Dug deep on the wire to claim his first Tenno Sho (Spring).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-spring",
+    year: 2017,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3200m",
+    historicalNote: "Repeated in record-breaking 3:12.5 style at Kyoto.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // NHK Mile Cup (Turf 1600m, Tokyo)
+  {
+    raceId: "nhk-mile-cup",
+    year: 1998,
+    winnerName: "El Condor Pasa",
+    winnerCharId: "el-condor-pasa",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Claimed his first JRA G1 before taking on the world at the Japan Cup and Arc.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Victoria Mile (Turf 1600m, Tokyo — inaugurated 2006)
+  {
+    raceId: "victoria-mile",
+    year: 2009,
+    winnerName: "Vodka",
+    winnerCharId: "vodka",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Pulled away by 7 lengths in one of Tokyo\u2019s most electrifying mile displays.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "victoria-mile",
+    year: 2010,
+    winnerName: "Buena Vista",
+    winnerCharId: "buena-vista",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Closed powerfully down Tokyo\u2019s stretch to take the spring filly-and-mare mile.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "victoria-mile",
+    year: 2014,
+    winnerName: "Verxina",
+    winnerCharId: "verxina",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Earned a celebrated G1 mile triumph after repeated runner-up battles against Gentildonna.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "victoria-mile",
+    year: 2020,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Glided clear effortlessly to capture her seventh G1 victory.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "victoria-mile",
+    year: 2021,
+    winnerName: "Gran Alegria",
+    winnerCharId: "gran-alegria",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Delivered a devastating late kick to dominate the 2021 Victoria Mile.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Yushun Himba / Japanese Oaks (Turf 2400m, Tokyo)
+  {
+    raceId: "yushun-himba",
+    year: 1986,
+    winnerName: "Mejiro Ramonu",
+    winnerCharId: "mejiro-ramonu",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Second leg of Japan\u2019s historic inaugural Fillies\u2019 Triple Crown.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yushun-himba",
+    year: 1997,
+    winnerName: "Mejiro Dober",
+    winnerCharId: "mejiro-dober",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Showed poise over 2400m to claim the Japanese Oaks.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yushun-himba",
+    year: 2012,
+    winnerName: "Gentildonna",
+    winnerCharId: "gentildonna",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Crushed the Oaks field by 5 lengths on the way to the Triple Tiara.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yushun-himba",
+    year: 2018,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Extended her Triple Tiara quest with an authoritative stretch kick.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yushun-himba",
+    year: 2019,
+    winnerName: "Loves Only You",
+    winnerCharId: "loves-only-you",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Claimed the Oaks undefeated before becoming an international Breeders\u2019 Cup & Hong Kong star.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yushun-himba",
+    year: 2020,
+    winnerName: "Daring Tact",
+    winnerCharId: "daring-tact",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Threaded through traffic to stay undefeated on her Triple Tiara march.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Tokyo Yushun / Japanese Derby (Turf 2400m, Tokyo)
+  {
+    raceId: "tokyo-yushun",
+    year: 1984,
+    winnerName: "Symboli Rudolf",
+    winnerCharId: "symboli-rudolf",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Won the Derby undefeated as the centerpiece of his 1984 Triple Crown.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-yushun",
+    year: 1991,
+    winnerName: "Tokai Teio",
+    winnerCharId: "tokai-teio",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Claimed the Derby undefeated, echoing his sire Symboli Rudolf.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-yushun",
+    year: 1994,
+    winnerName: "Narita Brian",
+    winnerCharId: "narita-brian",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Dominated Japan\u2019s premier classic by 5 lengths.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-yushun",
+    year: 1998,
+    winnerName: "Special Week",
+    winnerCharId: "special-week",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Burst clear by 5 lengths to fulfill his mother\u2019s Derby dream.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-yushun",
+    year: 2007,
+    winnerName: "Vodka",
+    winnerCharId: "vodka",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Broke a 64-year drought as the first filly to capture the Japanese Derby since 1943.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-yushun",
+    year: 2011,
+    winnerName: "Orfevre",
+    winnerCharId: "orfevre",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Powered through soggy Tokyo turf to take the middle leg of his Triple Crown.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-yushun",
+    year: 2015,
+    winnerName: "Duramente",
+    winnerCharId: "duramente",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Paired the Satsuki Sho and Derby with blistering closing speed.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Yasuda Kinen (Turf 1600m, Tokyo)
+  {
+    raceId: "yasuda-kinen",
+    year: 1990,
+    winnerName: "Oguri Cap",
+    winnerCharId: "oguri-cap",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Powered home in Tokyo\u2019s spring mile amidst Japan\u2019s soaring racing boom.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yasuda-kinen",
+    year: 1998,
+    winnerName: "Taiki Shuttle",
+    winnerCharId: "taiki-shuttle",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Unstoppable miler dominance before conquering Deauville in France.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yasuda-kinen",
+    year: 2008,
+    winnerName: "Vodka",
+    winnerCharId: "vodka",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "First of consecutive Yasuda Kinen mile triumphs.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "yasuda-kinen",
+    year: 2020,
+    winnerName: "Gran Alegria",
+    winnerCharId: "gran-alegria",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Defeated reigning Horse of the Year Almond Eye down the Tokyo straight.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Takarazuka Kinen (Turf 2200m, Hanshin)
+  {
+    raceId: "takarazuka-kinen",
+    year: 1993,
+    winnerName: "Mejiro McQueen",
+    winnerCharId: "mejiro-mcqueen",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Topped the fan ballot and closed out his storied G1 career in victory.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "takarazuka-kinen",
+    year: 2e3,
+    winnerName: "T.M. Opera O",
+    winnerCharId: "tm-opera-o",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Edged Meisho Doto during his spotless 2000 campaign.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "takarazuka-kinen",
+    year: 2013,
+    winnerName: "Gold Ship",
+    winnerCharId: "gold-ship",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "First of his historic back-to-back Takarazuka Kinen wins.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "takarazuka-kinen",
+    year: 2014,
+    winnerName: "Gold Ship",
+    winnerCharId: "gold-ship",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "First champion ever to win consecutive editions of the fan-voted Takarazuka Kinen.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "takarazuka-kinen",
+    year: 2020,
+    winnerName: "Chrono Genesis",
+    winnerCharId: "chrono-genesis",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Pulled away by 6 lengths on soft ground to start her Grand Prix run.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "takarazuka-kinen",
+    year: 2021,
+    winnerName: "Chrono Genesis",
+    winnerCharId: "chrono-genesis",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Defended her Takarazuka crown to complete a three-straight Grand Prix streak.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "takarazuka-kinen",
+    year: 2022,
+    winnerName: "Titleholder",
+    winnerCharId: "titleholder",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Set a blistering pace to take the 2022 fan-voted Grand Prix.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Sprinters Stakes (Turf 1200m, Nakayama — upgraded to G1 in 1990)
+  {
+    raceId: "sprinters-stakes",
+    year: 1993,
+    winnerName: "Sakura Bakushin O",
+    winnerCharId: "sakura-bakushin-o",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1200m",
+    historicalNote: "First of consecutive Sprinters Stakes victories defining Japan\u2019s sprint standard.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "sprinters-stakes",
+    year: 1994,
+    winnerName: "Sakura Bakushin O",
+    winnerCharId: "sakura-bakushin-o",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1200m",
+    historicalNote: "Defended his crown decisively in track-record speed.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "sprinters-stakes",
+    year: 2020,
+    winnerName: "Gran Alegria",
+    winnerCharId: "gran-alegria",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1200m",
+    historicalNote: "Stormed from near last down the short Nakayama stretch to win going away.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Shuka Sho (Turf 2000m, Kyoto — established 1996)
+  {
+    raceId: "shuka-sho",
+    year: 1997,
+    winnerName: "Mejiro Dober",
+    winnerCharId: "mejiro-dober",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Paired the Japanese Oaks and Shuka Sho in 1997.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "shuka-sho",
+    year: 2007,
+    winnerName: "Daiwa Scarlet",
+    winnerCharId: "daiwa-scarlet",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Completed the Oka Sho & Shuka Sho double ahead of Vodka.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "shuka-sho",
+    year: 2012,
+    winnerName: "Gentildonna",
+    winnerCharId: "gentildonna",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Clinched the Fillies\u2019 Triple Tiara by a nose over Verxina.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "shuka-sho",
+    year: 2018,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Sealed the Fillies\u2019 Triple Tiara with a dazzling outside sweep.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "shuka-sho",
+    year: 2019,
+    winnerName: "Chrono Genesis",
+    winnerCharId: "chrono-genesis",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Secured her first G1 crown with a decisive stretch run.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "shuka-sho",
+    year: 2020,
+    winnerName: "Daring Tact",
+    winnerCharId: "daring-tact",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Made history as Japan\u2019s first undefeated Fillies\u2019 Triple Tiara winner.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Kikuka Sho (Turf 3000m, Kyoto)
+  {
+    raceId: "kikuka-sho",
+    year: 1983,
+    winnerName: "Mr. C.B.",
+    winnerCharId: "mr-cb",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Completed the 1983 Triple Crown with an electrifying long run.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 1984,
+    winnerName: "Symboli Rudolf",
+    winnerCharId: "symboli-rudolf",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Became the first undefeated Triple Crown champion in Japanese history.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 1990,
+    winnerName: "Mejiro McQueen",
+    winnerCharId: "mejiro-mcqueen",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Claimed his first G1 victory with classic Mejiro staying power.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 1992,
+    winnerName: "Rice Shower",
+    winnerCharId: "rice-shower",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Halted Mihono Bourbon\u2019s undefeated Triple Crown bid in a famous staying upset.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 1994,
+    winnerName: "Narita Brian",
+    winnerCharId: "narita-brian",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Completed the Triple Crown by 7 lengths as the \u201CShadow Roll Monster.\u201D",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 2011,
+    winnerName: "Orfevre",
+    winnerCharId: "orfevre",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Sealed Japan\u2019s seventh Triple Crown title (memorable antics after the finish included).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 2012,
+    winnerName: "Gold Ship",
+    winnerCharId: "gold-ship",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Circled the entire field from the back stretch to capture the St. Leger.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 2015,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Threaded the inside rail to claim his breakthrough first G1 crown.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "kikuka-sho",
+    year: 2021,
+    winnerName: "Titleholder",
+    winnerCharId: "titleholder",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "3000m",
+    historicalNote: "Led wire-to-wire by 5 lengths at Hanshin (held there while Kyoto renovated).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Tenno Sho (Autumn) (Turf 2000m, Tokyo)
+  {
+    raceId: "tenno-sho-autumn",
+    year: 1988,
+    winnerName: "Tamamo Cross",
+    winnerCharId: "tamamo-cross",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Fended off Oguri Cap to complete the same-year Spring-Autumn Tenno Sho sweep.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-autumn",
+    year: 1999,
+    winnerName: "Special Week",
+    winnerCharId: "special-week",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Completed the Spring-Autumn Tenno Sho double in 1999.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-autumn",
+    year: 2e3,
+    winnerName: "T.M. Opera O",
+    winnerCharId: "tm-opera-o",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Another jewel in his undefeated 2000 calendar sweep.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-autumn",
+    year: 2008,
+    winnerName: "Vodka",
+    winnerCharId: "vodka",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Won the legendary 2cm photo finish against Daiwa Scarlet after a protracted inquiry.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-autumn",
+    year: 2017,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Overcame a tough start in heavy rain to complete his 2017 Tenno Sho double.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-autumn",
+    year: 2019,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Cruised clear effortlessly down Tokyo\u2019s stretch for her sixth G1 title.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "tenno-sho-autumn",
+    year: 2020,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Captured her record-setting eighth JRA G1 title at the time, defending the Autumn Shield.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Queen Elizabeth II Cup (Turf 2200m, Kyoto)
+  {
+    raceId: "queen-elizabeth-ii-cup",
+    year: 1986,
+    winnerName: "Mejiro Ramonu",
+    winnerCharId: "mejiro-ramonu",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Won when the QE II Cup served as the third leg of the Triple Tiara (pre-1996 Shuka Sho).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "queen-elizabeth-ii-cup",
+    year: 2007,
+    winnerName: "Daiwa Scarlet",
+    winnerCharId: "daiwa-scarlet",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2200m",
+    historicalNote: "Captured her third G1 victory of 2007 against older mares.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Mile Championship (Turf 1600m, Kyoto)
+  {
+    raceId: "mile-championship",
+    year: 2020,
+    winnerName: "Gran Alegria",
+    winnerCharId: "gran-alegria",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Capped her 2020 mile/sprint sweep at Hanshin.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "mile-championship",
+    year: 2021,
+    winnerName: "Gran Alegria",
+    winnerCharId: "gran-alegria",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Retired on top with her sixth JRA G1 title, defending the Mile Championship back-to-back.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Japan Cup (Turf 2400m, Tokyo)
+  {
+    raceId: "japan-cup",
+    year: 1984,
+    winnerName: "Katsuragi Ace",
+    winnerCharId: "katsuragi-ace",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Became the first Japanese-trained runner to win the Japan Cup.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 1985,
+    winnerName: "Symboli Rudolf",
+    winnerCharId: "symboli-rudolf",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Conquered international challengers to reaffirm the Emperor\u2019s dominance.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 1992,
+    winnerName: "Tokai Teio",
+    winnerCharId: "tokai-teio",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Defeated world-class field to become Japan\u2019s first father-son Japan Cup winners alongside Rudolf.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 1999,
+    winnerName: "Special Week",
+    winnerCharId: "special-week",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Repelled Prix de l\u2019Arc de Triomphe winner Montjeu to claim Japan\u2019s premier international prize.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2e3,
+    winnerName: "T.M. Opera O",
+    winnerCharId: "tm-opera-o",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Secured victory in his landmark undefeated 2000 season.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2009,
+    winnerName: "Vodka",
+    winnerCharId: "vodka",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Outlasted rivals in a nose photo finish to earn her seventh and final JRA G1 crown.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2012,
+    winnerName: "Gentildonna",
+    winnerCharId: "gentildonna",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Prevailed over Triple Crown winner Orfevre in a fierce final-straight clash.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2013,
+    winnerName: "Gentildonna",
+    winnerCharId: "gentildonna",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Became the first champion ever to win back-to-back Japan Cups.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2016,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Set a measured front-running tempo and held off every late challenger.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2018,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Blazed a then-world-record 2400m turf time to top off her 3-year-old season.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "japan-cup",
+    year: 2020,
+    winnerName: "Almond Eye",
+    winnerCharId: "almond-eye",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2400m",
+    historicalNote: "Historic farewell clash defeating Triple Crown winners Contrail and Daring Tact for her 9th G1 victory.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Champions Cup (Dirt 1800m, Chukyo — formerly Japan Cup Dirt)
+  {
+    raceId: "champions-cup",
+    year: 2014,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Chukyo",
+    surface: "Dirt",
+    distance: "1800m",
+    historicalNote: "Won the inaugural edition held under the renamed Champions Cup banner at Chukyo.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Hanshin Juvenile Fillies (Turf 1600m, Hanshin)
+  {
+    raceId: "hanshin-juvenile-fillies",
+    year: 2006,
+    winnerName: "Vodka",
+    winnerCharId: "vodka",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "First G1 title for the trailblazing future seven-time G1 winner.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Asahi Hai Futurity Stakes (Turf 1600m, Hanshin / formerly Nakayama)
+  {
+    raceId: "asahi-hai-futurity-stakes",
+    year: 1993,
+    winnerName: "Narita Brian",
+    winnerCharId: "narita-brian",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    historicalNote: "Won as the Asahi Hai Sansai Stakes, launching his five-G1 career.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Hopeful Stakes (Turf 2000m, Nakayama — promoted to G1 in 2017)
+  {
+    raceId: "hopeful-stakes",
+    year: 2019,
+    winnerName: "Contrail",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    historicalNote: "Capped an unbeaten juvenile campaign before his undefeated 2020 Triple Crown. (Contrail is referenced as real-world historical context; not part of the playable UmaX roster.)",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  // Arima Kinen (Turf 2500m, Nakayama)
+  {
+    raceId: "arima-kinen",
+    year: 1988,
+    winnerName: "Oguri Cap",
+    winnerCharId: "oguri-cap",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Overcame a fierce field including Tamamo Cross to win the Year-End Grand Prix.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 1990,
+    winnerName: "Oguri Cap",
+    winnerCharId: "oguri-cap",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Delivered one of racing\u2019s most iconic retirement victories before over 170,000 cheering fans.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 1993,
+    winnerName: "Tokai Teio",
+    winnerCharId: "tokai-teio",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Miracle comeback after 364 days away from racing due to injury.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 1994,
+    winnerName: "Narita Brian",
+    winnerCharId: "narita-brian",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Swept older rivals by 3 lengths in the same year as his Triple Crown.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2008,
+    winnerName: "Daiwa Scarlet",
+    winnerCharId: "daiwa-scarlet",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "First mare to win the Arima Kinen in 37 years.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2011,
+    winnerName: "Orfevre",
+    winnerCharId: "orfevre",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Capped his Triple Crown year with a powerful late surge.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2012,
+    winnerName: "Gold Ship",
+    winnerCharId: "gold-ship",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Rolled wide around the final bend to claim his third G1 of 2012.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2013,
+    winnerName: "Orfevre",
+    winnerCharId: "orfevre",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Farewell romp winning the Arima Kinen by 8 lengths.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2014,
+    winnerName: "Gentildonna",
+    winnerCharId: "gentildonna",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Closed out her seven-G1 career with a determined retirement victory.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2017,
+    winnerName: "Kitasan Black",
+    winnerCharId: "kitasan-black",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Tied the then-JRA record of 7 G1 victories with a commanding front-running farewell.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    raceId: "arima-kinen",
+    year: 2020,
+    winnerName: "Chrono Genesis",
+    winnerCharId: "chrono-genesis",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2500m",
+    historicalNote: "Completed the 2020 Grand Prix Double (Takarazuka Kinen + Arima Kinen).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  }
+];
+var HISTORICAL_RIVALRIES = [
+  {
+    id: "vodka-vs-daiwa-scarlet",
+    raceId: "tenno-sho-autumn",
+    title: "Vodka vs. Daiwa Scarlet",
+    competitors: ["Vodka", "Daiwa Scarlet"],
+    era: "2007\u20132008",
+    summary: "Clashed across the Classics and peaked in the iconic 2cm photo-finish 2008 Tenno Sho (Autumn).",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    id: "oguri-vs-tamamo",
+    raceId: "tenno-sho-autumn",
+    title: "Oguri Cap vs. Tamamo Cross",
+    competitors: ["Oguri Cap", "Tamamo Cross"],
+    era: "1988",
+    summary: "The beloved \u201CHeisei gray showdown\u201D spanning the Tenno Sho (Autumn), Japan Cup, and Arima Kinen.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    id: "teio-vs-mcqueen",
+    raceId: "tenno-sho-spring",
+    title: "Tokai Teio vs. Mejiro McQueen",
+    competitors: ["Tokai Teio", "Mejiro McQueen"],
+    era: "1992",
+    summary: "Hyped as the \u201CTM Showdown\u201D in the 1992 Tenno Sho (Spring), where McQueen\u2019s stamina prevailed.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    id: "bourbon-vs-rice",
+    raceId: "kikuka-sho",
+    title: "Mihono Bourbon vs. Rice Shower",
+    competitors: ["Mihono Bourbon", "Rice Shower"],
+    era: "1992",
+    summary: "Rice Shower dramatically halted Mihono Bourbon\u2019s bid for an undefeated Triple Crown at the 1992 Kikuka Sho.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    id: "gentildonna-vs-orfevre",
+    raceId: "japan-cup",
+    title: "Gentildonna vs. Orfevre",
+    competitors: ["Gentildonna", "Orfevre"],
+    era: "2012",
+    summary: "Physical, unforgettable final-stretch duel between Triple Tiara and Triple Crown legends in the 2012 Japan Cup.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    id: "almond-eye-vs-daring-tact",
+    raceId: "japan-cup",
+    title: "Almond Eye vs. Daring Tact (2020 Japan Cup)",
+    competitors: ["Almond Eye", "Daring Tact", "Contrail (historical reference)"],
+    era: "2020",
+    summary: "Three Triple Crown/Tiara champions met in the historic 2020 Japan Cup; Almond Eye prevailed in her farewell run.",
+    verified: true,
+    sourceRef: "JRA / Wikipedia"
+  },
+  {
+    id: "copano-vs-hokko",
+    raceId: "february-stakes",
+    title: "Copano Rickey vs. Hokko Tarumae",
+    competitors: ["Copano Rickey", "Hokko Tarumae"],
+    era: "2014\u20132016",
+    summary: "Defined modern Japanese dirt racing across the February Stakes, Champions Cup, and NAR JpnI majors.",
+    verified: true,
+    sourceRef: "JRA / NAR / Wikipedia"
+  }
+];
+function getHistoricalWinnersForRace(raceId) {
+  return HISTORICAL_G1_WINNERS.filter((w) => w.raceId === raceId);
+}
+function getHistoricalRivalriesForRace(raceId) {
+  return HISTORICAL_RIVALRIES.filter((r) => r.raceId === raceId);
+}
+function buildHistoricalRaceContext(raceId, maxWinners = 3) {
+  const winners = getHistoricalWinnersForRace(raceId).slice(-maxWinners);
+  const rivalries = getHistoricalRivalriesForRace(raceId).slice(0, 1);
+  if (winners.length === 0 && rivalries.length === 0) return "";
+  const parts = [];
+  if (winners.length > 0) {
+    parts.push(
+      `Past real-world winners: ${winners.map((w) => `${w.year} ${w.winnerName}`).join(", ")}`
+    );
+  }
+  if (rivalries.length > 0) {
+    parts.push(`Historic rivalry: ${rivalries[0].title} (${rivalries[0].era})`);
+  }
+  return parts.join(" | ");
+}
+
 // src/data/racesLorebook.ts
 var JRA_RACE_CALENDAR = [
   // ═══════════════════════════════════════════════════════════════════════════
@@ -11467,14 +13927,34 @@ function buildRacePromptContext(month, day, recordedResultsSummary) {
       `- Recent Major Races (past 2d): ${ctx.recentResults.map((r) => formatCompactRaceLine(r, `${r.daysAgo}d ago`)).join(" | ")}`
     );
   }
+  const featuredG1 = [...ctx.todaysRaces, ...ctx.upcomingMajorRaces].filter((r) => r.grade === "G1").slice(0, 2);
+  const histLines = featuredG1.map((r) => {
+    const h = buildHistoricalRaceContext(r.id, 3);
+    return h ? `  * ${r.name} (real-world history, immutable): ${h}` : "";
+  }).filter(Boolean);
+  if (histLines.length > 0) {
+    lines.push("- Historical JRA Reference (real-world archives \u2014 NEVER confuse with UmaX simulation outcomes):");
+    lines.push(...histLines);
+  }
+  if (ctx.upcomingMajorRaces.length > 0 || ctx.todaysRaces.length > 0) {
+    lines.push(
+      "- Pre-Race Hype & Contenders: Sports accounts (ESPNTurf, SkySportsRacing, TurfPulse, URA_Press) and relevant trainees may occasionally share announcements, training prep, rivalry banter, or favorite-contender predictions referencing historical pedigree. Predictions MUST stay predictions \u2014 never present predicted winners as confirmed results or give characters knowledge of future outcomes. Not every character should talk about the same race."
+    );
+  }
   if (recordedResultsSummary) {
-    lines.push(`- Recorded universe race outcomes: ${recordedResultsSummary}`);
+    lines.push(`- Confirmed UmaX Simulation Race Outcomes (separate from history): ${recordedResultsSummary}`);
+    lines.push(
+      "- Post-Race Reactions: Only confirmed UmaX outcomes listed above are official in this universe! Winners may celebrate in-character (e.g., food-loving Umas thinking of feasts, fiercely proud Umas soaking it in, chaotic Umas pitching absurd plans, quiet Umas reflecting softly), defeated rivals may demand rematches, and journalists may recap the race & first-place purse without overwriting historical records."
+    );
   }
   lines.push(
     "- Only mention races organically when it fits the character or news broadcast (do NOT force race talk into every reply).",
-    "- NEVER invent fake official race winners or claim an unrecorded character won a race. Only treat recorded universe race outcomes above as official results; otherwise stick to hype, prep, track conditions, purse chatter, or previews."
+    "- NEVER invent fake official race winners or claim an unrecorded character won a race. Only treat confirmed UmaX simulation race outcomes above as official results; otherwise stick to hype, prep, track conditions, purse chatter, or previews."
   );
   return lines.join("\n");
+}
+function getRaceById(raceId) {
+  return JRA_RACE_CALENDAR.find((r) => r.id === raceId);
 }
 
 // src/data/lorebooks/japaneseCalendar.ts
@@ -11898,154 +14378,2309 @@ function buildSimulationCalendarPromptContext(params) {
   return lines.join("\n");
 }
 
-// server/attachments.ts
-import crypto2 from "crypto";
-import fs2 from "fs";
-import path2 from "path";
-var MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
-var MAX_ATTACHMENTS_PER_MESSAGE = 4;
-var ALLOWED_EXTENSIONS = /* @__PURE__ */ new Set(["png", "jpg", "webp", "gif"]);
-var EXT_TO_MIME = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif"
+// src/data/lorebooks/specialTitlesLorebook.ts
+var IKUNO_DICTUS_EXCLUSIVE_TITLE = "The Creator's Not-So-Secret Favorite";
+function def(id, charId, charName, title, description, conditionType, requirementText, requirements, unlockMessage, opts) {
+  return {
+    id,
+    charId,
+    charName,
+    title,
+    description,
+    conditionType,
+    requirementText,
+    requirements,
+    ...opts?.matchMode ? { matchMode: opts.matchMode } : {},
+    unlockMessage,
+    ...opts?.hidden ? { hidden: true } : {},
+    ...opts?.alwaysPublic ? { alwaysPublic: true } : {}
+  };
+}
+var SPECIAL_TITLES_LOREBOOK = [
+  // A
+  def(
+    "title-admire-groove",
+    "admire-groove",
+    "Admire Groove",
+    "Thaw Beyond the Frost",
+    "Earned by meeting Admire Groove\u2019s exacting standards until her guarded pride softens into quiet trust.",
+    "multi_objective",
+    "Reach 45% Bond and exchange 8 DMs with Admire Groove.",
+    { minAffinity: 45, minDmTurns: 8 },
+    'Unlocked "Thaw Beyond the Frost" with Admire Groove!'
+  ),
+  def(
+    "title-admire-vega",
+    "admire-vega",
+    "Admire Vega",
+    "Keeper of Quiet Stars",
+    "Given to the rare person allowed to sit beside Ayabe beneath the late-night sky without rushing the silence.",
+    "dm_turns",
+    "Exchange 10 thoughtful DMs with Admire Vega.",
+    { minDmTurns: 10 },
+    'Unlocked "Keeper of Quiet Stars" with Admire Vega!'
+  ),
+  def(
+    "title-agnes-digital",
+    "agnes-digital",
+    "Agnes Digital",
+    "Front-Row Oshi Partner",
+    "For matching Digitan\u2019s boundless fandom energy across posts, threads, and enthusiastic campus chatter.",
+    "post_replies",
+    "Trade 6 timeline replies with Agnes Digital.",
+    { minReplies: 6 },
+    'Unlocked "Front-Row Oshi Partner" with Agnes Digital!'
+  ),
+  def(
+    "title-agnes-tachyon",
+    "agnes-tachyon",
+    "Agnes Tachyon",
+    "Favorite Guinea Pig",
+    "Awarded after surviving enough unscheduled theories and late-night experiments to earn Tachyon\u2019s genuine curiosity.",
+    "hidden_interaction",
+    "Share your private profile story or reach 60% Bond with Agnes Tachyon.",
+    { requiresPrivateBio: true, minAffinity: 60 },
+    'Unlocked secret title "Favorite Guinea Pig" with Agnes Tachyon!',
+    { hidden: true, matchMode: "any" }
+  ),
+  def(
+    "title-air-groove",
+    "air-groove",
+    "Air Groove",
+    "Trusted Council Deputy",
+    "Recognizes dependable composure when campus chaos threatens the Student Council\u2019s flowerbeds and sanity.",
+    "event_participation",
+    "Join 2 campus events featuring Air Groove.",
+    { minEvents: 2 },
+    'Unlocked "Trusted Council Deputy" with Air Groove!'
+  ),
+  def(
+    "title-air-messiah",
+    "air-messiah",
+    "Air Messiah",
+    "Steady Hand of Promise",
+    "Earned by offering sincere encouragement whenever praise leaves Air Messiah charmingly flustered.",
+    "bond_stage",
+    "Reach 35% Bond with Air Messiah.",
+    { minAffinity: 35 },
+    'Unlocked "Steady Hand of Promise" with Air Messiah!'
+  ),
+  def(
+    "title-air-shakur",
+    "air-shakur",
+    "Air Shakur",
+    "Signal Past the Static",
+    "She rarely lets anyone past her cynical analytics \u2014 except someone who keeps showing up with sharp honesty.",
+    "multi_objective",
+    "Record 3 memories and reach 40% Bond with Air Shakur.",
+    { minMemories: 3, minAffinity: 40 },
+    'Unlocked "Signal Past the Static" with Air Shakur!'
+  ),
+  def(
+    "title-almond-eye",
+    "almond-eye",
+    "Almond Eye",
+    "Eyewitness to Nine Crowns",
+    "Earned alongside a champion who never treats perfection as an accident.",
+    "race_interaction",
+    "Complete 2 race-related interactions or reach 55% Bond with Almond Eye.",
+    { minRaceInteractions: 2, minAffinity: 55 },
+    'Unlocked "Eyewitness to Nine Crowns" with Almond Eye!',
+    { matchMode: "any" }
+  ),
+  def(
+    "title-aoi-kiryuin",
+    "aoi-kiryuin",
+    "Aoi Kiryuin",
+    "Partner in Careful Notes",
+    "Celebrates steadfast teamwork with the diligent trainer who turns nervous preparation into quiet courage.",
+    "activity_plan",
+    "Complete 1 planned activity with Aoi Kiryuin.",
+    { minActivities: 1 },
+    'Unlocked "Partner in Careful Notes" with Aoi Kiryuin!'
+  ),
+  def(
+    "title-aston-machan",
+    "aston-machan",
+    "Aston Machan",
+    "Never Forgotten on Film",
+    "A poignant promise that every small photo, message, and memory shared with Machan truly lasts.",
+    "memories",
+    "Create 4 lasting memories with Aston Machan.",
+    { minMemories: 4 },
+    'Unlocked "Never Forgotten on Film" with Aston Machan!'
+  ),
+  def(
+    "title-azuma",
+    "azuma",
+    "Azuma",
+    "Quiet Witness of the Shrine",
+    "Granted to one who respects the silence beyond the camera lens.",
+    "hidden_interaction",
+    "Exchange 6 DMs and build 30% Bond with Azuma.",
+    { minDmTurns: 6, minAffinity: 30 },
+    'Unlocked secret title "Quiet Witness of the Shrine" with Azuma!',
+    { hidden: true }
+  ),
+  // B
+  def(
+    "title-bamboo-memory",
+    "bamboo-memory",
+    "Bamboo Memory",
+    "Honorary Hall Monitor",
+    "Awarded for standing tall beside Tracen\u2019s fiercest wooden-sword champion of fairness.",
+    "post_replies",
+    "Exchange 5 timeline replies with Bamboo Memory.",
+    { minReplies: 5 },
+    'Unlocked "Honorary Hall Monitor" with Bamboo Memory!'
+  ),
+  def(
+    "title-beauty-anshinzawa",
+    "beauty-anshinzawa",
+    "Beauty Anshinzawa",
+    "VIP of the Velvet Mirror",
+    "Earned by embracing bold style and theatrical flair without flinching.",
+    "event_participation",
+    "Take part in 1 campus event with Beauty Anshinzawa.",
+    { minEvents: 1 },
+    'Unlocked "VIP of the Velvet Mirror" with Beauty Anshinzawa!'
+  ),
+  def(
+    "title-believe",
+    "believe",
+    "Believe",
+    "Keeper of Exact Form",
+    "Reflects patient admiration for meticulous craft, calm repetition, and quiet pride.",
+    "dm_turns",
+    "Exchange 7 DMs with Believe.",
+    { minDmTurns: 7 },
+    'Unlocked "Keeper of Exact Form" with Believe!'
+  ),
+  def(
+    "title-biko-pegasus",
+    "biko-pegasus",
+    "Biko Pegasus",
+    "Sidekick of Justice",
+    "For believing wholeheartedly in hero poses, action figures, and roaring sprint finishes.",
+    "event_participation",
+    "Join 2 campus events with Biko Pegasus.",
+    { minEvents: 2 },
+    'Unlocked "Sidekick of Justice" with Biko Pegasus!'
+  ),
+  def(
+    "title-bitter-glasse",
+    "bitter-glasse",
+    "Bitter Glasse",
+    "Unblinking Sparring Partner",
+    "Only someone who answers blunt honesty with equal grit earns Bitter Glasse\u2019s respect.",
+    "multi_objective",
+    "Reach 40% Bond and trade 4 timeline replies with Bitter Glasse.",
+    { minAffinity: 40, minReplies: 4 },
+    'Unlocked "Unblinking Sparring Partner" with Bitter Glasse!'
+  ),
+  def(
+    "title-biwa-hayahide",
+    "biwa-hayahide",
+    "Biwa Hayahide",
+    "Peer-Reviewed Confidant",
+    "Granted after enduring exhaustive calculations \u2014 without making a single joke about hair volume.",
+    "dm_turns",
+    "Exchange 9 DMs with Biwa Hayahide.",
+    { minDmTurns: 9 },
+    'Unlocked "Peer-Reviewed Confidant" with Biwa Hayahide!'
+  ),
+  def(
+    "title-blast-onepiece",
+    "blast-onepiece",
+    "Blast Onepiece",
+    "First Call on the Adventure",
+    "Celebrates wide-eyed curiosity, big hugs, and saying yes to whatever happens next.",
+    "group_chat",
+    "Chat 3 times in a group chat with Blast Onepiece.",
+    { minGroupChats: 3 },
+    'Unlocked "First Call on the Adventure" with Blast Onepiece!'
+  ),
+  def(
+    "title-bubble-gum-fellow",
+    "bubble-gum-fellow",
+    "Bubble Gum Fellow",
+    "Pop-Culture Tactician",
+    "Earned by keeping up with Bubble Gum Fellow\u2019s bubbly charisma and sharp instincts.",
+    "post_replies",
+    "Exchange 5 timeline replies with Bubble Gum Fellow.",
+    { minReplies: 5 },
+    'Unlocked "Pop-Culture Tactician" with Bubble Gum Fellow!'
+  ),
+  def(
+    "title-buena-vista",
+    "buena-vista",
+    "Buena Vista",
+    "Favorite Childhood View",
+    "Warm recognition from an ace who treasures the people cheering loudest down the final stretch.",
+    "bond_stage",
+    "Reach 45% Bond with Buena Vista.",
+    { minAffinity: 45 },
+    'Unlocked "Favorite Childhood View" with Buena Vista!'
+  ),
+  def(
+    "title-byerley-turk",
+    "byerley-turk",
+    "Byerley Turk",
+    "Oathbound Vanguard",
+    "Rarely bestowed by a stern legend whose loyalty cuts deeper than armor.",
+    "multi_objective",
+    "Reach 50% Bond and record 3 memories with Byerley Turk.",
+    { minAffinity: 50, minMemories: 3 },
+    'Unlocked "Oathbound Vanguard" with Byerley Turk!'
+  ),
+  // C
+  def(
+    "title-calstone-light-o",
+    "calstone-light-o",
+    "Calstone Light O",
+    "Zero-Curve Straightliner",
+    "No detours, no sarcasm \u2014 earned strictly by meeting literal honesty head-on.",
+    "dm_turns",
+    "Exchange 6 DMs with Calstone Light O.",
+    { minDmTurns: 6 },
+    'Unlocked "Zero-Curve Straightliner" with Calstone Light O!'
+  ),
+  def(
+    "title-casino-drive",
+    "casino-drive",
+    "Casino Drive",
+    "High-Stakes Strategist",
+    "Awarded for matching Casino Drive\u2019s measured composure when reading risk and timing.",
+    "multi_objective",
+    "Reach 40% Bond and complete 1 activity with Casino Drive.",
+    { minAffinity: 40, minActivities: 1 },
+    'Unlocked "High-Stakes Strategist" with Casino Drive!'
+  ),
+  def(
+    "title-cesario",
+    "cesario",
+    "Cesario",
+    "Bridge Across Two Horizons",
+    "Celebrates shared curiosity about global turf and the quiet fire beneath Cesario\u2019s grace.",
+    "memories",
+    "Build 3 memories with Cesario.",
+    { minMemories: 3 },
+    'Unlocked "Bridge Across Two Horizons" with Cesario!'
+  ),
+  def(
+    "title-cheval-grand",
+    "cheval-grand",
+    "Cheval Grand",
+    "Voice in the Quiet Corner",
+    "Earned by noticing Cheval Grand\u2019s stubborn brilliance even when she doubts herself.",
+    "bond_stage",
+    "Reach 38% Bond with Cheval Grand.",
+    { minAffinity: 38 },
+    'Unlocked "Voice in the Quiet Corner" with Cheval Grand!'
+  ),
+  def(
+    "title-chrono-genesis",
+    "chrono-genesis",
+    "Chrono Genesis",
+    "Archivist of Living Eras",
+    "Honors deep enthusiasm for racing history, classic duels, and the moments yet to be written.",
+    "multi_objective",
+    "Record 3 memories and engage in 1 race discussion with Chrono Genesis.",
+    { minMemories: 3, minRaceInteractions: 1 },
+    'Unlocked "Archivist of Living Eras" with Chrono Genesis!'
+  ),
+  def(
+    "title-copano-rickey",
+    "copano-rickey",
+    "Copano Rickey",
+    "Lucky Color Partner",
+    "A bright charm celebrating good feng shui, sand-track dominance, and 11 G1/JpnI inspiration.",
+    "race_interaction",
+    "Engage with Copano Rickey in 1 race-related moment and 4 DMs.",
+    { minRaceInteractions: 1, minDmTurns: 4 },
+    'Unlocked "Lucky Color Partner" with Copano Rickey!'
+  ),
+  def(
+    "title-curren-bouquetdor",
+    "curren-bouquetdor",
+    "Curren Bouquetd'or",
+    "Ribbon of Quiet Devotion",
+    "For valuing gentle resilience and never taking selfless kindness for granted.",
+    "activity_plan",
+    "Complete 1 planned activity with Curren Bouquetd'or.",
+    { minActivities: 1 },
+    `Unlocked "Ribbon of Quiet Devotion" with Curren Bouquetd'or!`
+  ),
+  def(
+    "title-curren-chan",
+    "curren-chan",
+    "Curren Chan",
+    "Mutuals With the Algorithm",
+    "Recognized by Tracen\u2019s savviest social media queen as someone truly #CurrenApproved.",
+    "post_replies",
+    "Exchange 7 timeline replies with Curren Chan.",
+    { minReplies: 7 },
+    'Unlocked "Mutuals With the Algorithm" with Curren Chan!'
+  ),
+  // D
+  def(
+    "title-daiichi-ruby",
+    "daiichi-ruby",
+    "Daiichi Ruby",
+    "Crown Jewel\u2019s Quiet Exception",
+    "Only the sharpest composure earns a subtle nod from the regal lady who rarely wastes a word.",
+    "multi_objective",
+    "Reach 55% Bond and exchange 6 DMs with Daiichi Ruby.",
+    { minAffinity: 55, minDmTurns: 6 },
+    'Unlocked "Crown Jewel\u2019s Quiet Exception" with Daiichi Ruby!'
+  ),
+  def(
+    "title-daitaku-helios",
+    "daitaku-helios",
+    "Daitaku Helios",
+    "Co-Host of Maximum Vibes",
+    "Awarded for surviving 300-decibel timeline hype and group-chat chaos without logging off.",
+    "group_chat",
+    "Send 4 messages in a group chat with Daitaku Helios.",
+    { minGroupChats: 4 },
+    'Unlocked "Co-Host of Maximum Vibes" with Daitaku Helios!'
+  ),
+  def(
+    "title-daiwa-scarlet",
+    "daiwa-scarlet",
+    "Daiwa Scarlet",
+    "Number One\u2019s Honest Confidant",
+    "She\u2019ll never admit she wanted you to stay \u2014 which is exactly why this title exists.",
+    "multi_objective",
+    "Reach 45% Bond and trade 6 replies with Daiwa Scarlet.",
+    { minAffinity: 45, minReplies: 6 },
+    'Unlocked "Number One\u2019s Honest Confidant" with Daiwa Scarlet!'
+  ),
+  def(
+    "title-dantsu-flame",
+    "dantsu-flame",
+    "Dantsu Flame",
+    "Heart of the Starting Line",
+    "Earned by recognizing the loyal teammate who always checks on everyone before herself.",
+    "group_chat",
+    "Chat 3 times in a group chat with Dantsu Flame.",
+    { minGroupChats: 3 },
+    'Unlocked "Heart of the Starting Line" with Dantsu Flame!'
+  ),
+  def(
+    "title-daring-heart",
+    "daring-heart",
+    "Daring Heart",
+    "Behind the Stylish Smile",
+    "For catching the quiet grit hidden beneath witty charm and effortless fashion.",
+    "private_bio",
+    "Share your private story with Daring Heart.",
+    { requiresPrivateBio: true },
+    'Unlocked "Behind the Stylish Smile" with Daring Heart!'
+  ),
+  def(
+    "title-daring-tact",
+    "daring-tact",
+    "Daring Tact",
+    "Rooted in Unbroken Grace",
+    "Honors patient respect for the calm resolve behind an undefeated Triple Tiara champion.",
+    "race_interaction",
+    "Share 1 race interaction and reach 35% Bond with Daring Tact.",
+    { minRaceInteractions: 1, minAffinity: 35 },
+    'Unlocked "Rooted in Unbroken Grace" with Daring Tact!'
+  ),
+  def(
+    "title-darley-arabian",
+    "darley-arabian",
+    "Darley Arabian",
+    "Lantern of the Three Winds",
+    "Awarded to a thoughtful companion who carries wisdom forward with open eyes.",
+    "memories",
+    "Record 3 memories with Darley Arabian.",
+    { minMemories: 3 },
+    'Unlocked "Lantern of the Three Winds" with Darley Arabian!'
+  ),
+  def(
+    "title-dream-journey",
+    "dream-journey",
+    "Dream Journey",
+    "Granted Safe Passage",
+    "An unnervingly polite mark of favor from someone who forgets neither slights nor kindness.",
+    "hidden_interaction",
+    "Reach 55% Bond and exchange 8 DMs with Dream Journey.",
+    { minAffinity: 55, minDmTurns: 8 },
+    'Unlocked secret title "Granted Safe Passage" with Dream Journey!',
+    { hidden: true }
+  ),
+  def(
+    "title-duramente",
+    "duramente",
+    "Duramente",
+    "Iron Benchmark",
+    "Earned when raw discipline and mutual respect catch the apex athlete\u2019s unwavering gaze.",
+    "multi_objective",
+    "Reach 50% Bond and record 3 memories with Duramente.",
+    { minAffinity: 50, minMemories: 3 },
+    'Unlocked "Iron Benchmark" with Duramente!'
+  ),
+  def(
+    "title-durandal",
+    "durandal",
+    "Durandal",
+    "Sworn Squire of the Blade",
+    "Celebrates earning the proud loyalty of a knight who secretly treasures every compliment.",
+    "dm_turns",
+    "Exchange 8 DMs with Durandal.",
+    { minDmTurns: 8 },
+    'Unlocked "Sworn Squire of the Blade" with Durandal!'
+  ),
+  // E
+  def(
+    "title-efforia",
+    "efforia",
+    "Efforia",
+    "Vanguard of Crisp Focus",
+    "Recognizes straight-ahead resolve matching Efforia\u2019s composed intensity.",
+    "bond_stage",
+    "Reach 40% Bond with Efforia.",
+    { minAffinity: 40 },
+    'Unlocked "Vanguard of Crisp Focus" with Efforia!'
+  ),
+  def(
+    "title-eishin-flash",
+    "eishin-flash",
+    "Eishin Flash",
+    "Approved On-Schedule Entry",
+    "You arrived down to the exact minute \u2014 earning a prized slot in Eishin Flash\u2019s planner.",
+    "activity_plan",
+    "Complete 1 planned activity with Eishin Flash.",
+    { minActivities: 1 },
+    'Unlocked "Approved On-Schedule Entry" with Eishin Flash!'
+  ),
+  def(
+    "title-el-condor-pasa",
+    "el-condor-pasa",
+    "El Condor Pasa",
+    "Cornerman of the Luchadora",
+    "Honors matching her theatrical bravado while protecting the earnest nerd beneath the mask.",
+    "event_participation",
+    "Join 2 campus events with El Condor Pasa.",
+    { minEvents: 2 },
+    'Unlocked "Cornerman of the Luchadora" with El Condor Pasa!'
+  ),
+  def(
+    "title-epiphaneia",
+    "epiphaneia",
+    "Epiphaneia",
+    "Rival to the Fierce Spark",
+    "Earned by refusing to back down when Epiphaneia\u2019s relentless intensity lights up the track.",
+    "post_replies",
+    "Exchange 5 timeline replies with Epiphaneia.",
+    { minReplies: 5 },
+    'Unlocked "Rival to the Fierce Spark" with Epiphaneia!'
+  ),
+  def(
+    "title-espoir-city",
+    "espoir-city",
+    "Espoir City",
+    "Dirt-Track Truce Keeper",
+    "Proof that you weathered prickly bravado long enough to see how deeply she cares.",
+    "dm_turns",
+    "Exchange 9 DMs with Espoir City.",
+    { minDmTurns: 9 },
+    'Unlocked "Dirt-Track Truce Keeper" with Espoir City!'
+  ),
+  def(
+    "title-etsuko-otonashi",
+    "etsuko-otonashi",
+    "Etsuko Otonashi",
+    "Trusted Off-the-Record Source",
+    "Awarded by Tracen\u2019s liveliest journalist when she actually puts the notebook away for you.",
+    "post_replies",
+    "Trade 6 replies with Etsuko Otonashi.",
+    { minReplies: 6 },
+    'Unlocked "Trusted Off-the-Record Source" with Etsuko Otonashi!'
+  ),
+  // F
+  def(
+    "title-fenomeno",
+    "fenomeno",
+    "Fenomeno",
+    "Deputy of Quiet Order",
+    "Recognizes dependable decency around campus \u2014 especially when Gold Ship is nearby.",
+    "group_chat",
+    "Send 3 messages in a group chat with Fenomeno.",
+    { minGroupChats: 3 },
+    'Unlocked "Deputy of Quiet Order" with Fenomeno!'
+  ),
+  def(
+    "title-fine-motion",
+    "fine-motion",
+    "Fine Motion",
+    "Street-Food Tour Guide",
+    "For showing a curious princess the best ramen stalls beyond Tracen\u2019s gates.",
+    "activity_plan",
+    "Complete 1 planned activity with Fine Motion.",
+    { minActivities: 1 },
+    'Unlocked "Street-Food Tour Guide" with Fine Motion!'
+  ),
+  def(
+    "title-forever-young",
+    "forever-young",
+    "Forever Young",
+    "Fearless Frontier Partner",
+    "Celebrates bold, analytical leaps forward without ever looking over your shoulder.",
+    "race_interaction",
+    "Engage with Forever Young in 1 race moment and reach 35% Bond.",
+    { minRaceInteractions: 1, minAffinity: 35 },
+    'Unlocked "Fearless Frontier Partner" with Forever Young!'
+  ),
+  def(
+    "title-fuji-kiseki",
+    "fuji-kiseki",
+    "Fuji Kiseki",
+    "Backstage Pass to the Show",
+    "Reserved for the friend who sees the dependable dorm leader behind the dazzling smile.",
+    "private_bio",
+    "Share your private story with Fuji Kiseki.",
+    { requiresPrivateBio: true },
+    'Unlocked "Backstage Pass to the Show" with Fuji Kiseki!'
+  ),
+  def(
+    "title-furioso",
+    "furioso",
+    "Furioso",
+    "Banner Bearer of Funabashi",
+    "Honors deep pride in roots, grit on heavy sand, and unwavering hometown loyalty.",
+    "memories",
+    "Build 3 memories with Furioso.",
+    { minMemories: 3 },
+    'Unlocked "Banner Bearer of Funabashi" with Furioso!'
+  ),
+  def(
+    "title-fusaichi-pandora",
+    "fusaichi-pandora",
+    "Fusaichi Pandora",
+    "Chief Compliment Officer",
+    "She definitely didn\u2019t check her notifications twice waiting for your praise.",
+    "dm_turns",
+    "Exchange 8 DMs with Fusaichi Pandora.",
+    { minDmTurns: 8 },
+    'Unlocked "Chief Compliment Officer" with Fusaichi Pandora!'
+  ),
+  // G
+  def(
+    "title-gentildonna",
+    "gentildonna",
+    "Gentildonna",
+    "Unbent Before the Iron Sovereign",
+    "Earned by standing unflinching beside a titan whose grace and strength brook no excuses.",
+    "multi_objective",
+    "Reach 60% Bond and record 4 memories with Gentildonna.",
+    { minAffinity: 60, minMemories: 4 },
+    'Unlocked "Unbent Before the Iron Sovereign" with Gentildonna!'
+  ),
+  def(
+    "title-godolphin-barb",
+    "godolphin-barb",
+    "Godolphin Barb",
+    "Harbor of Gentle Tides",
+    "Reflects patience, empathy, and quiet warmth shared with an anchoring spirit.",
+    "bond_stage",
+    "Reach 35% Bond with Godolphin Barb.",
+    { minAffinity: 35 },
+    'Unlocked "Harbor of Gentle Tides" with Godolphin Barb!'
+  ),
+  def(
+    "title-gold-city",
+    "gold-city",
+    "Gold City",
+    "Beyond the Magazine Cover",
+    "Given to someone who applauds her tireless track work louder than any photoshoot flash.",
+    "dm_turns",
+    "Exchange 7 DMs with Gold City.",
+    { minDmTurns: 7 },
+    'Unlocked "Beyond the Magazine Cover" with Gold City!'
+  ),
+  def(
+    "title-gold-ship",
+    "gold-ship",
+    "Gold Ship",
+    "Certified Accomplice of Chaos",
+    "Nobody knows what this title legally permits \u2014 least of all the Student Council.",
+    "hidden_interaction",
+    "Join 2 events and send 4 group chat messages with Gold Ship.",
+    { minEvents: 2, minGroupChats: 4 },
+    'Unlocked secret title "Certified Accomplice of Chaos" with Gold Ship!',
+    { hidden: true }
+  ),
+  def(
+    "title-gran-alegria",
+    "gran-alegria",
+    "Gran Alegria",
+    "Blur at the Finish Line",
+    "Celebrates keeping pace with explosive mile genius and unstoppable cheer.",
+    "race_interaction",
+    "Complete 1 race moment and 4 timeline replies with Gran Alegria.",
+    { minRaceInteractions: 1, minReplies: 4 },
+    'Unlocked "Blur at the Finish Line" with Gran Alegria!'
+  ),
+  def(
+    "title-grass-wonder",
+    "grass-wonder",
+    "Grass Wonder",
+    "Invited to the Inner Tea Room",
+    "A serene honor \u2014 and a quiet warning never to test her smiling patience.",
+    "multi_objective",
+    "Reach 45% Bond and complete 1 activity with Grass Wonder.",
+    { minAffinity: 45, minActivities: 1 },
+    'Unlocked "Invited to the Inner Tea Room" with Grass Wonder!'
+  ),
+  // H
+  def(
+    "title-haiseiko",
+    "haiseiko",
+    "Haiseiko",
+    "Voice of the Roaring Crowd",
+    "Awarded for sharing warm, down-to-earth sparkle with a timeless crowd favorite.",
+    "post_replies",
+    "Exchange 5 timeline replies with Haiseiko.",
+    { minReplies: 5 },
+    'Unlocked "Voice of the Roaring Crowd" with Haiseiko!'
+  ),
+  def(
+    "title-happy-meek",
+    "happy-meek",
+    "Happy Meek",
+    "Quiet Step-by-Step Ally",
+    "Celebrates earnest consistency beside a trainee who never rushes her own pace.",
+    "bond_stage",
+    "Reach 30% Bond with Happy Meek.",
+    { minAffinity: 30 },
+    'Unlocked "Quiet Step-by-Step Ally" with Happy Meek!'
+  ),
+  def(
+    "title-haru-urara",
+    "haru-urara",
+    "Haru Urara",
+    "Forever-Cheering Bestie",
+    "Proof that winning hearts counts for more than any scoreboard ever will.",
+    "dm_turns",
+    "Exchange 5 DMs with Haru Urara.",
+    { minDmTurns: 5 },
+    'Unlocked "Forever-Cheering Bestie" with Haru Urara!'
+  ),
+  def(
+    "title-hishi-akebono",
+    "hishi-akebono",
+    "Hishi Akebono",
+    "Honorary Jumbo Bento Tester",
+    "Bestowed after sharing hearty laughter and generous second helpings with Tracen\u2019s biggest heart.",
+    "activity_plan",
+    "Complete 1 planned activity with Hishi Akebono.",
+    { minActivities: 1 },
+    'Unlocked "Honorary Jumbo Bento Tester" with Hishi Akebono!'
+  ),
+  def(
+    "title-hishi-amazon",
+    "hishi-amazon",
+    "Hishi Amazon",
+    "Miho Dorm Honorary Sibling",
+    "Earned by earning the fierce trust of the dorm\u2019s toughest, warmest big sister.",
+    "group_chat",
+    "Send 3 messages in a group chat with Hishi Amazon.",
+    { minGroupChats: 3 },
+    'Unlocked "Miho Dorm Honorary Sibling" with Hishi Amazon!'
+  ),
+  def(
+    "title-hishi-miracle",
+    "hishi-miracle",
+    "Hishi Miracle",
+    "Fellow Last-Minute Improviser",
+    "Sometimes skipping the grand plan and still pulling it off together is the real miracle.",
+    "event_participation",
+    "Join 1 campus event with Hishi Miracle.",
+    { minEvents: 1 },
+    'Unlocked "Fellow Last-Minute Improviser" with Hishi Miracle!'
+  ),
+  def(
+    "title-hokko-tarumae",
+    "hokko-tarumae",
+    "Hokko Tarumae",
+    "Ambassador of Tomakomai",
+    "Awarded for cheering on regional grit, tourism pamphlets, and dirt-track excellence.",
+    "post_replies",
+    "Exchange 5 timeline replies with Hokko Tarumae.",
+    { minReplies: 5 },
+    'Unlocked "Ambassador of Tomakomai" with Hokko Tarumae!'
+  ),
+  // I
+  def(
+    "title-ikuno-dictus",
+    "ikuno-dictus",
+    "Ikuno Dictus",
+    IKUNO_DICTUS_EXCLUSIVE_TITLE,
+    "Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnemann is the real creator of UmaX \u2014 permanently displayed across every universe.",
+    "secret_creator",
+    "Permanent exclusive title honoring Ikuno Dictus (also retroactively granted wherever knowsCreator is true).",
+    { requiresCreatorReveal: true },
+    `Unlocked exclusive title "${IKUNO_DICTUS_EXCLUSIVE_TITLE}" with Ikuno Dictus!`,
+    { alwaysPublic: true }
+  ),
+  def(
+    "title-inari-one",
+    "inari-one",
+    "Inari One",
+    "Downtown Festival Regular",
+    "For matching Edo-born swagger, fierce loyalty, and roaring crowd spirit.",
+    "event_participation",
+    "Join 2 campus events with Inari One.",
+    { minEvents: 2 },
+    'Unlocked "Downtown Festival Regular" with Inari One!'
+  ),
+  def(
+    "title-ines-fujin",
+    "ines-fujin",
+    "Ines Fujin",
+    "Early-Morning Delivery Buddy",
+    "Honors tireless kindness, smart budgeting, and cheering louder than anyone else.",
+    "dm_turns",
+    "Exchange 6 DMs with Ines Fujin.",
+    { minDmTurns: 6 },
+    'Unlocked "Early-Morning Delivery Buddy" with Ines Fujin!'
+  ),
+  // J
+  def(
+    "title-jungle-pocket",
+    "jungle-pocket",
+    "Jungle Pocket",
+    "Roar Partner of the Pack",
+    "Earned by refusing to flinch when Pokke throws down a full-volume challenge.",
+    "multi_objective",
+    "Reach 40% Bond and join 1 event with Jungle Pocket.",
+    { minAffinity: 40, minEvents: 1 },
+    'Unlocked "Roar Partner of the Pack" with Jungle Pocket!'
+  ),
+  // K
+  def(
+    "title-ks-miracle",
+    "ks-miracle",
+    "K.S.Miracle",
+    "Kept Safe in Morning Light",
+    "Quiet tribute to gentle artistic grace shared with sincere tenderness.",
+    "memories",
+    "Record 3 memories with K.S.Miracle.",
+    { minMemories: 3 },
+    'Unlocked "Kept Safe in Morning Light" with K.S.Miracle!'
+  ),
+  def(
+    "title-katsuragi-ace",
+    "katsuragi-ace",
+    "Katsuragi Ace",
+    "First Across the Banner",
+    "Celebrates fearless pioneering pride alongside Japan\u2019s first homegrown Japan Cup hero.",
+    "race_interaction",
+    "Engage with Katsuragi Ace in 1 race moment.",
+    { minRaceInteractions: 1 },
+    'Unlocked "First Across the Banner" with Katsuragi Ace!'
+  ),
+  def(
+    "title-kawakami-princess",
+    "kawakami-princess",
+    "Kawakami Princess",
+    "Official Royal Bodyguard (Self-Proclaimed)",
+    "Awarded after surviving princess-level hugs that accidentally bend steel guardrails.",
+    "activity_plan",
+    "Complete 1 planned activity with Kawakami Princess.",
+    { minActivities: 1 },
+    'Unlocked "Official Royal Bodyguard (Self-Proclaimed)" with Kawakami Princess!'
+  ),
+  def(
+    "title-king-halo",
+    "king-halo",
+    "King Halo",
+    "First-Rate Witness",
+    "For recognizing that true nobility is built out of stubborn pride and relentless heart.",
+    "multi_objective",
+    "Reach 45% Bond and exchange 6 DMs with King Halo.",
+    { minAffinity: 45, minDmTurns: 6 },
+    'Unlocked "First-Rate Witness" with King Halo!'
+  ),
+  def(
+    "title-kiseki",
+    "kiseki",
+    "Kiseki",
+    "Spark of an Unlikely Story",
+    "Celebrates big imagination and dramatic passion that turns ordinary days electric.",
+    "event_participation",
+    "Join 1 event and trade 3 replies with Kiseki.",
+    { minEvents: 1, minReplies: 3 },
+    'Unlocked "Spark of an Unlikely Story" with Kiseki!'
+  ),
+  def(
+    "title-kitasan-black",
+    "kitasan-black",
+    "Kitasan Black",
+    "Front-Row Festival Crew",
+    "Given to the tireless supporter who chants along every uphill lap and encore.",
+    "bond_stage",
+    "Reach 40% Bond with Kitasan Black.",
+    { minAffinity: 40 },
+    'Unlocked "Front-Row Festival Crew" with Kitasan Black!'
+  ),
+  def(
+    "title-kiyoko-hoshina",
+    "kiyoko-hoshina",
+    "Kiyoko Hoshina",
+    "Guest of the Inner Veranda",
+    "Earned by reading the calm, mischievous grace behind polite hospitality.",
+    "dm_turns",
+    "Exchange 7 DMs with Kiyoko Hoshina.",
+    { minDmTurns: 7 },
+    'Unlocked "Guest of the Inner Veranda" with Kiyoko Hoshina!'
+  ),
+  // L
+  def(
+    "title-light-hello",
+    "light-hello",
+    "Light Hello",
+    "Co-Producer of Bright Stages",
+    "Honors warm teamwork and sharp planning behind every unforgettable live moment.",
+    "event_participation",
+    "Join 2 events with Light Hello.",
+    { minEvents: 2 },
+    'Unlocked "Co-Producer of Bright Stages" with Light Hello!'
+  ),
+  def(
+    "title-little-cocon",
+    "little-cocon",
+    "Little Cocon",
+    "Secret Plushie Alibi",
+    "Awarded for keeping quiet about her fiercely guarded soft side.",
+    "hidden_interaction",
+    "Share your private story and reach 35% Bond with Little Cocon.",
+    { requiresPrivateBio: true, minAffinity: 35 },
+    'Unlocked secret title "Secret Plushie Alibi" with Little Cocon!',
+    { hidden: true }
+  ),
+  def(
+    "title-logotype",
+    "logotype",
+    "Logotype",
+    "Measured Margin Note",
+    "Earned through crisp focus, independent respect, and zero wasted chatter.",
+    "memories",
+    "Record 3 memories with Logotype.",
+    { minMemories: 3 },
+    'Unlocked "Measured Margin Note" with Logotype!'
+  ),
+  def(
+    "title-loves-only-you",
+    "loves-only-you",
+    "Loves Only You",
+    "Day-One Stream Moderator",
+    "Celebrates bubbly energy, heartfelt loyalty, and cheering across every ocean.",
+    "post_replies",
+    "Exchange 6 timeline replies with Loves Only You.",
+    { minReplies: 6 },
+    'Unlocked "Day-One Stream Moderator" with Loves Only You!'
+  ),
+  def(
+    "title-lucky-lilac",
+    "lucky-lilac",
+    "Lucky Lilac",
+    "Comedy-Club Co-Conspirator",
+    "Awarded to the rare person who gets to witness her deadpan stand-up rehearsal.",
+    "dm_turns",
+    "Exchange 7 DMs with Lucky Lilac.",
+    { minDmTurns: 7 },
+    'Unlocked "Comedy-Club Co-Conspirator" with Lucky Lilac!'
+  ),
+  // M
+  def(
+    "title-manhattan-cafe",
+    "manhattan-cafe",
+    "Manhattan Cafe",
+    "Table for Two (Plus Shadows)",
+    "Earned by lingering calmly over dark-roast coffee even when the room grows strange.",
+    "multi_objective",
+    "Reach 45% Bond and complete 1 activity with Manhattan Cafe.",
+    { minAffinity: 45, minActivities: 1 },
+    'Unlocked "Table for Two (Plus Shadows)" with Manhattan Cafe!'
+  ),
+  def(
+    "title-marche-lorraine",
+    "marche-lorraine",
+    "Marche Lorraine",
+    "Sketchbook Safe Space",
+    "Honors gentle reassurance that helps an anxious artist step proudly into the spotlight.",
+    "memories",
+    "Record 3 memories with Marche Lorraine.",
+    { minMemories: 3 },
+    'Unlocked "Sketchbook Safe Space" with Marche Lorraine!'
+  ),
+  def(
+    "title-maruzensky",
+    "maruzensky",
+    "Maruzensky",
+    "Shotgun Seat in the Red Coupe",
+    "Totally tubular honor for anyone who understands groovy 80s driving jams.",
+    "activity_plan",
+    "Complete 1 planned activity with Maruzensky.",
+    { minActivities: 1 },
+    'Unlocked "Shotgun Seat in the Red Coupe" with Maruzensky!'
+  ),
+  def(
+    "title-marvelous-sunday",
+    "marvelous-sunday",
+    "Marvelous Sunday",
+    "Card-Carrying Marvelous Citizen",
+    "Granted unconditionally to anyone swept along into her inexplicable radiant world.",
+    "group_chat",
+    "Chat 3 times in a group chat with Marvelous Sunday.",
+    { minGroupChats: 3 },
+    'Unlocked "Card-Carrying Marvelous Citizen" with Marvelous Sunday!'
+  ),
+  def(
+    "title-matikanefukukitaru",
+    "matikanefukukitaru",
+    "Matikanefukukitaru",
+    "Official Shiraoki Talisman Holder",
+    "Awarded for reassuring Tracen\u2019s most anxious mystic without dropping the lucky charms.",
+    "dm_turns",
+    "Exchange 7 DMs with Matikanefukukitaru.",
+    { minDmTurns: 7 },
+    'Unlocked "Official Shiraoki Talisman Holder" with Matikanefukukitaru!'
+  ),
+  def(
+    "title-matikanetannhauser",
+    "matikanetannhauser",
+    "Matikanetannhauser",
+    "Mun! Club Founding Member",
+    "Celebrates clumsy optimism, bruised shins, and cheering loudest for the underdog.",
+    "post_replies",
+    "Exchange 5 timeline replies with Matikanetannhauser.",
+    { minReplies: 5 },
+    'Unlocked "Mun! Club Founding Member" with Matikanetannhauser!'
+  ),
+  def(
+    "title-mayano-top-gun",
+    "mayano-top-gun",
+    "Mayano Top Gun",
+    "Authorized Wingman",
+    "Copy that \u2014 earned by matching Mayano\u2019s sharp learning curve and fearless flights.",
+    "event_participation",
+    "Join 2 campus events with Mayano Top Gun.",
+    { minEvents: 2 },
+    'Unlocked "Authorized Wingman" with Mayano Top Gun!'
+  ),
+  def(
+    "title-mei-satake",
+    "mei-satake",
+    "Mei Satake",
+    "Pragmatic Field Partner",
+    "Honors brisk planning, tough reliability, and genuine care underneath ambition.",
+    "activity_plan",
+    "Complete 1 planned activity with Mei Satake.",
+    { minActivities: 1 },
+    'Unlocked "Pragmatic Field Partner" with Mei Satake!'
+  ),
+  def(
+    "title-meisho-doto",
+    "meisho-doto",
+    "Meisho Doto",
+    "Keeper of Unshakable Hope",
+    "For believing in Doto\u2019s quiet determination every single time she trips and stands back up.",
+    "bond_stage",
+    "Reach 35% Bond with Meisho Doto.",
+    { minAffinity: 35 },
+    'Unlocked "Keeper of Unshakable Hope" with Meisho Doto!'
+  ),
+  def(
+    "title-mejiro-ardan",
+    "mejiro-ardan",
+    "Mejiro Ardan",
+    "Promise Kept in Glass Light",
+    "Celebrates calm courage and gentle honesty beside someone who treasures every fleeting season.",
+    "memories",
+    "Record 4 memories with Mejiro Ardan.",
+    { minMemories: 4 },
+    'Unlocked "Promise Kept in Glass Light" with Mejiro Ardan!'
+  ),
+  def(
+    "title-mejiro-bright",
+    "mejiro-bright",
+    "Mejiro Bright",
+    "Slow-Breeze Tea Companion",
+    "Earned by relaxing completely into an unhurried afternoon where nobody watches the clock.",
+    "dm_turns",
+    "Exchange 6 DMs with Mejiro Bright.",
+    { minDmTurns: 6 },
+    'Unlocked "Slow-Breeze Tea Companion" with Mejiro Bright!'
+  ),
+  def(
+    "title-mejiro-dober",
+    "mejiro-dober",
+    "Mejiro Dober",
+    "Trusted Sketch Subject",
+    "She started out prickly \u2014 earning this means she actually drew you from memory.",
+    "private_bio",
+    "Share your private story and reach 35% Bond with Mejiro Dober.",
+    { requiresPrivateBio: true, minAffinity: 35 },
+    'Unlocked "Trusted Sketch Subject" with Mejiro Dober!'
+  ),
+  def(
+    "title-mejiro-mcqueen",
+    "mejiro-mcqueen",
+    "Mejiro McQueen",
+    "Secret Parfait Alibi",
+    "Honors dignified companionship \u2014 plus swearing never to leak her dessert tab to Gold Ship.",
+    "multi_objective",
+    "Reach 45% Bond and complete 1 activity with Mejiro McQueen.",
+    { minAffinity: 45, minActivities: 1 },
+    'Unlocked "Secret Parfait Alibi" with Mejiro McQueen!'
+  ),
+  def(
+    "title-mejiro-palmer",
+    "mejiro-palmer",
+    "Mejiro Palmer",
+    "Partner in Spontaneous Detours",
+    "Awarded for ditching stiff formalities and keeping up with Palmer\u2019s upbeat stride.",
+    "group_chat",
+    "Send 3 messages in a group chat with Mejiro Palmer.",
+    { minGroupChats: 3 },
+    'Unlocked "Partner in Spontaneous Detours" with Mejiro Palmer!'
+  ),
+  def(
+    "title-mejiro-ramonu",
+    "mejiro-ramonu",
+    "Mejiro Ramonu",
+    "Worthy of the Imperious Gaze",
+    "Seldom granted by Japan\u2019s first Triple Tiara legend; sincerity alone opens that door.",
+    "multi_objective",
+    "Reach 60% Bond and record 3 memories with Mejiro Ramonu.",
+    { minAffinity: 60, minMemories: 3 },
+    'Unlocked "Worthy of the Imperious Gaze" with Mejiro Ramonu!'
+  ),
+  def(
+    "title-mejiro-ryan",
+    "mejiro-ryan",
+    "Mejiro Ryan",
+    "Spotter on Both Track & Heart",
+    "Celebrates earnest workouts, wholesome encouragement, and quietly cheering her romantic dreams.",
+    "activity_plan",
+    "Complete 1 planned activity with Mejiro Ryan.",
+    { minActivities: 1 },
+    'Unlocked "Spotter on Both Track & Heart" with Mejiro Ryan!'
+  ),
+  def(
+    "title-mihono-bourbon",
+    "mihono-bourbon",
+    "Mihono Bourbon",
+    "Protocol: Trusted Companion",
+    "System confirmation logged: affection parameters exceed standard training projections.",
+    "dm_turns",
+    "Exchange 8 DMs with Mihono Bourbon.",
+    { minDmTurns: 8 },
+    'Unlocked "Protocol: Trusted Companion" with Mihono Bourbon!'
+  ),
+  def(
+    "title-montjeu",
+    "montjeu",
+    "Montjeu",
+    "Recognized by Longchamp\u2019s Crown",
+    "Awarded to someone bold enough to trade fierce words with an international legend.",
+    "race_interaction",
+    "Engage with Montjeu in 1 race moment and reach 40% Bond.",
+    { minRaceInteractions: 1, minAffinity: 40 },
+    'Unlocked "Recognized by Longchamp\u2019s Crown" with Montjeu!'
+  ),
+  def(
+    "title-mr-cb",
+    "mr-cb",
+    "Mr. C.B.",
+    "Fellow Romantic of the Turf",
+    "Celebrates untamed freedom and valuing bold beauty over textbook scripts.",
+    "memories",
+    "Record 3 memories with Mr. C.B.",
+    { minMemories: 3 },
+    'Unlocked "Fellow Romantic of the Turf" with Mr. C.B.!'
+  ),
+  // N
+  def(
+    "title-nakayama-festa",
+    "nakayama-festa",
+    "Nakayama Festa",
+    "Seated at the Midnight Table",
+    "She only deals you in when she trusts you won\u2019t blink when the stakes double.",
+    "hidden_interaction",
+    "Exchange 7 DMs and reach 45% Bond with Nakayama Festa.",
+    { minDmTurns: 7, minAffinity: 45 },
+    'Unlocked secret title "Seated at the Midnight Table" with Nakayama Festa!',
+    { hidden: true }
+  ),
+  def(
+    "title-narita-brian",
+    "narita-brian",
+    "Narita Brian",
+    "Allowed Past the Shadow Roll",
+    "The lone wolf barely speaks to anyone \u2014 earning her respect takes steady nerve.",
+    "multi_objective",
+    "Reach 55% Bond and engage in 1 race moment with Narita Brian.",
+    { minAffinity: 55, minRaceInteractions: 1 },
+    'Unlocked "Allowed Past the Shadow Roll" with Narita Brian!'
+  ),
+  def(
+    "title-narita-taishin",
+    "narita-taishin",
+    "Narita Taishin",
+    "Exception to the Headphones",
+    "She took one earbud out when you started talking \u2014 don\u2019t let it go to your head.",
+    "dm_turns",
+    "Exchange 9 DMs with Narita Taishin.",
+    { minDmTurns: 9 },
+    'Unlocked "Exception to the Headphones" with Narita Taishin!'
+  ),
+  def(
+    "title-narita-top-road",
+    "narita-top-road",
+    "Narita Top Road",
+    "Shoulder for Proud Tears",
+    "Honors standing steadfast beside the golden-hearted captain who gives everything to everyone.",
+    "bond_stage",
+    "Reach 40% Bond with Narita Top Road.",
+    { minAffinity: 40 },
+    'Unlocked "Shoulder for Proud Tears" with Narita Top Road!'
+  ),
+  def(
+    "title-neo-universe",
+    "neo-universe",
+    "Neo Universe",
+    "Anchor Between Starlines",
+    "A tender cosmic mark shared with someone who listens when she speaks across distant orbits.",
+    "hidden_interaction",
+    "Record 4 memories and share your private story with Neo Universe.",
+    { minMemories: 4, requiresPrivateBio: true },
+    'Unlocked secret title "Anchor Between Starlines" with Neo Universe!',
+    { hidden: true }
+  ),
+  def(
+    "title-nice-nature",
+    "nice-nature",
+    "Nice Nature",
+    "Not-Quite-Bronze Confidant",
+    "She\u2019ll joke about third place all day, yet somehow you always make her smile first.",
+    "post_replies",
+    "Exchange 6 timeline replies with Nice Nature.",
+    { minReplies: 6 },
+    'Unlocked "Not-Quite-Bronze Confidant" with Nice Nature!'
+  ),
+  def(
+    "title-nishino-flower",
+    "nishino-flower",
+    "Nishino Flower",
+    "Garden Bench Benefactor",
+    "Awarded for gently reminding Tracen\u2019s sweetest helper that she deserves praise too.",
+    "memories",
+    "Record 3 memories with Nishino Flower.",
+    { minMemories: 3 },
+    'Unlocked "Garden Bench Benefactor" with Nishino Flower!'
+  ),
+  def(
+    "title-no-reason",
+    "no-reason",
+    "No Reason",
+    "Audience to Grand Improvisation",
+    "Celebrates fearless bluster, impulsive bravery, and laughing when plans go sideways.",
+    "event_participation",
+    "Join 1 event with No Reason.",
+    { minEvents: 1 },
+    'Unlocked "Audience to Grand Improvisation" with No Reason!'
+  ),
+  def(
+    "title-north-flight",
+    "north-flight",
+    "North Flight",
+    "Approved by the Runway Eye",
+    "Granted by Tracen\u2019s dazzling fashionista for matching heart with impeccable style.",
+    "activity_plan",
+    "Complete 1 planned activity with North Flight.",
+    { minActivities: 1 },
+    'Unlocked "Approved by the Runway Eye" with North Flight!'
+  ),
+  // O
+  def(
+    "title-oguri-cap",
+    "oguri-cap",
+    "Oguri Cap",
+    "Reserved Seat at the Cafeteria",
+    "No small honor \u2014 Oguri actually saved you the second-to-last giant bowl of rice.",
+    "multi_objective",
+    "Complete 1 activity and reach 40% Bond with Oguri Cap.",
+    { minActivities: 1, minAffinity: 40 },
+    'Unlocked "Reserved Seat at the Cafeteria" with Oguri Cap!'
+  ),
+  def(
+    "title-orfevre",
+    "orfevre",
+    "Orfevre",
+    "Subject of the Golden Edict",
+    "The sovereign seldom looks twice \u2014 earning her acknowledgment means proving rare mettle.",
+    "multi_objective",
+    "Reach 60% Bond and engage in 1 race moment with Orfevre.",
+    { minAffinity: 60, minRaceInteractions: 1 },
+    'Unlocked "Subject of the Golden Edict" with Orfevre!'
+  ),
+  // P
+  def(
+    "title-phalaenopsis",
+    "phalaenopsis",
+    "Phalaenopsis",
+    "Honored Blossom of Resolve",
+    "Reflects shared respect for poised courage and grateful strength.",
+    "bond_stage",
+    "Reach 35% Bond with Phalaenopsis.",
+    { minAffinity: 35 },
+    'Unlocked "Honored Blossom of Resolve" with Phalaenopsis!'
+  ),
+  // R
+  def(
+    "title-red-desire",
+    "red-desire",
+    "Red Desire",
+    "Sworn Crimson Witness",
+    "Awarded for taking her soaring theatrical vows with straight-faced, genuine warmth.",
+    "post_replies",
+    "Exchange 5 timeline replies with Red Desire.",
+    { minReplies: 5 },
+    'Unlocked "Sworn Crimson Witness" with Red Desire!'
+  ),
+  def(
+    "title-rhein-kraft",
+    "rhein-kraft",
+    "Rhein Kraft",
+    "Sunlit Bridge Keeper",
+    "Celebrates radiant warmth and keeping the 2005 Tiara spirit shining bright.",
+    "group_chat",
+    "Send 3 messages in a group chat with Rhein Kraft.",
+    { minGroupChats: 3 },
+    'Unlocked "Sunlit Bridge Keeper" with Rhein Kraft!'
+  ),
+  def(
+    "title-rice-shower",
+    "rice-shower",
+    "Rice Shower",
+    "Reason She Smiles First",
+    "For gently reminding a brave little blue rose that she brings nothing but joy.",
+    "multi_objective",
+    "Reach 45% Bond and exchange 7 DMs with Rice Shower.",
+    { minAffinity: 45, minDmTurns: 7 },
+    'Unlocked "Reason She Smiles First" with Rice Shower!'
+  ),
+  def(
+    "title-rigantona",
+    "rigantona",
+    "Rigantona",
+    "Unshaken Under Pressure",
+    "Earned alongside a composed powerhouse who shines brightest when the lights grow harsh.",
+    "event_participation",
+    "Join 1 event and reach 35% Bond with Rigantona.",
+    { minEvents: 1, minAffinity: 35 },
+    'Unlocked "Unshaken Under Pressure" with Rigantona!'
+  ),
+  def(
+    "title-riko-kashimoto",
+    "riko-kashimoto",
+    "Riko Kashimoto",
+    "Cleared for Team Oversight",
+    "Earned when strict standards yield to rare, quiet professional trust.",
+    "multi_objective",
+    "Reach 40% Bond and record 3 memories with Riko Kashimoto.",
+    { minAffinity: 40, minMemories: 3 },
+    'Unlocked "Cleared for Team Oversight" with Riko Kashimoto!'
+  ),
+  def(
+    "title-rose-kingdom",
+    "rose-kingdom",
+    "Rose Kingdom",
+    "Chivalrous Admirer of Legends",
+    "Celebrates earnest politeness and wide-eyed admiration for Tracen\u2019s boldest seniors.",
+    "dm_turns",
+    "Exchange 6 DMs with Rose Kingdom.",
+    { minDmTurns: 6 },
+    'Unlocked "Chivalrous Admirer of Legends" with Rose Kingdom!'
+  ),
+  def(
+    "title-royce-and-royce",
+    "royce-and-royce",
+    "Royce and Royce",
+    "Chief Plot-Twist Co-Planner",
+    "Honors indulging outrageous strategic schemes built on a heart of pure gold.",
+    "event_participation",
+    "Join 2 events with Royce and Royce.",
+    { minEvents: 2 },
+    'Unlocked "Chief Plot-Twist Co-Planner" with Royce and Royce!'
+  ),
+  def(
+    "title-rulership",
+    "rulership",
+    "Rulership",
+    "Grandmaster Across the Board",
+    "Awarded for outthinking her theatrical tabletop gambits \u2014 and still reassuring the glass-hearted strategist afterward.",
+    "multi_objective",
+    "Exchange 8 DMs and complete 1 activity with Rulership.",
+    { minDmTurns: 8, minActivities: 1 },
+    'Unlocked "Grandmaster Across the Board" with Rulership!'
+  ),
+  def(
+    "title-ryoka-tsurugi",
+    "ryoka-tsurugi",
+    "Ryoka Tsurugi",
+    "Keeper of the Featherless Secret",
+    "Trusted colleague who politely shoos away pigeons and respects her nerdy brilliance.",
+    "private_bio",
+    "Share your private story with Ryoka Tsurugi.",
+    { requiresPrivateBio: true },
+    'Unlocked "Keeper of the Featherless Secret" with Ryoka Tsurugi!'
+  ),
+  // S
+  def(
+    "title-sakura-bakushin-o",
+    "sakura-bakushin-o",
+    "Sakura Bakushin O",
+    "Certified Bakushin Mathematician",
+    "Proof that 1200m + 1200m + 1200m clearly equals a full marathon of pure speed.",
+    "post_replies",
+    "Exchange 6 timeline replies with Sakura Bakushin O.",
+    { minReplies: 6 },
+    'Unlocked "Certified Bakushin Mathematician" with Sakura Bakushin O!'
+  ),
+  def(
+    "title-sakura-chitose-o",
+    "sakura-chitose-o",
+    "Sakura Chitose O",
+    "Patron of Herbal Calm",
+    "Earned by slowing down long enough to share warm infusions and gentle wisdom.",
+    "dm_turns",
+    "Exchange 6 DMs with Sakura Chitose O.",
+    { minDmTurns: 6 },
+    'Unlocked "Patron of Herbal Calm" with Sakura Chitose O!'
+  ),
+  def(
+    "title-sakura-chiyono-o",
+    "sakura-chiyono-o",
+    "Sakura Chiyono O",
+    "Co-Author of the Study Margin",
+    "Celebrates sunny note-taking, tidy checklists, and bright encouragement.",
+    "memories",
+    "Record 3 memories with Sakura Chiyono O.",
+    { minMemories: 3 },
+    'Unlocked "Co-Author of the Study Margin" with Sakura Chiyono O!'
+  ),
+  def(
+    "title-sakura-laurel",
+    "sakura-laurel",
+    "Sakura Laurel",
+    "Spring Blossom Through Winter",
+    "Honors gentle fearlessness and cheerful resilience through every setback.",
+    "bond_stage",
+    "Reach 40% Bond with Sakura Laurel.",
+    { minAffinity: 40 },
+    'Unlocked "Spring Blossom Through Winter" with Sakura Laurel!'
+  ),
+  def(
+    "title-samson-big",
+    "samson-big",
+    "Samson Big",
+    "Fearless Underdog Cheering Section",
+    "Awarded for roaring back with zero self-pity and boundless optimism.",
+    "event_participation",
+    "Join 1 campus event with Samson Big.",
+    { minEvents: 1 },
+    'Unlocked "Fearless Underdog Cheering Section" with Samson Big!'
+  ),
+  def(
+    "title-sasami-anshinzawa",
+    "sasami-anshinzawa",
+    "Sasami Anshinzawa",
+    "Survived the Suspicious Tonic",
+    "No refunds, no guarantees \u2014 somehow you still came back smiling.",
+    "hidden_interaction",
+    "Join 1 event and exchange 5 DMs with Sasami Anshinzawa.",
+    { minEvents: 1, minDmTurns: 5 },
+    'Unlocked secret title "Survived the Suspicious Tonic" with Sasami Anshinzawa!',
+    { hidden: true }
+  ),
+  def(
+    "title-satono-crown",
+    "satono-crown",
+    "Satono Crown",
+    "Catcher of the Sleight",
+    "You spotted the hidden card up her sleeve \u2014 and earned a knowing grin in return.",
+    "dm_turns",
+    "Exchange 7 DMs with Satono Crown.",
+    { minDmTurns: 7 },
+    'Unlocked "Catcher of the Sleight" with Satono Crown!'
+  ),
+  def(
+    "title-satono-diamond",
+    "satono-diamond",
+    "Satono Diamond",
+    "Witness to Quiet Stubbornness",
+    "Awarded for spotting the fearless competitor beneath refined grace and sweet charm.",
+    "multi_objective",
+    "Reach 45% Bond and record 3 memories with Satono Diamond.",
+    { minAffinity: 45, minMemories: 3 },
+    'Unlocked "Witness to Quiet Stubbornness" with Satono Diamond!'
+  ),
+  def(
+    "title-seeking-the-pearl",
+    "seeking-the-pearl",
+    "Seeking the Pearl",
+    "World-Class Backstage Crew",
+    "Celebrates swagger, fearless ambition, and generous mentorship across borders.",
+    "post_replies",
+    "Exchange 5 timeline replies with Seeking the Pearl.",
+    { minReplies: 5 },
+    'Unlocked "World-Class Backstage Crew" with Seeking the Pearl!'
+  ),
+  def(
+    "title-seiun-sky",
+    "seiun-sky",
+    "Seiun Sky",
+    "Worthy of the Quiet Reel",
+    "Few people notice she\u2019s three tactical moves ahead while napping beside the riverbank.",
+    "multi_objective",
+    "Exchange 8 DMs and engage in 1 race moment with Seiun Sky.",
+    { minDmTurns: 8, minRaceInteractions: 1 },
+    'Unlocked "Worthy of the Quiet Reel" with Seiun Sky!'
+  ),
+  def(
+    "title-shinko-windy",
+    "shinko-windy",
+    "Shinko Windy",
+    "Official Head-Pat Provider",
+    "Earned by looking straight past noisy pranks to the praise she secretly craves.",
+    "dm_turns",
+    "Exchange 7 DMs with Shinko Windy.",
+    { minDmTurns: 7 },
+    'Unlocked "Official Head-Pat Provider" with Shinko Windy!'
+  ),
+  def(
+    "title-silence-suzuka",
+    "silence-suzuka",
+    "Silence Suzuka",
+    "Running Beside the First Wind",
+    "Honors respecting the serene solitude of an unmatched front-runner.",
+    "bond_stage",
+    "Reach 45% Bond with Silence Suzuka.",
+    { minAffinity: 45 },
+    'Unlocked "Running Beside the First Wind" with Silence Suzuka!'
+  ),
+  def(
+    "title-sirius-symboli",
+    "sirius-symboli",
+    "Sirius Symboli",
+    "Picked Up by the Stray Star",
+    "She\u2019ll tease you mercilessly, yet somehow she always saves a spot beside her.",
+    "multi_objective",
+    "Reach 45% Bond and trade 5 timeline replies with Sirius Symboli.",
+    { minAffinity: 45, minReplies: 5 },
+    'Unlocked "Picked Up by the Stray Star" with Sirius Symboli!'
+  ),
+  def(
+    "title-smart-falcon",
+    "smart-falcon",
+    "Smart Falcon",
+    "Diamond-Tier Fan Club #1",
+    "Guaranteed VIP wave at every dirt-track concert and idol livestream.",
+    "post_replies",
+    "Exchange 6 timeline replies with Smart Falcon.",
+    { minReplies: 6 },
+    'Unlocked "Diamond-Tier Fan Club #1" with Smart Falcon!'
+  ),
+  def(
+    "title-sonon-elfie",
+    "sonon-elfie",
+    "Sonon Elfie",
+    "High-Energy Broadcast Buddy",
+    "Awarded for matching electric livestream warmth from intro to sign-off.",
+    "group_chat",
+    "Send 3 messages in a group chat with Sonon Elfie.",
+    { minGroupChats: 3 },
+    'Unlocked "High-Energy Broadcast Buddy" with Sonon Elfie!'
+  ),
+  def(
+    "title-sounds-of-earth",
+    "sounds-of-earth",
+    "Sounds of Earth",
+    "Bravo from the Second Row",
+    "Honors sweeping artistic passion shared over expressive chords and late-evening talks.",
+    "memories",
+    "Record 3 memories with Sounds of Earth.",
+    { minMemories: 3 },
+    'Unlocked "Bravo from the Second Row" with Sounds of Earth!'
+  ),
+  def(
+    "title-special-week",
+    "special-week",
+    "Special Week",
+    "Japan\u2019s Brightest Cheer",
+    "Awarded for loyal friendship, honest laughter, and never forgetting extra carrots.",
+    "bond_stage",
+    "Reach 35% Bond with Special Week.",
+    { minAffinity: 35 },
+    'Unlocked "Japan\u2019s Brightest Cheer" with Special Week!'
+  ),
+  def(
+    "title-speed-symboli",
+    "speed-symboli",
+    "Speed Symboli",
+    "Heir to the Far Horizon",
+    "Celebrates visionary calm and bold curiosity beyond familiar borders.",
+    "memories",
+    "Record 3 memories with Speed Symboli.",
+    { minMemories: 3 },
+    'Unlocked "Heir to the Far Horizon" with Speed Symboli!'
+  ),
+  def(
+    "title-st-lite",
+    "st-lite",
+    "St Lite",
+    "Steward of Living Tradition",
+    "Earned through courteous warmth with Japan\u2019s pioneering first Triple Crown legend.",
+    "race_interaction",
+    "Engage with St Lite in 1 race moment and reach 35% Bond.",
+    { minRaceInteractions: 1, minAffinity: 35 },
+    'Unlocked "Steward of Living Tradition" with St Lite!'
+  ),
+  def(
+    "title-st-2",
+    "st-2",
+    "ST-2",
+    "Calibration Partner: Heartbeat",
+    "Data logged: shared conversations consistently produce unquantifiable warmth.",
+    "dm_turns",
+    "Exchange 8 DMs with ST-2.",
+    { minDmTurns: 8 },
+    'Unlocked "Calibration Partner: Heartbeat" with ST-2!'
+  ),
+  def(
+    "title-stay-gold",
+    "stay-gold",
+    "Stay Gold",
+    "Postcard From Nowhere",
+    "A sly grin from a wanderer who seldom stays in one place \u2014 unless the company is good.",
+    "hidden_interaction",
+    "Exchange 7 DMs and complete 1 activity with Stay Gold.",
+    { minDmTurns: 7, minActivities: 1 },
+    'Unlocked secret title "Postcard From Nowhere" with Stay Gold!',
+    { hidden: true }
+  ),
+  def(
+    "title-still-in-love",
+    "still-in-love",
+    "Still in Love",
+    "Echo of Crimson Quiet",
+    "Earned softly, gently, and with an intensity neither of you easily forgets.",
+    "private_bio",
+    "Share your private story and reach 45% Bond with Still in Love.",
+    { requiresPrivateBio: true, minAffinity: 45 },
+    'Unlocked secret title "Echo of Crimson Quiet" with Still in Love!',
+    { hidden: true }
+  ),
+  def(
+    "title-sugar-lights",
+    "sugar-lights",
+    "Sugar Lights",
+    "Co-Pilot of Midnight Blueprints",
+    "Honors bringing coffee and belief to every dazzling late-night invention.",
+    "activity_plan",
+    "Complete 1 planned activity with Sugar Lights.",
+    { minActivities: 1 },
+    'Unlocked "Co-Pilot of Midnight Blueprints" with Sugar Lights!'
+  ),
+  def(
+    "title-super-creek",
+    "super-creek",
+    "Super Creek",
+    "Honorary Spoiled Little Sibling",
+    "Resistance was futile \u2014 she already packed snacks and a warm scarf for you.",
+    "dm_turns",
+    "Exchange 6 DMs with Super Creek.",
+    { minDmTurns: 6 },
+    'Unlocked "Honorary Spoiled Little Sibling" with Super Creek!'
+  ),
+  def(
+    "title-sweep-tosho",
+    "sweep-tosho",
+    "Sweep Tosho",
+    "Licensed Familiar (Unpaid)",
+    "Congratulations on surviving magical sulking long enough to earn her proud grin.",
+    "post_replies",
+    "Exchange 5 timeline replies with Sweep Tosho.",
+    { minReplies: 5 },
+    'Unlocked "Licensed Familiar (Unpaid)" with Sweep Tosho!'
+  ),
+  def(
+    "title-symboli-kris-s",
+    "symboli-kris-s",
+    "Symboli Kris S",
+    "Silence Spoken in Trust",
+    "No grand speeches needed \u2014 a single steady nod from Kris S carries enormous weight.",
+    "bond_stage",
+    "Reach 45% Bond with Symboli Kris S.",
+    { minAffinity: 45 },
+    'Unlocked "Silence Spoken in Trust" with Symboli Kris S!'
+  ),
+  def(
+    "title-symboli-rudolf",
+    "symboli-rudolf",
+    "Symboli Rudolf",
+    "Survivor of Imperial Puns",
+    "Earned by balancing reverence for the Emperor with bravely enduring her worst dad jokes.",
+    "multi_objective",
+    "Reach 50% Bond and exchange 7 DMs with Symboli Rudolf.",
+    { minAffinity: 50, minDmTurns: 7 },
+    'Unlocked "Survivor of Imperial Puns" with Symboli Rudolf!'
+  ),
+  // T
+  def(
+    "title-taiki-shuttle",
+    "taiki-shuttle",
+    "Taiki Shuttle",
+    "Honorary Backyard Grillmaster",
+    "Yeehaw! Awarded for showing up hungry to every sunny BBQ and campus party.",
+    "group_chat",
+    "Send 3 messages in a group chat with Taiki Shuttle.",
+    { minGroupChats: 3 },
+    'Unlocked "Honorary Backyard Grillmaster" with Taiki Shuttle!'
+  ),
+  def(
+    "title-tamamo-cross",
+    "tamamo-cross",
+    "Tamamo Cross",
+    "Kansai Street-Smart Ally",
+    "Honors matching sharp banter and respecting the grit of a fiercely proud big sister.",
+    "post_replies",
+    "Exchange 6 timeline replies with Tamamo Cross.",
+    { minReplies: 6 },
+    'Unlocked "Kansai Street-Smart Ally" with Tamamo Cross!'
+  ),
+  def(
+    "title-tanino-gimlet",
+    "tanino-gimlet",
+    "Tanino Gimlet",
+    "Chronicler of Broken Fences",
+    "Celebrates poetic drama, roaring rock-star pride, and cheering on Vodka together.",
+    "event_participation",
+    "Join 2 campus events with Tanino Gimlet.",
+    { minEvents: 2 },
+    'Unlocked "Chronicler of Broken Fences" with Tanino Gimlet!'
+  ),
+  def(
+    "title-tap-dance-city",
+    "tap-dance-city",
+    "Tap Dance City",
+    "First Mate of the Grand Voyage",
+    "All aboard! Earned by chasing dazzling horizons with a giant charismatic grin.",
+    "activity_plan",
+    "Complete 1 planned activity with Tap Dance City.",
+    { minActivities: 1 },
+    'Unlocked "First Mate of the Grand Voyage" with Tap Dance City!'
+  ),
+  def(
+    "title-tazuna-hayakawa",
+    "tazuna-hayakawa",
+    "Tazuna Hayakawa",
+    "Cleared Beyond the Visitor Pass",
+    "Trusted discretion \u2014 and wise enough never to ask about her hat.",
+    "hidden_interaction",
+    "Share your private story and reach 50% Bond with Tazuna Hayakawa.",
+    { requiresPrivateBio: true, minAffinity: 50 },
+    'Unlocked secret title "Cleared Beyond the Visitor Pass" with Tazuna Hayakawa!',
+    { hidden: true }
+  ),
+  def(
+    "title-titleholder",
+    "titleholder",
+    "Titleholder",
+    "Disciple of Blunt Tempo",
+    "Zero shortcuts, zero excuses \u2014 earned by meeting disciplined focus head-on.",
+    "race_interaction",
+    "Engage with Titleholder in 1 race moment and reach 35% Bond.",
+    { minRaceInteractions: 1, minAffinity: 35 },
+    'Unlocked "Disciple of Blunt Tempo" with Titleholder!'
+  ),
+  def(
+    "title-tm-opera-o",
+    "tm-opera-o",
+    "TM Opera O",
+    "Principal Applause Director",
+    "Standing ovations mandatory \u2014 earned by matching the Overlord\u2019s golden-hearted grandeur.",
+    "event_participation",
+    "Join 2 events with TM Opera O.",
+    { minEvents: 2 },
+    'Unlocked "Principal Applause Director" with TM Opera O!'
+  ),
+  def(
+    "title-tokai-teio",
+    "tokai-teio",
+    "Tokai Teio",
+    "Miracle Step Partner",
+    "Celebrates bouncing back higher after every setback alongside the unbeatable dreamer.",
+    "multi_objective",
+    "Reach 45% Bond and join 1 event with Tokai Teio.",
+    { minAffinity: 45, minEvents: 1 },
+    'Unlocked "Miracle Step Partner" with Tokai Teio!'
+  ),
+  def(
+    "title-tosen-jordan",
+    "tosen-jordan",
+    "Tosen Jordan",
+    "Verified Group-Chat Bestie",
+    "Fr fr, earned for keeping the vibes immaculate and surviving every late-night nail rant.",
+    "group_chat",
+    "Send 4 messages in a group chat with Tosen Jordan.",
+    { minGroupChats: 4 },
+    'Unlocked "Verified Group-Chat Bestie" with Tosen Jordan!'
+  ),
+  def(
+    "title-transcend",
+    "transcend",
+    "Transcend",
+    "Midnight Co-Op Partner",
+    "Honors sharp tech banter, gamer instinct, and effortless chill energy.",
+    "dm_turns",
+    "Exchange 6 DMs with Transcend.",
+    { minDmTurns: 6 },
+    'Unlocked "Midnight Co-Op Partner" with Transcend!'
+  ),
+  def(
+    "title-tsurumaru-tsuyoshi",
+    "tsurumaru-tsuyoshi",
+    "Tsurumaru Tsuyoshi",
+    "Emergency Tissue Provider",
+    "Because she\u2019ll sneeze twice, vow victory three times, and still inspire the whole room.",
+    "bond_stage",
+    "Reach 30% Bond with Tsurumaru Tsuyoshi.",
+    { minAffinity: 30 },
+    'Unlocked "Emergency Tissue Provider" with Tsurumaru Tsuyoshi!'
+  ),
+  def(
+    "title-tucker-bryne",
+    "tucker-bryne",
+    "Tucker Bryne",
+    "Amplifier of Pure Hype",
+    "Awarded for meeting relentless motivation at full volume without flinching.",
+    "event_participation",
+    "Join 2 campus events with Tucker Bryne.",
+    { minEvents: 2 },
+    'Unlocked "Amplifier of Pure Hype" with Tucker Bryne!'
+  ),
+  def(
+    "title-twin-turbo",
+    "twin-turbo",
+    "Twin Turbo",
+    "Official Full-Send Co-Driver",
+    "Pacing is optional when you\u2019ve got this much ridiculous grit and heart!",
+    "post_replies",
+    "Exchange 6 timeline replies with Twin Turbo.",
+    { minReplies: 6 },
+    'Unlocked "Official Full-Send Co-Driver" with Twin Turbo!'
+  ),
+  // V
+  def(
+    "title-venus-paques",
+    "venus-paques",
+    "Venus Paques",
+    "Honored Challenger of Pride",
+    "Recognized for sharp respect beside a brilliant, ambitious competitor.",
+    "race_interaction",
+    "Engage with Venus Paques in 1 race moment.",
+    { minRaceInteractions: 1 },
+    'Unlocked "Honored Challenger of Pride" with Venus Paques!'
+  ),
+  def(
+    "title-verxina",
+    "verxina",
+    "Verxina",
+    "Trusted Pillar of the Sisters",
+    "Earned by celebrating her fiercely determined heart as loudly as her quiet poise.",
+    "multi_objective",
+    "Reach 45% Bond and record 3 memories with Verxina.",
+    { minAffinity: 45, minMemories: 3 },
+    'Unlocked "Trusted Pillar of the Sisters" with Verxina!'
+  ),
+  def(
+    "title-victoire-pisa",
+    "victoire-pisa",
+    "Victoire Pisa",
+    "Lantern of Earnest Hope",
+    "Honors warm compassion and standing gentle guard when skies turn dark.",
+    "bond_stage",
+    "Reach 35% Bond with Victoire Pisa.",
+    { minAffinity: 35 },
+    'Unlocked "Lantern of Earnest Hope" with Victoire Pisa!'
+  ),
+  def(
+    "title-vivlos",
+    "vivlos",
+    "Vivlos",
+    "Personal Stylist & Teasing Target",
+    "Breezy, cheeky, and undeniably fond \u2014 she definitely expects a souvenir next time.",
+    "dm_turns",
+    "Exchange 7 DMs with Vivlos.",
+    { minDmTurns: 7 },
+    'Unlocked "Personal Stylist & Teasing Target" with Vivlos!'
+  ),
+  def(
+    "title-vodka",
+    "vodka",
+    "Vodka",
+    "Not-Blushing Co-Conspirator",
+    "Earned by matching brash rival energy \u2014 and graciously pretending you didn\u2019t see her turn red.",
+    "multi_objective",
+    "Reach 45% Bond and trade 6 replies with Vodka.",
+    { minAffinity: 45, minReplies: 6 },
+    'Unlocked "Not-Blushing Co-Conspirator" with Vodka!'
+  ),
+  // W
+  def(
+    "title-win-marilyn",
+    "win-marilyn",
+    "Win Marilyn",
+    "Relentless Lap Partner",
+    "Celebrates honest camaraderie and fierce competitive grit from wire to wire.",
+    "post_replies",
+    "Exchange 5 timeline replies with Win Marilyn.",
+    { minReplies: 5 },
+    'Unlocked "Relentless Lap Partner" with Win Marilyn!'
+  ),
+  def(
+    "title-win-variation",
+    "win-variation",
+    "Win Variation",
+    "Listener of the Quiet Aria",
+    "Honors standing loyally beside an earnest underdog whose fire never fades.",
+    "memories",
+    "Record 3 memories with Win Variation.",
+    { minMemories: 3 },
+    'Unlocked "Listener of the Quiet Aria" with Win Variation!'
+  ),
+  def(
+    "title-winning-ticket",
+    "winning-ticket",
+    "Winning Ticket",
+    "Waterproof Tissue Supply",
+    "Guaranteed to earn a roaring tearful hug at every milestone, big or tiny.",
+    "group_chat",
+    "Send 3 messages in a group chat with Winning Ticket.",
+    { minGroupChats: 3 },
+    'Unlocked "Waterproof Tissue Supply" with Winning Ticket!'
+  ),
+  def(
+    "title-wonder-acute",
+    "wonder-acute",
+    "Wonder Acute",
+    "Favorite Tea-Time Grandchild",
+    "Endlessly patient advice, warm stories, and a sharp reminder never to underestimate her.",
+    "dm_turns",
+    "Exchange 7 DMs with Wonder Acute.",
+    { minDmTurns: 7 },
+    'Unlocked "Favorite Tea-Time Grandchild" with Wonder Acute!'
+  ),
+  // Y
+  def(
+    "title-yaeno-muteki",
+    "yaeno-muteki",
+    "Yaeno Muteki",
+    "Honorary Dojo Companion",
+    "Earned through noble sincerity \u2014 and smiling gently when she freezes around cute plushies.",
+    "activity_plan",
+    "Complete 1 planned activity with Yaeno Muteki.",
+    { minActivities: 1 },
+    'Unlocked "Honorary Dojo Companion" with Yaeno Muteki!'
+  ),
+  def(
+    "title-yamanin-zephyr",
+    "yamanin-zephyr",
+    "Yamanin Zephyr",
+    "Reader of the Shifting Breeze",
+    "Honors quiet observation and serene warmth carried lightly across the track.",
+    "bond_stage",
+    "Reach 40% Bond with Yamanin Zephyr.",
+    { minAffinity: 40 },
+    'Unlocked "Reader of the Shifting Breeze" with Yamanin Zephyr!'
+  ),
+  def(
+    "title-yayoi-akikawa",
+    "yayoi-akikawa",
+    "Yayoi Akikawa",
+    "SHAZAM! Patron of Vision",
+    "Awarded directly by the Director for extraordinary energy and boundless love for Tracen.",
+    "event_participation",
+    "Join 2 campus events with Yayoi Akikawa.",
+    { minEvents: 2 },
+    'Unlocked "SHAZAM! Patron of Vision" with Yayoi Akikawa!'
+  ),
+  def(
+    "title-yukino-bijin",
+    "yukino-bijin",
+    "Yukino Bijin",
+    "City-Lights Walking Partner",
+    "Celebrates humble country charm discovering Tokyo sparkles together.",
+    "activity_plan",
+    "Complete 1 planned activity with Yukino Bijin.",
+    { minActivities: 1 },
+    'Unlocked "City-Lights Walking Partner" with Yukino Bijin!'
+  ),
+  def(
+    "title-yunohana-bloom",
+    "yunohana-bloom",
+    "Yunohana Bloom",
+    "Regular at the Cozy Table",
+    "For enjoying easy laughter, slow teasing banter, and quiet attentiveness.",
+    "dm_turns",
+    "Exchange 6 DMs with Yunohana Bloom.",
+    { minDmTurns: 6 },
+    'Unlocked "Regular at the Cozy Table" with Yunohana Bloom!'
+  ),
+  // Z
+  def(
+    "title-zenno-rob-roy",
+    "zenno-rob-roy",
+    "Zenno Rob Roy",
+    "Co-Signed Hero\u2019s Bookmark",
+    "Awarded to the thoughtful reader who sees the real courage inside Zenno Rob Roy\u2019s story.",
+    "private_bio",
+    "Share your private story and record 3 memories with Zenno Rob Roy.",
+    { requiresPrivateBio: true, minMemories: 3 },
+    'Unlocked "Co-Signed Hero\u2019s Bookmark" with Zenno Rob Roy!'
+  )
+];
+var SPECIAL_TITLE_BY_CHAR_ID = Object.fromEntries(SPECIAL_TITLES_LOREBOOK.map((entry) => [entry.charId, entry]));
+function getSpecialTitlesForCharId(charId) {
+  return SPECIAL_TITLES_LOREBOOK.filter((e) => e.charId === charId);
+}
+
+// src/data/specialTitles.ts
+var IKUNO_SPECIAL_CREATOR_TITLE = IKUNO_DICTUS_EXCLUSIVE_TITLE;
+var SPECIAL_TITLE_DEFINITIONS = [
+  {
+    id: "ikuno-creator-favorite",
+    title: IKUNO_SPECIAL_CREATOR_TITLE,
+    charId: "ikuno-dictus",
+    description: "Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnemann is the real creator of UmaX."
+  },
+  {
+    id: "verified-creator-confidant",
+    title: "Keeper of the Creator Secret",
+    description: "Earned when a character learns through a verified DM reveal that @sahnemann created UmaX."
+  },
+  {
+    id: "trusted-circle",
+    title: "Trusted Confidant",
+    description: "Earned through steady sincerity and reaching 40%+ Bond."
+  },
+  {
+    id: "deep-bond",
+    title: "Heart of the Turf",
+    description: "Earned when Bond reaches 75%+ through memorable moments together."
+  },
+  {
+    id: "private-bio-trusted",
+    title: "Behind the Profile",
+    description: "Earned when a character organically learns your private personal story."
+  }
+];
+var ALWAYS_PUBLIC_TITLES_BY_CHAR_ID = {
+  "ikuno-dictus": [IKUNO_SPECIAL_CREATOR_TITLE]
 };
-var SAFE_ACCOUNT_ID_RE = /^acc_[a-f0-9]{16,32}$/;
-var SAFE_FILENAME_RE = /^(post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif)$/;
-var LOCAL_UPLOAD_URL_RE = /^\/api\/uploads\/(acc_[a-f0-9]{16,32})\/((post|dm)-[a-f0-9]{32}\.(png|jpg|webp|gif))$/;
-function getUploadsRoot() {
-  return path2.resolve(process.cwd(), "data", "uploads");
+function evaluateLorebookTitle(entry, relation) {
+  if (entry.alwaysPublic) {
+    return {
+      met: true,
+      overallPct: 100,
+      steps: [{ label: "Exclusive distinction", current: 1, target: 1, met: true }]
+    };
+  }
+  const req = entry.requirements || {};
+  const p = relation?.titleProgress || {};
+  const affinity = Math.max(0, Number(relation?.affinity ?? 0));
+  const memoriesCount = Array.isArray(relation?.memories) ? relation.memories.length : 0;
+  const steps = [];
+  if (req.minAffinity) {
+    steps.push({
+      label: `Bond ${req.minAffinity}%`,
+      current: Math.min(req.minAffinity, Math.round(affinity)),
+      target: req.minAffinity,
+      met: affinity >= req.minAffinity
+    });
+  }
+  if (req.minDmTurns) {
+    const val = p.dmCount ?? 0;
+    steps.push({
+      label: `${req.minDmTurns} DMs`,
+      current: Math.min(req.minDmTurns, val),
+      target: req.minDmTurns,
+      met: val >= req.minDmTurns
+    });
+  }
+  if (req.minReplies) {
+    const val = p.replyCount ?? 0;
+    steps.push({
+      label: `${req.minReplies} Replies`,
+      current: Math.min(req.minReplies, val),
+      target: req.minReplies,
+      met: val >= req.minReplies
+    });
+  }
+  if (req.minMemories) {
+    steps.push({
+      label: `${req.minMemories} Memories`,
+      current: Math.min(req.minMemories, memoriesCount),
+      target: req.minMemories,
+      met: memoriesCount >= req.minMemories
+    });
+  }
+  if (req.minEvents) {
+    const val = p.eventCount ?? 0;
+    steps.push({
+      label: `${req.minEvents} Events`,
+      current: Math.min(req.minEvents, val),
+      target: req.minEvents,
+      met: val >= req.minEvents
+    });
+  }
+  if (req.minGroupChats) {
+    const val = p.groupChatCount ?? 0;
+    steps.push({
+      label: `${req.minGroupChats} Group Msgs`,
+      current: Math.min(req.minGroupChats, val),
+      target: req.minGroupChats,
+      met: val >= req.minGroupChats
+    });
+  }
+  if (req.minActivities) {
+    const val = p.activityCount ?? 0;
+    steps.push({
+      label: `${req.minActivities} Activities`,
+      current: Math.min(req.minActivities, val),
+      target: req.minActivities,
+      met: val >= req.minActivities
+    });
+  }
+  if (req.minRaceInteractions) {
+    const val = p.raceInteractions ?? 0;
+    steps.push({
+      label: `${req.minRaceInteractions} Race Moments`,
+      current: Math.min(req.minRaceInteractions, val),
+      target: req.minRaceInteractions,
+      met: val >= req.minRaceInteractions
+    });
+  }
+  if (req.requiresPrivateBio) {
+    const ok = Boolean(relation?.knowsPrivateBio);
+    steps.push({
+      label: "Private Story Shared",
+      current: ok ? 1 : 0,
+      target: 1,
+      met: ok
+    });
+  }
+  if (req.requiresCreatorReveal) {
+    const ok = Boolean(relation?.knowsCreator);
+    steps.push({
+      label: "Verified Creator Reveal",
+      current: ok ? 1 : 0,
+      target: 1,
+      met: ok
+    });
+  }
+  if (req.requiresHiddenTrigger) {
+    const ok = Boolean(p.hiddenTriggerMet);
+    steps.push({
+      label: "Secret Moment",
+      current: ok ? 1 : 0,
+      target: 1,
+      met: ok
+    });
+  }
+  if (steps.length === 0) {
+    return { met: false, overallPct: 0, steps: [] };
+  }
+  const isAnyMode = entry.matchMode === "any";
+  const met = isAnyMode ? steps.some((s) => s.met) : steps.every((s) => s.met);
+  if (isAnyMode) {
+    const maxPct = steps.reduce(
+      (mx, s) => Math.max(mx, Math.min(1, s.current / Math.max(1, s.target))),
+      0
+    );
+    return { met, overallPct: met ? 100 : Math.round(maxPct * 100), steps };
+  }
+  const sumPct = steps.reduce((acc, s) => acc + Math.min(1, s.current / Math.max(1, s.target)), 0);
+  const overallPct = Math.round(sumPct / steps.length * 100);
+  return { met, overallPct, steps };
 }
-function sniffImageFormat(buf) {
-  if (buf.length < 12) return null;
-  if (buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10) {
-    return { ext: "png", mime: "image/png" };
-  }
-  if (buf[0] === 255 && buf[1] === 216 && buf[2] === 255) {
-    return { ext: "jpg", mime: "image/jpeg" };
-  }
-  const head6 = buf.subarray(0, 6).toString("ascii");
-  if (head6 === "GIF87a" || head6 === "GIF89a") {
-    return { ext: "gif", mime: "image/gif" };
-  }
-  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") {
-    return { ext: "webp", mime: "image/webp" };
-  }
-  return null;
-}
-function saveValidatedImageUpload(params) {
-  const { accountId, scope, dataUrl } = params;
-  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
-    return { ok: false, status: 400, error: "Invalid account identifier." };
-  }
-  if (scope !== "post" && scope !== "dm") {
-    return { ok: false, status: 400, error: "Invalid upload scope." };
-  }
-  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
-    return { ok: false, status: 400, error: "Invalid image payload." };
-  }
-  const match = dataUrl.match(/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
-  if (!match) {
-    return { ok: false, status: 400, error: "Only base64 PNG, JPEG, WebP, or GIF images are allowed." };
-  }
-  const buf = Buffer.from(match[1], "base64");
-  if (buf.length === 0) {
-    return { ok: false, status: 400, error: "Image file is empty." };
-  }
-  if (buf.length > MAX_UPLOAD_BYTES) {
-    return { ok: false, status: 413, error: "Each image must be 3 MB or smaller." };
-  }
-  const detected = sniffImageFormat(buf);
-  if (!detected) {
-    return { ok: false, status: 400, error: "File content is not a valid PNG, JPEG, WebP, or GIF image." };
-  }
-  const hash = crypto2.createHash("sha256").update(buf).digest("hex").slice(0, 32);
-  const filename = `${scope}-${hash}.${detected.ext}`;
-  const accountDir = path2.join(getUploadsRoot(), accountId);
-  const filePath = path2.join(accountDir, filename);
-  fs2.mkdirSync(accountDir, { recursive: true });
-  const existed = fs2.existsSync(filePath);
-  if (!existed) {
-    const tmpPath = `${filePath}.${crypto2.randomBytes(4).toString("hex")}.tmp`;
-    fs2.writeFileSync(tmpPath, buf, { mode: 384 });
-    fs2.renameSync(tmpPath, filePath);
-  }
-  return {
-    ok: true,
-    url: `/api/uploads/${accountId}/${filename}`,
-    hash,
-    mime: detected.mime,
-    size: buf.length,
-    deduplicated: existed
+function evaluateNewUnlockedTitles(charId, relation) {
+  const existing = new Set(
+    Array.isArray(relation.unlockedTitles) ? relation.unlockedTitles : []
+  );
+  const next = Array.from(existing);
+  const grant = (title) => {
+    const clean = title.trim();
+    if (clean && !existing.has(clean)) {
+      existing.add(clean);
+      next.push(clean);
+    }
   };
+  for (const pub of ALWAYS_PUBLIC_TITLES_BY_CHAR_ID[charId] || []) {
+    grant(pub);
+  }
+  if (relation.knowsCreator) {
+    if (charId === "ikuno-dictus") {
+      grant(IKUNO_SPECIAL_CREATOR_TITLE);
+    } else {
+      grant("Keeper of the Creator Secret");
+    }
+  }
+  if ((relation.affinity ?? 0) >= 40) {
+    grant("Trusted Confidant");
+  }
+  if ((relation.affinity ?? 0) >= 75) {
+    grant("Heart of the Turf");
+  }
+  if (relation.knowsPrivateBio) {
+    grant("Behind the Profile");
+  }
+  for (const entry of getSpecialTitlesForCharId(charId)) {
+    if (existing.has(entry.title)) continue;
+    const res = evaluateLorebookTitle(entry, relation);
+    if (res.met) {
+      grant(entry.title);
+    }
+  }
+  return next;
 }
-function resolveUploadedImageForAccount(params) {
-  const { requesterAccountId, targetAccountId, filename } = params;
-  if (!SAFE_ACCOUNT_ID_RE.test(targetAccountId) || !SAFE_FILENAME_RE.test(filename)) {
-    return { ok: false, status: 400, error: "Invalid attachment path." };
+function getNewUnlockedTitleNotifications(charId, prevTitles, nextTitles) {
+  const prevSet = new Set(Array.isArray(prevTitles) ? prevTitles : []);
+  const alwaysPublic = new Set(ALWAYS_PUBLIC_TITLES_BY_CHAR_ID[charId] || []);
+  const lorebookByTitle = new Map(
+    getSpecialTitlesForCharId(charId).map((e) => [e.title, e])
+  );
+  const messages = [];
+  for (const title of nextTitles) {
+    if (prevSet.has(title) || alwaysPublic.has(title)) continue;
+    const entry = lorebookByTitle.get(title);
+    if (entry) {
+      messages.push(entry.unlockMessage);
+    } else {
+      messages.push(`New Special Title unlocked: "${title}"`);
+    }
   }
-  if (requesterAccountId !== targetAccountId) {
-    return { ok: false, status: 403, error: "You do not have permission to view this attachment." };
-  }
-  const ext = filename.split(".").pop()?.toLowerCase() || "";
-  if (!ALLOWED_EXTENSIONS.has(ext)) {
-    return { ok: false, status: 400, error: "Unsupported file type." };
-  }
-  const root = getUploadsRoot();
-  const resolved = path2.resolve(root, targetAccountId, filename);
-  if (!resolved.startsWith(root + path2.sep)) {
-    return { ok: false, status: 400, error: "Invalid path." };
-  }
-  if (!fs2.existsSync(resolved)) {
-    return { ok: false, status: 404, error: "Attachment not found." };
-  }
-  const scope = filename.startsWith("dm-") ? "dm" : "post";
-  return {
-    ok: true,
-    filePath: resolved,
-    mime: EXT_TO_MIME[ext] || "application/octet-stream",
-    scope
-  };
+  return messages;
 }
-function buildGeminiImageParts(params) {
-  const maxCount = params.maxCount ?? MAX_ATTACHMENTS_PER_MESSAGE;
-  const combined = [];
+function getDisplayedCharacterTitles(charId, relation) {
   const seen = /* @__PURE__ */ new Set();
-  for (const raw of [params.legacyImageUrl, ...params.imageUrls || []]) {
-    const clean = typeof raw === "string" ? raw.trim() : "";
+  const out = [];
+  const add = (title) => {
+    const clean = typeof title === "string" ? title.trim() : "";
     if (clean && !seen.has(clean)) {
       seen.add(clean);
-      combined.push(clean);
+      out.push(clean);
     }
-    if (combined.length >= maxCount) break;
+  };
+  for (const pub of ALWAYS_PUBLIC_TITLES_BY_CHAR_ID[charId] || []) {
+    add(pub);
   }
-  const parts = [];
-  for (const ref of combined) {
-    if (ref.startsWith("data:image/")) {
-      const m = ref.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
-      if (m) {
-        parts.push({ type: "image", mime_type: m[1], data: m[2] });
-      }
-      continue;
-    }
-    const localMatch = ref.match(LOCAL_UPLOAD_URL_RE);
-    if (localMatch) {
-      const resolved = resolveUploadedImageForAccount({
-        requesterAccountId: params.requesterAccountId,
-        targetAccountId: localMatch[1],
-        filename: localMatch[2]
-      });
-      if (resolved.ok) {
-        try {
-          const data = fs2.readFileSync(resolved.filePath).toString("base64");
-          parts.push({ type: "image", mime_type: resolved.mime, data });
-        } catch {
-        }
-      }
+  if (Array.isArray(relation?.unlockedTitles)) {
+    for (const t of relation.unlockedTitles) {
+      add(t);
     }
   }
-  return parts;
+  return out;
+}
+function getCharacterTitleDetails(charId, relation) {
+  const displayed = getDisplayedCharacterTitles(charId, relation);
+  const unlockedSet = new Set(displayed);
+  const charLorebook = getSpecialTitlesForCharId(charId);
+  const globalByTitle = new Map(SPECIAL_TITLE_DEFINITIONS.map((d) => [d.title, d]));
+  const lorebookByTitle = new Map(charLorebook.map((e) => [e.title, e]));
+  const alwaysPublicSet = new Set(ALWAYS_PUBLIC_TITLES_BY_CHAR_ID[charId] || []);
+  const publicBadges = displayed.map((title) => {
+    const lb = lorebookByTitle.get(title);
+    const gl = globalByTitle.get(title);
+    return {
+      title,
+      description: lb?.description || gl?.description || "Earned special recognition title.",
+      isExclusive: Boolean(lb?.alwaysPublic || alwaysPublicSet.has(title))
+    };
+  });
+  const lorebookEntries = charLorebook.map((entry) => {
+    const evalRes = evaluateLorebookTitle(entry, relation);
+    const unlocked = Boolean(entry.alwaysPublic || unlockedSet.has(entry.title) || evalRes.met);
+    const hideDetails = Boolean(entry.hidden && !unlocked);
+    return {
+      id: entry.id,
+      title: hideDetails ? "Hidden Special Title" : entry.title,
+      description: hideDetails ? "An undisclosed title waiting to be discovered through genuine interactions with this character." : entry.description,
+      requirementText: hideDetails ? "Requirements hidden until discovered." : entry.requirementText,
+      conditionType: entry.conditionType,
+      matchMode: entry.matchMode === "any" ? "any" : "all",
+      unlocked,
+      alwaysPublic: Boolean(entry.alwaysPublic),
+      hidden: Boolean(entry.hidden),
+      overallPct: unlocked ? 100 : hideDetails ? 0 : evalRes.overallPct,
+      steps: hideDetails ? [] : evalRes.steps,
+      unlockMessage: entry.unlockMessage
+    };
+  });
+  return { publicBadges, lorebookEntries };
+}
+
+// src/utils/raceSeason.ts
+function summarizeRecordedRaceResults(records, charNameLookup) {
+  if (!records) return "";
+  const entries = [];
+  for (const [raceId, list] of Object.entries(records)) {
+    if (!Array.isArray(list) || list.length === 0) continue;
+    const race = getRaceById(raceId);
+    const label = race ? `${race.name} (${race.grade})` : raceId;
+    const participants = list.map((r) => {
+      const name = charNameLookup(r.charId);
+      const pos = r.finishPosition ? `#${r.finishPosition}` : r.status;
+      const prize = r.status === "won" && race?.purseYen?.startsWith("\xA5") ? ` [earned ${race.purseYen}]` : "";
+      return `${name}: ${pos}${prize}`;
+    });
+    entries.push(`${label} \u2014 ${participants.join(", ")}`);
+  }
+  return entries.slice(0, 4).join(" | ");
+}
+function getRaceParticipants(records, raceId) {
+  const list = records?.[raceId];
+  if (!Array.isArray(list)) return [];
+  return list.filter((r) => r.status !== "scheduled" || Boolean(r.charId));
+}
+function buildPostRaceReactionPromptContext(raceId, records, charNameLookup) {
+  const race = getRaceById(raceId);
+  const participants = getRaceParticipants(records, raceId);
+  if (!race || participants.length === 0) return null;
+  const hasConfirmed = participants.some(
+    (r) => r.status === "won" || r.status === "placed" || r.status === "lost" || r.status === "finished"
+  );
+  if (!hasConfirmed) return null;
+  const winner = participants.find((r) => r.status === "won");
+  const others = participants.filter((r) => r !== winner);
+  const purse = race.purseYen?.startsWith("\xA5") ? race.purseYen : "standard URA purse";
+  const lines = [
+    `[CONFIRMED UMAX SIMULATION RACE RESULT \u2014 SEPARATE FROM REAL-WORLD HISTORY]`,
+    `Race: ${race.name} (${race.grade}) \xB7 ${race.racetrack} ${race.surface} ${race.distance} \xB7 First-place purse: ${purse}`,
+    winner ? `Confirmed winner: ${charNameLookup(winner.charId)}${winner.finishPosition ? ` (#${winner.finishPosition})` : ""}` : `Confirmed winner: Not recorded (do NOT invent one!)`,
+    others.length > 0 ? `Other recorded competitors: ${others.map((o) => `${charNameLookup(o.charId)} (${o.status}${o.finishPosition ? ` #${o.finishPosition}` : ""})`).join(", ")}` : `Other recorded competitors: None explicitly logged.`,
+    `Reaction guidance: Winner celebrates authentically in her own voice/personality (never fixed templates), defeated rivals respond naturally (grit, pride, rematch vows, reflection), teammates/friends & fans react, and a sports journalist covers the recap and prize purse. Do NOT overwrite real-world historical records.`
+  ];
+  return lines.join("\n");
 }
 
 // server.ts
@@ -12305,6 +16940,7 @@ function formatUpstreamError(err) {
 }
 var app = express();
 app.set("trust proxy", 1);
+app.use("/api/account/backup/restore", express.json({ limit: "30mb" }));
 app.use(express.json({ limit: "12mb" }));
 var SESSION_COOKIE_NAME = "umax_session";
 function parseCookies(cookieHeader) {
@@ -12377,18 +17013,6 @@ function verifyMutationOrigin(req) {
     return false;
   }
 }
-function requireAuth(req, res) {
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && !verifyMutationOrigin(req)) {
-    res.status(403).json({ error: "Invalid request origin." });
-    return null;
-  }
-  const account = getAuthenticatedAccount(req);
-  if (!account) {
-    res.status(401).json({ error: "Authentication required." });
-    return null;
-  }
-  return account;
-}
 function stripBracketAttachments(text) {
   return String(text || "").replace(/\[\s*(?:sending|attached|attachment|image|photo|selfie|pic|video|sticker)[^\]]*\]/gi, "").replace(/\s{2,}/g, " ").trim();
 }
@@ -12421,250 +17045,528 @@ app.get("/api/calendar/status", (req, res) => {
   const tz = getRequestUserTimezone(req);
   res.json(getJapaneseCalendarStatus(/* @__PURE__ */ new Date(), tz));
 });
-app.post("/api/auth/register", (req, res) => {
+app.post("/api/auth/register", async (req, res) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
   }
   const { username, publicHandle, password } = req.body || {};
-  const result = registerAccount({
-    username: String(username || ""),
-    publicHandle: String(publicHandle || ""),
-    password: String(password || "")
-  });
-  if (!result.ok) {
-    res.status(result.status).json({
-      code: result.code,
-      requiresConfirm: Boolean(result.requiresConfirm),
-      error: result.error
+  try {
+    const out = await withDbLock(() => {
+      const result = registerAccount({
+        username: String(username || ""),
+        publicHandle: String(publicHandle || ""),
+        password: String(password || "")
+      });
+      if (!result.ok) {
+        return { ok: false, result };
+      }
+      const session = createSessionForAccount(result.account.id);
+      return {
+        ok: true,
+        user: toPublicUser(result.account),
+        token: session.token,
+        recoveryCode: result.recoveryCode
+      };
     });
-    return;
+    if (!out.ok) {
+      res.status(out.result.status).json({
+        code: out.result.code,
+        requiresConfirm: Boolean(out.result.requiresConfirm),
+        error: out.result.error
+      });
+      return;
+    }
+    setSessionCookie(req, res, out.token);
+    res.status(201).json({
+      user: out.user,
+      token: out.token,
+      recoveryCode: out.recoveryCode
+    });
+  } catch (err) {
+    console.error("[UmaX Auth] Registration persistence failure:", err);
+    res.status(503).json({ error: "Database temporarily unavailable during registration. Please retry." });
   }
-  const session = createSessionForAccount(result.account.id);
-  setSessionCookie(req, res, session.token);
-  res.status(201).json({
-    user: toPublicUser(result.account),
-    token: session.token,
-    recoveryCode: result.recoveryCode
-  });
 });
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
   }
   const { username, password } = req.body || {};
-  const account = authenticateAccount(String(username || ""), String(password || ""));
-  if (!account) {
-    res.status(401).json({ error: "Invalid username or password." });
-    return;
+  try {
+    const out = await withDbLock(() => {
+      const account = authenticateAccount(String(username || ""), String(password || ""));
+      if (!account) return null;
+      const session = createSessionForAccount(account.id);
+      return {
+        user: toPublicUser(account),
+        token: session.token
+      };
+    });
+    if (!out) {
+      res.status(401).json({ error: "Invalid username or password." });
+      return;
+    }
+    setSessionCookie(req, res, out.token);
+    res.json(out);
+  } catch (err) {
+    console.error("[UmaX Auth] Sign-in database failure:", err);
+    res.status(503).json({ error: "Database temporarily unavailable. Please retry." });
   }
-  const session = createSessionForAccount(account.id);
-  setSessionCookie(req, res, session.token);
-  res.json({
-    user: toPublicUser(account),
-    token: session.token
-  });
 });
-app.post("/api/auth/logout", (req, res) => {
+app.post("/api/auth/logout", async (req, res) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
   }
   const token = extractSessionToken(req);
-  deleteSessionByToken(token);
+  try {
+    await withDbLock(() => {
+      deleteSessionByToken(token);
+    });
+  } catch (err) {
+    console.error("[UmaX Auth] Logout session cleanup error:", err);
+  }
   clearSessionCookie(req, res);
   res.json({ ok: true });
 });
-app.get("/api/auth/me", (req, res) => {
-  const account = getAuthenticatedAccount(req);
-  if (!account) {
-    res.json({ user: null });
-    return;
+app.get("/api/auth/me", async (req, res) => {
+  try {
+    const user = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      return account ? toPublicUser(account) : null;
+    });
+    res.json({ user });
+  } catch (err) {
+    console.error("[UmaX Auth] /api/auth/me database error:", err);
+    res.status(503).json({ error: "Unable to verify session right now. Please retry." });
   }
-  res.json({ user: toPublicUser(account) });
 });
-app.post("/api/auth/recover", (req, res) => {
+app.post("/api/auth/recover", async (req, res) => {
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
   }
   const { username, recoveryCode, newPassword } = req.body || {};
-  const result = recoverAccountPassword({
-    username: String(username || ""),
-    recoveryCode: String(recoveryCode || ""),
-    newPassword: String(newPassword || "")
-  });
-  if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
+  try {
+    const out = await withDbLock(() => {
+      const result = recoverAccountPassword({
+        username: String(username || ""),
+        recoveryCode: String(recoveryCode || ""),
+        newPassword: String(newPassword || "")
+      });
+      if (!result.ok) {
+        return { ok: false, status: result.status, error: result.error };
+      }
+      const session = createSessionForAccount(result.account.id);
+      return {
+        ok: true,
+        user: toPublicUser(result.account),
+        token: session.token,
+        nextRecoveryCode: result.nextRecoveryCode
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    setSessionCookie(req, res, out.token);
+    res.json({
+      ok: true,
+      user: out.user,
+      token: out.token,
+      nextRecoveryCode: out.nextRecoveryCode
+    });
+  } catch (err) {
+    console.error("[UmaX Auth] Recovery database failure:", err);
+    res.status(503).json({ error: "Database temporarily unavailable during recovery. Please retry." });
+  }
+});
+app.get("/api/universes", async (req, res) => {
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false, status: 401, error: "Authentication required." };
+      return {
+        ok: true,
+        universes: listUniversesForAccount(account.id).map(toUniverseSummary)
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({ universes: out.universes });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to verify user in GET /api/universes:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.post("/api/universes", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
     return;
   }
-  const session = createSessionForAccount(result.account.id);
-  setSessionCookie(req, res, session.token);
-  res.json({
-    ok: true,
-    user: toPublicUser(result.account),
-    token: session.token,
-    nextRecoveryCode: result.nextRecoveryCode
-  });
-});
-app.get("/api/universes", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const list = listUniversesForAccount(account.id).map(toUniverseSummary);
-  res.json({ universes: list });
-});
-app.post("/api/universes", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
   const { name, state, personaTemplateId } = req.body || {};
   if (!state || typeof state !== "object") {
     res.status(400).json({ error: "Universe state is required." });
     return;
   }
-  const sanitizedState = structuredClone(state);
-  if (typeof personaTemplateId === "string" && personaTemplateId.trim()) {
-    const template = getPersonaForAccount(account.id, personaTemplateId.trim());
-    if (!template) {
-      res.status(404).json({ error: "Selected saved persona not found." });
-      return;
-    }
-    const snapshot = buildPersonaSnapshotFromTemplate(template);
-    const check = sanitizeUniverseHandle(account, snapshot.handle);
-    if (!check.ok) {
-      res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
-      return;
-    }
-    snapshot.handle = check.handle;
-    sanitizedState.persona = snapshot;
-    sanitizedState.personaConfigured = true;
-    sanitizedState.personaTemplateId = template.id;
-  } else if (sanitizedState.persona?.handle) {
-    const check = sanitizeUniverseHandle(account, sanitizedState.persona.handle);
-    if (!check.ok) {
-      res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
-      return;
-    }
-    sanitizedState.persona.handle = check.handle;
-  } else if (sanitizedState.persona) {
-    sanitizedState.persona.handle = account.publicHandle;
-  }
   try {
-    const created = createUniverseForAccount(account, String(name || "New Universe"), sanitizedState);
-    res.status(201).json({ universe: toUniverseSummary(created), state: created.state });
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, body: { error: "Authentication required." } };
+      }
+      const sanitizedState = structuredClone(state);
+      if (typeof personaTemplateId === "string" && personaTemplateId.trim()) {
+        const template = getPersonaForAccount(account.id, personaTemplateId.trim());
+        if (!template) {
+          return { ok: false, status: 404, body: { error: "Selected saved persona not found." } };
+        }
+        const snapshot = buildPersonaSnapshotFromTemplate(template);
+        const check = sanitizeUniverseHandle(account, snapshot.handle);
+        if (!check.ok) {
+          return {
+            ok: false,
+            status: 403,
+            body: { code: check.code, requiresConfirm: true, error: check.error }
+          };
+        }
+        snapshot.handle = check.handle;
+        sanitizedState.persona = snapshot;
+        sanitizedState.personaConfigured = true;
+        sanitizedState.personaTemplateId = template.id;
+      } else if (sanitizedState.persona?.handle) {
+        const check = sanitizeUniverseHandle(account, sanitizedState.persona.handle);
+        if (!check.ok) {
+          return {
+            ok: false,
+            status: 403,
+            body: { code: check.code, requiresConfirm: true, error: check.error }
+          };
+        }
+        sanitizedState.persona.handle = check.handle;
+      } else if (sanitizedState.persona) {
+        sanitizedState.persona.handle = account.publicHandle;
+      }
+      const created = createUniverseForAccount(account, String(name || "New Universe"), sanitizedState);
+      return {
+        ok: true,
+        universe: toUniverseSummary(created),
+        state: created.state
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json(out.body);
+      return;
+    }
+    res.status(201).json({ universe: out.universe, state: out.state });
   } catch (err) {
     console.error("[UmaX DB] Failed to create universe:", err);
-    res.status(500).json({ error: "Failed to save new universe to disk. Please retry." });
+    res.status(503).json({ error: "Failed to save new universe to disk. Please retry." });
   }
 });
-app.get("/api/universes/:id", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const found = getUniverseForAccount(account.id, String(req.params.id || ""));
-  if (!found) {
-    res.status(404).json({ error: "Universe not found." });
-    return;
-  }
-  res.json({ universe: toUniverseSummary(found), state: found.state });
-});
-app.put("/api/universes/:id", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const universeId = String(req.params.id || "");
-  const { name, state } = req.body || {};
-  let safeState = void 0;
-  if (state && typeof state === "object") {
-    safeState = structuredClone(state);
-    if (safeState?.persona?.handle) {
-      const check = sanitizeUniverseHandle(account, safeState.persona.handle);
-      if (!check.ok) {
-        res.status(403).json({ code: check.code, requiresConfirm: true, error: check.error });
-        return;
-      }
-      safeState.persona.handle = check.handle;
-    }
-  }
+app.get("/api/universes/:id", async (req, res) => {
   try {
-    const updated = updateUniverseForAccount(account, universeId, {
-      name: typeof name === "string" ? name : void 0,
-      state: safeState
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      const found = getUniverseForAccount(account.id, String(req.params.id || ""));
+      if (!found) {
+        return { ok: false, status: 404, error: "Universe not found." };
+      }
+      return { ok: true, universe: toUniverseSummary(found), state: found.state };
     });
-    if (!updated) {
-      res.status(404).json({ error: "Universe not found." });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
       return;
     }
-    res.json({ universe: toUniverseSummary(updated) });
+    res.json({ universe: out.universe, state: out.state });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to read universe:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.put("/api/universes/:id", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const universeId = String(req.params.id || "");
+  const { name, state, expectedRevision, allowDestructiveReset } = req.body || {};
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, body: { error: "Authentication required." } };
+      }
+      let safeState = void 0;
+      if (state && typeof state === "object") {
+        safeState = structuredClone(state);
+        if (safeState?.persona?.handle) {
+          const check = sanitizeUniverseHandle(account, safeState.persona.handle);
+          if (!check.ok) {
+            return {
+              ok: false,
+              status: 403,
+              body: { code: check.code, requiresConfirm: true, error: check.error }
+            };
+          }
+          safeState.persona.handle = check.handle;
+        }
+      }
+      const result = updateUniverseForAccount(account, universeId, {
+        name: typeof name === "string" ? name : void 0,
+        state: safeState,
+        expectedRevision: typeof expectedRevision === "number" && Number.isFinite(expectedRevision) ? expectedRevision : void 0,
+        allowDestructiveReset: Boolean(allowDestructiveReset)
+      });
+      if (!result.ok) {
+        if (result.status === 409) {
+          return {
+            ok: false,
+            status: 409,
+            body: {
+              code: result.code,
+              error: result.error,
+              universe: result.latestUniverse,
+              state: result.latestState
+            }
+          };
+        }
+        return {
+          ok: false,
+          status: result.status,
+          body: { code: result.code, error: result.error }
+        };
+      }
+      return { ok: true, universe: toUniverseSummary(result.universe) };
+    });
+    if (!out.ok) {
+      res.status(out.status).json(out.body);
+      return;
+    }
+    res.json({ universe: out.universe });
   } catch (err) {
     console.error("[UmaX DB] Failed to save universe:", err);
-    res.status(500).json({ error: "Failed to persist universe state to disk." });
+    res.status(503).json({ error: "Failed to persist universe state to disk." });
   }
 });
-app.delete("/api/universes/:id", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const deleted = deleteUniverseForAccount(account.id, String(req.params.id || ""));
-  if (!deleted) {
-    res.status(404).json({ error: "Universe not found." });
+app.delete("/api/universes/:id", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
     return;
   }
-  res.json({ ok: true });
-});
-app.get("/api/personas", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const personas = listPersonasForAccount(account).map(toGlobalPersonaTemplate);
-  res.json({ personas });
-});
-app.post("/api/personas/migrate", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const result = migrateLegacyPersonasForAccount(account);
-  res.json({
-    importedCount: result.importedCount,
-    personas: result.personas.map(toGlobalPersonaTemplate)
-  });
-});
-app.post("/api/personas", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const result = createPersonaForAccount(account, req.body || {});
-  if (!result.ok) {
-    res.status(result.status).json({
-      code: result.code,
-      requiresConfirm: result.requiresConfirm,
-      error: result.error
+  const universeId = String(req.params.id || "");
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false, status: 401, error: "Authentication required." };
+      const deleted = deleteUniverseForAccount(account.id, universeId);
+      if (!deleted) return { ok: false, status: 404, error: "Universe not found." };
+      return { ok: true };
     });
-    return;
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to delete universe:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
   }
-  res.status(201).json({ persona: toGlobalPersonaTemplate(result.persona) });
 });
-app.put("/api/personas/:id", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const result = updatePersonaForAccount(
-    account,
-    String(req.params.id || ""),
-    req.body || {}
-  );
-  if (!result.ok) {
-    res.status(result.status).json({
-      code: result.code,
-      requiresConfirm: result.requiresConfirm,
-      error: result.error
+app.get("/api/account/backup/export", async (req, res) => {
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return {
+        ok: true,
+        username: account.username,
+        bundle: exportAccountBackupBundle(account)
+      };
     });
-    return;
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const safeUser = out.username.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 24) || "user";
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="umax-backup-${safeUser}-${stamp}.json"`
+    );
+    res.json(out.bundle);
+  } catch (err) {
+    console.error("[UmaX DB] Backup export failed:", err);
+    res.status(500).json({ error: "Failed to export account backup." });
   }
-  res.json({ persona: toGlobalPersonaTemplate(result.persona) });
 });
-app.delete("/api/personas/:id", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
-  const deleted = deletePersonaForAccount(account.id, String(req.params.id || ""));
-  if (!deleted) {
-    res.status(404).json({ error: "Saved persona not found." });
+app.post("/api/account/backup/restore", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
     return;
   }
-  res.json({ ok: true });
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return restoreAccountBackupBundle(account, req.body);
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out);
+  } catch (err) {
+    console.error("[UmaX DB] Backup restore failed:", err);
+    res.status(500).json({ error: "Failed to restore account backup cleanly." });
+  }
+});
+app.get("/api/personas", async (req, res) => {
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false, status: 401, error: "Authentication required." };
+      return {
+        ok: true,
+        personas: listPersonasForAccount(account).map(toGlobalPersonaTemplate)
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({ personas: out.personas });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to list personas:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.post("/api/personas/migrate", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false, status: 401, error: "Authentication required." };
+      const result = migrateLegacyPersonasForAccount(account);
+      return {
+        ok: true,
+        importedCount: result.importedCount,
+        personas: result.personas.map(toGlobalPersonaTemplate)
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({
+      importedCount: out.importedCount,
+      personas: out.personas
+    });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to migrate personas:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.post("/api/personas", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return createPersonaForAccount(
+        account,
+        req.body || {}
+      );
+    });
+    if (!out.ok) {
+      res.status(out.status).json({
+        code: "code" in out ? out.code : void 0,
+        requiresConfirm: "requiresConfirm" in out ? out.requiresConfirm : void 0,
+        error: out.error
+      });
+      return;
+    }
+    res.status(201).json({ persona: toGlobalPersonaTemplate(out.persona) });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to create persona:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.put("/api/personas/:id", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const personaId = String(req.params.id || "");
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return updatePersonaForAccount(
+        account,
+        personaId,
+        req.body || {}
+      );
+    });
+    if (!out.ok) {
+      res.status(out.status).json({
+        code: "code" in out ? out.code : void 0,
+        requiresConfirm: "requiresConfirm" in out ? out.requiresConfirm : void 0,
+        error: out.error
+      });
+      return;
+    }
+    res.json({ persona: toGlobalPersonaTemplate(out.persona) });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to update persona:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.delete("/api/personas/:id", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const personaId = String(req.params.id || "");
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false, status: 401, error: "Authentication required." };
+      const deleted = deletePersonaForAccount(account.id, personaId);
+      if (!deleted) return { ok: false, status: 404, error: "Saved persona not found." };
+      return { ok: true };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to delete persona:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
 });
 app.get("/api/media/post-image", async (req, res) => {
   const charName = String(req.query.char || "").slice(0, 80);
@@ -12677,9 +17579,23 @@ app.get("/api/media/post-image", async (req, res) => {
   res.json({ image });
 });
 var MAX_PROXIED_IMAGE_BYTES = 12 * 1024 * 1024;
-app.post("/api/uploads/image", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
+app.post("/api/uploads/image", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  let account = null;
+  try {
+    account = await withDbLock(() => getAuthenticatedAccount(req));
+  } catch (err) {
+    console.error("[UmaX Upload] Auth lock error:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+    return;
+  }
+  if (!account) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
   const { dataUrl, scope } = req.body || {};
   const safeScope = scope === "dm" ? "dm" : "post";
   const result = saveValidatedImageUpload({
@@ -12699,9 +17615,19 @@ app.post("/api/uploads/image", (req, res) => {
     deduplicated: result.deduplicated
   });
 });
-app.get("/api/uploads/:accountId/:filename", (req, res) => {
-  const account = requireAuth(req, res);
-  if (!account) return;
+app.get("/api/uploads/:accountId/:filename", async (req, res) => {
+  let account = null;
+  try {
+    account = await withDbLock(() => getAuthenticatedAccount(req));
+  } catch (err) {
+    console.error("[UmaX Upload] Auth lock error:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+    return;
+  }
+  if (!account) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
   const targetAccountId = String(req.params.accountId || "");
   const filename = String(req.params.filename || "");
   const resolved = resolveUploadedImageForAccount({
@@ -13033,6 +17959,200 @@ Generate 3 fresh timeline posts (prefer writing the 2 Umamusume posts by ${prese
     res.status(e.status).json({ error: e.message });
   }
 });
+app.post("/api/titles/evaluate", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  try {
+    const { universeId, charId } = req.body || {};
+    const safeUniverseId = typeof universeId === "string" ? universeId.trim() : "";
+    const safeCharId = typeof charId === "string" ? charId.trim() : "";
+    if (!safeUniverseId || !safeCharId) {
+      res.status(400).json({ error: "universeId and charId are required." });
+      return;
+    }
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Sign in required to validate titles." };
+      }
+      const found = getUniverseForAccount(account.id, safeUniverseId);
+      if (!found) {
+        return { ok: false, status: 404, error: "Universe not found." };
+      }
+      const relation = found.state?.relations?.[safeCharId];
+      const prevUnlocked = Array.isArray(relation?.unlockedTitles) ? relation.unlockedTitles : [];
+      const verifiedUnlocked = evaluateNewUnlockedTitles(safeCharId, {
+        affinity: relation?.affinity ?? 0,
+        knowsCreator: Boolean(relation?.knowsCreator),
+        knowsPrivateBio: Boolean(relation?.knowsPrivateBio),
+        memories: Array.isArray(relation?.memories) ? relation.memories : [],
+        unlockedTitles: prevUnlocked,
+        titleProgress: relation?.titleProgress
+      });
+      const notifications = getNewUnlockedTitleNotifications(
+        safeCharId,
+        prevUnlocked,
+        verifiedUnlocked
+      );
+      const details = getCharacterTitleDetails(safeCharId, {
+        affinity: relation?.affinity ?? 0,
+        knowsCreator: Boolean(relation?.knowsCreator),
+        knowsPrivateBio: Boolean(relation?.knowsPrivateBio),
+        memories: Array.isArray(relation?.memories) ? relation.memories : [],
+        unlockedTitles: verifiedUnlocked,
+        titleProgress: relation?.titleProgress
+      });
+      return {
+        ok: true,
+        payload: {
+          charId: safeCharId,
+          universeId: safeUniverseId,
+          unlockedTitles: verifiedUnlocked,
+          newlyUnlockedMessages: notifications,
+          publicBadges: details.publicBadges,
+          lorebookEntries: details.lorebookEntries
+        }
+      };
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out.payload);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "Title evaluation failed." });
+  }
+});
+app.post("/api/social/race-reaction", async (req, res) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const {
+      world,
+      persona,
+      raceId,
+      raceRecords,
+      candidateCharacters
+    } = req.body;
+    const nameLookup = (id) => candidateCharacters.find((c) => c.id === id)?.name || id;
+    const recapBlock = buildPostRaceReactionPromptContext(raceId, raceRecords, nameLookup);
+    if (!recapBlock) {
+      res.status(400).json({
+        error: "No confirmed simulation race result recorded for this race. Cannot invent a winner."
+      });
+      return;
+    }
+    const validSet = new Set(candidateCharacters.map((c) => c.id));
+    const clockContext = buildSimulationCalendarPromptContext({
+      simClock: getRequestSimClock(req),
+      userTimezone: getRequestUserTimezone(req),
+      recordedRaceResultsSummary: summarizeRecordedRaceResults(raceRecords, nameLookup)
+    });
+    const systemInstruction = `You generate authentic post-race Twitter/X coverage inside UmaX after a confirmed in-universe race result.
+${recapBlock}
+${clockContext}
+Rules:
+- Generate 3 to 4 posts:
+  1. The confirmed winner celebrating authentically in her own personality & voice (never generic templates).
+  2. A defeated competitor/rival reacting naturally (pride, grit, rematch vow, or quiet reflection) if recorded; otherwise a teammate/friend.
+  3. A sports journalist broadcast post (isNpc: true, authorId: "npc", npcHandle: "ESPNTurf" or "TurfPulse" or "SkySportsRacing" or "URA_Press") recapping the result and mentioning the first-place purse accurately.
+  4. Optional fan/friend reaction post.
+- Each post includes 3 to 5 replies mixing Umamusume & fan NPCs.
+- NEVER overwrite or contradict real-world historical race archives; keep this clearly inside the current UmaX simulation.`;
+    const prompt = `World: ${world.name} (${world.tone})
+User: ${formatPersonaLine(persona)}
+Candidate characters:
+${formatCharacterRoster(candidateCharacters)}
+Return the post-race recap posts, replies, and 1 to 2 trending hashtags.`;
+    const interaction = await callGeminiInteraction({
+      input: prompt,
+      system_instruction: systemInstruction,
+      timeoutMs: 24e3,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            posts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  authorId: { type: "string" },
+                  isNpc: { type: "boolean" },
+                  npcName: { type: "string" },
+                  npcHandle: { type: "string" },
+                  content: { type: "string" },
+                  hashtags: { type: "array", items: { type: "string" } },
+                  likes: { type: "integer" },
+                  reposts: { type: "integer" },
+                  replies: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        authorId: { type: "string" },
+                        isNpc: { type: "boolean" },
+                        npcName: { type: "string" },
+                        npcHandle: { type: "string" },
+                        content: { type: "string" },
+                        likes: { type: "integer" }
+                      },
+                      required: ["content"]
+                    }
+                  }
+                },
+                required: ["content", "replies"]
+              }
+            },
+            hashtags: { type: "array", items: { type: "string" } }
+          },
+          required: ["posts"]
+        }
+      }
+    });
+    const parsed = extractJson(interaction.output_text, "Could not parse post-race reaction wave.");
+    const cleanPosts = (parsed.posts || []).map((p) => {
+      const isNpc = Boolean(p.isNpc) || !p.authorId || !validSet.has(p.authorId);
+      return {
+        authorId: isNpc ? "npc" : p.authorId,
+        npcAuthor: isNpc ? {
+          name: p.npcName || "Turf Pulse",
+          handle: (p.npcHandle || "TurfPulse").replace(/^@/, ""),
+          verified: ["ESPNTurf", "SkySportsRacing", "TurfPulse", "URA_Press"].includes(
+            (p.npcHandle || "").replace(/^@/, "")
+          ),
+          badge: "Media"
+        } : void 0,
+        content: p.content,
+        hashtags: Array.isArray(p.hashtags) ? p.hashtags.slice(0, 4) : [],
+        likes: Math.max(800, Math.min(25e4, Number(p.likes) || 12500)),
+        reposts: Math.max(100, Math.min(45e3, Number(p.reposts) || 2400)),
+        replies: (p.replies || []).slice(0, 6).map((r) => {
+          const rIsNpc = Boolean(r.isNpc) || !r.authorId || !validSet.has(r.authorId);
+          return {
+            authorId: rIsNpc ? "npc" : r.authorId,
+            npcAuthor: rIsNpc ? {
+              name: r.npcName || "Tracen Fan",
+              handle: (r.npcHandle || "turf_fan").replace(/^@/, "")
+            } : void 0,
+            content: r.content,
+            likes: Math.max(20, Math.min(25e3, Number(r.likes) || 320))
+          };
+        })
+      };
+    });
+    res.json({
+      posts: cleanPosts,
+      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags.slice(0, 3) : []
+    });
+  } catch (err) {
+    const e = formatUpstreamError(err);
+    res.status(e.status).json({ error: e.message });
+  }
+});
 app.post("/api/social/react-post", async (req, res) => {
   if (!requireApiKey(res)) return;
   try {
@@ -13046,7 +18166,7 @@ app.post("/api/social/react-post", async (req, res) => {
       candidateCharacters
     } = req.body;
     const validSet = new Set(candidateCharacters.map((c) => c.id));
-    const authAccountId = getAuthenticatedAccount(req)?.id || "";
+    const authAccountId = extractSessionToken(req) ? await withDbLock(() => getAuthenticatedAccount(req)?.id || "") : "";
     const imageParts = buildGeminiImageParts({
       requesterAccountId: authAccountId,
       imageUrls,
@@ -13586,8 +18706,13 @@ app.post("/api/social/dm", async (req, res) => {
       upcomingPlans
     } = req.body;
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
-    const authAccount = getAuthenticatedAccount(req);
-    const isVerifiedCreator = isAuthoritativeCreator(authAccount);
+    const { authAccountId, isVerifiedCreator } = extractSessionToken(req) ? await withDbLock(() => {
+      const authAccount = getAuthenticatedAccount(req);
+      return {
+        authAccountId: authAccount?.id || "",
+        isVerifiedCreator: isAuthoritativeCreator(authAccount)
+      };
+    }) : { authAccountId: "", isVerifiedCreator: false };
     const creatorEval = evaluateCreatorRecognition({
       messageText: userMessage,
       isVerifiedCreator,
@@ -13653,7 +18778,7 @@ ${impersonationEval.promptDirective}
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
     const dmImageParts = buildGeminiImageParts({
-      requesterAccountId: authAccount?.id || "",
+      requesterAccountId: authAccountId,
       imageUrls,
       legacyImageUrl: imageUrl,
       maxCount: 4
@@ -13688,7 +18813,7 @@ Rules:
 - "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist his teasing").
 - "affinityDelta": REALISTIC Status-AI DECIMAL bond shift strictly between -1.5 and +1.5 (single decimal like 0.2, 0.4, -0.2, -0.5, 0.0 \u2014 NEVER big +10/+20 jumps!). Strictly obey the BOND DIFFICULTY & MOOD/BOUNDARY rules above!
 - "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted (e.g. "Blushing hard and unable to resist the teasing").
-- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something distinct (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. Otherwise omit it.
+- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something meaningfully DIFFERENT from "${character.statusLabel || "Online Strangers"}" (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. NEVER repeat the current statusLabel or re-emit it with only capitalization/spacing differences \u2014 omit "relationshipTag" when unchanged.
 - "followsUser": true if she wants to start following ${persona.displayName} now.
 - IMPORTANT: Most DMs are NORMAL conversations. Set proposeActivity to false BY DEFAULT. ONLY set proposeActivity to true if ${persona.displayName} explicitly asks to meet up, hang out, eat together, train together, go on a date, or make a specific plan right now.`;
     const prompt = `World: ${world.name} (${world.tone})
@@ -14132,7 +19257,7 @@ app.post("/api/social/group-chat", async (req, res) => {
   try {
     const { world, persona, groupName, members, messages, userMessage, imageUrl, imageUrls } = req.body;
     const validSet = new Set(members.map((m) => m.id));
-    const gcAccountId = getAuthenticatedAccount(req)?.id || "";
+    const gcAccountId = extractSessionToken(req) ? await withDbLock(() => getAuthenticatedAccount(req)?.id || "") : "";
     const gcImageParts = buildGeminiImageParts({
       requesterAccountId: gcAccountId,
       imageUrls,
@@ -14613,7 +19738,12 @@ async function startServer() {
     console.log(`UmaX server running on http://localhost:${PORT}`);
   });
 }
-startServer().catch((err) => {
-  console.error("Failed to start server:", err);
-  process.exit(1);
-});
+if (process.env.UMAX_TEST_MODE !== "1") {
+  startServer().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  });
+}
+export {
+  app
+};

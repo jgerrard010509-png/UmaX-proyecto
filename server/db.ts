@@ -1093,7 +1093,7 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
   }
   merged.groupChats = Array.from(groupById.values());
 
-  // Preserve creator recognition, private bio knowledge, and unlocked Special Titles
+  // Preserve creator recognition, private bio knowledge, titleProgress, and unlocked Special Titles
   const mergedRelations: Record<string, CharacterRelation> = { ...(merged.relations || {}) };
   for (const [charId, prevRel] of Object.entries(existing.relations || {})) {
     const nextRel = mergedRelations[charId];
@@ -1103,8 +1103,12 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         prevRel.following ||
         prevRel.followsUser ||
         prevRel.knowsCreator ||
+        prevRel.knowsPrivateBio ||
         (prevRel.memories?.length || 0) > 0 ||
-        (prevRel.unlockedTitles?.length || 0) > 0
+        (prevRel.unlockedTitles?.length || 0) > 0 ||
+        Boolean(prevRel.titleProgress) ||
+        (prevRel.statusLabel && prevRel.statusLabel !== 'Online Strangers') ||
+        Boolean(prevRel.lastInteractedAt)
       ) {
         mergedRelations[charId] = structuredClone(prevRel);
       }
@@ -1116,6 +1120,19 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     }
     if (prevRel.knowsPrivateBio && !nextRel.knowsPrivateBio) {
       nextRel.knowsPrivateBio = true;
+    }
+    if (prevRel.titleProgress) {
+      const p = prevRel.titleProgress;
+      const n = nextRel.titleProgress || {};
+      nextRel.titleProgress = {
+        dmCount: Math.max(p.dmCount ?? 0, n.dmCount ?? 0),
+        replyCount: Math.max(p.replyCount ?? 0, n.replyCount ?? 0),
+        groupChatCount: Math.max(p.groupChatCount ?? 0, n.groupChatCount ?? 0),
+        eventCount: Math.max(p.eventCount ?? 0, n.eventCount ?? 0),
+        activityCount: Math.max(p.activityCount ?? 0, n.activityCount ?? 0),
+        raceInteractions: Math.max(p.raceInteractions ?? 0, n.raceInteractions ?? 0),
+        hiddenTriggerMet: Boolean(p.hiddenTriggerMet || n.hiddenTriggerMet),
+      };
     }
     if (Array.isArray(prevRel.unlockedTitles) && prevRel.unlockedTitles.length > 0) {
       nextRel.unlockedTitles = Array.from(

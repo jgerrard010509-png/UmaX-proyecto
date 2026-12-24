@@ -2827,7 +2827,7 @@ Rules:
 - "moodDetail": crisp inner status line for the chat footer (e.g. "Blushing hard and unable to resist his teasing").
 - "affinityDelta": REALISTIC Status-AI DECIMAL bond shift strictly between -1.5 and +1.5 (single decimal like 0.2, 0.4, -0.2, -0.5, 0.0 — NEVER big +10/+20 jumps!). Strictly obey the BOND DIFFICULTY & MOOD/BOUNDARY rules above!
 - "reason": short, vivid 1-line note (max ~10 words) explaining why her mood/bond shifted (e.g. "Blushing hard and unable to resist the teasing").
-- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something distinct (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. Otherwise omit it.
+- "relationshipTag": ONLY if the relationship vibe genuinely evolved into something meaningfully DIFFERENT from "${character.statusLabel || 'Online Strangers'}" (including creative Status-AI chemistry labels like "Strategic Allies with Tension", "Secret Lovers and Rivals", "Flustered Frenemies", "Close Friends", "Crush", "Lovers", "Rivals", "Enemies", "Mentor"), return it. NEVER repeat the current statusLabel or re-emit it with only capitalization/spacing differences — omit "relationshipTag" when unchanged.
 - "followsUser": true if she wants to start following ${persona.displayName} now.
 - IMPORTANT: Most DMs are NORMAL conversations. Set proposeActivity to false BY DEFAULT. ONLY set proposeActivity to true if ${persona.displayName} explicitly asks to meet up, hang out, eat together, train together, go on a date, or make a specific plan right now.`;
 

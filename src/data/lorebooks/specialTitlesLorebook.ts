@@ -47,10 +47,13 @@ export interface CharacterSpecialTitleEntry {
   conditionType: SpecialTitleConditionType;
   requirementText: string;
   requirements: SpecialTitleRequirements;
+  matchMode?: 'all' | 'any';
   unlockMessage: string;
   hidden?: boolean;
   alwaysPublic?: boolean;
 }
+
+export type SpecialTitleDifficulty = 'easy' | 'medium' | 'hard' | 'secret_very_hard';
 
 export const IKUNO_DICTUS_EXCLUSIVE_TITLE = "The Creator's Not-So-Secret Favorite";
 
@@ -67,7 +70,7 @@ function def(
   requirementText: string,
   requirements: SpecialTitleRequirements,
   unlockMessage: string,
-  opts?: { hidden?: boolean; alwaysPublic?: boolean }
+  opts?: { hidden?: boolean; alwaysPublic?: boolean; matchMode?: 'all' | 'any' }
 ): CharacterSpecialTitleEntry {
   return {
     id,
@@ -78,6 +81,7 @@ function def(
     conditionType,
     requirementText,
     requirements,
+    ...(opts?.matchMode ? { matchMode: opts.matchMode } : {}),
     unlockMessage,
     ...(opts?.hidden ? { hidden: true } : {}),
     ...(opts?.alwaysPublic ? { alwaysPublic: true } : {}),
@@ -104,7 +108,7 @@ export const SPECIAL_TITLES_LOREBOOK: CharacterSpecialTitleEntry[] = [
   def('title-agnes-tachyon', 'agnes-tachyon', 'Agnes Tachyon', 'Favorite Guinea Pig',
     'Awarded after surviving enough unscheduled theories and late-night experiments to earn Tachyon’s genuine curiosity.',
     'hidden_interaction', 'Share your private profile story or reach 60% Bond with Agnes Tachyon.',
-    { requiresPrivateBio: true, minAffinity: 35 }, 'Unlocked secret title "Favorite Guinea Pig" with Agnes Tachyon!', { hidden: true }),
+    { requiresPrivateBio: true, minAffinity: 60 }, 'Unlocked secret title "Favorite Guinea Pig" with Agnes Tachyon!', { hidden: true, matchMode: 'any' }),
   def('title-air-groove', 'air-groove', 'Air Groove', 'Trusted Council Deputy',
     'Recognizes dependable composure when campus chaos threatens the Student Council’s flowerbeds and sanity.',
     'event_participation', 'Join 2 campus events featuring Air Groove.',
@@ -120,7 +124,7 @@ export const SPECIAL_TITLES_LOREBOOK: CharacterSpecialTitleEntry[] = [
   def('title-almond-eye', 'almond-eye', 'Almond Eye', 'Eyewitness to Nine Crowns',
     'Earned alongside a champion who never treats perfection as an accident.',
     'race_interaction', 'Complete 2 race-related interactions or reach 55% Bond with Almond Eye.',
-    { minRaceInteractions: 1, minAffinity: 55 }, 'Unlocked "Eyewitness to Nine Crowns" with Almond Eye!'),
+    { minRaceInteractions: 2, minAffinity: 55 }, 'Unlocked "Eyewitness to Nine Crowns" with Almond Eye!', { matchMode: 'any' }),
   def('title-aoi-kiryuin', 'aoi-kiryuin', 'Aoi Kiryuin', 'Partner in Careful Notes',
     'Celebrates steadfast teamwork with the diligent trainer who turns nervous preparation into quiet courage.',
     'activity_plan', 'Complete 1 planned activity with Aoi Kiryuin.',
@@ -843,3 +847,54 @@ export const SPECIAL_TITLE_BY_CHAR_ID: Record<string, CharacterSpecialTitleEntry
 export function getSpecialTitlesForCharId(charId: string): CharacterSpecialTitleEntry[] {
   return SPECIAL_TITLES_LOREBOOK.filter((e) => e.charId === charId);
 }
+
+export function classifySpecialTitleDifficulty(
+  entry: CharacterSpecialTitleEntry
+): SpecialTitleDifficulty {
+  if (entry.hidden || entry.alwaysPublic) {
+    return 'secret_very_hard';
+  }
+  const req = entry.requirements || {};
+  const metricCount = [
+    (req.minAffinity ?? 0) > 0,
+    (req.minDmTurns ?? 0) > 0,
+    (req.minReplies ?? 0) > 0,
+    (req.minMemories ?? 0) > 0,
+    (req.minEvents ?? 0) > 0,
+    (req.minGroupChats ?? 0) > 0,
+    (req.minActivities ?? 0) > 0,
+    (req.minRaceInteractions ?? 0) > 0,
+    Boolean(req.requiresPrivateBio),
+    Boolean(req.requiresCreatorReveal),
+    Boolean(req.requiresHiddenTrigger),
+  ].filter(Boolean).length;
+
+  if (
+    req.requiresPrivateBio ||
+    req.requiresCreatorReveal ||
+    (req.minAffinity ?? 0) >= 45 ||
+    (req.minMemories ?? 0) >= 4 ||
+    (req.minEvents ?? 0) >= 3 ||
+    (req.minDmTurns ?? 0) >= 10 ||
+    (metricCount >= 2 && entry.matchMode !== 'any' && (req.minAffinity ?? 0) >= 35)
+  ) {
+    return 'hard';
+  }
+
+  if (
+    metricCount === 1 &&
+    ((req.minEvents ?? 0) === 1 ||
+      (req.minActivities ?? 0) === 1 ||
+      (req.minRaceInteractions ?? 0) === 1 ||
+      ((req.minAffinity ?? 0) > 0 && (req.minAffinity ?? 0) <= 35) ||
+      ((req.minDmTurns ?? 0) > 0 && (req.minDmTurns ?? 0) <= 5) ||
+      ((req.minReplies ?? 0) > 0 && (req.minReplies ?? 0) <= 5) ||
+      ((req.minGroupChats ?? 0) > 0 && (req.minGroupChats ?? 0) <= 2) ||
+      ((req.minMemories ?? 0) > 0 && (req.minMemories ?? 0) <= 2))
+  ) {
+    return 'easy';
+  }
+
+  return 'medium';
+}
+
