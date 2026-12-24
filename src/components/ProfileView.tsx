@@ -12,6 +12,7 @@ import {
   Lock,
   RotateCcw,
   Save,
+  ShieldCheck,
   Upload,
 } from 'lucide-react';
 import { CHARACTER_BY_ID } from '../data/characters';
@@ -28,18 +29,27 @@ import type {
   UserPersona,
 } from '../types/social';
 import { formatCompactCount } from '../utils/format';
+import {
+  evaluateBlueVerificationEligibility,
+  resetVerificationIfHandleChanged,
+} from '../utils/verification';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 import { PostCard } from './PostCard';
+import { PersonaVerifiedBadge } from './VerifiedBadge';
 
 interface ProfileViewProps {
   persona: UserPersona;
+  isAccountCreator?: boolean;
   posts: PostItem[];
   relations: Record<string, CharacterRelation>;
   followingCount: number;
   dayNumber: number;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onUpdatePersona: (next: UserPersona) => void;
+  onRequestBlueVerification?: () => Promise<void>;
+  onReviewBlueVerification?: (decision?: 'approved' | 'rejected') => Promise<void>;
+  verificationBusy?: boolean;
   onOpenPersonaSetup?: () => void;
   onOpenActivityLog?: () => void;
   onExportSave: () => void;
@@ -106,12 +116,16 @@ async function resizeImageToDataUrl(
 
 export function ProfileView({
   persona,
+  isAccountCreator = false,
   posts,
   relations,
   followingCount,
   dayNumber,
   getPortraitStyle,
   onUpdatePersona,
+  onRequestBlueVerification,
+  onReviewBlueVerification,
+  verificationBusy = false,
   onOpenPersonaSetup,
   onOpenActivityLog,
   onExportSave,
@@ -216,12 +230,17 @@ export function ProfileView({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdatePersona({
+    const candidate: UserPersona = {
       ...form,
       displayName: form.displayName.trim() || persona.displayName,
       handle: form.handle.trim().replace(/[^A-Za-z0-9_]/g, '') || persona.handle,
       description: (form.description || '').trim().slice(0, 800),
-    });
+    };
+    const { persona: checkedPersona } = resetVerificationIfHandleChanged(
+      candidate,
+      persona.handle
+    );
+    onUpdatePersona(checkedPersona);
     setEditing(false);
   };
 
@@ -332,8 +351,13 @@ export function ProfileView({
 
         {!editing ? (
           <div className="mt-3">
-            <h2 className="text-xl font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
-              {persona.displayName}
+            <h2 className="text-xl font-extrabold text-[#0F1419] dark:text-[#E7E9EA] flex items-center gap-1.5 flex-wrap">
+              <span>{persona.displayName}</span>
+              <PersonaVerifiedBadge
+                persona={persona}
+                isAccountCreator={isAccountCreator}
+                size="md"
+              />
             </h2>
             <div className="text-[14px] text-[#536471] dark:text-[#71767B] flex items-center gap-1.5 flex-wrap">
               <span>@{persona.handle}</span>
@@ -616,6 +640,141 @@ export function ProfileView({
 
       {tab === 'overview' ? (
         <div className="px-4 py-4 space-y-4">
+          {/* Verification Status & Request Card (Creator Badge vs Persona Blue Verification) */}
+          {(() => {
+            const elig = evaluateBlueVerificationEligibility({
+              persona,
+              isAccountCreator,
+            });
+            if (elig.isCreatorPersona) {
+              return (
+                <div className="p-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/5 flex items-center gap-3">
+                  <ShieldCheck className="w-5 h-5 text-amber-500 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13.5px] font-extrabold text-[#0F1419] dark:text-white">
+                      Official Creator Verified (@{persona.handle})
+                    </div>
+                    <p className="text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                      This exclusive creator emblem belongs solely to your official creator identity. Secondary personas verify separately for the Blue Checkmark.
+                    </p>
+                  </div>
+                </div>
+              );
+            }
+            const progressPct = Math.min(
+              100,
+              Math.round((elig.currentFollowers / elig.requiredFollowers) * 100)
+            );
+            return (
+              <div className="p-3.5 rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#14161A] space-y-2.5">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <BadgeCheck
+                      className={`w-5 h-5 shrink-0 ${
+                        elig.status === 'approved'
+                          ? 'text-[#1D9BF0]'
+                          : 'text-[#536471] dark:text-[#71767B]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-extrabold text-[#0F1419] dark:text-white flex items-center gap-2 flex-wrap">
+                        <span>Blue Verification</span>
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            elig.status === 'approved'
+                              ? 'bg-[#1D9BF0]/15 text-[#1D9BF0]'
+                              : elig.status === 'pending'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                : elig.status === 'rejected'
+                                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                  : 'bg-[#EFF3F4] dark:bg-[#202327] text-[#536471] dark:text-[#8B98A5]'
+                          }`}
+                        >
+                          {elig.status === 'approved'
+                            ? 'Verified'
+                            : elig.status === 'pending'
+                              ? 'Pending Review'
+                              : elig.status === 'rejected'
+                                ? 'Rejected'
+                                : elig.eligible
+                                  ? 'Eligible'
+                                  : 'Locked'}
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-[#536471] dark:text-[#8B98A5] mt-0.5">
+                        {elig.status === 'approved'
+                          ? `Verified for @${persona.handle}. Changing your @handle resets verification.`
+                          : elig.status === 'pending'
+                            ? 'Your Blue Verification application is awaiting server review.'
+                            : elig.status === 'rejected'
+                              ? elig.reason || 'Application did not pass verification criteria.'
+                              : elig.eligible
+                                ? `Reached ${elig.requiredFollowers.toLocaleString()} followers — ready to apply for @${persona.handle}.`
+                                : `Reach ${elig.requiredFollowers.toLocaleString()} followers to unlock Blue Verification (${elig.remainingFollowers.toLocaleString()} to go).`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(elig.status === 'none' || elig.status === 'rejected') &&
+                      onRequestBlueVerification && (
+                        <button
+                          type="button"
+                          disabled={!elig.eligible || verificationBusy}
+                          onClick={() => void onRequestBlueVerification()}
+                          className="px-3.5 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[12px] font-bold disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {verificationBusy
+                            ? 'Submitting…'
+                            : elig.status === 'rejected'
+                              ? 'Re-apply for Blue Verified'
+                              : 'Request Blue Verification'}
+                        </button>
+                      )}
+                    {elig.status === 'pending' && onReviewBlueVerification && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={verificationBusy}
+                          onClick={() => void onReviewBlueVerification('approved')}
+                          className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold disabled:opacity-50"
+                        >
+                          {verificationBusy ? 'Reviewing…' : 'Complete Review'}
+                        </button>
+                        {isAccountCreator && (
+                          <button
+                            type="button"
+                            disabled={verificationBusy}
+                            onClick={() => void onReviewBlueVerification('rejected')}
+                            className="px-3 py-1.5 rounded-full border border-rose-500/40 text-rose-600 dark:text-rose-400 text-[12px] font-bold hover:bg-rose-500/10 disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {elig.status !== 'approved' && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px] font-semibold text-[#536471] dark:text-[#8B98A5] tabular-nums">
+                      <span>Follower milestone</span>
+                      <span>
+                        {elig.currentFollowers.toLocaleString()} /{' '}
+                        {elig.requiredFollowers.toLocaleString()} ({progressPct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#E1E8ED] dark:bg-[#2A2E33] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#1D9BF0] transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Status AI Social Media Presence: Humor & Aura */}
           {(() => {
             const humor = Math.max(0, Math.min(100, persona.humor ?? 50));
@@ -846,6 +1005,7 @@ export function ProfileView({
             key={post.id}
             post={post}
             userPersona={persona}
+            isAccountCreator={isAccountCreator}
             getPortraitStyle={getPortraitStyle}
             onLikePost={onLikePost}
             onRepost={onRepost}

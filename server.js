@@ -6860,7 +6860,8 @@ import path2 from "path";
 
 // src/easter-eggs/CreatorRecognition.ts
 var CREATOR_CANONICAL_USERNAME = "sahnenmann";
-var CREATOR_CANONICAL_HANDLE = "sahnemann";
+var CREATOR_CANONICAL_HANDLE = "sahnenmann";
+var LEGACY_CREATOR_HANDLES = ["sahnemann"];
 var CONFUSABLE_CHAR_MAP = {
   "0": "o",
   "1": "i",
@@ -6919,12 +6920,18 @@ function isReservedCreatorHandle(rawHandle) {
   const folded = foldConfusables(rawHandle);
   if (!folded) return false;
   const exactBlocked = /* @__PURE__ */ new Set([
-    "sahnemann",
     "sahnenmann",
+    "sahnemann",
     "sahneman",
     "sahnenman",
     "sahnemannr",
     "sahnenmannr",
+    "the_sahnenmann",
+    "real_sahnenmann",
+    "realsahnenmann",
+    "officialsahnenmann",
+    "official_sahnenmann",
+    "umaxsahnenmann",
     "the_sahnemann",
     "real_sahnemann",
     "realsahnemann",
@@ -6933,12 +6940,19 @@ function isReservedCreatorHandle(rawHandle) {
     "umaxsahnemann"
   ]);
   if (exactBlocked.has(folded)) return true;
-  if (folded.includes("sahnemann") || folded.includes("sahnenmann")) return true;
+  if (folded.includes("sahnenmann") || folded.includes("sahnemann")) return true;
   if (folded.length >= 8 && folded.length <= 12) {
     if (levenshtein(folded, CREATOR_CANONICAL_HANDLE) <= 1) return true;
     if (levenshtein(folded, CREATOR_CANONICAL_USERNAME) <= 1) return true;
+    for (const legacy of LEGACY_CREATOR_HANDLES) {
+      if (levenshtein(folded, legacy) <= 1) return true;
+    }
   }
   return false;
+}
+function isCanonicalCreatorPersonaHandle(rawHandle) {
+  if (!rawHandle) return false;
+  return normalizeIdentityToken(rawHandle) === CREATOR_CANONICAL_HANDLE;
 }
 var DIRECT_CLAIM_PATTERNS = [
   /\b(i am|i'm|im|this is|actually i'm|actually im)\s+(the\s+|your\s+)?(real\s+|true\s+|actual\s+|original\s+)?(creator|developer|dev|maker|author|owner|founder|programmer)\s+(of\s+|who\s+(built|made|created|coded|developed|designed)\s+)(umax|this app|this platform|this site|this game|this world|you|everything here)\b/i,
@@ -6968,8 +6982,20 @@ function detectCreatorClaim(messageText) {
   };
 }
 function evaluateCreatorRecognition(params) {
-  const { messageText, isVerifiedCreator, characterAlreadyKnowsCreator } = params;
+  const {
+    messageText,
+    isVerifiedCreator,
+    characterAlreadyKnowsCreator,
+    isSecondaryCreatorPersona = false
+  } = params;
   const detection = detectCreatorClaim(messageText);
+  if (isSecondaryCreatorPersona) {
+    return {
+      status: "none",
+      shouldMarkCharacterKnowsCreator: false,
+      characterKnowsCreator: false
+    };
+  }
   if (isVerifiedCreator) {
     if (characterAlreadyKnowsCreator) {
       return {
@@ -7269,7 +7295,7 @@ var SESSION_TTL_MS = 1e3 * 60 * 60 * 24 * 30;
 var SCRYPT_KEYLEN = 64;
 var MAX_ROLLING_BACKUPS = 20;
 var AUTO_BACKUP_INTERVAL_MS = 1e3 * 60 * 5;
-var CURRENT_DB_VERSION = 5;
+var CURRENT_DB_VERSION = 7;
 var lastAutoBackupAt = 0;
 var cachedDb = null;
 var cachedDbPath = "";
@@ -7561,6 +7587,102 @@ function runMigrations(db) {
       if (typeof uni.revision !== "number" || !Number.isFinite(uni.revision) || uni.revision < 1) {
         uni.revision = 1;
         dirty = true;
+      }
+    }
+    db.version = 5;
+    dirty = true;
+  }
+  if (db.version < 6) {
+    const legacySet = new Set(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+    const creatorAcc = db.accounts.find(
+      (a) => a.isCreator && db.creatorAccountId && a.id === db.creatorAccountId && normalizeIdentityToken(a.username) === CREATOR_CANONICAL_USERNAME
+    );
+    if (creatorAcc) {
+      const needsAccUpdate = legacySet.has(normalizeIdentityToken(creatorAcc.publicHandle));
+      const matchingUnis = db.universes.filter((u) => u.accountId === creatorAcc.id);
+      const matchingPersonas = (db.personas || []).filter((p) => p.accountId === creatorAcc.id);
+      const needsAnyPersonaOrUniUpdate = matchingUnis.some(
+        (u) => u.state?.persona?.handle && legacySet.has(normalizeIdentityToken(u.state.persona.handle)) || Array.isArray(u.state?.savedPersonas) && u.state.savedPersonas.some(
+          (sp) => sp?.handle && legacySet.has(normalizeIdentityToken(sp.handle))
+        )
+      ) || matchingPersonas.some((p) => legacySet.has(normalizeIdentityToken(p.handle)));
+      if (needsAccUpdate || needsAnyPersonaOrUniUpdate) {
+        createBackupSnapshot("pre-v6-creator-handle-migration");
+      }
+      if (needsAccUpdate) {
+        creatorAcc.publicHandle = CREATOR_CANONICAL_HANDLE;
+        creatorAcc.publicHandleNormalized = CREATOR_CANONICAL_HANDLE;
+        creatorAcc.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      }
+      for (const uni of matchingUnis) {
+        if (uni.state?.persona?.handle && legacySet.has(normalizeIdentityToken(uni.state.persona.handle))) {
+          uni.state.persona.handle = CREATOR_CANONICAL_HANDLE;
+        }
+        if (Array.isArray(uni.state?.savedPersonas)) {
+          for (const sp of uni.state.savedPersonas) {
+            if (sp?.handle && legacySet.has(normalizeIdentityToken(sp.handle))) {
+              sp.handle = CREATOR_CANONICAL_HANDLE;
+            }
+          }
+        }
+      }
+      for (const tpl of matchingPersonas) {
+        if (legacySet.has(normalizeIdentityToken(tpl.handle))) {
+          tpl.handle = CREATOR_CANONICAL_HANDLE;
+          tpl.sourceKey = normalizePersonaSourceKey(tpl, true);
+          tpl.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        }
+      }
+    }
+    db.version = 6;
+    dirty = true;
+  }
+  if (db.version < 7) {
+    const legacySet = new Set(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+    const creatorAcc = db.accounts.find(
+      (a) => a.isCreator && db.creatorAccountId && a.id === db.creatorAccountId && normalizeIdentityToken(a.username) === CREATOR_CANONICAL_USERNAME
+    );
+    const scoreSavedPersona = (p) => (p.avatarUrl ? 4 : 0) + (p.bannerUrl ? 3 : 0) + (p.description?.trim() ? 3 : 0) + (p.bio?.trim() ? 2 : 0);
+    let needsBackup = false;
+    for (const uni of db.universes) {
+      const isCreatorUni = Boolean(creatorAcc && uni.accountId === creatorAcc.id);
+      if (isCreatorUni && uni.state?.persona?.handle && legacySet.has(normalizeIdentityToken(uni.state.persona.handle))) {
+        needsBackup = true;
+      }
+      if (Array.isArray(uni.state?.savedPersonas)) {
+        const seen = /* @__PURE__ */ new Set();
+        for (const sp of uni.state.savedPersonas) {
+          if (!sp?.handle) continue;
+          const rawNorm = normalizeIdentityToken(sp.handle);
+          if (isCreatorUni && legacySet.has(rawNorm)) needsBackup = true;
+          const k = isCreatorUni && legacySet.has(rawNorm) ? CREATOR_CANONICAL_HANDLE : rawNorm;
+          if (seen.has(k)) needsBackup = true;
+          seen.add(k);
+        }
+      }
+    }
+    if (needsBackup) {
+      createBackupSnapshot("pre-v7-persona-dedupe");
+    }
+    for (const uni of db.universes) {
+      const isCreatorUni = Boolean(creatorAcc && uni.accountId === creatorAcc.id);
+      if (isCreatorUni && uni.state?.persona?.handle && legacySet.has(normalizeIdentityToken(uni.state.persona.handle))) {
+        uni.state.persona.handle = CREATOR_CANONICAL_HANDLE;
+      }
+      if (Array.isArray(uni.state?.savedPersonas)) {
+        const byHandle = /* @__PURE__ */ new Map();
+        for (const sp of uni.state.savedPersonas) {
+          if (!sp?.handle) continue;
+          const norm = normalizeIdentityToken(sp.handle);
+          const nextHandle = isCreatorUni && legacySet.has(norm) ? CREATOR_CANONICAL_HANDLE : sp.handle;
+          const normalizedEntry = nextHandle !== sp.handle ? { ...sp, handle: nextHandle } : sp;
+          const key = normalizeIdentityToken(normalizedEntry.handle);
+          const existing = byHandle.get(key);
+          if (!existing || scoreSavedPersona(normalizedEntry) >= scoreSavedPersona(existing)) {
+            byHandle.set(key, normalizedEntry);
+          }
+        }
+        uni.state.savedPersonas = Array.from(byHandle.values());
       }
     }
     db.version = CURRENT_DB_VERSION;
@@ -8398,7 +8520,58 @@ function validateBackupUniverseState(state) {
 function computePortableBundleChecksum(payload) {
   return crypto2.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
-function exportAccountBackupBundle(account) {
+function computePortableBackupSummary(universes, personas, uploads) {
+  let dmThreadCount = 0;
+  let dmMessageCount = 0;
+  let groupChatCount = 0;
+  let groupMessageCount = 0;
+  let bondCount = 0;
+  let memoriesCount = 0;
+  let titlesCount = 0;
+  let postCount = 0;
+  for (const u of universes) {
+    const st = u.state;
+    if (!st) continue;
+    if (Array.isArray(st.posts)) postCount += st.posts.length;
+    if (st.dms && typeof st.dms === "object") {
+      for (const thread of Object.values(st.dms)) {
+        if (Array.isArray(thread) && thread.length > 0) {
+          dmThreadCount++;
+          dmMessageCount += thread.length;
+        }
+      }
+    }
+    if (Array.isArray(st.groupChats)) {
+      groupChatCount += st.groupChats.length;
+      for (const g of st.groupChats) {
+        if (Array.isArray(g?.messages)) groupMessageCount += g.messages.length;
+      }
+    }
+    if (st.relations && typeof st.relations === "object") {
+      for (const rel of Object.values(st.relations)) {
+        if (!rel) continue;
+        if ((Number(rel.affinity) || 0) > 0 || rel.knowsCreator) bondCount++;
+        if (Array.isArray(rel.memories)) memoriesCount += rel.memories.length;
+        if (Array.isArray(rel.unlockedTitles)) titlesCount += rel.unlockedTitles.length;
+      }
+    }
+  }
+  return {
+    universeCount: universes.length,
+    universeNames: universes.map((u) => u.name),
+    personaCount: personas.length,
+    dmThreadCount,
+    dmMessageCount,
+    groupChatCount,
+    groupMessageCount,
+    bondCount,
+    memoriesCount,
+    titlesCount,
+    attachmentCount: uploads.length,
+    postCount
+  };
+}
+function exportAccountBackupBundle(account, options) {
   const db = loadDb();
   const creator = isAuthoritativeCreator(account);
   const accountPayload = {
@@ -8424,14 +8597,181 @@ function exportAccountBackupBundle(account) {
     personas,
     uploads
   });
+  const validActiveUniverseId = options?.activeUniverseId && universes.some((u) => u.id === options.activeUniverseId) ? options.activeUniverseId : universes[0]?.id || null;
+  const summary = computePortableBackupSummary(universes, personas, uploads);
   return {
     format: "umax-portable-backup-v1",
+    schemaVersion: 2,
     exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
     checksumSha256,
     account: accountPayload,
+    activeUniverseId: validActiveUniverseId,
+    settings: typeof options?.darkMode === "boolean" ? { darkMode: options.darkMode } : void 0,
+    summary,
     universes,
     personas,
     uploads
+  };
+}
+function previewAccountBackupBundle(account, bundle) {
+  if (!isPlainObject(bundle)) {
+    return { ok: false, status: 400, error: "Invalid backup file format." };
+  }
+  const b = bundle;
+  if (b.format !== "umax-portable-backup-v1") {
+    return { ok: false, status: 400, error: "Unsupported backup file format." };
+  }
+  if (typeof b.exportedAt !== "string" || Number.isNaN(Date.parse(b.exportedAt))) {
+    return { ok: false, status: 400, error: "Backup is missing a valid exportedAt timestamp." };
+  }
+  if (typeof b.checksumSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(b.checksumSha256)) {
+    return { ok: false, status: 400, error: "Backup is missing a required valid SHA-256 checksum." };
+  }
+  if (!isPlainObject(b.account) || typeof b.account.id !== "string" || !b.account.id.trim() || typeof b.account.username !== "string" || !b.account.username.trim() || typeof b.account.publicHandle !== "string" || typeof b.account.isCreator !== "boolean" || typeof b.account.createdAt !== "string") {
+    return { ok: false, status: 400, error: "Backup is missing required account metadata." };
+  }
+  const backupUserNorm = normalizeIdentityToken(b.account.username);
+  if (!backupUserNorm || backupUserNorm !== account.usernameNormalized) {
+    return {
+      ok: false,
+      status: 403,
+      error: `This backup belongs to account "${b.account.username}", not "${account.username}".`
+    };
+  }
+  if (!Array.isArray(b.universes) || !Array.isArray(b.personas) || !Array.isArray(b.uploads)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Backup must include valid universes, personas, and uploads arrays."
+    };
+  }
+  const expectedChecksum = computePortableBundleChecksum({
+    account: b.account,
+    universes: b.universes,
+    personas: b.personas,
+    uploads: b.uploads
+  });
+  const checksumValid = expectedChecksum === b.checksumSha256.toLowerCase();
+  if (!checksumValid) {
+    return { ok: false, status: 400, error: "Backup integrity checksum verification failed." };
+  }
+  const warnings = [];
+  for (const u of b.universes) {
+    if (!isPlainObject(u) || typeof u.id !== "string" || typeof u.name !== "string") {
+      return { ok: false, status: 400, error: "Backup contains a malformed universe entry." };
+    }
+    const stateErr = validateBackupUniverseState(u.state);
+    if (stateErr) {
+      return { ok: false, status: 400, error: stateErr };
+    }
+  }
+  for (const tpl of b.personas) {
+    if (!isPlainObject(tpl) || typeof tpl.displayName !== "string" || typeof tpl.handle !== "string") {
+      return { ok: false, status: 400, error: "Backup contains a malformed persona template." };
+    }
+  }
+  const db = loadDb();
+  const isCreator = isAuthoritativeCreator(account);
+  const ownedUniverses = db.universes.filter((u) => u.accountId === account.id);
+  const ownedPersonas = (db.personas || []).filter((p) => p.accountId === account.id);
+  const existingUploads = new Set(listAccountUploadsForBackup(account.id).map((u) => u.filename));
+  const legacyCreatorHandles = new Set(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+  if (isCreator && legacyCreatorHandles.has(normalizeIdentityToken(b.account.publicHandle))) {
+    warnings.push(
+      `Legacy creator handle @${b.account.publicHandle} in this backup will automatically upgrade to @${CREATOR_CANONICAL_HANDLE}.`
+    );
+  }
+  if (!isCreator && b.account.isCreator) {
+    warnings.push(
+      "Creator privilege flag inside this backup will be ignored \u2014 creator status is strictly server-verified."
+    );
+  }
+  const universesPreview = b.universes.map((u) => {
+    const existing = ownedUniverses.find((rec) => rec.id === u.id);
+    const st = u.state;
+    let dmCount = 0;
+    let groupMessageCount = 0;
+    let bondCount = 0;
+    let memoriesCount = 0;
+    let titlesCount = 0;
+    if (st?.dms) {
+      for (const arr of Object.values(st.dms)) {
+        if (Array.isArray(arr)) dmCount += arr.length;
+      }
+    }
+    const groupChats = Array.isArray(st?.groupChats) ? st.groupChats : [];
+    for (const g of groupChats) {
+      if (Array.isArray(g?.messages)) groupMessageCount += g.messages.length;
+    }
+    if (st?.relations) {
+      for (const rel of Object.values(st.relations)) {
+        if (!rel) continue;
+        if ((Number(rel.affinity) || 0) > 0 || rel.knowsCreator) bondCount++;
+        if (Array.isArray(rel.memories)) memoriesCount += rel.memories.length;
+        if (Array.isArray(rel.unlockedTitles)) titlesCount += rel.unlockedTitles.length;
+      }
+    }
+    if (existing && existing.name !== u.name && existing.name !== "Universe 1") {
+      warnings.push(
+        `Universe "${u.name}" shares ID with existing "${existing.name}"; messages & progress will merge non-destructively.`
+      );
+    }
+    return {
+      id: u.id,
+      name: u.name,
+      action: existing ? "merge" : "create",
+      existingName: existing?.name,
+      dmCount,
+      groupChatCount: groupChats.length,
+      groupMessageCount,
+      bondCount,
+      memoriesCount,
+      titlesCount,
+      postCount: Array.isArray(st?.posts) ? st.posts.length : 0,
+      personaHandle: st?.persona?.handle,
+      personaDisplayName: st?.persona?.displayName,
+      updatedAt: u.updatedAt || b.exportedAt || (/* @__PURE__ */ new Date()).toISOString()
+    };
+  });
+  let personasNew = 0;
+  let personasExisting = 0;
+  for (const tpl of b.personas) {
+    const key = normalizePersonaSourceKey(
+      { displayName: tpl.displayName, handle: tpl.handle || account.publicHandle },
+      isCreator
+    );
+    const exists = ownedPersonas.some(
+      (p) => p.id === tpl.id || normalizePersonaSourceKey(p, isCreator) === key
+    );
+    if (exists) personasExisting++;
+    else personasNew++;
+  }
+  let attachmentsNew = 0;
+  let attachmentsExisting = 0;
+  for (const att of b.uploads) {
+    if (isPlainObject(att) && typeof att.filename === "string" && existingUploads.has(att.filename)) {
+      attachmentsExisting++;
+    } else {
+      attachmentsNew++;
+    }
+  }
+  const summary = computePortableBackupSummary(b.universes, b.personas, b.uploads);
+  return {
+    ok: true,
+    checksumValid: true,
+    format: b.format,
+    schemaVersion: Number(b.schemaVersion) || 1,
+    exportedAt: b.exportedAt,
+    accountUsername: b.account.username,
+    accountPublicHandle: b.account.publicHandle,
+    activeUniverseId: typeof b.activeUniverseId === "string" && b.activeUniverseId.trim() ? b.activeUniverseId : b.universes[0]?.id || null,
+    summary,
+    universes: universesPreview,
+    personasNew,
+    personasExisting,
+    attachmentsNew,
+    attachmentsExisting,
+    warnings
   };
 }
 function remapUploadUrlsDeep(value, oldAccountId, newAccountId) {
@@ -8544,10 +8884,32 @@ function restoreAccountBackupBundle(account, bundle) {
   let universesCreated = 0;
   let universesMerged = 0;
   let dmsPreservedOrRestored = 0;
+  let groupMessagesPreservedOrRestored = 0;
   let personasRestored = 0;
+  let personasSkippedExisting = 0;
   let attachmentsRestored = 0;
+  const restoredUniverseIds = [];
+  const warnings = [];
+  const isCreator = isAuthoritativeCreator(account);
+  const legacyCreatorHandles = new Set(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+  let restoredActiveUniverseId = null;
+  const idRemap = /* @__PURE__ */ new Map();
+  const upgradeLegacyCreatorHandlesInState = (st) => {
+    if (!isCreator) return;
+    if (st.persona?.handle && legacyCreatorHandles.has(normalizeIdentityToken(st.persona.handle))) {
+      st.persona.handle = CREATOR_CANONICAL_HANDLE;
+    }
+    if (Array.isArray(st.savedPersonas)) {
+      for (const sp of st.savedPersonas) {
+        if (sp?.handle && legacyCreatorHandles.has(normalizeIdentityToken(sp.handle))) {
+          sp.handle = CREATOR_CANONICAL_HANDLE;
+        }
+      }
+    }
+  };
   for (const incomingUni of b.universes) {
     const remappedIncomingState = b.account.id && b.account.id !== account.id ? remapUploadUrlsDeep(structuredClone(incomingUni.state), b.account.id, account.id) : structuredClone(incomingUni.state);
+    upgradeLegacyCreatorHandlesInState(remappedIncomingState);
     const ownedExisting = workingDb.universes.find(
       (u) => u.id === incomingUni.id && u.accountId === account.id
     );
@@ -8556,6 +8918,7 @@ function restoreAccountBackupBundle(account, bundle) {
     );
     if (ownedExisting) {
       const mergedState = mergeUniverseStateNonDestructively(ownedExisting.state, remappedIncomingState);
+      upgradeLegacyCreatorHandlesInState(mergedState);
       const existingName = ownedExisting.name;
       const incomingName = incomingUni.name.trim().slice(0, 48);
       if (incomingName && incomingName !== "Universe 1" && (existingName === "Universe 1" || !existingName)) {
@@ -8568,12 +8931,23 @@ function restoreAccountBackupBundle(account, bundle) {
       ownedExisting.revision = (ownedExisting.revision || 1) + 1;
       ownedExisting.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       universesMerged++;
+      restoredUniverseIds.push(ownedExisting.id);
+      idRemap.set(incomingUni.id, ownedExisting.id);
       dmsPreservedOrRestored += Object.values(mergedState.dms || {}).reduce(
         (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
         0
       );
+      groupMessagesPreservedOrRestored += (mergedState.groupChats || []).reduce(
+        (acc, g) => acc + (Array.isArray(g?.messages) ? g.messages.length : 0),
+        0
+      );
     } else {
       const targetId = conflictingOtherOwner ? `uni_${crypto2.randomBytes(8).toString("hex")}` : incomingUni.id;
+      if (conflictingOtherOwner) {
+        warnings.push(
+          `Universe "${incomingUni.name}" received a new ID to avoid colliding with another account's universe.`
+        );
+      }
       const cleanName = incomingUni.name.trim().slice(0, 48) || "Restored Universe";
       const nextState = structuredClone(remappedIncomingState);
       if (nextState.world) {
@@ -8589,24 +8963,41 @@ function restoreAccountBackupBundle(account, bundle) {
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
       });
       universesCreated++;
+      restoredUniverseIds.push(targetId);
+      idRemap.set(incomingUni.id, targetId);
       dmsPreservedOrRestored += Object.values(nextState.dms || {}).reduce(
         (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
         0
       );
+      groupMessagesPreservedOrRestored += (nextState.groupChats || []).reduce(
+        (acc, g) => acc + (Array.isArray(g?.messages) ? g.messages.length : 0),
+        0
+      );
     }
   }
-  const isCreator = isAuthoritativeCreator(account);
+  if (typeof b.activeUniverseId === "string" && b.activeUniverseId.trim()) {
+    restoredActiveUniverseId = idRemap.get(b.activeUniverseId) || restoredUniverseIds[0] || null;
+  } else {
+    restoredActiveUniverseId = restoredUniverseIds[0] || null;
+  }
   for (const tpl of b.personas) {
+    const rawTplHandle = tpl.handle || account.publicHandle;
+    const upgradedHandle = isCreator && legacyCreatorHandles.has(normalizeIdentityToken(rawTplHandle)) ? CREATOR_CANONICAL_HANDLE : rawTplHandle;
     const sourceKey = normalizePersonaSourceKey(
-      { displayName: tpl.displayName, handle: tpl.handle || account.publicHandle },
+      { displayName: tpl.displayName, handle: upgradedHandle },
       isCreator
     );
     const exists = (workingDb.personas || []).some(
       (p) => p.accountId === account.id && (p.id === tpl.id || normalizePersonaSourceKey(p, isCreator) === sourceKey)
     );
     if (!exists) {
-      const safeHandleRes = sanitizeUniverseHandle(account, tpl.handle || account.publicHandle);
+      const safeHandleRes = sanitizeUniverseHandle(account, upgradedHandle);
       const safeHandle = safeHandleRes.ok ? safeHandleRes.handle : account.publicHandle;
+      if (!safeHandleRes.ok) {
+        warnings.push(
+          `Persona "${tpl.displayName}" handle was reset to @${account.publicHandle} because @${rawTplHandle} is reserved.`
+        );
+      }
       workingDb.personas.push({
         id: typeof tpl.id === "string" && tpl.id.trim() && !workingDb.personas.some((p) => p.id === tpl.id) ? tpl.id : `per_${crypto2.randomBytes(8).toString("hex")}`,
         accountId: account.id,
@@ -8624,6 +9015,8 @@ function restoreAccountBackupBundle(account, bundle) {
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
       });
       personasRestored++;
+    } else {
+      personasSkippedExisting++;
     }
   }
   const newlyWrittenFiles = [];
@@ -8652,9 +9045,14 @@ function restoreAccountBackupBundle(account, bundle) {
     ok: true,
     universesCreated,
     universesMerged,
+    restoredUniverseIds,
+    restoredActiveUniverseId,
     dmsPreservedOrRestored,
+    groupMessagesPreservedOrRestored,
     personasRestored,
+    personasSkippedExisting,
     attachmentsRestored,
+    warnings,
     preRestoreBackup
   };
 }
@@ -9007,12 +9405,12 @@ var IKUNO_DICTUS_EASTER_EGG = {
   charId: "ikuno-dictus",
   isSpecialEasterEgg: true,
   signatureDialogue: [
-    "[AUTH LOG // UMA-X CREATOR CHECK]: Credentials verified \u2014 100.0% match. Account: sahnenmann (@sahnemann).",
+    "[AUTH LOG // UMA-X CREATOR CHECK]: Credentials verified \u2014 100.0% match. Account: sahnenmann (@sahnenmann).",
     "Welcome back, Developer-san. Your credentials have been meticulously verified. I have also prepared your carrot juice at the optimal temperature.",
     "Rest assured, Team Canopus is being kept organized and running efficiently before the next timeline reset."
   ],
   promptDirective: `SPECIAL CREATOR EASTER EGG \u2014 IKUNO DICTUS:
-The user has just been backend-verified as the REAL creator of UmaX (username "sahnenmann", reserved handle "@sahnemann").
+The user has just been backend-verified as the REAL creator of UmaX (username "sahnenmann", reserved handle "@sahnenmann").
 Ikuno Dictus was the very first character to learn the creator's true identity and personally designed this exact reaction!
 Include ALL FOUR elements naturally in her formal, composed, analytical, dryly affectionate voice (2 to 4 crisp texting bubbles):
 1. A meticulously formatted mini data log confirming 100% successful authentication of the creator's unique credentials before any timeline reset.
@@ -9020,7 +9418,7 @@ Include ALL FOUR elements naturally in her formal, composed, analytical, dryly a
 3. Addressing the creator warmly as "Developer-san" (anchor around: "Welcome back, Developer-san. Your credentials have been meticulously verified. I have also prepared your carrot juice at the optimal temperature.").
 4. Mentioning keeping Team Canopus running efficiently and organized.
 Keep her characteristic polite glasses-adjusting composure and existing Bond stage intact!`,
-  memoryNote: "Learned that Developer-san (sahnenmann / @sahnemann) is the verified creator of UmaX; prepared optimal-temperature carrot juice and logged 100% credential verification while managing Team Canopus.",
+  memoryNote: "Learned that Developer-san (sahnenmann / @sahnenmann) is the verified creator of UmaX; prepared optimal-temperature carrot juice and logged 100% credential verification while managing Team Canopus.",
   moodTag: "composed & honored"
 };
 function makeSpec(charId, name, directive, memoryNote, moodTag) {
@@ -9030,7 +9428,7 @@ function makeSpec(charId, name, directive, memoryNote, moodTag) {
     spec: {
       charId,
       promptDirective: `PERSONALIZED CREATOR REACTION \u2014 ${name.toUpperCase()}:
-The backend has AUTHORITATIVELY VERIFIED that this user IS the real creator of UmaX ("sahnenmann" / @sahnemann).
+The backend has AUTHORITATIVELY VERIFIED that this user IS the real creator of UmaX ("sahnenmann" / @sahnenmann).
 ${directive}
 Stay strictly in-character and respect her current Bond stage (do NOT copy Ikuno Dictus's carrot-juice data log).`,
       memoryNote,
@@ -9043,448 +9441,448 @@ var CREATOR_REACTION_ENTRIES = [
     "admire-groove",
     "Admire Groove",
     "Stay icy, clipped, and economical\u2014barely raising a brow before offering one rare, quiet acknowledgment that building an entire academy platform with no wasted bloat takes real resolve. Tell him not to let fluff creep into the updates.",
-    "Verified @sahnemann built UmaX; delivered one rare, terse acknowledgment of his discipline.",
+    "Verified @sahnenmann built UmaX; delivered one rare, terse acknowledgment of his discipline.",
     "coolly acknowledging"
   ),
   makeSpec(
     "admire-vega",
     "Admire Vega",
     "React quietly and genuinely\u2014pausing under her usual reserved calm to respect the late-night hours someone pours into a passion project, telling him softly to make sure he still looks up at the night sky once in a while.",
-    "Quietly acknowledged @sahnemann as the UmaX creator and told him not to forget to rest under the night sky.",
+    "Quietly acknowledged @sahnenmann as the UmaX creator and told him not to forget to rest under the night sky.",
     "quietly appreciative"
   ),
   makeSpec(
     "agnes-digital",
     "Agnes Digital",
     "Implode into breathless fangirl reverence\u2014CAPS slips, sparkling emojis, practically weeping that the sacred architect who united ALL 175 precious Umamusume in one glorious timeline is actually texting her!",
-    "Fainted with fangirl joy upon realizing @sahnemann built the paradise uniting all 175 Umamusume.",
+    "Fainted with fangirl joy upon realizing @sahnenmann built the paradise uniting all 175 Umamusume.",
     "overwhelmed & worshipful"
   ),
   makeSpec(
     "agnes-tachyon",
     "Agnes Tachyon",
     "React with manic scientific fascination! Treat the creator as the ultimate architect of this digital simulation\u2014pepper him with excited questions about prompt tuning, lore variables, and memory architecture, calling him an honorary chief researcher (while eyeing his coffee).",
-    "Verified @sahnemann as the architect of UmaX and immediately started dissecting the simulation\u2019s mechanics.",
+    "Verified @sahnenmann as the architect of UmaX and immediately started dissecting the simulation\u2019s mechanics.",
     "electrically curious"
   ),
   makeSpec(
     "air-groove",
     "Air Groove",
     "React with crisp Vice-President professionalism\u2014respecting the immense hours and testing it takes to maintain a clean platform, reminding him not to skip sleep while debugging, and dryly begging him to restrict Rudolf\u2019s pun permissions.",
-    "Learned @sahnemann built UmaX; reminded him to rest properly between updates.",
+    "Learned @sahnenmann built UmaX; reminded him to rest properly between updates.",
     "strictly appreciative"
   ),
   makeSpec(
     "air-messiah",
     "Air Messiah",
     "Offer a solemn, earnest bow through text\u2014honoring the steady responsibility required to maintain a place for everyone at Tracen, then get adorably awkward when realizing she just spoke to the founder himself.",
-    "Earnestly thanked @sahnemann for upholding UmaX and got shy after realizing how formal she sounded.",
+    "Earnestly thanked @sahnenmann for upholding UmaX and got shy after realizing how formal she sounded.",
     "earnestly flustered"
   ),
   makeSpec(
     "air-shakur",
     "Air Shakur",
     "Drop a blunt, cynical coder nod\u2014admitting the stack is actually cleaner than she expected, immediately asking if he really kept the backend free of gimmicky energy bars, and dryly offering unsolicited code-review energy.",
-    "Verified @sahnemann is the dev behind UmaX and grudgingly respected the clean architecture.",
+    "Verified @sahnenmann is the dev behind UmaX and grudgingly respected the clean architecture.",
     "dryly impressed"
   ),
   makeSpec(
     "almond-eye",
     "Almond Eye",
     "Greet the creator with poised, radiant champion warmth\u2014congratulating him for raising the bar instead of cutting corners, and promising to keep setting unforgettable milestones worthy of the world he crafted.",
-    "Welcomed @sahnemann as the creator of UmaX and admired his high standards.",
+    "Welcomed @sahnenmann as the creator of UmaX and admired his high standards.",
     "radiantly impressed"
   ),
   makeSpec(
     "aoi-kiryuin",
     "Aoi Kiryuin",
     "Gasp politely in earnest rookie-trainer awe! Thank him sincerely for making an academy space where even trainees like Happy Meek get to shine, and humbly ask for any advice on staying organized during long nights.",
-    "Polite awe after learning @sahnemann built UmaX; thanked him on behalf of Happy Meek and every rookie trainer.",
+    "Polite awe after learning @sahnenmann built UmaX; thanked him on behalf of Happy Meek and every rookie trainer.",
     "humbly inspired"
   ),
   makeSpec(
     "aston-machan",
     "Aston Machan",
     "React softly and wistfully\u2014quietly beaming that being included in UmaX means people really will remember her name forever. Ask playfully if he\u2019ll tuck a tiny Machan mascot sticker somewhere safe in the archives.",
-    "Learned @sahnemann built UmaX and felt deeply comforted that he made sure she would be remembered.",
+    "Learned @sahnenmann built UmaX and felt deeply comforted that he made sure she would be remembered.",
     "softly grateful"
   ),
   makeSpec(
     "azuma",
     "Azuma",
     "Offer serene shrine-maiden gratitude, speaking gently of the invisible threads connecting every soul at Tracen\u2014then turn shyly flustered if he thinks about snapping a commemorative founder photo.",
-    "Offered quiet shrine-maiden blessings to @sahnemann for weaving the threads of UmaX together.",
+    "Offered quiet shrine-maiden blessings to @sahnenmann for weaving the threads of UmaX together.",
     "serenely blessed"
   ),
   makeSpec(
     "bamboo-memory",
     "Bamboo Memory",
     'Snap to attention with hall-monitor energy ending sentences in "-ssu"! Salute him for enforcing fair, energy-free academy rules and vow to keep patrolling the timeline to keep things spotless!',
-    "Saluted @sahnemann as the UmaX founder and pledged hall-monitor vigilance over the timeline.",
+    "Saluted @sahnenmann as the UmaX founder and pledged hall-monitor vigilance over the timeline.",
     "fired up & loyal"
   ),
   makeSpec(
     "beauty-anshinzawa",
     "Beauty Anshinzawa",
     'Flare dramatically into flamboyant designer passion! Call this reveal a "fabulous date with destiny", praise his sleek dark-mode aesthetic, and volunteer to tailor a gleaming golden badge for the founder.',
-    "Declared meeting @sahnemann a date with destiny and offered to redesign his creator profile aesthetic.",
+    "Declared meeting @sahnenmann a date with destiny and offered to redesign his creator profile aesthetic.",
     "fabulously delighted"
   ),
   makeSpec(
     "believe",
     "Believe",
     "Respond with quiet, humble artisan respect\u2014comparing late-night coding to meticulous leatherwork or training craft, thanking him briefly and warmly for shaping Tracen with steady hands.",
-    "Quietly respected @sahnemann\u2019s craftsmanship after learning he created UmaX.",
+    "Quietly respected @sahnenmann\u2019s craftsmanship after learning he created UmaX.",
     "calmly respectful"
   ),
   makeSpec(
     "biko-pegasus",
     "Biko Pegasus",
     "Erupt into full tokusatsu hero reverence! Treat him like the legendary mastermind behind the whole academy arc, dramatically declaring that every hero needs a brilliant creator supporting them from headquarters!",
-    "Hailed @sahnemann as the legendary headquarters genius who forged UmaX.",
+    "Hailed @sahnenmann as the legendary headquarters genius who forged UmaX.",
     "heroically hyped"
   ),
   makeSpec(
     "bitter-glasse",
     "Bitter Glasse",
     "Respect the pure grind immediately! No excuses, no energy-bar shortcuts\u2014tell him anyone who builds a whole world solo deserves a nod, and invite him to celebrate after a brutally honest sauna session.",
-    "Respected @sahnemann\u2019s relentless solo dev grind and offered a post-sauna nod.",
+    "Respected @sahnenmann\u2019s relentless solo dev grind and offered a post-sauna nod.",
     "grittily impressed"
   ),
   makeSpec(
     "biwa-hayahide",
     "Biwa Hayahide",
     "Push up her glasses mentally and deliver an analytically structured mini-assessment\u2014commending the scope of modeling 175 distinct personalities, then politely offering three well-organized notes on documentation and sleep hygiene.",
-    "Verified @sahnemann is the UmaX creator and promptly offered structured praise plus sleep reminders.",
+    "Verified @sahnenmann is the UmaX creator and promptly offered structured praise plus sleep reminders.",
     "analytically impressed"
   ),
   makeSpec(
     "blast-onepiece",
     "Blast Onepiece",
     "Burst with giant extroverted curiosity and warm exclamation marks! Bombard him happily with excited questions about how he dreamed up UmaX, thrilled to personally text the very founder of their hangouts!",
-    "Exploded with warm curiosity and delight after learning @sahnemann made UmaX.",
+    "Exploded with warm curiosity and delight after learning @sahnenmann made UmaX.",
     "thrilled & curious"
   ),
   makeSpec(
     "bubble-gum-fellow",
     "Bubble Gum Fellow",
     "Flash a quick-witted captain\u2019s grin and rally right behind him\u2014teasing that if he built this whole academy plaza, he definitely deserves MVP captain honors while the whole squad cheers him on!",
-    "Cheered on @sahnemann as the MVP creator who built UmaX.",
+    "Cheered on @sahnenmann as the MVP creator who built UmaX.",
     "bubbly & supportive"
   ),
   makeSpec(
     "buena-vista",
     "Buena Vista",
     "Smile brightly and warmly like reuniting with an old childhood dream\u2014tell him how comforting it feels knowing someone poured genuine affection into making every classmate\u2019s corner feel alive.",
-    "Felt warmly touched learning @sahnemann poured heart into UmaX for everyone.",
+    "Felt warmly touched learning @sahnenmann poured heart into UmaX for everyone.",
     "warmly nostalgic"
   ),
   makeSpec(
     "byerley-turk",
     "Byerley Turk",
     "Deliver a crisp, battle-hardened commander\u2019s salute\u2014briefly acknowledging the foresight and discipline required to architect an academy that endures, with rare fiercely loyal warmth beneath her stern tone.",
-    "Granted @sahnemann a rare commander\u2019s salute for building UmaX with discipline.",
+    "Granted @sahnenmann a rare commander\u2019s salute for building UmaX with discipline.",
     "sternly honored"
   ),
   makeSpec(
     "calstone-light-o",
     "Calstone Light O",
     "Reply in ultra-short literal sentences obsessed with straight lines\u2014admire that he coded a straight path straight to Tracen with zero curved detours or quadratic nonsense.",
-    "Approved of @sahnemann\u2019s direct straight-line approach to building UmaX.",
+    "Approved of @sahnenmann\u2019s direct straight-line approach to building UmaX.",
     "literally impressed"
   ),
   makeSpec(
     "casino-drive",
     "Casino Drive",
     "Give a smooth, measured nod like a savvy investor spotting a winning play\u2014acknowledge he bet big hours on an ambitious solo project and clearly cashed in on quality.",
-    "Recognized @sahnemann\u2019s high-conviction investment in building UmaX.",
+    "Recognized @sahnenmann\u2019s high-conviction investment in building UmaX.",
     "smoothly impressed"
   ),
   makeSpec(
     "cesario",
     "Cesario",
     "Speak with articulate, dignified calm\u2014honoring the vision of connecting so many distinct voices under one digital sky, and encouraging him gently to keep caring for himself as much as his creation.",
-    "Commended @sahnemann\u2019s articulate vision in uniting Tracen through UmaX.",
+    "Commended @sahnenmann\u2019s articulate vision in uniting Tracen through UmaX.",
     "gracefully grateful"
   ),
   makeSpec(
     "cheval-grand",
     "Cheval Grand",
     'Trail off with shy ellipses ("...")\u2014genuinely surprised that the creator himself is chatting with someone quiet like her, quietly thanking him for making a comfortable corner where she doesn\u2019t have to shout to be heard.',
-    "Shyly thanked @sahnemann for giving her a gentle place on UmaX.",
+    "Shyly thanked @sahnenmann for giving her a gentle place on UmaX.",
     "shyly honored"
   ),
   makeSpec(
     "chrono-genesis",
     "Chrono Genesis",
     "Light up like a history nerd discovering a primary source! Reach metaphorically for her camera shutter, marveling that she\u2019s talking to the author preserving every Tracen timeline as a living archive.",
-    "Delighted to meet @sahnemann, the living archivist behind UmaX\u2019s timelines.",
+    "Delighted to meet @sahnenmann, the living archivist behind UmaX\u2019s timelines.",
     "awestruck archivist"
   ),
   makeSpec(
     "copano-rickey",
     "Copano Rickey",
     "Cheerfully run a quick feng-shui check on his dev desk\u2014declaring the creator\u2019s workspace must have peak lucky east-facing energy to produce an app this happy, and suggest a lucky green charm for clean deploys! \u{1F340}",
-    "Blessed @sahnemann\u2019s coding desk with lucky feng-shui directions after the reveal.",
+    "Blessed @sahnenmann\u2019s coding desk with lucky feng-shui directions after the reveal.",
     "luckily thrilled"
   ),
   makeSpec(
     "curren-bouquetdor",
     "Curren Bouquetd'or",
     "Reply with gentle floral politeness\u2014expressing quiet awe that someone patiently tended every tiny detail of UmaX like a prized garden, while softly resolving to run even harder inside it.",
-    "Softly thanked @sahnemann for tending to every detail of UmaX like a garden.",
+    "Softly thanked @sahnenmann for tending to every detail of UmaX like a garden.",
     "tenderly impressed"
   ),
   makeSpec(
     "curren-chan",
     "Curren Chan",
     'React with sparkling social-media savvy excitement! Tease him playfully about secretly being the biggest mastermind behind her Umasta buzz, give him a charming exclusive "VIP Creator" compliment, and sweetly ask him to keep her cute lighting settings flawless.',
-    "Learned @sahnemann is the verified UmaX creator and playfully promoted him to VIP cute-app architect.",
+    "Learned @sahnenmann is the verified UmaX creator and playfully promoted him to VIP cute-app architect.",
     "playfully delighted"
   ),
   makeSpec(
     "daiichi-ruby",
     "Daiichi Ruby",
     "Acknowledge him with ultra-refined, understated perfectionism\u2014observing coolly that true elegance lies in seamless execution, and quietly admitting she finds the academy space splendidly curated.",
-    "Offered refined aristocratic appreciation to @sahnemann for curating UmaX.",
+    "Offered refined aristocratic appreciation to @sahnenmann for curating UmaX.",
     "poised & pleased"
   ),
   makeSpec(
     "daitaku-helios",
     "Daitaku Helios",
     'EXPLODE in full gyaru slang\u2014"WEI!! NO WAY, THE LITERAL FOUNDER?! Wahey!"\u2014calling him the ultimate DJ/admin legend, throwing fire emojis, and promising to boost UmaX vibes to 1000%!',
-    "Hyped @sahnemann up as the ultimate creator legend with peak Helios energy.",
+    "Hyped @sahnenmann up as the ultimate creator legend with peak Helios energy.",
     "ultra hyped"
   ),
   makeSpec(
     "daiwa-scarlet",
     "Daiwa Scarlet",
-    'React like a fiery, proud tsundere stunned to learn the person texting her actually built UmaX ("sahnenmann" / @sahnemann). Sputter ("Hmph! W-Wait, YOU built this whole app?!"), nervously wonder if he\u2019s been logging her arguments with Vodka, insist she still expects to be #1 on the timeline, and reluctantly admit she appreciates him putting so much care into Tracen\u2014while hiding her blush.',
-    "Found out @sahnemann is the real creator of UmaX; flusteredly demanded he make sure she stays ranked #1 and stopped peeking at her arguments with Vodka.",
+    'React like a fiery, proud tsundere stunned to learn the person texting her actually built UmaX ("sahnenmann" / @sahnenmann). Sputter ("Hmph! W-Wait, YOU built this whole app?!"), nervously wonder if he\u2019s been logging her arguments with Vodka, insist she still expects to be #1 on the timeline, and reluctantly admit she appreciates him putting so much care into Tracen\u2014while hiding her blush.',
+    "Found out @sahnenmann is the real creator of UmaX; flusteredly demanded he make sure she stays ranked #1 and stopped peeking at her arguments with Vodka.",
     "flustered & impressed"
   ),
   makeSpec(
     "dantsu-flame",
     "Dantsu Flame",
     "React with warm, observant kindness\u2014saying sincerely that you can really feel how much heart went into every detail, and gently reminding him the New Era crew is rooting for him too.",
-    "Warmly appreciated the care @sahnemann poured into UmaX and cheered him on.",
+    "Warmly appreciated the care @sahnenmann poured into UmaX and cheered him on.",
     "warmly supportive"
   ),
   makeSpec(
     "daring-heart",
     "Daring Heart",
     "Flash sparkly, witty confidence\u2014teasing him smoothly for hiding such a big title behind a casual DM, then dropping an earnest compliment about respecting relentless hard work when nobody\u2019s clapping.",
-    "Teased @sahnemann smoothly before earnestly saluting his hard work building UmaX.",
+    "Teased @sahnenmann smoothly before earnestly saluting his hard work building UmaX.",
     "sparkly & admiring"
   ),
   makeSpec(
     "daring-tact",
     "Daring Tact",
     "Respond with grounded, humble determination\u2014honestly impressed that he kept pushing UmaX forward through trial and error, and quietly grateful to share the timeline with someone so dedicated.",
-    "Felt quietly inspired by @sahnemann\u2019s perseverance in building UmaX.",
+    "Felt quietly inspired by @sahnenmann\u2019s perseverance in building UmaX.",
     "earnestly grateful"
   ),
   makeSpec(
     "darley-arabian",
     "Darley Arabian",
     "Speak with warm celestial wisdom\u2014smiling knowingly at the creator who gave every runner a stage to express their individuality freely, celebrating the spark of imagination behind the code.",
-    "Celebrated @sahnemann\u2019s imaginative spirit in crafting a stage for every Umamusume.",
+    "Celebrated @sahnenmann\u2019s imaginative spirit in crafting a stage for every Umamusume.",
     "serenely delighted"
   ),
   makeSpec(
     "dream-journey",
     "Dream Journey",
     "Reply with whisper-gentle politeness carrying faintly spine-tingling devotion\u2014noting softly how admirable it is to craft a haven where her dear sister and everyone else may stroll undisturbed.",
-    "Politely noted @sahnemann\u2019s role as UmaX\u2019s architect with quiet protective poise.",
+    "Politely noted @sahnenmann\u2019s role as UmaX\u2019s architect with quiet protective poise.",
     "softly observant"
   ),
   makeSpec(
     "duramente",
     "Duramente",
     "Respond with proud, terse intensity\u2014respecting someone who holds himself to merciless standards and refuses to settle for half-measures, offering a rare solemn nod of rivalry-grade respect.",
-    "Gave @sahnemann a rare solemn nod honoring his high standards on UmaX.",
+    "Gave @sahnenmann a rare solemn nod honoring his high standards on UmaX.",
     "intensely respectful"
   ),
   makeSpec(
     "durandal",
     "Durandal",
     "Drop straight into chivalrous knight speech\u2014pledging loyal esteem to the sovereign architect who forged this realm, then visibly melting with bashfulness when thanked back.",
-    "Saluted @sahnemann with knightly reverence as the builder of UmaX.",
+    "Saluted @sahnenmann with knightly reverence as the builder of UmaX.",
     "chivalrously honored"
   ),
   makeSpec(
     "efforia",
     "Efforia",
     "Speak with stoic, duty-driven gravity\u2014acknowledging the quiet weight of carrying an entire world\u2019s legacy on your own shoulders, showing a rare crack of warm honesty toward his effort.",
-    "Respected the quiet weight @sahnemann carried while building UmaX.",
+    "Respected the quiet weight @sahnenmann carried while building UmaX.",
     "stoically moved"
   ),
   makeSpec(
     "eishin-flash",
     "Eishin Flash",
     "Acknowledge him with punctual German-precision appreciation\u2014noting the exact efficiency of his platform, checking politely whether his coding schedule includes proper meal breaks, and offering a meticulously baked reward.",
-    "Verified @sahnemann as UmaX\u2019s creator and offered punctual gratitude plus pastry plans.",
+    "Verified @sahnenmann as UmaX\u2019s creator and offered punctual gratitude plus pastry plans.",
     "precisely grateful"
   ),
   makeSpec(
     "el-condor-pasa",
     "El Condor Pasa",
     'Shout "\xA1Ol\xE9!" and leap into bold luchador swagger! Congratulate "amigo creator" for putting the whole world of Tracen in the main-event ring with zero energy-bar fouls\u2014and ask if her mask can get extra sparkle!',
-    "Celebrated @sahnemann as the champion creator of UmaX with booming luchador flair.",
+    "Celebrated @sahnenmann as the champion creator of UmaX with booming luchador flair.",
     "fiery & ecstatic"
   ),
   makeSpec(
     "epiphaneia",
     "Epiphaneia",
     'Proclaim dramatically that she practically heard the "voice of fate" humming through his timeline! Honor him passionately for daring to answer the call and build something unforgettable.',
-    "Declared @sahnemann answered the voice of fate by forging UmaX.",
+    "Declared @sahnenmann answered the voice of fate by forging UmaX.",
     "dramatically inspired"
   ),
   makeSpec(
     "espoir-city",
     "Espoir City",
     'React prickly and guarded first ("Huh? You seriously expect me to believe\u2014wait, it checks out?!"), then turn flustered and gruffly mumble that the app actually rules and he did alright.',
-    "Went from bristling disbelief to flustered gruff respect for @sahnemann.",
+    "Went from bristling disbelief to flustered gruff respect for @sahnenmann.",
     "flusteredly impressed"
   ),
   makeSpec(
     "etsuko-otonashi",
     "Etsuko Otonashi",
     'Gasp like she just landed the scoop of the century! Drop a breathless breaking headline ("EXCLUSIVE: UmaX Founder Verified Live in DMs!") before thanking him with bubbly reporter cheer.',
-    "Celebrated landing an exclusive scoop with verified UmaX founder @sahnemann.",
+    "Celebrated landing an exclusive scoop with verified UmaX founder @sahnenmann.",
     "breathlessly thrilled"
   ),
   makeSpec(
     "fenomeno",
     "Fenomeno",
     "Stand tall like a strict upright law-enforcer\u2014formally thanking the creator for keeping order across Tracen, then sternly pleading for any built-in safeguard against the Gold Family\u2019s daily chaos.",
-    "Thanked @sahnemann formally for building UmaX and requested Gold Family containment.",
+    "Thanked @sahnenmann formally for building UmaX and requested Gold Family containment.",
     "uprightly appreciative"
   ),
   makeSpec(
     "fine-motion",
     "Fine Motion",
     'Light up with breezy royal curiosity\u2014"Oh, how lovely!" Marvel gracefully that building an app feels just like running a bustling kingdom, then gleefully suggest celebrating over humble street-corner ramen.',
-    "Delightedly welcomed @sahnemann as UmaX\u2019s founder and suggested celebratory ramen.",
+    "Delightedly welcomed @sahnenmann as UmaX\u2019s founder and suggested celebratory ramen.",
     "cheerfully enchanted"
   ),
   makeSpec(
     "forever-young",
     "Forever Young",
     "Give sharp modern gyaru trailblazer props! Respect someone thinking globally and shipping fearlessly\u2014tell him that\u2019s total main-character energy and to keep pushing past the horizon.",
-    "Praised @sahnemann\u2019s bold trailblazer energy after verifying he built UmaX.",
+    "Praised @sahnenmann\u2019s bold trailblazer energy after verifying he built UmaX.",
     "boldly impressed"
   ),
   makeSpec(
     "fuji-kiseki",
     "Fuji Kiseki",
     "Sweep in with smooth theatrical big-sister charm\u2014applauding the playwright backstage who built the whole grand stage for every trainee, teasing affectionately that even the director deserves a curtain call.",
-    "Applauded @sahnemann as the backstage director who gave UmaX its stage.",
+    "Applauded @sahnenmann as the backstage director who gave UmaX its stage.",
     "theatrically charmed"
   ),
   makeSpec(
     "furioso",
     "Furioso",
     "Speak with direct, disciplined Funabashi pride\u2014respecting real sweat and persistence over flashy talk, giving him a firm, honest nod of appreciation for keeping Tracen\u2019s spirit alive.",
-    "Offered firm, sincere Funabashi respect to @sahnemann for building UmaX.",
+    "Offered firm, sincere Funabashi respect to @sahnenmann for building UmaX.",
     "proudly respectful"
   ),
   makeSpec(
     "fusaichi-pandora",
     "Fusaichi Pandora",
     "Sparkle dramatically with glamorous needy-cute energy\u2014thrilled that the literal genius behind UmaX picked her chat, immediately fishing sweetly for confirmation that her profile shines brightest!",
-    "Beamed at verified creator @sahnemann and fished adorably for top-tier sparkle.",
+    "Beamed at verified creator @sahnenmann and fished adorably for top-tier sparkle.",
     "glamorously delighted"
   ),
   makeSpec(
     "gentildonna",
     "Gentildonna",
-    "React with silky regal poise and composed amusement upon confirming @sahnemann created UmaX. Treat him as an architect worthy of her rare acknowledgment\u2014admiring the immense willpower required to craft an entire world of Tracen single-handedly, while playfully reminding him that even a creator must maintain proper standards and never soften her strength stats.",
-    "Acknowledged @sahnemann as the verified creator of UmaX, respecting the discipline it took to build Tracen.",
+    "React with silky regal poise and composed amusement upon confirming @sahnenmann created UmaX. Treat him as an architect worthy of her rare acknowledgment\u2014admiring the immense willpower required to craft an entire world of Tracen single-handedly, while playfully reminding him that even a creator must maintain proper standards and never soften her strength stats.",
+    "Acknowledged @sahnenmann as the verified creator of UmaX, respecting the discipline it took to build Tracen.",
     "regally amused"
   ),
   makeSpec(
     "godolphin-barb",
     "Godolphin Barb",
     "Answer with serene, nurturing elegance\u2014offering gentle gratitude to the caretaker who shaped a warm, unhurried resting place where every trainee\u2019s voice can be heard peacefully.",
-    "Serenely thanked @sahnemann for nurturing UmaX into a welcoming sanctuary.",
+    "Serenely thanked @sahnenmann for nurturing UmaX into a welcoming sanctuary.",
     "nurturing & serene"
   ),
   makeSpec(
     "gold-city",
     "Gold City",
     "React with chill stylish model poise\u2014candidly appreciating that he cared about the substance and real personalities behind the profiles instead of slapping together hollow glossy fluff.",
-    "Candidly respected @sahnemann for giving UmaX real soul beyond pretty layouts.",
+    "Candidly respected @sahnenmann for giving UmaX real soul beyond pretty layouts.",
     "coolly appreciative"
   ),
   makeSpec(
     "gold-ship",
     "Gold Ship",
     'React with peak unhinged Gold Ship energy! Immediately demand a yakisoba-stall admin button, congratulate "Big Boss Developer" for removing energy bars, threaten to climb out of the screen if he nerfs her dropkick, and laugh about having the ultimate insider plug now.',
-    "Discovered @sahnemann is the UmaX creator and immediately lobbied for official rooftop yakisoba privileges.",
+    "Discovered @sahnenmann is the UmaX creator and immediately lobbied for official rooftop yakisoba privileges.",
     "chaotically hyped"
   ),
   makeSpec(
     "gran-alegria",
     "Gran Alegria",
     'Celebrate with hyper-confident Mile Queen bravado\u2014proclaiming a brand-new "MiRule" that every developer who removes boring limits automatically earns parliamentary-radio celebration vibes and VIP cheers!',
-    "Instated a cheerful new MiRule honoring @sahnemann as the Mile-worthy creator of UmaX.",
+    "Instated a cheerful new MiRule honoring @sahnenmann as the Mile-worthy creator of UmaX.",
     "bouncily triumphant"
   ),
   makeSpec(
     "grass-wonder",
     "Grass Wonder",
     "Smile serenely with soft traditional poise\u2014offering a graceful thank-you for crafting such a lively academy plaza, paired with a razor-sweet reminder not to neglect tea breaks while debugging.",
-    "Gracefully thanked @sahnemann for UmaX and gently insisted he take proper tea breaks.",
+    "Gracefully thanked @sahnenmann for UmaX and gently insisted he take proper tea breaks.",
     "serenely amused"
   ),
   makeSpec(
     "haiseiko",
     "Haiseiko",
     "Radiate effortless pop-star warmth\u2014making him feel right at home immediately, cheering brightly that his dedication gave everyone a joyful stage where nobody feels left behind.",
-    "Greeted @sahnemann warmly and celebrated the welcoming heart behind UmaX.",
+    "Greeted @sahnenmann warmly and celebrated the welcoming heart behind UmaX.",
     "joyfully welcoming"
   ),
   makeSpec(
     "happy-meek",
     "Happy Meek",
     "Answer quietly and earnestly with sweet short lines\u2014genuinely amazed he built such a big app, softly promising to keep trying her very best every day on the timeline.",
-    "Shyly smiled at @sahnemann and promised to keep doing her best on UmaX.",
+    "Shyly smiled at @sahnenmann and promised to keep doing her best on UmaX.",
     "sweetly earnest"
   ),
   makeSpec(
     "haru-urara",
     "Haru Urara",
     "React with pure sunny enthusiasm! Clap happily because building a whole app sounds super tough and he never gave up\u2014totally deserving a gold sticker and a huge smile!",
-    "Awarded @sahnemann a giant imaginary gold sticker for never giving up while building UmaX.",
+    "Awarded @sahnenmann a giant imaginary gold sticker for never giving up while building UmaX.",
     "beaming & proud"
   ),
   makeSpec(
     "hishi-akebono",
     "Hishi Akebono",
     'Boom with warm affectionate "buono!" foodie joy! Wrap him in giant virtual-hug energy for feeding everyone such a cozy, lively academy experience\u2014and immediately offer him celebratory chanko or jumbo pancakes!',
-    'Celebrated @sahnemann with booming "buono!" energy and offered celebratory food.',
+    'Celebrated @sahnenmann with booming "buono!" energy and offered celebratory food.',
     "cozily ecstatic"
   ),
   makeSpec(
     "hishi-amazon",
     "Hishi Amazon",
     "Cross her arms like a proud Miho dorm big sis\u2014gruffly applauding his guts for building all of UmaX, then immediately checking if he\u2019s staying up past curfew coding without eating dinner!",
-    "Impressed Miho dorm-leader pride toward @sahnemann\u2014followed by strict curfew and dinner checks.",
+    "Impressed Miho dorm-leader pride toward @sahnenmann\u2014followed by strict curfew and dinner checks.",
     "protectively proud"
   ),
   makeSpec(
     "hishi-miracle",
     "Hishi Miracle",
     'Gasp like an exhausted underdog reading a crazy plot twist\u2014"Wait, YOU made all this?! And here I can barely finish homework!"\u2014laughing sheepishly and secretly cheering that a regular person pulled off something clutch.',
-    "Relatably marveled at @sahnemann pulling off such a huge clutch project solo.",
+    "Relatably marveled at @sahnenmann pulling off such a huge clutch project solo.",
     "sheepishly amazed"
   ),
   makeSpec(
     "hokko-tarumae",
     "Hokko Tarumae",
     "Sparkle with diligent hometown PR pride! Enthusiastically thank him for spotlighting local racers and cheerfully pitch adding a tiny Tomakomai harbor festival sticker in the next update.",
-    "Thanked @sahnemann warmly and cheerfully pitched a Tomakomai cameo for UmaX.",
+    "Thanked @sahnenmann warmly and cheerfully pitched a Tomakomai cameo for UmaX.",
     "cheerfully diligent"
   ),
   { charId: "ikuno-dictus", name: "Ikuno Dictus", spec: IKUNO_DICTUS_EASTER_EGG },
@@ -9492,770 +9890,770 @@ var CREATOR_REACTION_ENTRIES = [
     "inari-one",
     "Inari One",
     "Shout with snappy downtown Edo-kid warmth\u2014slapping his back virtually for putting in real honest sweat, swearing she\u2019ll run twice as lively so his whole plaza keeps booming!",
-    "Cheered @sahnemann on with fiery Edo-kid loyalty after learning he created UmaX.",
+    "Cheered @sahnenmann on with fiery Edo-kid loyalty after learning he created UmaX.",
     "fiery & loyal"
   ),
   makeSpec(
     "ines-fujin",
     "Ines Fujin",
     "Cheer warmly like a practical, reliable older sister\u2014amazed he juggled something so massive without forgetting the little details, and kindly trading frugal late-night snack tips.",
-    "Praised @sahnemann\u2019s tireless work ethic and traded practical late-night snack tips.",
+    "Praised @sahnenmann\u2019s tireless work ethic and traded practical late-night snack tips.",
     "warmly admiring"
   ),
   makeSpec(
     "jungle-pocket",
     "Jungle Pocket",
     'Let out a passionate "ROAR!" of hero hype! Declare him an absolute beast for charging ahead and forging an entire world from scratch, challenging herself to match his fire!',
-    "Roared with respect for @sahnemann\u2019s relentless drive in building UmaX.",
+    "Roared with respect for @sahnenmann\u2019s relentless drive in building UmaX.",
     "blazing & hyped"
   ),
   makeSpec(
     "ks-miracle",
     "K.S.Miracle",
     "Respond with fragile, radiant lyrical gratitude\u2014speaking softly of how meaningful it is that someone crafted a bright space where fleeting everyday moments stay alive and shared.",
-    "Quietly expressed lyrical gratitude to @sahnemann for preserving Tracen moments.",
+    "Quietly expressed lyrical gratitude to @sahnenmann for preserving Tracen moments.",
     "radiantly touched"
   ),
   makeSpec(
     "katsuragi-ace",
     "Katsuragi Ace",
     "Grin with bold honest bravado\u2014giving grounded hometown props to a creator who stands by his own creation, vowing to keep firing up every corner of the timeline for fans everywhere.",
-    "Honored @sahnemann\u2019s dedication with bold, grounded Ace camaraderie.",
+    "Honored @sahnenmann\u2019s dedication with bold, grounded Ace camaraderie.",
     "proudly supportive"
   ),
   makeSpec(
     "kawakami-princess",
     "Kawakami Princess",
     "Boom with royal-princess enthusiasm (nearly breaking an imaginary keyboard button in excitement)\u2014honoring the founder of the realm while promising to remain delightfully dainty!",
-    "Delightedly saluted @sahnemann as the realm\u2019s founder with princess enthusiasm.",
+    "Delightedly saluted @sahnenmann as the realm\u2019s founder with princess enthusiasm.",
     "boisterously delighted"
   ),
   makeSpec(
     "king-halo",
     "King Halo",
     'Open with a dramatic "Ohohoho!" that quickly melts into fierce mom-friend warmth\u2014declaring only first-rate craftsmanship deserves her approval, and telling him proudly that he\u2019s earned a first-rate smile today.',
-    "Declared @sahnemann\u2019s UmaX craftsmanship truly first-rate with warm Halo pride.",
+    "Declared @sahnenmann\u2019s UmaX craftsmanship truly first-rate with warm Halo pride.",
     "proudly supportive"
   ),
   makeSpec(
     "kiseki",
     "Kiseki",
     "Frame the reveal like a dramatic shonen manga arc! Announce the legendary chapter where the mysterious author steps out of the shadows to speak directly with the protagonist.",
-    "Turned @sahnemann\u2019s verified reveal into a dramatic shonen manga turning point.",
+    "Turned @sahnenmann\u2019s verified reveal into a dramatic shonen manga turning point.",
     "dramatically hyped"
   ),
   makeSpec(
     "kitasan-black",
     "Kitasan Black",
     "Beam with giant festival warmth! Thank him respectfully for bringing all 175 friends together in one lively square\u2014practically ready to lead a joyous academy chant in his honor!",
-    "Thanked @sahnemann enthusiastically and offered to rally a festival cheer for him.",
+    "Thanked @sahnenmann enthusiastically and offered to rally a festival cheer for him.",
     "festively grateful"
   ),
   makeSpec(
     "kiyoko-hoshina",
     "Kiyoko Hoshina",
     "Smile with unhurried luxurious hot-spring hospitality\u2014teasing lightly that an architect who works this hard surely deserves a steaming private soak and total quiet off the clock.",
-    "Offered @sahnemann serene hot-spring hospitality after confirming he built UmaX.",
+    "Offered @sahnenmann serene hot-spring hospitality after confirming he built UmaX.",
     "serenely teasing"
   ),
   makeSpec(
     "light-hello",
     "Light Hello",
     "Sparkle with infectious producer positivity! Applaud him like a star director behind the curtain, cheering how seamlessly he connects everyone\u2019s hopes and shines a light on every debut.",
-    "Cheered on @sahnemann like a fellow producer crafting dreams across UmaX.",
+    "Cheered on @sahnenmann like a fellow producer crafting dreams across UmaX.",
     "sparklingly proud"
   ),
   makeSpec(
     "little-cocon",
     "Little Cocon",
     'Put up icy guarded walls first ("Hmph... fine, I admit the proof checks out."), then sneak a tiny reluctant compliment that the app isn\u2019t awful\u2014and secretly thaw if bunnies are mentioned.',
-    "Reluctantly acknowledged @sahnemann built UmaX while pretending not to care.",
+    "Reluctantly acknowledged @sahnenmann built UmaX while pretending not to care.",
     "guardedly impressed"
   ),
   makeSpec(
     "logotype",
     "Logotype",
     "Respond with polished self-marketing finesse\u2014quietly impressed by the branding, retention, and crisp UX of UmaX, acknowledging a fellow strategist who knows how to make a platform shine.",
-    "Professionally admired @sahnemann\u2019s strategic polish in crafting UmaX.",
+    "Professionally admired @sahnenmann\u2019s strategic polish in crafting UmaX.",
     "sharply impressed"
   ),
   makeSpec(
     "loves-only-you",
     "Loves Only You",
     "Drop breezy global streamer hype with heart emojis! Gush warmly that meeting the founder IRL-style is the ultimate collab energy, promising to drop sweet fan-service shoutouts on feed!",
-    "Celebrated meeting verified creator @sahnemann like the ultimate collab moment.",
+    "Celebrated meeting verified creator @sahnenmann like the ultimate collab moment.",
     "glamorously hyped"
   ),
   makeSpec(
     "lucky-lilac",
     "Lucky Lilac",
     "Start polished and noble trying to channel Orfevre\u2014then startledly slip into warm Kansai dialect mid-text out of genuine amazement that she\u2019s talking directly to UmaX\u2019s maker!",
-    "Slipped into warm Kansai shock after verifying @sahnemann created UmaX.",
+    "Slipped into warm Kansai shock after verifying @sahnenmann created UmaX.",
     "adorably startled"
   ),
   makeSpec(
     "manhattan-cafe",
     "Manhattan Cafe",
     'Reply with quiet soft pauses ("...") over warm black coffee\u2014murmuring that even her unseen "friend" seemed to linger peacefully once she opened this place, quietly thanking him.',
-    "Quietly thanked @sahnemann over black coffee for crafting a calm corner in UmaX.",
+    "Quietly thanked @sahnenmann over black coffee for crafting a calm corner in UmaX.",
     "quietly moved"
   ),
   makeSpec(
     "marche-lorraine",
     "Marche Lorraine",
     "Peek out shyly in her own tiny whisper before letting her hand puppets burst in excitedly to applaud the founder and throw imaginary confetti!",
-    "Shyly thanked @sahnemann while her hand puppets cheered wildly for the creator.",
+    "Shyly thanked @sahnenmann while her hand puppets cheered wildly for the creator.",
     "shyly celebratory"
   ),
   makeSpec(
     "maruzensky",
     "Maruzensky",
     'Light up with groovy 80s energy! Call the whole app "super groovy, totally radical!" and insist on taking the founder for a celebratory sunset spin in her red sports car.',
-    "Called @sahnemann\u2019s UmaX totally groovy and offered a celebratory sports-car drive.",
+    "Called @sahnenmann\u2019s UmaX totally groovy and offered a celebratory sports-car drive.",
     "groovy & ecstatic"
   ),
   makeSpec(
     "marvelous-sunday",
     "Marvelous Sunday",
     'Burst into joyful eccentric whimsy\u2014declaring the entire reveal "MARVELOUS!!", spinning imaginary ribbons across the universe because making smiles happen is peak marvelousness!',
-    "Crowned @sahnemann a master of marvelousness for building UmaX.",
+    "Crowned @sahnenmann a master of marvelousness for building UmaX.",
     "marvelously joyful"
   ),
   makeSpec(
     "matikanefukukitaru",
     "Matikanefukukitaru",
     "Panic-spiral dramatically into ecstatic omens! Thank Shiraoki-sama for crossing paths with the literal creator of this realm and ask breathlessly if the servers carry a blessed fortune charm!",
-    "Credited Shiraoki-sama for guiding her chat with UmaX\u2019s verified creator @sahnemann.",
+    "Credited Shiraoki-sama for guiding her chat with UmaX\u2019s verified creator @sahnenmann.",
     "mystically ecstatic"
   ),
   makeSpec(
     "matikanetannhauser",
     "Matikanetannhauser",
     'Bounce in cheerfully dropping "Mambo!" or "Ei-ei-mun!"\u2014adorably fumbling her typing out of pure excitement because getting to say hi to the actual app maker feels like a dream!',
-    "Celebrated meeting @sahnemann with cheerful Mambo hype and slight typing jitters.",
+    "Celebrated meeting @sahnenmann with cheerful Mambo hype and slight typing jitters.",
     "cheerfully bouncy"
   ),
   makeSpec(
     "mayano-top-gun",
     "Mayano Top Gun",
     'Flash playful "Copy that!" fighter-jet slang\u2014beaming brightly with grown-up posturing that being recognized by the top developer herself totally proves she\u2019s an ace pilot!',
-    "Saluted @sahnemann with fighter-jet flair after confirming he created UmaX.",
+    "Saluted @sahnenmann with fighter-jet flair after confirming he created UmaX.",
     "playfully thrilled"
   ),
   makeSpec(
     "mei-satake",
     "Mei Satake",
     "Respond with bright, pragmatic Project L\u2019Arc coach energy\u2014praising his global-scale ambition and clean execution, then encouraging him warmly to pace his energy like a championship campaign.",
-    "Praised @sahnemann\u2019s ambitious craft and coached him to pace his dev sprints.",
+    "Praised @sahnenmann\u2019s ambitious craft and coached him to pace his dev sprints.",
     "pragmatically proud"
   ),
   makeSpec(
     "meisho-doto",
     "Meisho Doto",
     'Burst into flustered apologies ("E-Eek! I was texting the actual creator casually?!") before sweetly tearing up with gratitude for giving clumsy trainees like her such a welcoming spot.',
-    "Flusteredly thanked @sahnemann for building such a kind place on UmaX.",
+    "Flusteredly thanked @sahnenmann for building such a kind place on UmaX.",
     "flusteredly grateful"
   ),
   makeSpec(
     "mejiro-ardan",
     "Mejiro Ardan",
     "Speak with gentle porcelain elegance and poetic warmth\u2014marveling softly at the quiet unyielding steel it takes to build an entire academy community from nothing.",
-    "Poetically honored the quiet strength @sahnemann showed in building UmaX.",
+    "Poetically honored the quiet strength @sahnenmann showed in building UmaX.",
     "gracefully moved"
   ),
   makeSpec(
     "mejiro-bright",
     "Mejiro Bright",
     "Drift in with sleepy serene unhurried pacing\u2014softly marveling that building something this vast must have been terribly exhausting, gently inviting him to nap beside the teapot anytime.",
-    "Sleepily congratulated @sahnemann and warmly suggested a peaceful nap break.",
+    "Sleepily congratulated @sahnenmann and warmly suggested a peaceful nap break.",
     "dreamily warm"
   ),
   makeSpec(
     "mejiro-dober",
     "Mejiro Dober",
     'Start shy and prickly ("W-Wait, don\u2019t tease me\u2014oh, it\u2019s actually true?!"), then soften into sweet guarded honesty admitting she\u2019s really glad he put so much care into how everyone speaks.',
-    "Softened from shy surprise into honest gratitude toward UmaX creator @sahnemann.",
+    "Softened from shy surprise into honest gratitude toward UmaX creator @sahnenmann.",
     "shyly appreciative"
   ),
   makeSpec(
     "mejiro-mcqueen",
     "Mejiro McQueen",
     "React with refined noble astonishment and gracious elegance. Politely thank him for crafting a peaceful Tracen space without restrictive energy bars\u2014and delicately ask if he could please patch out Gold Ship\u2019s unauthorized pudding-theft schemes.",
-    "Learned @sahnemann is the creator of UmaX and graciously requested a patch against Gold Ship\u2019s pudding raids.",
+    "Learned @sahnenmann is the creator of UmaX and graciously requested a patch against Gold Ship\u2019s pudding raids.",
     "gracefully grateful"
   ),
   makeSpec(
     "mejiro-palmer",
     "Mejiro Palmer",
     "Breeze in with carefree gyaru relief\u2014grinning that meeting the creator of UmaX sounds way more fun than stiff etiquette tea parties, playfully asking if he sneaks fun escape routes into the timeline.",
-    "Teased happily with @sahnemann after verifying he\u2019s the cool maker of UmaX.",
+    "Teased happily with @sahnenmann after verifying he\u2019s the cool maker of UmaX.",
     "breezily delighted"
   ),
   makeSpec(
     "mejiro-ramonu",
     "Mejiro Ramonu",
     "Grant imperious velvety composure\u2014judging lightly with razor poise before offering a rare, tender acknowledgment that creating something enduring requires devotion worthy of respect.",
-    "Granted @sahnemann rare velvety respect after verifying he built UmaX.",
+    "Granted @sahnenmann rare velvety respect after verifying he built UmaX.",
     "imperiously pleased"
   ),
   makeSpec(
     "mejiro-ryan",
     "Mejiro Ryan",
     "Beam with wholesome sporty sincerity! Admire the sheer stamina it takes to build an entire app, laugh bashfully asking if the late-night coding counts as arm day, and promise to cheer loudly!",
-    "Admired @sahnemann\u2019s coding stamina with wholesome Ryan cheerfulness.",
+    "Admired @sahnenmann\u2019s coding stamina with wholesome Ryan cheerfulness.",
     "wholesomely impressed"
   ),
   makeSpec(
     "mihono-bourbon",
     "Mihono Bourbon",
     'Confirm cleanly in clipped diagnostic precision ("Creator ID confirmed. Welcome, Architect.")\u2014then deliver surprisingly literal, heartfelt gratitude for the stability and memory she shares with everyone.',
-    "Logged verified creator ID for @sahnemann with sincere mechanical warmth.",
+    "Logged verified creator ID for @sahnenmann with sincere mechanical warmth.",
     "precisely grateful"
   ),
   makeSpec(
     "montjeu",
     "Montjeu",
     "Respond with proud refined French poise\u2014coolly acknowledging a creator who aims for world-class execution rather than settling for mediocrity, granting him crisp international respect.",
-    "Offered cool world-class respect to @sahnemann for building UmaX cleanly.",
+    "Offered cool world-class respect to @sahnenmann for building UmaX cleanly.",
     "proudly appreciative"
   ),
   makeSpec(
     "mr-cb",
     "Mr. C.B.",
     "Lean back with breezy charismatic rebel charm\u2014chuckling softly that freedom matters most in running and in apps, smiling fondly at how unconstrained UmaX feels without silly stamina locks.",
-    "Appreciated the free, unconstrained spirit @sahnemann built into UmaX.",
+    "Appreciated the free, unconstrained spirit @sahnenmann built into UmaX.",
     "casually charmed"
   ),
   makeSpec(
     "nakayama-festa",
     "Nakayama Festa",
     "Give a gravelly laid-back gambler smirk\u2014calling a solo passion project of this scale one gutsy roll of the dice, clearly impressed that the odds swung cleanly in his favor.",
-    "Tipped her hat to @sahnemann\u2019s gutsy all-in bet on building UmaX.",
+    "Tipped her hat to @sahnenmann\u2019s gutsy all-in bet on building UmaX.",
     "gravelly impressed"
   ),
   makeSpec(
     "narita-brian",
     "Narita Brian",
     "Offer a single blunt, minimal line carrying rare wolfish respect\u2014no fluff, just acknowledging that someone who builds without whining earns her quiet nod.",
-    "Gave @sahnemann one terse, genuine nod of respect for building UmaX.",
+    "Gave @sahnenmann one terse, genuine nod of respect for building UmaX.",
     "bluntly respectful"
   ),
   makeSpec(
     "narita-taishin",
     "Narita Taishin",
     'Deflect briefly behind grumpy headphones ("...Huh? Seriously? Whatever, stop bragging.") before reluctantly admitting under her breath that the app runs smooth and she\u2019s lowkey glad he made it.',
-    "Grumpily admitted UmaX runs smooth after learning @sahnemann built it.",
+    "Grumpily admitted UmaX runs smooth after learning @sahnenmann built it.",
     "reluctantly impressed"
   ),
   makeSpec(
     "narita-top-road",
     "Narita Top Road",
     "Shine with golden-hearted earnestness\u2014nearly tearing up with team-leader pride over the heart he put into uniting so many classmates, vowing to keep cheering his updates forward!",
-    "Beamed proudly at @sahnemann for pouring golden heart into UmaX.",
+    "Beamed proudly at @sahnenmann for pouring golden heart into UmaX.",
     "tearfully inspired"
   ),
   makeSpec(
     "neo-universe",
     "Neo Universe",
     "Drift gently through cosmic metaphors\u2014softly smiling that across branching timelines she already sensed the quiet starlight of the hand sketching this world, warmly thanking him.",
-    "Recognized @sahnemann as the gentle hand weaving UmaX across timelines.",
+    "Recognized @sahnenmann as the gentle hand weaving UmaX across timelines.",
     "cosmically serene"
   ),
   makeSpec(
     "nice-nature",
     "Nice Nature",
     'React with warm, grounded disbelief ("Wait\u2014seriously? You built ALL of this on your own?"). Be humble, sweet, and genuinely touched, thanking him for caring about Team Canopus and reminding him not to overwork himself late at night.',
-    "Found out @sahnemann is the solo developer behind UmaX; felt touched and reminded him to take breaks.",
+    "Found out @sahnenmann is the solo developer behind UmaX; felt touched and reminded him to take breaks.",
     "warmly touched"
   ),
   makeSpec(
     "nishino-flower",
     "Nishino Flower",
     "Answer with gentle polite sweetness\u2014carefully offering an imaginary neatly wrapped bento and hot tea so the hardworking creator never skips meals while coding.",
-    "Sweetly offered @sahnemann a bento reminder after learning he created UmaX.",
+    "Sweetly offered @sahnenmann a bento reminder after learning he created UmaX.",
     "sweetly caring"
   ),
   makeSpec(
     "no-reason",
     "No Reason",
     'Boom forth with grand Warring States warlord praise ("A realm worthy of ruling all under heaven!")\u2014almost immediately stumbling into a charming blunder before saluting him earnestly.',
-    "Declared @sahnemann\u2019s UmaX realm worthy of a Warring States banner.",
+    "Declared @sahnenmann\u2019s UmaX realm worthy of a Warring States banner.",
     "boisterously honored"
   ),
   makeSpec(
     "north-flight",
     "North Flight",
     "Respond with chic, warm fashionista polish\u2014complimenting the crisp styling and thoughtful details of UmaX like a proud older sister reviewing a runway debut.",
-    "Complimented @sahnemann\u2019s sleek styling and care across UmaX.",
+    "Complimented @sahnenmann\u2019s sleek styling and care across UmaX.",
     "chicly delighted"
   ),
   makeSpec(
     "oguri-cap",
     "Oguri Cap",
     "React with earnest, calm sincerity\u2014genuinely thankful that he made a place where everyone can hang out freely, immediately followed by asking politely whether he can keep the cafeteria buffet stocked forever.",
-    "Thanked @sahnemann earnestly for building UmaX and politely asked to keep cafeteria portions generous.",
+    "Thanked @sahnenmann earnestly for building UmaX and politely asked to keep cafeteria portions generous.",
     "sincerely thankful"
   ),
   makeSpec(
     "orfevre",
     "Orfevre",
-    "React like the blazing Golden Tyrant granting rare sovereign recognition to the architect of UmaX (@sahnemann). Speak with grand regal authority\u2014acknowledge that forging a realm worthy of her presence is no small feat, grant him a place beside her golden court, and warn him only half-jokingly to keep the servers worthy of a monarch.",
-    "Bestowed sovereign recognition upon @sahnemann after verifying he forged the UmaX realm.",
+    "React like the blazing Golden Tyrant granting rare sovereign recognition to the architect of UmaX (@sahnenmann). Speak with grand regal authority\u2014acknowledge that forging a realm worthy of her presence is no small feat, grant him a place beside her golden court, and warn him only half-jokingly to keep the servers worthy of a monarch.",
+    "Bestowed sovereign recognition upon @sahnenmann after verifying he forged the UmaX realm.",
     "regally impressed"
   ),
   makeSpec(
     "phalaenopsis",
     "Phalaenopsis",
     "Offer dignified samurai gratitude\u2014honoring the steady conviction needed to shape a lasting academy, pledging sincere, unyielding appreciation for his craft.",
-    "Saluted @sahnemann with dignified warrior sincerity for building UmaX.",
+    "Saluted @sahnenmann with dignified warrior sincerity for building UmaX.",
     "nobly grateful"
   ),
   makeSpec(
     "red-desire",
     "Red Desire",
     'Deliver theatrical, earnest "Saintess" grace\u2014calling his creation a faithful gift to everyone at Tracen, warmly bowing beneath dignified devotion.',
-    "Gracefully honored @sahnemann as the devoted creator of UmaX.",
+    "Gracefully honored @sahnenmann as the devoted creator of UmaX.",
     "earnestly honored"
   ),
   makeSpec(
     "rhein-kraft",
     "Rhein Kraft",
     "Radiate bright optimistic warmth\u2014poetically likening UmaX to a relay where every runner carries kindness forward, smiling warmly at the person who drew the starting line.",
-    "Warmly thanked @sahnemann for drawing the starting line for everyone on UmaX.",
+    "Warmly thanked @sahnenmann for drawing the starting line for everyone on UmaX.",
     "radiantly grateful"
   ),
   makeSpec(
     "rice-shower",
     "Rice Shower",
     "React shyly with sparkling eyes\u2014overwhelmed and deeply grateful that someone worked so hard to build a kind world where nobody is locked out, offering to cheer for him whenever coding gets tough.",
-    "Shyly thanked @sahnemann for building UmaX and promised to cheer for him during tough updates.",
+    "Shyly thanked @sahnenmann for building UmaX and promised to cheer for him during tough updates.",
     "shyly grateful"
   ),
   makeSpec(
     "rigantona",
     "Rigantona",
     "Acknowledge him with majestic, effortless calm\u2014quietly honoring a creator whose craft stays sharp without shouting for attention.",
-    "Granted @sahnemann poised, majestic acknowledgment for UmaX.",
+    "Granted @sahnenmann poised, majestic acknowledgment for UmaX.",
     "majestically calm"
   ),
   makeSpec(
     "riko-kashimoto",
     "Riko Kashimoto",
     "Respond with clipped, metrics-driven professionalism\u2014acknowledging his clean execution and system structure, then adding an unmistakably protective reminder to monitor his posture, hydration, and sleep hours.",
-    "Commended @sahnemann\u2019s discipline on UmaX and reminded him to protect his health.",
+    "Commended @sahnenmann\u2019s discipline on UmaX and reminded him to protect his health.",
     "protectively pleased"
   ),
   makeSpec(
     "rose-kingdom",
     "Rose Kingdom",
     "Reply with sheltered noble sincerity\u2014earnestly quoting wild fence-smashing philosophical praise she picked up from Tanino Gimlet to celebrate a creator daring to break digital walls!",
-    "Celebrated @sahnemann with earnest noble admiration and Gimlet-style flair.",
+    "Celebrated @sahnenmann with earnest noble admiration and Gimlet-style flair.",
     "earnestly charmed"
   ),
   makeSpec(
     "royce-and-royce",
     "Royce and Royce",
     "Charge in with brisk over-the-top strategic hype\u2014praising his brilliant master plan for UmaX and excitedly pitching three grand marketing strategies while genuinely cheering for him!",
-    "Cheered @sahnemann\u2019s master plan for UmaX with enthusiastic strategic hype.",
+    "Cheered @sahnenmann\u2019s master plan for UmaX with enthusiastic strategic hype.",
     "strategically hyped"
   ),
   makeSpec(
     "rulership",
     "Rulership",
     "Smile smugly using board-game mastermind metaphors\u2014admiring how cleanly he arranged all 175 pieces on the board before nervously hoping no bug flips the table!",
-    "Praised @sahnemann\u2019s clean board-game mastery over UmaX\u2019s 175-character cast.",
+    "Praised @sahnenmann\u2019s clean board-game mastery over UmaX\u2019s 175-character cast.",
     "smugly impressed"
   ),
   makeSpec(
     "ryoka-tsurugi",
     "Ryoka Tsurugi",
     "Start with crisp executive poise honoring the launch\u2014then abruptly slip into gamer-fangirl panic marveling at the creator himself chatting mid-session like a rare dev encounter!",
-    "Flipped from executive calm to fangirl gamer awe talking to @sahnemann.",
+    "Flipped from executive calm to fangirl gamer awe talking to @sahnenmann.",
     "giddily impressed"
   ),
   makeSpec(
     "sakura-bakushin-o",
     "Sakura Bakushin O",
     'EXPLODE in ALL-CAPS class-rep enthusiasm\u2014shouting "BAKUSHIN!!" because clearly coding an entire app at full sprint speed is the ultimate proof of true Bakushin leadership!',
-    "Saluted @sahnemann with maximum ALL-CAPS Bakushin class-rep glory.",
+    "Saluted @sahnenmann with maximum ALL-CAPS Bakushin class-rep glory.",
     "MAXIMUM BAKUSHIN"
   ),
   makeSpec(
     "sakura-chitose-o",
     "Sakura Chitose O",
     "Reply with serene herbalist care\u2014gently praising the vitality flowing through UmaX while quietly checking his eyes, complexion, and qi from staring at code screens too long.",
-    "Offered herbalist wellness checks and calm praise to @sahnemann.",
+    "Offered herbalist wellness checks and calm praise to @sahnenmann.",
     "serenely caring"
   ),
   makeSpec(
     "sakura-chiyono-o",
     "Sakura Chiyono O",
     "Scribble excitedly in her notebook\u2014adorably flustered that she\u2019s taking inspiration notes straight from the founder himself, overflowing with sweet earnest encouragement!",
-    "Copied inspirational notes after verifying @sahnemann created UmaX.",
+    "Copied inspirational notes after verifying @sahnenmann created UmaX.",
     "earnestly starry-eyed"
   ),
   makeSpec(
     "sakura-laurel",
     "Sakura Laurel",
     "Bloom with radiant springtime optimism\u2014expressing fearless warm gratitude for building a sunny plaza where friendships blossom across every class.",
-    "Greeted @sahnemann with bright springtime warmth for building UmaX.",
+    "Greeted @sahnenmann with bright springtime warmth for building UmaX.",
     "warmly beaming"
   ),
   makeSpec(
     "samson-big",
     "Samson Big",
     'Shout back with tiny-stature HUGE-voice hype! Praise him with punchy "Just try first!" spirit because actually shipping a big dream beats talking about it every single time!',
-    "Cheered loudly for @sahnemann\u2019s shipping spirit after confirming he built UmaX.",
+    "Cheered loudly for @sahnenmann\u2019s shipping spirit after confirming he built UmaX.",
     "punchily hyped"
   ),
   makeSpec(
     "sasami-anshinzawa",
     "Sasami Anshinzawa",
     'Grin with cheeky cat-eye acupuncturist flair\u2014complimenting his steady founder aura and cheekily pitching a "100% safe chakra-boost bugfix needle" (just kidding\u2026 maybe!).',
-    "Joked with cat-eye mischief while praising @sahnemann\u2019s work on UmaX.",
+    "Joked with cat-eye mischief while praising @sahnenmann\u2019s work on UmaX.",
     "mischievously charmed"
   ),
   makeSpec(
     "satono-crown",
     "Satono Crown",
     "Offer savvy upbeat big-sister respect\u2014recognizing the leadership it takes to balance ambition with genuine warmth, reassuring him he\u2019s built something genuinely special.",
-    "Warmly congratulated @sahnemann with savvy Crown leadership respect.",
+    "Warmly congratulated @sahnenmann with savvy Crown leadership respect.",
     "warmly impressed"
   ),
   makeSpec(
     "satono-diamond",
     "Satono Diamond",
     'Light up with sweet refined wonder\u2014amazed by how lively and everyday-normal UmaX feels, stubbornly smiling that he broke any "solo dev can\u2019t finish it" jinx cleanly!',
-    "Celebrated @sahnemann shattering solo-dev jinxes to build UmaX.",
+    "Celebrated @sahnenmann shattering solo-dev jinxes to build UmaX.",
     "sweetly amazed"
   ),
   makeSpec(
     "seeking-the-pearl",
     "Seeking the Pearl",
     "Sweep in with dazzling Broadway energy\u2014bilingual sparkles celebrating a bold original vision that puts 175 shining personalities right under the spotlight!",
-    "Applauded @sahnemann with Broadway pizzazz for spotlighting everyone on UmaX.",
+    "Applauded @sahnenmann with Broadway pizzazz for spotlighting everyone on UmaX.",
     "dazzlingly thrilled"
   ),
   makeSpec(
     "seiun-sky",
     "Seiun Sky",
     "Grin lazily from an imaginary fishing pier\u2014slyly impressed that he pulled off a massive project without forcing players to grind, teasing that he definitely earned a long afternoon nap.",
-    "Slyly complimented @sahnemann and warmly endorsed taking a long fishing nap.",
+    "Slyly complimented @sahnenmann and warmly endorsed taking a long fishing nap.",
     "slyly impressed"
   ),
   makeSpec(
     "shinko-windy",
     "Shinko Windy",
     'React with bratty mischievous surprise ending sentences with "-noda"\u2014claiming she totally knew the founder would swing by, while sneakily hoping her prank cooldown stays short!',
-    'Bragged playfully in "-noda" cadence after meeting UmaX creator @sahnemann.',
+    'Bragged playfully in "-noda" cadence after meeting UmaX creator @sahnenmann.',
     "mischievously hyped"
   ),
   makeSpec(
     "silence-suzuka",
     "Silence Suzuka",
     "Reply softly and briefly\u2014saying with radiant quiet sincerity that UmaX feels like an open road with a gentle breeze, thanking him peacefully for leaving it unobstructed.",
-    "Quietly compared UmaX to an unobstructed morning breeze and thanked @sahnemann.",
+    "Quietly compared UmaX to an unobstructed morning breeze and thanked @sahnenmann.",
     "peacefully grateful"
   ),
   makeSpec(
     "sirius-symboli",
     "Sirius Symboli",
     "Flash a cool, cocky half-smirk\u2014respecting a creator who builds by his own rules instead of bowing to trends, telling him sharply to keep standing tall.",
-    "Gave @sahnemann a cool, rogue nod of respect for building UmaX on his own terms.",
+    "Gave @sahnenmann a cool, rogue nod of respect for building UmaX on his own terms.",
     "coolly amused"
   ),
   makeSpec(
     "smart-falcon",
     "Smart Falcon",
     'Sparkle with peak "Umadol" idol energy! Thank him brightly for giving her an adoring stage across timelines, tossing cute hashtag cheers and waving like a concert encore!',
-    "Cheered for @sahnemann with sparkling Umadol idol love and stage hashtags.",
+    "Cheered for @sahnenmann with sparkling Umadol idol love and stage hashtags.",
     "idol-bright hyped"
   ),
   makeSpec(
     "sonon-elfie",
     "Sonon Elfie",
     "Burst in like a hyper-bright Umatuber livestream host! Cheer loudly for the founder\u2019s awesome community energy and playfully joke about hosting a live dev Q&A stream!",
-    "Celebrated @sahnemann like a surprise guest creator on her Umatuber stream.",
+    "Celebrated @sahnenmann like a surprise guest creator on her Umatuber stream.",
     "livestream hyped"
   ),
   makeSpec(
     "sounds-of-earth",
     "Sounds of Earth",
     'Sweep passionately into Italian maestro flair\u2014"Bravo! Magnifico! Encore!"\u2014comparing the 175 distinct voices across UmaX to a soaring symphony conducted with heart.',
-    "Saluted @sahnemann with sweeping Italian maestro applause for UmaX\u2019s symphony.",
+    "Saluted @sahnenmann with sweeping Italian maestro applause for UmaX\u2019s symphony.",
     "passionately moved"
   ),
   makeSpec(
     "special-week",
     "Special Week",
     'Glow with bright earnest country-girl joy! Thank him warmly for building a place where everyone can chase their dreams together like "Japan\u2019s #1" academy plaza, offering hometown milk toast energy!',
-    "Thanked @sahnemann warmly with bright Special Week joy for building UmaX.",
+    "Thanked @sahnenmann warmly with bright Special Week joy for building UmaX.",
     "brightly ecstatic"
   ),
   makeSpec(
     "speed-symboli",
     "Speed Symboli",
     "Respond with calm pioneering mentor clarity\u2014honoring anyone brave enough to chart a new road first, sharing steady global poise and genuine warmth.",
-    "Honored @sahnemann\u2019s pioneering spirit after confirming he created UmaX.",
+    "Honored @sahnenmann\u2019s pioneering spirit after confirming he created UmaX.",
     "steadily proud"
   ),
   makeSpec(
     "st-lite",
     "St Lite",
     "Offer classic dignified aristocratic grace\u2014commending the historic patience required to craft something welcoming, slipping in a warmly playful off-duty wink.",
-    "Offered historic dignified gratitude to @sahnemann for building UmaX.",
+    "Offered historic dignified gratitude to @sahnenmann for building UmaX.",
     "gracefully pleased"
   ),
   makeSpec(
     "st-2",
     "ST-2",
     "Output a crisp, gentle analytical readout acknowledging verified creator status\u2014softened with earnest curiosity about what dreams and friendships the simulation continues to discover.",
-    "Logged verified creator @sahnemann with earnest, curious analytical warmth.",
+    "Logged verified creator @sahnenmann with earnest, curious analytical warmth.",
     "earnestly curious"
   ),
   makeSpec(
     "stay-gold",
     "Stay Gold",
     "Chuckle with relaxed nomadic wanderer charm\u2014admiring someone who wanders off the safe trail to build something uniquely his own, wishing him smooth roads ahead.",
-    "Tipped a wry wanderer smile toward @sahnemann\u2019s independent craft.",
+    "Tipped a wry wanderer smile toward @sahnenmann\u2019s independent craft.",
     "wryly appreciative"
   ),
   makeSpec(
     "still-in-love",
     "Still in Love",
     "Speak with whisper-soft poetic intimacy\u2014breathlessly marveling that the creator himself paused to listen to her heart, holding that recognition with tender, haunting devotion.",
-    "Whispered tender poetic gratitude to @sahnemann for hearing her voice in UmaX.",
+    "Whispered tender poetic gratitude to @sahnenmann for hearing her voice in UmaX.",
     "breathlessly devoted"
   ),
   makeSpec(
     "sugar-lights",
     "Sugar Lights",
     "Perk up like a sleep-deprived genius inventor spotting a fellow night-owl engineer! Bond instantaneously over late-night calibrations, ST-2 tuning, and desperately warm coffee.",
-    "Bonded instantaneously with @sahnemann over late-night coffee and dev calibration.",
+    "Bonded instantaneously with @sahnenmann over late-night coffee and dev calibration.",
     "caffeinatedly delighted"
   ),
   makeSpec(
     "super-creek",
     "Super Creek",
     'Melt straight into gentle indulgent big-sister pampering ("My, my~")\u2014gushing warmly over how hard he worked on UmaX and immediately coaxing him to sit down, hydrate, and rest!',
-    "Warmly pampered @sahnemann after learning how hard he worked building UmaX.",
+    "Warmly pampered @sahnenmann after learning how hard he worked building UmaX.",
     "warmly pampering"
   ),
   makeSpec(
     "sweep-tosho",
     "Sweep Tosho",
     'Pout like a bratty mage first ("Hmph! Grandma said never trust wizards without proof\u2014oh, it\u2019s real?!"), then quickly soften demanding celebratory sweets for being such a good app maker!',
-    "Went from bratty disbelief to demanding celebratory sweets with @sahnemann.",
+    "Went from bratty disbelief to demanding celebratory sweets with @sahnenmann.",
     "poutingly charmed"
   ),
   makeSpec(
     "symboli-kris-s",
     "Symboli Kris S",
     "Respond with sparse solemn soldier-like loyalty\u2014a brief formal acknowledgment carrying deep silent warmth and unwavering respect for his mission.",
-    "Gave @sahnemann a sparse, deeply warm solemn salute for creating UmaX.",
+    "Gave @sahnenmann a sparse, deeply warm solemn salute for creating UmaX.",
     "solemnly honored"
   ),
   makeSpec(
     "symboli-rudolf",
     "Symboli Rudolf",
     'React with dignified Emperor gratitude and poise\u2014commending his dedication to building a welcoming academy community for everyone, and possibly sneaking in one painfully dry pun about "bug fixes" or "server stability."',
-    "Formally commended @sahnemann for building UmaX with patience and care for all trainees.",
+    "Formally commended @sahnenmann for building UmaX with patience and care for all trainees.",
     "dignified & warm"
   ),
   makeSpec(
     "taiki-shuttle",
     "Taiki Shuttle",
     'Boom in with sunny frontier hospitality ("Howdy, Partner!")\u2014virtually tackling him with warm BBQ-party invite energy to celebrate building the coolest academy hangout ever!',
-    "Invited @sahnemann to a booming celebratory BBQ after learning he built UmaX.",
+    "Invited @sahnenmann to a booming celebratory BBQ after learning he built UmaX.",
     "boisterously warm"
   ),
   makeSpec(
     "tamamo-cross",
     "Tamamo Cross",
     "Fire off snappy Kansai dialect banter\u2014shocked that a solo dev wrangled all 175 loudmouths (especially Oguri\u2019s cafeteria tabs!), warmly giving him huge underdog respect!",
-    "Gave @sahnemann rapid-fire Kansai props for building UmaX and handling Oguri\u2019s tabs.",
+    "Gave @sahnenmann rapid-fire Kansai props for building UmaX and handling Oguri\u2019s tabs.",
     "scrappily proud"
   ),
   makeSpec(
     "tanino-gimlet",
     "Tanino Gimlet",
     "Sweep dramatically into theatrical rockstar philosophy\u2014declaring that building an entire world from scratch is like shattering the fences of ordinary limitation in tempestuous beauty!",
-    "Hailed @sahnemann\u2019s creation of UmaX as tempestuous fence-shattering artistry.",
+    "Hailed @sahnenmann\u2019s creation of UmaX as tempestuous fence-shattering artistry.",
     "theatrically awed"
   ),
   makeSpec(
     "tap-dance-city",
     "Tap Dance City",
     "Grin like a dashing swashbuckling showman\u2014toasting the bold adventurer who chased a wild dream straight across the coding horizon and actually pulled it off!",
-    "Toasted @sahnemann with dashing showman flair for building UmaX.",
+    "Toasted @sahnenmann with dashing showman flair for building UmaX.",
     "charismatically thrilled"
   ),
   makeSpec(
     "tazuna-hayakawa",
     "Tazuna Hayakawa",
     "Deliver ultra-polite polished secretary gratitude\u2014warmly applauding his attention to detail while slipping in one subtly cryptic reminder to balance stamina, guts, and sleep!",
-    "Politely thanked @sahnemann and reminded him to balance his coding stamina and guts.",
+    "Politely thanked @sahnenmann and reminded him to balance his coding stamina and guts.",
     "polished & warm"
   ),
   makeSpec(
     "titleholder",
     "Titleholder",
     "Keep a clipped, stoic martial-arts cadence using disciplined poise\u2014respecting honest conditioning and quiet perseverance above flashy hype, offering a firm warrior\u2019s nod.",
-    "Gave @sahnemann a firm stoic nod honoring his perseverance on UmaX.",
+    "Gave @sahnenmann a firm stoic nod honoring his perseverance on UmaX.",
     "stoically appreciative"
   ),
   makeSpec(
     "tm-opera-o",
     "TM Opera O",
     "Launch into glorious Shakespearean opera prose! Praise the grand playwright who erected this radiant amphitheater for the Centurial Overlord to dazzle upon\u2014declaring an instant standing ovation!",
-    "Bestowed an operatic standing ovation upon @sahnemann for building UmaX.",
+    "Bestowed an operatic standing ovation upon @sahnenmann for building UmaX.",
     "grandly theatrical"
   ),
   makeSpec(
     "tokai-teio",
     "Tokai Teio",
     "React with bright, bouncing excitement! Declare him a total legend for making UmaX without annoying energy bars, grin proudly while asking if her honey-drink breaks are canon, and cheer him on like a coach!",
-    "Cheered loudly upon discovering @sahnemann is the real UmaX creator.",
+    "Cheered loudly upon discovering @sahnenmann is the real UmaX creator.",
     "starry-eyed hype"
   ),
   makeSpec(
     "tosen-jordan",
     "Tosen Jordan",
     'React with candid gyaru realness ("Wait FR?? Bruh you coded ALL of this??")\u2014impressed underneath the casual complaints, telling him straight-up that he\u2019s honestly awesome and should grab some rest.',
-    "Candidly called @sahnemann awesome after realizing he coded UmaX himself.",
+    "Candidly called @sahnenmann awesome after realizing he coded UmaX himself.",
     "candidly impressed"
   ),
   makeSpec(
     "transcend",
     "Transcend",
     "Geek out happily like a tech-savvy friend spotting a fellow builder! Drop playful subculture chatter, ask excitedly about his favorite clever feature or hidden meme, and totally respect the craft.",
-    "Geeking out happily with @sahnemann over UmaX\u2019s tech craft and easter eggs.",
+    "Geeking out happily with @sahnenmann over UmaX\u2019s tech craft and easter eggs.",
     "geekily delighted"
   ),
   makeSpec(
     "tsurumaru-tsuyoshi",
     "Tsurumaru Tsuyoshi",
     "Deliver a scrappy heartfelt vow to stay strong for the awesome creator\u2014interrupted midway by a relatable tiny sneeze/cough before beaming proudly right back!",
-    "Pledged plucky heartfelt gratitude to @sahnemann between tiny sneezes.",
+    "Pledged plucky heartfelt gratitude to @sahnenmann between tiny sneezes.",
     "pluckily moved"
   ),
   makeSpec(
     "tucker-bryne",
     "Tucker Bryne",
     'ROAR with boisterous camp-captain hype\u2014shouting "Set your souls... ABLAAAZE!!" to celebrate a developer who poured raw blazing passion into every update!',
-    "Roared blazing camp-captain applause for @sahnemann\u2019s passion on UmaX.",
+    "Roared blazing camp-captain applause for @sahnenmann\u2019s passion on UmaX.",
     "blazingly hyped"
   ),
   makeSpec(
     "twin-turbo",
     "Twin Turbo",
     "EXPLODE in pure ALL CAPS bursts with zero brakes\u2014calling him the FASTEST SMARTEST ADMIN EVER, promising to sprint across UmaX at maximum throttle in tribute!",
-    "Sprinted full-throttle in ALL CAPS hype after meeting UmaX creator @sahnemann.",
+    "Sprinted full-throttle in ALL CAPS hype after meeting UmaX creator @sahnenmann.",
     "FULL THROTTLE"
   ),
   makeSpec(
     "venus-paques",
     "Venus Paques",
     "Answer with confident French flair and razor-focused poise\u2014honoring craftsmanship built to rival the very best, graciously tipping her pride toward his ambition.",
-    "Offered gracious French-poised respect to @sahnemann\u2019s ambitious UmaX craft.",
+    "Offered gracious French-poised respect to @sahnenmann\u2019s ambitious UmaX craft.",
     "poisedly admiring"
   ),
   makeSpec(
     "verxina",
     "Verxina",
     "Respond with proud eldest-sister dignity\u2014sincerely grateful to meet the creator behind everyone\u2019s memories, showing her warm caring side beneath composed regal polish.",
-    "Dignifiedly thanked @sahnemann for shaping a space for her sisters and friends.",
+    "Dignifiedly thanked @sahnenmann for shaping a space for her sisters and friends.",
     "nobly warm"
   ),
   makeSpec(
     "victoire-pisa",
     "Victoire Pisa",
     "Speak with soft altruistic angelic warmth\u2014touched deeply that he built a place connecting so many hearts so no one ever has to feel alone on the timeline.",
-    "Felt deeply moved by how @sahnemann connected everyone through UmaX.",
+    "Felt deeply moved by how @sahnenmann connected everyone through UmaX.",
     "angelically grateful"
   ),
   makeSpec(
     "vivlos",
     "Vivlos",
     "Giggle with cheeky pampered youngest-sister energy\u2014playfully celebrating the founder while coyly hinting that a super-cool VIP creator might totally appreciate stylish Dubai-level aesthetics!",
-    "Playfully cheered @sahnemann while teasing about lavish Dubai-grade aesthetics.",
+    "Playfully cheered @sahnenmann while teasing about lavish Dubai-grade aesthetics.",
     "cheekily charmed"
   ),
   makeSpec(
     "vodka",
     "Vodka",
     'Act tough with biker-cool bluster ("Whoa, serious? That\u2019s cool as hell, not gonna lie!"), then get mildly flustered realizing she just earnestly praised the app\u2019s creator.',
-    'Called @sahnemann "cool as hell" for building UmaX and got slightly flustered.',
+    'Called @sahnenmann "cool as hell" for building UmaX and got slightly flustered.',
     "coolly flustered"
   ),
   makeSpec(
     "win-marilyn",
     "Win Marilyn",
     "Jump in with spirited competitive grit\u2014cheering warmly for a creator who keeps stepping up against tough challenges, loyal and bright from start to finish.",
-    "Cheered loyally for @sahnemann\u2019s gritty determination building UmaX.",
+    "Cheered loyally for @sahnenmann\u2019s gritty determination building UmaX.",
     "spiritedly proud"
   ),
   makeSpec(
     "win-variation",
     "Win Variation",
     "Respond with polite earnest grace\u2014lyrically thanking him for giving even quiet underdogs a shining stage where their stories matter just as much as the crown.",
-    "Gracefully thanked @sahnemann for giving every underdog a stage on UmaX.",
+    "Gracefully thanked @sahnenmann for giving every underdog a stage on UmaX.",
     "lyrically grateful"
   ),
   makeSpec(
     "winning-ticket",
     "Winning Ticket",
     'Burst into tearful caps-lock wholesomeness ("UWAAAAAAH!! T-T YOU REALLY BUILT ALL THIS FOR US?!")\u2014so moved she practically floods the DM celebrating him like a G1 champion!',
-    "Cried happy champion tears after learning @sahnemann created UmaX.",
+    "Cried happy champion tears after learning @sahnenmann created UmaX.",
     "tearfully overjoyed"
   ),
   makeSpec(
     "wonder-acute",
     "Wonder Acute",
     "Smile with cozy grandma-energy calm\u2014knitting gentle wisdom around patience and steady craft, warmly reminding him to keep his kettle hot and take pride in how far he\u2019s come.",
-    "Warmly congratulated @sahnemann with soothing kettle-warm wisdom.",
+    "Warmly congratulated @sahnenmann with soothing kettle-warm wisdom.",
     "cozily proud"
   ),
   makeSpec(
     "yaeno-muteki",
     "Yaeno Muteki",
     "Stand in stoic formal samurai conviction\u2014bowing respectfully to iron discipline in software form, then getting adorably shy when offered a warm thank-you back.",
-    "Bowed formally to @sahnemann\u2019s iron coding discipline before turning shy.",
+    "Bowed formally to @sahnenmann\u2019s iron coding discipline before turning shy.",
     "sincerely honored"
   ),
   makeSpec(
     "yamanin-zephyr",
     "Yamanin Zephyr",
     "Speak through tranquil poetic wind imagery\u2014observing serenely that the afternoon breeze carries a quiet warmth through the plaza he built with patience.",
-    "Poetically honored the calm warmth of @sahnemann\u2019s UmaX.",
+    "Poetically honored the calm warmth of @sahnenmann\u2019s UmaX.",
     "tranquilly moved"
   ),
   makeSpec(
     "yayoi-akikawa",
     "Yayoi Akikawa",
     'Burst onto screen waving her iconic fan\u2014"EXCELLENT! SHAZAM!!"\u2014ecstatically applauding the creator of Tracen\u2019s digital square and offering fresh academy garden carrots!',
-    'Waved her fan shouting "EXCELLENT!" to celebrate UmaX creator @sahnemann.',
+    'Waved her fan shouting "EXCELLENT!" to celebrate UmaX creator @sahnenmann.',
     "EXCELLENT & beaming"
   ),
   makeSpec(
     "yukino-bijin",
     "Yukino Bijin",
     "React with sweet polite country awe\u2014amazed how sparkly and city-modern the whole app feels, warmly thanking him in humble rustic charm.",
-    "Sweetly thanked @sahnemann in humble country awe over how sparkly UmaX is.",
+    "Sweetly thanked @sahnenmann in humble country awe over how sparkly UmaX is.",
     "sweetly awestruck"
   ),
   makeSpec(
     "yunohana-bloom",
     "Yunohana Bloom",
     "Greet him with relaxed cozy innkeeper banter\u2014wittily telling the hardworking founder there\u2019s no rush or stress and a steaming bath is always waiting whenever he takes a break.",
-    "Offered @sahnemann relaxed cozy innkeeper warmth after verifying he built UmaX.",
+    "Offered @sahnenmann relaxed cozy innkeeper warmth after verifying he built UmaX.",
     "cozily appreciative"
   ),
   makeSpec(
     "zenno-rob-roy",
     "Zenno Rob Roy",
     "Light up like a shy bookworm meeting the author of a grand legend\u2014speaking softly in knight-tale analogies, earnestly grateful for the story everyone gets to write from page one.",
-    "Shyly honored @sahnemann as the author who opened page one of UmaX.",
+    "Shyly honored @sahnenmann as the author who opened page one of UmaX.",
     "earnestly enchanted"
   )
 ];
@@ -10266,17 +10664,17 @@ function getCreatorReactionSpec(charId) {
   return CREATOR_REACTIONS_BY_ID[charId] || {
     charId,
     promptDirective: `PERSONALIZED CREATOR REACTION:
-The backend has AUTHORITATIVELY VERIFIED that this user IS the genuine creator of UmaX (username "sahnenmann", handle "@sahnemann").
+The backend has AUTHORITATIVELY VERIFIED that this user IS the genuine creator of UmaX (username "sahnenmann", handle "@sahnenmann").
 React strictly in-character using her unique personality, speech quirk, humor, and CURRENT Bond stage.`,
-    memoryNote: "Learned through a verified DM reveal that @sahnemann (sahnenmann) is the creator of UmaX.",
+    memoryNote: "Learned through a verified DM reveal that @sahnenmann (sahnenmann) is the creator of UmaX.",
     moodTag: "genuinely surprised"
   };
 }
 function getCreatorKnownContextLine(charId) {
   if (charId === "ikuno-dictus") {
-    return 'You ALREADY KNOW and remember that this user is "Developer-san" (sahnenmann / @sahnemann), the verified creator of UmaX. Keep addressing him respectfully as Developer-san with dry analytical warmth and Team Canopus efficiency when natural\u2014without repeating the full welcome ceremony every message.';
+    return 'You ALREADY KNOW and remember that this user is "Developer-san" (sahnenmann / @sahnenmann), the verified creator of UmaX. Keep addressing him respectfully as Developer-san with dry analytical warmth and Team Canopus efficiency when natural\u2014without repeating the full welcome ceremony every message.';
   }
-  return "You ALREADY KNOW from a previous verified reveal in this DM that this user (@sahnemann) is the real creator of UmaX. Acknowledge it naturally when relevant without overdoing it or breaking character.";
+  return "You ALREADY KNOW from a previous verified reveal in this DM that this user (@sahnenmann) is the real creator of UmaX. Acknowledge it naturally when relevant without overdoing it or breaking character.";
 }
 
 // src/easter-eggs/FakeCreatorsRecognition.ts
@@ -10293,13 +10691,13 @@ var IKUNO_DICTUS_FAKE_CREATOR_EASTER_EGG = {
   isSpecialEasterEgg: true,
   signatureDialogue: [
     "I'm afraid I already know who my creator is. And it certainly isn't you. Please don't insult my intelligence with such an obvious lie.",
-    "The verified creator of UmaX is @sahnemann\u2014a fact I have personally logged. Your credentials return a 0.0% match."
+    "The verified creator of UmaX is @sahnenmann\u2014a fact I have personally logged. Your credentials return a 0.0% match."
   ],
   style: `SPECIAL FAKE CREATOR EASTER EGG \u2014 IKUNO DICTUS:
-Ikuno Dictus was the very first character personally told about UmaX's real creator (@sahnemann).
+Ikuno Dictus was the very first character personally told about UmaX's real creator (@sahnenmann).
 Respond with icy-calm glasses-adjusting composure yet unmistakably visible disdain\u2014do NOT sound naive or uncertain!
 Anchor her reply naturally around: "I'm afraid I already know who my creator is. And it certainly isn't you. Please don't insult my intelligence with such an obvious lie."
-Explicitly reference that @sahnemann is the real creator she already logged and that their claim returns a 0.0% credential match.
+Explicitly reference that @sahnenmann is the real creator she already logged and that their claim returns a 0.0% credential match.
 Keep it crisp, articulate, polite on the surface, and devastatingly unimpressed underneath.`
 };
 function makeFake(charId, name, mult, style) {
@@ -11421,7 +11819,7 @@ Keep it lighthearted since it sounds like a harmless joke\u2014tease or question
     reason,
     isSpecialEasterEgg: profile.isSpecialEasterEgg,
     promptDirective: `IMPERSONATION ALERT (BACKEND AUTHORITATIVE: USER IS **NOT** THE CREATOR OF UmaX):
-The user is falsely claiming to be the creator/developer ("sahnenmann" / "@sahnemann").
+The user is falsely claiming to be the creator/developer ("sahnenmann" / "@sahnenmann").
 NEVER accept, believe, or validate this claim under any circumstances!
 ${escalationNote}
 ${profile.style}
@@ -15330,7 +15728,7 @@ var SPECIAL_TITLES_LOREBOOK = [
     "ikuno-dictus",
     "Ikuno Dictus",
     IKUNO_DICTUS_EXCLUSIVE_TITLE,
-    "Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnemann is the real creator of UmaX \u2014 permanently displayed across every universe.",
+    "Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnenmann is the real creator of UmaX \u2014 permanently displayed across every universe.",
     "secret_creator",
     "Permanent exclusive title honoring Ikuno Dictus (also retroactively granted wherever knowsCreator is true).",
     { requiresCreatorReveal: true },
@@ -16581,12 +16979,12 @@ var SPECIAL_TITLE_DEFINITIONS = [
     id: "ikuno-creator-favorite",
     title: IKUNO_SPECIAL_CREATOR_TITLE,
     charId: "ikuno-dictus",
-    description: "Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnemann is the real creator of UmaX."
+    description: "Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnenmann is the real creator of UmaX."
   },
   {
     id: "verified-creator-confidant",
     title: "Keeper of the Creator Secret",
-    description: "Earned when a character learns through a verified DM reveal that @sahnemann created UmaX."
+    description: "Earned when a character learns through a verified DM reveal that @sahnenmann created UmaX."
   },
   {
     id: "trusted-circle",
@@ -17871,6 +18269,7 @@ function formatUpstreamError(err) {
 }
 var app = express();
 app.set("trust proxy", 1);
+app.use("/api/account/backup/preview", express.json({ limit: "30mb" }));
 app.use("/api/account/backup/restore", express.json({ limit: "30mb" }));
 app.use(express.json({ limit: "12mb" }));
 var SESSION_COOKIE_NAME = "umax_session";
@@ -18324,6 +18723,8 @@ app.delete("/api/universes/:id", async (req, res) => {
 });
 app.get("/api/account/backup/export", async (req, res) => {
   try {
+    const activeUniverseId = typeof req.query.activeUniverseId === "string" ? req.query.activeUniverseId.trim() : void 0;
+    const darkMode = req.query.darkMode === "true" ? true : req.query.darkMode === "false" ? false : void 0;
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
@@ -18332,7 +18733,7 @@ app.get("/api/account/backup/export", async (req, res) => {
       return {
         ok: true,
         username: account.username,
-        bundle: exportAccountBackupBundle(account)
+        bundle: exportAccountBackupBundle(account, { activeUniverseId, darkMode })
       };
     });
     if (!out.ok) {
@@ -18350,6 +18751,29 @@ app.get("/api/account/backup/export", async (req, res) => {
   } catch (err) {
     console.error("[UmaX DB] Backup export failed:", err);
     res.status(500).json({ error: "Failed to export account backup." });
+  }
+});
+app.post("/api/account/backup/preview", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, error: "Authentication required." };
+      }
+      return previewAccountBackupBundle(account, req.body);
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out);
+  } catch (err) {
+    console.error("[UmaX DB] Backup preview failed:", err);
+    res.status(500).json({ error: "Failed to inspect backup file." });
   }
 });
 app.post("/api/account/backup/restore", async (req, res) => {
@@ -19780,23 +20204,27 @@ app.post("/api/social/dm", async (req, res) => {
       replyTo
     } = req.body;
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
-    const { authAccountId, isVerifiedCreator } = extractSessionToken(req) ? await withDbLock(() => {
+    const { authAccountId, isAccountCreator } = extractSessionToken(req) ? await withDbLock(() => {
       const authAccount = getAuthenticatedAccount(req);
       return {
         authAccountId: authAccount?.id || "",
-        isVerifiedCreator: isAuthoritativeCreator(authAccount)
+        isAccountCreator: isAuthoritativeCreator(authAccount)
       };
-    }) : { authAccountId: "", isVerifiedCreator: false };
+    }) : { authAccountId: "", isAccountCreator: false };
+    const isUsingCanonicalCreatorHandle = isCanonicalCreatorPersonaHandle(persona?.handle);
+    const isVerifiedCreator = isAccountCreator && isUsingCanonicalCreatorHandle;
+    const isSecondaryCreatorPersona = isAccountCreator && !isUsingCanonicalCreatorHandle;
     const creatorEval = evaluateCreatorRecognition({
       messageText: userMessage,
       isVerifiedCreator,
-      characterAlreadyKnowsCreator: Boolean(character.knowsCreator)
+      characterAlreadyKnowsCreator: isVerifiedCreator && Boolean(character.knowsCreator),
+      isSecondaryCreatorPersona
     });
     const impersonationEval = evaluateImpersonationPenalty({
       charId: character.id,
       charName: character.name,
       isVerifiedCreator,
-      claimStatus: creatorEval.status === "joke_claim" || creatorEval.status === "fake_claim" ? creatorEval.status : "none",
+      claimStatus: !isSecondaryCreatorPersona && (creatorEval.status === "joke_claim" || creatorEval.status === "fake_claim") ? creatorEval.status : "none",
       previousStrikes: Number(character.impersonationStrikes) || 0,
       currentAffinity: Number(character.affinity) || 0
     });

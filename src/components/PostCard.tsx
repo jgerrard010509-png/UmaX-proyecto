@@ -18,10 +18,12 @@ import { dayNumberToSimDate } from '../utils/simulationCalendar';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 import { MultiImageGrid } from './MultiImageGrid';
+import { PersonaVerifiedBadge } from './VerifiedBadge';
 
 interface PostCardProps {
   post: PostItem;
   userPersona: UserPersona;
+  isAccountCreator?: boolean;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onLikePost: (postId: string) => void;
   onRepost: (postId: string) => void;
@@ -91,6 +93,7 @@ function renderRichText(
 export function PostCard({
   post,
   userPersona,
+  isAccountCreator = false,
   getPortraitStyle,
   onLikePost,
   onRepost,
@@ -209,6 +212,13 @@ export function PostCard({
             </button>
             {(author?.verified || isMediaPost) && (
               <BadgeCheck className="w-[17px] h-[17px] text-[#1D9BF0] shrink-0" />
+            )}
+            {isUserPost && (
+              <PersonaVerifiedBadge
+                persona={userPersona}
+                isAccountCreator={isAccountCreator}
+                size="md"
+              />
             )}
             <span className="text-[#536471] dark:text-[#71767B] text-[14px] truncate max-w-[140px] sm:max-w-none">
               @{handle}
@@ -422,6 +432,13 @@ export function PostCard({
                         </button>
                         {rChar?.verified && (
                           <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
+                        )}
+                        {isUserReply && (
+                          <PersonaVerifiedBadge
+                            persona={userPersona}
+                            isAccountCreator={isAccountCreator}
+                            size="xs"
+                          />
                         )}
                         <span className="text-[#536471] dark:text-[#71767B]">@{rHandle}</span>
                       </div>

@@ -235,10 +235,24 @@ export async function apiRestoreAccountSnapshot(backupId: string) {
   }>(`/api/account/backups/${encodeURIComponent(backupId)}/restore`, {});
 }
 
-export async function apiExportAccountBackup() {
+export async function apiExportAccountBackup(options?: {
+  activeUniverseId?: string | null;
+  darkMode?: boolean;
+}) {
+  const params = new URLSearchParams();
+  if (options?.activeUniverseId) params.set('activeUniverseId', options.activeUniverseId);
+  if (typeof options?.darkMode === 'boolean') params.set('darkMode', String(options.darkMode));
+  const qs = params.toString();
   return requestJson<import('../types/social').PortableBackupBundle>(
-    '/api/account/backup/export',
+    `/api/account/backup/export${qs ? `?${qs}` : ''}`,
     { method: 'GET' }
+  );
+}
+
+export async function apiPreviewAccountBackup(bundle: unknown) {
+  return postJson<import('../types/social').PortableBackupPreviewResult>(
+    '/api/account/backup/preview',
+    bundle
   );
 }
 
@@ -247,9 +261,14 @@ export async function apiRestoreAccountBackup(bundle: unknown) {
     ok: boolean;
     universesCreated: number;
     universesMerged: number;
+    restoredUniverseIds: string[];
+    restoredActiveUniverseId: string | null;
     dmsPreservedOrRestored: number;
+    groupMessagesPreservedOrRestored: number;
     personasRestored: number;
+    personasSkippedExisting: number;
     attachmentsRestored: number;
+    warnings: string[];
     preRestoreBackup: string | null;
   }>('/api/account/backup/restore', bundle);
 }
@@ -340,6 +359,45 @@ export async function apiDeletePersona(id: string) {
     `/api/personas/${encodeURIComponent(id)}`,
     { method: 'DELETE' }
   );
+}
+
+export async function apiDeleteSavedPersonaInUniverse(
+  universeId: string,
+  payload: { handle: string; alsoDeleteGlobalTemplateId?: string }
+) {
+  return postJson<{
+    ok: boolean;
+    universe: UniverseSummary;
+    state: WorldState;
+    switchedToFallback: UserPersona | null;
+    deletedGlobalTemplateId: string | null;
+  }>(`/api/universes/${encodeURIComponent(universeId)}/saved-personas/delete`, payload);
+}
+
+export async function apiRequestPersonaVerification(payload: {
+  universeId: string;
+  personaHandle: string;
+}) {
+  return postJson<{
+    ok: boolean;
+    verification: import('../types/social').PersonaVerificationState;
+    persona: UserPersona;
+    universe: UniverseSummary;
+  }>('/api/personas/verification/request', payload);
+}
+
+export async function apiReviewPersonaVerification(payload: {
+  universeId: string;
+  personaHandle: string;
+  decision?: 'approved' | 'rejected';
+  reason?: string;
+}) {
+  return postJson<{
+    ok: boolean;
+    verification: import('../types/social').PersonaVerificationState;
+    persona: UserPersona;
+    universe: UniverseSummary;
+  }>('/api/personas/verification/review', payload);
 }
 
 export interface GeneratedReplyPayload {

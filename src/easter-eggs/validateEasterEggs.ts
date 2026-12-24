@@ -95,7 +95,7 @@ export function validateEasterEggs() {
   assert(ikunoCreator === IKUNO_DICTUS_EASTER_EGG, 'Ikuno Creator entry does not reference IKUNO_DICTUS_EASTER_EGG', failures);
   const ikunoJoined = (ikunoCreator?.signatureDialogue || []).join(' ');
   assert(ikunoJoined.includes('100.0% match'), 'Ikuno Creator signatureDialogue missing "100.0% match"', failures);
-  assert(ikunoJoined.includes('sahnenmann (@sahnemann)'), 'Ikuno Creator signatureDialogue missing "sahnenmann (@sahnemann)"', failures);
+  assert(ikunoJoined.includes('sahnenmann (@sahnenmann)'), 'Ikuno Creator signatureDialogue missing "sahnenmann (@sahnenmann)"', failures);
   assert(ikunoJoined.includes('Developer-san'), 'Ikuno Creator signatureDialogue missing "Developer-san"', failures);
   assert(ikunoJoined.includes('carrot juice at the optimal temperature'), 'Ikuno Creator signatureDialogue missing carrot juice line', failures);
   assert(ikunoJoined.includes('Team Canopus'), 'Ikuno Creator signatureDialogue missing Team Canopus line', failures);
@@ -146,7 +146,7 @@ export function validateEasterEggs() {
   const ikunoFake = FAKE_CREATOR_REACTIONS_BY_ID['ikuno-dictus'];
   assert(Boolean(ikunoFake?.isSpecialEasterEgg), 'Ikuno Fake Creator Easter Egg missing isSpecialEasterEgg=true', failures);
   assert(ikunoFake === IKUNO_DICTUS_FAKE_CREATOR_EASTER_EGG, 'Ikuno Fake Creator entry mismatch', failures);
-  assert(ikunoFake.style.includes('@sahnemann'), 'Ikuno Fake Creator style missing "@sahnemann"', failures);
+  assert(ikunoFake.style.includes('@sahnenmann'), 'Ikuno Fake Creator style missing "@sahnenmann"', failures);
   assert(
     ikunoFake.style.includes("I'm afraid I already know who my creator is. And it certainly isn't you. Please don't insult my intelligence with such an obvious lie."),
     'Ikuno Fake Creator style missing required signature quote',

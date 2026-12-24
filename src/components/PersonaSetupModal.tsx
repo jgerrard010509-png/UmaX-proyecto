@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
@@ -8,14 +9,25 @@ import {
   Link2,
   Lock,
   Search,
+  ShieldAlert,
+  Trash2,
   Upload,
   UserPlus,
   X,
 } from 'lucide-react';
 import { CHARACTER_BY_ID, UMAMUSUME_CHARACTERS } from '../data/characters';
-import type { UserPersona } from '../types/social';
+import type { GlobalPersonaTemplate, UserPersona } from '../types/social';
 import { formatCompactCount } from '../utils/format';
+import {
+  canDeleteSavedPersona,
+  deduplicateSavedPersonasList,
+  findMatchingGlobalPersonaTemplate,
+  isProtectedCreatorPersona,
+  normalizePersonaHandleKey,
+} from '../utils/personaManagement';
+import { resetVerificationIfHandleChanged } from '../utils/verification';
 import { CharacterAvatar } from './CharacterAvatar';
+import { PersonaVerifiedBadge } from './VerifiedBadge';
 
 import {
   CREATOR_CANONICAL_HANDLE,
@@ -27,6 +39,7 @@ import {
 interface PersonaSetupModalProps {
   initialPersona: UserPersona;
   savedPersonas: UserPersona[];
+  globalPersonas?: GlobalPersonaTemplate[];
   canClose: boolean;
   initialStep?: 'profile' | 'starter';
   starterOnly?: boolean;
@@ -36,6 +49,10 @@ interface PersonaSetupModalProps {
     starterCharId?: string,
     options?: { saveToGlobalLibrary?: boolean }
   ) => void;
+  onDeleteSavedPersona?: (
+    targetPersona: UserPersona,
+    options?: { alsoDeleteGlobalTemplateId?: string }
+  ) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -95,11 +112,13 @@ async function resizeToDataUrl(
 export function PersonaSetupModal({
   initialPersona,
   savedPersonas,
+  globalPersonas = [],
   canClose,
   initialStep = 'profile',
   starterOnly = false,
   isVerifiedCreator = false,
   onSavePersona,
+  onDeleteSavedPersona,
   onClose,
 }: PersonaSetupModalProps) {
   const [step, setStep] = useState<'profile' | 'starter'>(initialStep);
@@ -119,6 +138,11 @@ export function PersonaSetupModal({
   const [saveToGlobalLibrary, setSaveToGlobalLibrary] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  // Saved persona deletion confirmation dialog state
+  const [deleteTarget, setDeleteTarget] = useState<UserPersona | null>(null);
+  const [alsoDeleteGlobalCopy, setAlsoDeleteGlobalCopy] = useState(false);
+  const [deletingPersona, setDeletingPersona] = useState(false);
+
   // Day-1 Starter Uma Picker state (first-time setup only)
   const [starterQuery, setStarterQuery] = useState('');
   const [starterSort, setStarterSort] = useState<'az' | 'popular'>('az');
@@ -126,6 +150,26 @@ export function PersonaSetupModal({
 
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
   const bannerFileRef = useRef<HTMLInputElement | null>(null);
+
+  const uniqueSavedPersonas = useMemo(
+    () => deduplicateSavedPersonasList(savedPersonas),
+    [savedPersonas]
+  );
+
+  const deleteCheckForTarget = useMemo(() => {
+    if (!deleteTarget) return null;
+    return canDeleteSavedPersona({
+      savedPersonas: uniqueSavedPersonas,
+      activePersona: initialPersona,
+      targetPersona: deleteTarget,
+      isAccountCreator: isVerifiedCreator,
+    });
+  }, [deleteTarget, uniqueSavedPersonas, initialPersona, isVerifiedCreator]);
+
+  const matchingGlobalForDelete = useMemo(() => {
+    if (!deleteTarget) return undefined;
+    return findMatchingGlobalPersonaTemplate(deleteTarget, globalPersonas, isVerifiedCreator);
+  }, [deleteTarget, globalPersonas, isVerifiedCreator]);
 
   const starterCandidates = useMemo(() => {
     const q = starterQuery.trim().toLowerCase();
@@ -146,6 +190,12 @@ export function PersonaSetupModal({
 
   const selectedStarter = CHARACTER_BY_ID[selectedStarterId];
 
+  const loadedSavedMatch = useMemo(() => {
+    const key = normalizePersonaHandleKey(handle);
+    if (!key) return undefined;
+    return uniqueSavedPersonas.find((p) => normalizePersonaHandleKey(p.handle) === key);
+  }, [handle, uniqueSavedPersonas]);
+
   const previewPersona: UserPersona = {
     displayName: displayName.trim() || 'You',
     handle: handle.trim().replace(/[^A-Za-z0-9_]/g, '') || 'your_handle',
@@ -155,8 +205,10 @@ export function PersonaSetupModal({
     avatarUrl,
     bannerUrl: bannerUrl || undefined,
     avatarColor,
-    followers: initialPersona.followers || 10000,
-    reputationTitle: initialPersona.reputationTitle || 'Rising Member',
+    followers: loadedSavedMatch?.followers ?? initialPersona.followers ?? 10000,
+    reputationTitle:
+      loadedSavedMatch?.reputationTitle || initialPersona.reputationTitle || 'Rising Member',
+    verification: loadedSavedMatch?.verification,
   };
 
   const buildCleanPersona = (): UserPersona | null => {
@@ -184,8 +236,9 @@ export function PersonaSetupModal({
       );
       return null;
     }
-    return {
-      ...initialPersona,
+    const baseSource = loadedSavedMatch || initialPersona;
+    const rawBuilt: UserPersona = {
+      ...baseSource,
       displayName: cleanName.slice(0, 32),
       handle: finalHandle.slice(0, 20),
       role: role.trim().slice(0, 40) || 'Tracen Trainer',
@@ -194,9 +247,10 @@ export function PersonaSetupModal({
       avatarUrl,
       bannerUrl: bannerUrl || undefined,
       avatarColor,
-      followers: canClose ? initialPersona.followers || 10000 : 10000,
-      reputationTitle: initialPersona.reputationTitle || role.trim() || 'Rising Member',
+      followers: canClose ? baseSource.followers || 10000 : 10000,
+      reputationTitle: baseSource.reputationTitle || role.trim() || 'Rising Member',
     };
+    return resetVerificationIfHandleChanged(rawBuilt, baseSource.handle).persona;
   };
 
   const handleProfileSubmit = (e: React.FormEvent) => {
@@ -234,6 +288,44 @@ export function PersonaSetupModal({
     setBannerUrl(p.bannerUrl || '');
     setAvatarColor(p.avatarColor);
     setErr(null);
+  };
+
+  const openDeleteConfirmation = (p: UserPersona) => {
+    setDeleteTarget(p);
+    setAlsoDeleteGlobalCopy(false);
+    setErr(null);
+  };
+
+  const handleConfirmDeleteSavedPersona = async () => {
+    if (!deleteTarget || !onDeleteSavedPersona || deletingPersona) return;
+    const check = canDeleteSavedPersona({
+      savedPersonas: uniqueSavedPersonas,
+      activePersona: initialPersona,
+      targetPersona: deleteTarget,
+      isAccountCreator: isVerifiedCreator,
+    });
+    if (!check.allowed) {
+      setErr(check.reason || 'This persona cannot be deleted.');
+      setDeleteTarget(null);
+      return;
+    }
+    setDeletingPersona(true);
+    try {
+      const deletedKey = normalizePersonaHandleKey(deleteTarget.handle);
+      await onDeleteSavedPersona(deleteTarget, {
+        alsoDeleteGlobalTemplateId:
+          alsoDeleteGlobalCopy && matchingGlobalForDelete
+            ? matchingGlobalForDelete.id
+            : undefined,
+      });
+      // If editor currently shows the deleted persona, load the fallback persona cleanly
+      if (normalizePersonaHandleKey(handle) === deletedKey && check.fallbackPersona) {
+        loadSavedPersona(check.fallbackPersona);
+      }
+      setDeleteTarget(null);
+    } finally {
+      setDeletingPersona(false);
+    }
   };
 
   return (
@@ -299,32 +391,90 @@ export function PersonaSetupModal({
             onSubmit={handleProfileSubmit}
             className="overflow-y-auto custom-scrollbar px-5 py-4 space-y-4 flex-1"
           >
-            {/* Saved Personas Quick Switch */}
-            {savedPersonas.length > 0 && (
+            {/* Saved Personas Quick Switch & Deletion */}
+            {uniqueSavedPersonas.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#536471] dark:text-[#71767B]">
-                  Saved personas
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#536471] dark:text-[#71767B]">
+                    Saved personas ({uniqueSavedPersonas.length})
+                  </span>
+                  {isVerifiedCreator && (
+                    <span className="text-[10.5px] text-amber-600 dark:text-amber-400 font-semibold">
+                      @{CREATOR_CANONICAL_HANDLE} protected
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {savedPersonas.map((p) => {
+                  {uniqueSavedPersonas.map((p, idx) => {
+                    const pKey = normalizePersonaHandleKey(p.handle);
                     const selected =
-                      p.handle.toLowerCase() === handle.trim().replace(/^@/, '').toLowerCase() &&
-                      handle.trim() !== '';
+                      pKey === normalizePersonaHandleKey(handle) && handle.trim() !== '';
+                    const isProtected = isProtectedCreatorPersona(p, isVerifiedCreator);
+                    const deleteCheck = canDeleteSavedPersona({
+                      savedPersonas: uniqueSavedPersonas,
+                      activePersona: initialPersona,
+                      targetPersona: p,
+                      isAccountCreator: isVerifiedCreator,
+                    });
                     return (
-                      <button
-                        key={p.handle}
-                        type="button"
-                        onClick={() => loadSavedPersona(p)}
-                        className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border text-[12px] font-semibold transition-colors ${
+                      <div
+                        key={`${pKey}-${idx}`}
+                        className={`shrink-0 inline-flex items-center gap-1 rounded-full border transition-colors ${
                           selected
                             ? 'border-[#1D9BF0] bg-[#1D9BF0]/10 text-[#0F1419] dark:text-white'
                             : 'border-[#EFF3F4] dark:border-[#2F3336] text-[#536471] dark:text-[#8B98A5] hover:border-[#CFD9DE]'
                         }`}
                       >
-                        <CharacterAvatar userPersona={p} size="xs" />
-                        <span>{p.displayName}</span>
-                        {selected && <Check className="w-3.5 h-3.5 text-[#1D9BF0]" />}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => loadSavedPersona(p)}
+                          className="inline-flex items-center gap-1.5 pl-1.5 pr-1.5 py-1 text-[12px] font-semibold"
+                        >
+                          <CharacterAvatar userPersona={p} size="xs" />
+                          <span className="max-w-[110px] truncate">{p.displayName}</span>
+                          <PersonaVerifiedBadge
+                            persona={p}
+                            isAccountCreator={isVerifiedCreator}
+                            size="xs"
+                          />
+                          {selected && <Check className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />}
+                        </button>
+                        {onDeleteSavedPersona && canClose && (
+                          isProtected ? (
+                            <span
+                              className="pr-2 text-amber-500/80 dark:text-amber-400/80"
+                              title={`Official creator identity (@${CREATOR_CANONICAL_HANDLE}) is protected`}
+                            >
+                              <Lock className="w-3 h-3" />
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!deleteCheck.allowed) {
+                                  setErr(deleteCheck.reason || 'Cannot delete this persona.');
+                                  return;
+                                }
+                                openDeleteConfirmation(p);
+                              }}
+                              title={
+                                deleteCheck.allowed
+                                  ? `Delete saved persona @${p.handle}`
+                                  : deleteCheck.reason
+                              }
+                              aria-label={`Delete persona ${p.displayName}`}
+                              className={`pr-2 py-1 rounded-r-full transition-colors ${
+                                deleteCheck.allowed
+                                  ? 'text-[#536471] hover:text-rose-500 dark:text-[#8B98A5] dark:hover:text-rose-400'
+                                  : 'text-[#536471]/40 cursor-not-allowed'
+                              }`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )
+                        )}
+                      </div>
                     );
                   })}
                   <button
@@ -403,8 +553,13 @@ export function PersonaSetupModal({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-[15px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
-                    {previewPersona.displayName}
+                  <div className="text-[15px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA] flex items-center gap-1">
+                    <span>{previewPersona.displayName}</span>
+                    <PersonaVerifiedBadge
+                      persona={previewPersona}
+                      isAccountCreator={isVerifiedCreator}
+                      size="sm"
+                    />
                   </div>
                   <div className="text-[12px] text-[#536471] dark:text-[#71767B]">
                     @{previewPersona.handle} · {previewPersona.role} ·{' '}
@@ -728,6 +883,98 @@ export function PersonaSetupModal({
           </div>
         )}
       </div>
+
+      {/* Explicit Confirmation Dialog for Deleting a Saved Persona */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-4"
+          onClick={() => !deletingPersona && setDeleteTarget(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm delete saved persona"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#16181C] border border-[#EFF3F4] dark:border-[#2F3336] p-5 space-y-3.5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[16px] font-extrabold text-[#0F1419] dark:text-white">
+                  Delete saved persona?
+                </h3>
+                <p className="mt-1 text-[13px] text-[#536471] dark:text-[#8B98A5]">
+                  You are about to remove{' '}
+                  <strong className="text-[#0F1419] dark:text-white">
+                    {deleteTarget.displayName}
+                  </strong>{' '}
+                  (<span className="font-mono">@{deleteTarget.handle}</span>) from this
+                  universe&apos;s saved personas.
+                </p>
+              </div>
+            </div>
+
+            {deleteCheckForTarget?.isActive && deleteCheckForTarget.fallbackPersona && (
+              <div className="px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[12px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+                <span>
+                  This persona is currently active. Deleting it will automatically switch you
+                  to{' '}
+                  <strong>
+                    {deleteCheckForTarget.fallbackPersona.displayName} (@
+                    {deleteCheckForTarget.fallbackPersona.handle})
+                  </strong>{' '}
+                  so your account stays active.
+                </span>
+              </div>
+            )}
+
+            <div className="px-3 py-2 rounded-xl bg-[#F7F9F9] dark:bg-[#0A0C0E] border border-[#EFF3F4] dark:border-[#2F3336] text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+              Your creator account, universes, DMs, Bond levels, memories, and Special Titles
+              will <strong className="text-[#0F1419] dark:text-white">not</strong> be affected.
+            </div>
+
+            {matchingGlobalForDelete && (
+              <label className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-[#F7F9F9] dark:bg-[#1D2126] border border-[#EFF3F4] dark:border-[#2F3336] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={alsoDeleteGlobalCopy}
+                  onChange={(e) => setAlsoDeleteGlobalCopy(e.target.checked)}
+                  className="mt-0.5 accent-rose-500"
+                />
+                <span className="text-[12px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                  <strong className="text-[#0F1419] dark:text-white">
+                    Also delete from Global Persona Library
+                  </strong>{' '}
+                  (optional — leave unchecked to keep the reusable library template &ldquo;
+                  {matchingGlobalForDelete.label || matchingGlobalForDelete.displayName}&rdquo;).
+                </span>
+              </label>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingPersona}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[13px] font-semibold text-[#0F1419] dark:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingPersona}
+                onClick={() => void handleConfirmDeleteSavedPersona()}
+                className="px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-bold disabled:opacity-50"
+              >
+                {deletingPersona ? 'Deleting…' : 'Delete Persona'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

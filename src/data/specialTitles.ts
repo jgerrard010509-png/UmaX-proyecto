@@ -34,13 +34,13 @@ export const SPECIAL_TITLE_DEFINITIONS: SpecialTitleDefinition[] = [
     title: IKUNO_SPECIAL_CREATOR_TITLE,
     charId: 'ikuno-dictus',
     description:
-      'Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnemann is the real creator of UmaX.',
+      'Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnenmann is the real creator of UmaX.',
   },
   {
     id: 'verified-creator-confidant',
     title: 'Keeper of the Creator Secret',
     description:
-      'Earned when a character learns through a verified DM reveal that @sahnemann created UmaX.',
+      'Earned when a character learns through a verified DM reveal that @sahnenmann created UmaX.',
   },
   {
     id: 'trusted-circle',

@@ -30,6 +30,7 @@ import {
   createSessionForAccount,
   createUniverseForAccount,
   deletePersonaForAccount,
+  deleteSavedPersonaInUniverse,
   deleteSessionByToken,
   deleteUniverseForAccount,
   exportAccountBackupBundle,
@@ -42,10 +43,13 @@ import {
   listPersonasForAccount,
   listUniversesForAccount,
   migrateLegacyPersonasForAccount,
+  previewAccountBackupBundle,
   recoverAccountPassword,
   registerAccount,
+  requestPersonaBlueVerification,
   restoreAccountBackupBundle,
   restoreAccountFromSnapshot,
+  reviewPersonaBlueVerification,
   sanitizeUniverseHandle,
   toGlobalPersonaTemplate,
   toPublicUser,
@@ -55,7 +59,10 @@ import {
   withDbLock,
   type AccountRecord,
 } from './server/db.js';
-import { evaluateCreatorRecognition } from './src/easter-eggs/CreatorRecognition.js';
+import {
+  evaluateCreatorRecognition,
+  isCanonicalCreatorPersonaHandle,
+} from './src/easter-eggs/CreatorRecognition.js';
 import {
   getCreatorKnownContextLine,
   getCreatorReactionSpec,
@@ -510,6 +517,7 @@ function formatUpstreamError(err: unknown): { status: number; message: string } 
 
 const app = express();
 app.set('trust proxy', 1);
+app.use('/api/account/backup/preview', express.json({ limit: '30mb' }));
 app.use('/api/account/backup/restore', express.json({ limit: '30mb' }));
 app.use(express.json({ limit: '12mb' }));
 
@@ -1063,6 +1071,14 @@ app.delete('/api/universes/:id', async (req: Request, res: Response) => {
 
 app.get('/api/account/backup/export', async (req: Request, res: Response) => {
   try {
+    const activeUniverseId =
+      typeof req.query.activeUniverseId === 'string' ? req.query.activeUniverseId.trim() : undefined;
+    const darkMode =
+      req.query.darkMode === 'true'
+        ? true
+        : req.query.darkMode === 'false'
+          ? false
+          : undefined;
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
@@ -1071,7 +1087,7 @@ app.get('/api/account/backup/export', async (req: Request, res: Response) => {
       return {
         ok: true as const,
         username: account.username,
-        bundle: exportAccountBackupBundle(account),
+        bundle: exportAccountBackupBundle(account, { activeUniverseId, darkMode }),
       };
     });
     if (!out.ok) {
@@ -1089,6 +1105,30 @@ app.get('/api/account/backup/export', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('[UmaX DB] Backup export failed:', err);
     res.status(500).json({ error: 'Failed to export account backup.' });
+  }
+});
+
+app.post('/api/account/backup/preview', async (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false as const, status: 401, error: 'Authentication required.' };
+      }
+      return previewAccountBackupBundle(account, req.body);
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out);
+  } catch (err) {
+    console.error('[UmaX DB] Backup preview failed:', err);
+    res.status(500).json({ error: 'Failed to inspect backup file.' });
   }
 });
 
@@ -1417,6 +1457,138 @@ app.delete('/api/personas/:id', async (req: Request, res: Response) => {
     res.json({ ok: true });
   } catch (err) {
     console.error('[UmaX DB] Failed to delete persona:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable.' });
+  }
+});
+
+app.post('/api/universes/:id/saved-personas/delete', async (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const universeId = String(req.params.id || '');
+  const { handle, alsoDeleteGlobalTemplateId } = (req.body || {}) as {
+    handle?: string;
+    alsoDeleteGlobalTemplateId?: string;
+  };
+  if (typeof handle !== 'string' || !handle.trim()) {
+    res.status(400).json({ error: 'Target persona handle is required.' });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false as const, status: 401, error: 'Authentication required.' };
+      return deleteSavedPersonaInUniverse(account, universeId, handle, {
+        alsoDeleteGlobalTemplateId:
+          typeof alsoDeleteGlobalTemplateId === 'string' && alsoDeleteGlobalTemplateId.trim()
+            ? alsoDeleteGlobalTemplateId.trim()
+            : undefined,
+      });
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({
+      ok: true,
+      universe: toUniverseSummary(out.universe),
+      state: out.universe.state,
+      switchedToFallback: out.switchedToFallback || null,
+      deletedGlobalTemplateId: out.deletedGlobalTemplateId || null,
+    });
+  } catch (err) {
+    console.error('[UmaX DB] Failed to delete saved persona in universe:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable.' });
+  }
+});
+
+app.post('/api/personas/verification/request', async (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const { universeId, personaHandle } = (req.body || {}) as {
+    universeId?: string;
+    personaHandle?: string;
+  };
+  if (typeof universeId !== 'string' || !universeId.trim() || typeof personaHandle !== 'string' || !personaHandle.trim()) {
+    res.status(400).json({ error: 'universeId and personaHandle are required.' });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false as const, status: 401, code: 'UNAUTHENTICATED', error: 'Authentication required.' };
+      }
+      return requestPersonaBlueVerification(account, {
+        universeId: universeId.trim(),
+        personaHandle: personaHandle.trim(),
+      });
+    });
+    if (!out.ok) {
+      res.status(out.status).json({
+        code: out.code,
+        error: out.error,
+        verification: 'verification' in out ? out.verification : undefined,
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      verification: out.verification,
+      persona: out.persona,
+      universe: toUniverseSummary(out.universe),
+    });
+  } catch (err) {
+    console.error('[UmaX DB] Failed to request persona verification:', err);
+    res.status(503).json({ error: 'Database temporarily unavailable.' });
+  }
+});
+
+app.post('/api/personas/verification/review', async (req: Request, res: Response) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: 'Invalid request origin.' });
+    return;
+  }
+  const { universeId, personaHandle, decision, reason } = (req.body || {}) as {
+    universeId?: string;
+    personaHandle?: string;
+    decision?: 'approved' | 'rejected';
+    reason?: string;
+  };
+  if (typeof universeId !== 'string' || !universeId.trim() || typeof personaHandle !== 'string' || !personaHandle.trim()) {
+    res.status(400).json({ error: 'universeId and personaHandle are required.' });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false as const, status: 401, code: 'UNAUTHENTICATED', error: 'Authentication required.' };
+      }
+      const safeDecision =
+        decision === 'rejected' || decision === 'approved' ? decision : undefined;
+      return reviewPersonaBlueVerification(account, {
+        universeId: universeId.trim(),
+        personaHandle: personaHandle.trim(),
+        decision: safeDecision,
+        reason: typeof reason === 'string' ? reason : undefined,
+      });
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ code: out.code, error: out.error });
+      return;
+    }
+    res.json({
+      ok: true,
+      verification: out.verification,
+      persona: out.persona,
+      universe: toUniverseSummary(out.universe),
+    });
+  } catch (err) {
+    console.error('[UmaX DB] Failed to review persona verification:', err);
     res.status(503).json({ error: 'Database temporarily unavailable.' });
   }
 });
@@ -2897,26 +3069,33 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
 
     // Server-authoritative creator check (NEVER trusts client flags, usernames, or DM claims!)
-    const { authAccountId, isVerifiedCreator } = extractSessionToken(req)
+    // Additionally separates legitimate creator persona (@sahnenmann) from any secondary
+    // persona under the creator account (e.g., @chud), which MUST behave as an ordinary persona.
+    const { authAccountId, isAccountCreator } = extractSessionToken(req)
       ? await withDbLock(() => {
           const authAccount = getAuthenticatedAccount(req);
           return {
             authAccountId: authAccount?.id || '',
-            isVerifiedCreator: isAuthoritativeCreator(authAccount),
+            isAccountCreator: isAuthoritativeCreator(authAccount),
           };
         })
-      : { authAccountId: '', isVerifiedCreator: false };
+      : { authAccountId: '', isAccountCreator: false };
+    const isUsingCanonicalCreatorHandle = isCanonicalCreatorPersonaHandle(persona?.handle);
+    const isVerifiedCreator = isAccountCreator && isUsingCanonicalCreatorHandle;
+    const isSecondaryCreatorPersona = isAccountCreator && !isUsingCanonicalCreatorHandle;
     const creatorEval = evaluateCreatorRecognition({
       messageText: userMessage,
       isVerifiedCreator,
-      characterAlreadyKnowsCreator: Boolean(character.knowsCreator),
+      characterAlreadyKnowsCreator: isVerifiedCreator && Boolean(character.knowsCreator),
+      isSecondaryCreatorPersona,
     });
     const impersonationEval = evaluateImpersonationPenalty({
       charId: character.id,
       charName: character.name,
       isVerifiedCreator,
       claimStatus:
-        creatorEval.status === 'joke_claim' || creatorEval.status === 'fake_claim'
+        !isSecondaryCreatorPersona &&
+        (creatorEval.status === 'joke_claim' || creatorEval.status === 'fake_claim')
           ? creatorEval.status
           : 'none',
       previousStrikes: Number(character.impersonationStrikes) || 0,
@@ -4314,6 +4493,9 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
 
+    const recentDmWindow = (messages || []).slice(-14);
+    const hasOngoingConversation = recentDmWindow.length > 0;
+
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
 ${clockContext}
 ${upcomingPlansContext}
@@ -4322,8 +4504,13 @@ Personality: ${character.personality}. Voice: ${character.voiceStyle}.
 Relation: ${character.statusLabel || 'Mutuals'} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || 'neutral'} | tier: ${bp.label} | ${stage}
 User: ${formatPersonaLine(persona, allowPrivateBio)}
 Rules:
-- Send 1 to 2 short, natural CASUAL texting bubbles — sharing something funny that happened in the dorm/track, reacting to a recent timeline post, asking how their day is going, or playfully teasing them about being quiet.
-- Do NOT pressure them or spam hangout invitations! ${
+- Read the Recent DM history carefully BEFORE replying. ${
+      hasOngoingConversation
+        ? 'If you were recently talking about something specific or an unfinished topic, naturally build on or follow up on THAT conversation instead of abruptly switching subjects out of nowhere or repeating an awkward cold greeting.'
+        : 'Since you have not DMed directly yet, send a natural first check-in referencing campus or a recent timeline moment.'
+    }
+- Send 1 to 2 short, natural CASUAL texting bubbles matching how ${character.name} actually texts.
+- Do NOT pressure them, repeat lines you already sent recently, or spam hangout invitations! ${
       canPropose
         ? 'You may OPTIONALLY set "proposeActivity": true ONLY if a casual hangout fits naturally right now, with a fresh creative "activityTitle", "activityLocation", and "activityVibe" (chill | training | fun | spicy | deep | rivalry).'
         : 'Keep this purely normal conversation! Set "proposeActivity": false and DO NOT invite them to a hangout/plan.'
@@ -4333,13 +4520,13 @@ Rules:
 - Also return "mood", short "moodDetail", and "currentlyFeeling" (1–2 inner monologue sentences).`;
 
     const prompt = `World: ${world.name} (${world.tone})
-Context trigger: ${reason || 'Checking in spontaneously while browsing Tracen'}
-Recent DM history:
-${(messages || []).slice(-6).map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(no prior messages yet — mutuals!)'}
+Context trigger: ${reason || 'Checking in spontaneously after a quiet pause'}
+Recent DM history (most recent 14 messages — stay grounded in this context!):
+${recentDmWindow.map((m) => `${m.sender === 'user' ? persona.displayName : character.name}: ${m.text}`).join('\n') || '(no prior messages yet — mutuals!)'}
 Recent timeline:
 ${(recentTimeline || []).slice(0, 3).map((p) => `- ${p.authorName}: ${p.content}`).join('\n') || '(quiet)'}
 
-Send 1 to 2 natural spontaneous DM bubbles from ${character.name}.`;
+Send 1 to 2 natural, context-aware DM bubbles from ${character.name} that respect the conversation history above.`;
 
     const interaction = await callGeminiInteraction({
       input: prompt,

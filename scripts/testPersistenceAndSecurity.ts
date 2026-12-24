@@ -204,18 +204,18 @@ async function main() {
     let creatorRecovery = '';
     let creatorId = '';
 
-    await check('Register creator account (sahnenmann / @sahnemann) with zero secret leaks', async () => {
+    await check('Register creator account (sahnenmann / @sahnenmann) with zero secret leaks', async () => {
       const reg = await api('POST', '/api/auth/register', {
         body: {
           username: 'sahnenmann',
-          publicHandle: 'sahnemann',
+          publicHandle: 'sahnenmann',
           password: 'CreatorPassword!2026',
         },
       });
       assert.equal(reg.status, 201);
       assert.equal(reg.json.user.isCreator, true);
       assert.equal(reg.json.user.username, 'sahnenmann');
-      assert.equal(reg.json.user.publicHandle, 'sahnemann');
+      assert.equal(reg.json.user.publicHandle, 'sahnenmann');
       assert.ok(reg.json.recoveryCode.startsWith('UMAX-'));
       assert.equal(reg.json.user.passwordHash, undefined);
       assert.equal(reg.json.user.recoveryHash, undefined);
@@ -334,7 +334,7 @@ async function main() {
           state: {
             world: { id: 'custom', name: 'Ikuno Dictus My Beloved', tagline: 't', themePrompt: 'p' },
             dayNumber: 5,
-            persona: { displayName: 'Sahnemann', handle: 'sahnemann', role: 'Trainer', bio: '' },
+            persona: { displayName: 'Sahnenmann', handle: 'sahnenmann', role: 'Trainer', bio: '' },
             dms: { 'ikuno-dictus': dms },
             relations: {
               'ikuno-dictus': {
@@ -360,7 +360,7 @@ async function main() {
           state: {
             world: { id: 'alt', name: 'Alternate Turf', tagline: 't', themePrompt: 'p' },
             dayNumber: 1,
-            persona: { displayName: 'Alt', handle: 'sahnemann', role: 'Trainer', bio: '' },
+            persona: { displayName: 'Alt', handle: 'sahnenmann', role: 'Trainer', bio: '' },
             dms: {},
             relations: {},
           },
@@ -376,7 +376,7 @@ async function main() {
           state: {
             world: { id: 'custom', name: 'Ikuno Dictus My Beloved', tagline: 't', themePrompt: 'p' },
             dayNumber: 6,
-            persona: { displayName: 'Sahnemann', handle: 'sahnemann', role: 'Trainer', bio: '' },
+            persona: { displayName: 'Sahnenmann', handle: 'sahnenmann', role: 'Trainer', bio: '' },
             dms: {
               'ikuno-dictus': [
                 dms[31],
@@ -509,7 +509,7 @@ async function main() {
       const regA = await apiAt(childA.baseUrl, 'POST', '/api/auth/register', {
         body: {
           username: 'sahnenmann',
-          publicHandle: 'sahnemann',
+          publicHandle: 'sahnenmann',
           password: 'RealProcessPassword!99',
         },
       });
@@ -541,7 +541,7 @@ async function main() {
           state: {
             world: { id: 'custom', name: 'Ikuno Dictus My Beloved', tagline: 't', themePrompt: 'p' },
             dayNumber: 9,
-            persona: { displayName: 'Sahnemann', handle: 'sahnemann', role: 'Trainer', bio: '' },
+            persona: { displayName: 'Sahnenmann', handle: 'sahnenmann', role: 'Trainer', bio: '' },
             dms: { 'ikuno-dictus': dmsA },
             relations: {
               'ikuno-dictus': {
@@ -560,7 +560,7 @@ async function main() {
 
       const personaA = await apiAt(childA.baseUrl, 'POST', '/api/personas', {
         token: tokenA,
-        body: { displayName: 'Sahnemann', handle: 'sahnemann', role: 'Lead Trainer', bio: 'Real Restart Bio' },
+        body: { displayName: 'Sahnenmann', handle: 'sahnenmann', role: 'Lead Trainer', bio: 'Real Restart Bio' },
       });
       assert.equal(personaA.status, 201);
 
@@ -745,7 +745,7 @@ async function main() {
       fs.writeFileSync(dbFile, JSON.stringify(rawV4, null, 2), 'utf8');
       dbMod.resetDbCacheForTesting();
       const migrated1 = dbMod.loadDb();
-      assert.equal(migrated1.version, 5);
+      assert.equal(migrated1.version, 7);
       assert.equal(migrated1.universes.find((u) => u.id === uni1Id)?.name, 'Ikuno Dictus My Beloved');
       assert.ok((migrated1.universes.find((u) => u.id === uni1Id)?.revision || 0) >= 1);
       dbMod.resetDbCacheForTesting();
@@ -964,7 +964,7 @@ async function main() {
       const freshReg = await api('POST', '/api/auth/register', {
         body: {
           username: 'sahnenmann',
-          publicHandle: 'sahnemann',
+          publicHandle: 'sahnenmann',
           password: 'NewContainerPassword!1',
         },
       });

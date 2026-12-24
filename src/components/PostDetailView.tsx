@@ -19,10 +19,12 @@ import { dayNumberToSimDate } from '../utils/simulationCalendar';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
 import { MultiImageGrid } from './MultiImageGrid';
+import { PersonaVerifiedBadge } from './VerifiedBadge';
 
 interface PostDetailViewProps {
   post: PostItem;
   userPersona: UserPersona;
+  isAccountCreator?: boolean;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onBack: () => void;
   onLikePost: (postId: string) => void;
@@ -87,6 +89,7 @@ function renderRichText(
 export function PostDetailView({
   post,
   userPersona,
+  isAccountCreator = false,
   getPortraitStyle,
   onBack,
   onLikePost,
@@ -207,6 +210,13 @@ export function PostDetailView({
               </button>
               {(author?.verified || isMediaPost) && (
                 <BadgeCheck className="w-[17px] h-[17px] text-[#1D9BF0] shrink-0" />
+              )}
+              {isUserPost && (
+                <PersonaVerifiedBadge
+                  persona={userPersona}
+                  isAccountCreator={isAccountCreator}
+                  size="md"
+                />
               )}
               {mediaBadge && (
                 <span
@@ -452,6 +462,13 @@ export function PostDetailView({
                   </button>
                   {rChar?.verified && (
                     <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0" />
+                  )}
+                  {isUserReply && (
+                    <PersonaVerifiedBadge
+                      persona={userPersona}
+                      isAccountCreator={isAccountCreator}
+                      size="xs"
+                    />
                   )}
                   <span className="text-[#536471] dark:text-[#71767B] text-[13px]">
                     @{rHandle}

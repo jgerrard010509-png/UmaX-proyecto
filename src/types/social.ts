@@ -292,6 +292,20 @@ export interface NotificationItem {
   read: boolean;
 }
 
+export type PersonaVerificationStatus = 'none' | 'pending' | 'approved' | 'rejected';
+
+export type PersonaVerificationTier = 'blue';
+
+export interface PersonaVerificationState {
+  status: PersonaVerificationStatus;
+  tier?: PersonaVerificationTier;
+  verifiedHandle?: string;
+  requestedAt?: string;
+  reviewedAt?: string;
+  reason?: string;
+  followerThresholdAtRequest?: number;
+}
+
 export interface UserPersona {
   displayName: string;
   handle: string;
@@ -311,6 +325,7 @@ export interface UserPersona {
   lastAuraDelta?: number;
   lastAuraReason?: string;
   reputationTitle: string;
+  verification?: PersonaVerificationState;
 }
 
 export interface WorldPreset {
@@ -392,6 +407,13 @@ export interface WorldState {
   personaConfigured?: boolean;
   starterCharId?: string;
   savedPersonas?: UserPersona[];
+  deletedSavedPersonaHandles?: string[];
+  autoTextState?: {
+    lastGlobalAutoTextAt?: string;
+    lastCharAutoTextAt?: Record<string, string>;
+    lastCharUserActivityAt?: Record<string, string>;
+    lastAnyUserDmAt?: string;
+  };
   portraitStyle: PortraitStyle;
   characterPortraits: Record<string, PortraitStyle>;
   posts: PostItem[];
@@ -445,6 +467,7 @@ export interface GlobalPersonaTemplate {
   avatarUrl: string;
   bannerUrl?: string;
   avatarColor: string;
+  verification?: PersonaVerificationState;
   createdAt: string;
   updatedAt: string;
 }
@@ -491,8 +514,24 @@ export interface PortableBackupUniverse {
   updatedAt: string;
 }
 
+export interface PortableBackupSummary {
+  universeCount: number;
+  universeNames: string[];
+  personaCount: number;
+  dmThreadCount: number;
+  dmMessageCount: number;
+  groupChatCount: number;
+  groupMessageCount: number;
+  bondCount: number;
+  memoriesCount: number;
+  titlesCount: number;
+  attachmentCount: number;
+  postCount: number;
+}
+
 export interface PortableBackupBundle {
   format: 'umax-portable-backup-v1';
+  schemaVersion?: number;
   exportedAt: string;
   checksumSha256: string;
   account: {
@@ -502,9 +541,50 @@ export interface PortableBackupBundle {
     isCreator: boolean;
     createdAt: string;
   };
+  activeUniverseId?: string | null;
+  settings?: {
+    darkMode?: boolean;
+  };
+  summary?: PortableBackupSummary;
   universes: PortableBackupUniverse[];
   personas: GlobalPersonaTemplate[];
   uploads: PortableBackupAttachment[];
+}
+
+export interface BackupUniverseActionPreview {
+  id: string;
+  name: string;
+  action: 'create' | 'merge';
+  existingName?: string;
+  dmCount: number;
+  groupChatCount: number;
+  groupMessageCount: number;
+  bondCount: number;
+  memoriesCount: number;
+  titlesCount: number;
+  postCount: number;
+  personaHandle?: string;
+  personaDisplayName?: string;
+  updatedAt: string;
+}
+
+export interface PortableBackupPreviewResult {
+  ok: true;
+  checksumValid: boolean;
+  format: string;
+  schemaVersion: number;
+  exportedAt: string;
+  accountUsername: string;
+  accountPublicHandle: string;
+  isLegacySingleUniverse?: boolean;
+  activeUniverseId: string | null;
+  summary: PortableBackupSummary;
+  universes: BackupUniverseActionPreview[];
+  personasNew: number;
+  personasExisting: number;
+  attachmentsNew: number;
+  attachmentsExisting: number;
+  warnings: string[];
 }
 
 export type ActiveTab =

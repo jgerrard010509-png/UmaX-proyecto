@@ -807,6 +807,17 @@ export async function vaultSnapshotToPortableBundle(
   const personas: PortableBackupBundle['personas'] = structuredClone(snapshot.personas || []);
   const uploads: PortableBackupBundle['uploads'] = [];
 
+  let dmThreadCount = 0;
+  let postCount = 0;
+  for (const u of universes) {
+    if (Array.isArray(u.state?.posts)) postCount += u.state.posts.length;
+    if (u.state?.dms) {
+      for (const arr of Object.values(u.state.dms)) {
+        if (Array.isArray(arr) && arr.length > 0) dmThreadCount++;
+      }
+    }
+  }
+
   const checksumSha256 = await sha256Hex(
     JSON.stringify({
       account: accountPayload,
@@ -818,9 +829,25 @@ export async function vaultSnapshotToPortableBundle(
 
   return {
     format: 'umax-portable-backup-v1',
+    schemaVersion: 2,
     exportedAt: snapshot.savedAt,
     checksumSha256,
     account: accountPayload,
+    activeUniverseId: universes[0]?.id || null,
+    summary: {
+      universeCount: universes.length,
+      universeNames: universes.map((u) => u.name),
+      personaCount: personas.length,
+      dmThreadCount,
+      dmMessageCount: snapshot.stats.dmCount,
+      groupChatCount: snapshot.stats.groupChatCount,
+      groupMessageCount: snapshot.stats.groupMessageCount,
+      bondCount: snapshot.stats.bondCount,
+      memoriesCount: snapshot.stats.memoriesCount,
+      titlesCount: snapshot.stats.titlesCount,
+      attachmentCount: 0,
+      postCount,
+    },
     universes,
     personas,
     uploads,

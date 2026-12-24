@@ -10,7 +10,9 @@
  */
 
 export const CREATOR_CANONICAL_USERNAME = 'sahnenmann';
-export const CREATOR_CANONICAL_HANDLE = 'sahnemann';
+export const CREATOR_CANONICAL_HANDLE = 'sahnenmann';
+/** Legacy misspelled alias kept strictly blocked for non-creators to prevent impersonation. */
+export const LEGACY_CREATOR_HANDLES = ['sahnemann'] as const;
 
 const CONFUSABLE_CHAR_MAP: Record<string, string> = {
   '0': 'o',
@@ -76,21 +78,27 @@ function levenshtein(a: string, b: string): number {
 }
 
 /**
- * Returns true if the requested public handle matches the reserved creator handle
- * `@sahnemann`, the creator username `sahnenmann`, or obvious capitalization / punctuation /
- * homoglyph / leetspeak / near-typo bypass attempts.
+ * Returns true if the requested public handle matches the reserved canonical creator handle
+ * `@sahnenmann`, the legacy misspelled alias `@sahnemann`, or obvious capitalization /
+ * punctuation / homoglyph / leetspeak / near-typo bypass attempts.
  */
 export function isReservedCreatorHandle(rawHandle: string): boolean {
   const folded = foldConfusables(rawHandle);
   if (!folded) return false;
 
   const exactBlocked = new Set([
-    'sahnemann',
     'sahnenmann',
+    'sahnemann',
     'sahneman',
     'sahnenman',
     'sahnemannr',
     'sahnenmannr',
+    'the_sahnenmann',
+    'real_sahnenmann',
+    'realsahnenmann',
+    'officialsahnenmann',
+    'official_sahnenmann',
+    'umaxsahnenmann',
     'the_sahnemann',
     'real_sahnemann',
     'realsahnemann',
@@ -101,15 +109,29 @@ export function isReservedCreatorHandle(rawHandle: string): boolean {
   if (exactBlocked.has(folded)) return true;
 
   // Catch punctuation/suffix bypasses that wrap the reserved stem
-  if (folded.includes('sahnemann') || folded.includes('sahnenmann')) return true;
+  if (folded.includes('sahnenmann') || folded.includes('sahnemann')) return true;
 
-  // Catch 1-character typo imitation on the core handle/username
+  // Catch 1-character typo imitation on the core handle/username or legacy alias
   if (folded.length >= 8 && folded.length <= 12) {
     if (levenshtein(folded, CREATOR_CANONICAL_HANDLE) <= 1) return true;
     if (levenshtein(folded, CREATOR_CANONICAL_USERNAME) <= 1) return true;
+    for (const legacy of LEGACY_CREATOR_HANDLES) {
+      if (levenshtein(folded, legacy) <= 1) return true;
+    }
   }
 
   return false;
+}
+
+/**
+ * Returns true ONLY when the active persona handle strictly matches the official
+ * canonical creator handle `@sahnenmann` (case-insensitive, stripping leading `@`).
+ * Secondary personas under the creator account (e.g., `@chud`) return false so they
+ * remain ordinary personas without creator privileges or reveals.
+ */
+export function isCanonicalCreatorPersonaHandle(rawHandle: string | undefined | null): boolean {
+  if (!rawHandle) return false;
+  return normalizeIdentityToken(rawHandle) === CREATOR_CANONICAL_HANDLE;
 }
 
 export interface CreatorClaimDetection {
@@ -168,9 +190,29 @@ export function evaluateCreatorRecognition(params: {
   messageText: string;
   isVerifiedCreator: boolean;
   characterAlreadyKnowsCreator: boolean;
+  /**
+   * True when the request comes from the authenticated creator account while actively
+   * using a non-`@sahnenmann` secondary persona (e.g., `@chud`). Secondary personas
+   * are treated as ordinary personas: no creator verification/reveal, and no
+   * fake-creator penalty against the creator's own account.
+   */
+  isSecondaryCreatorPersona?: boolean;
 }): CreatorRecognitionOutcome {
-  const { messageText, isVerifiedCreator, characterAlreadyKnowsCreator } = params;
+  const {
+    messageText,
+    isVerifiedCreator,
+    characterAlreadyKnowsCreator,
+    isSecondaryCreatorPersona = false,
+  } = params;
   const detection = detectCreatorClaim(messageText);
+
+  if (isSecondaryCreatorPersona) {
+    return {
+      status: 'none',
+      shouldMarkCharacterKnowsCreator: false,
+      characterKnowsCreator: false,
+    };
+  }
 
   if (isVerifiedCreator) {
     if (characterAlreadyKnowsCreator) {

@@ -2,21 +2,36 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type {
+  BackupUniverseActionPreview,
   CharacterRelation,
   DirectMessage,
   GlobalPersonaTemplate,
   GroupChat,
   GroupChatMessage,
   PortableBackupBundle,
+  PortableBackupPreviewResult,
+  PortableBackupSummary,
+  PersonaVerificationState,
   UserPersona,
   WorldState,
 } from '../src/types/social.js';
 import {
   CREATOR_CANONICAL_HANDLE,
   CREATOR_CANONICAL_USERNAME,
+  LEGACY_CREATOR_HANDLES,
   isReservedCreatorHandle,
   normalizeIdentityToken,
 } from '../src/easter-eggs/CreatorRecognition.js';
+import {
+  DEFAULT_BLUE_VERIFICATION_THRESHOLD,
+  isCanonicalCreatorPersonaHandle,
+} from '../src/utils/verification.js';
+import { mergeAutoTextPersistedStates } from '../src/utils/autoTexts.js';
+import {
+  deduplicateSavedPersonasList,
+  deleteSavedPersonaFromWorldState,
+  normalizePersonaHandleKey,
+} from '../src/utils/personaManagement.js';
 import {
   listAccountUploadsForBackup,
   restoreAccountUploadFromBackup,
@@ -69,6 +84,7 @@ export interface GlobalPersonaRecord {
   bannerUrl?: string;
   avatarColor: string;
   sourceKey?: string; // Deduplication key for idempotent migration from legacy universes
+  verification?: PersonaVerificationState;
   createdAt: string;
   updatedAt: string;
 }
@@ -86,7 +102,7 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const SCRYPT_KEYLEN = 64;
 const MAX_ROLLING_BACKUPS = 20;
 const AUTO_BACKUP_INTERVAL_MS = 1000 * 60 * 5; // Every 5 minutes max on active writes
-const CURRENT_DB_VERSION = 5;
+const CURRENT_DB_VERSION = 7;
 
 let lastAutoBackupAt = 0;
 let cachedDb: UmaXDatabase | null = null;
@@ -447,6 +463,150 @@ function runMigrations(db: UmaXDatabase): boolean {
       if (typeof uni.revision !== 'number' || !Number.isFinite(uni.revision) || uni.revision < 1) {
         uni.revision = 1;
         dirty = true;
+      }
+    }
+    db.version = 5;
+    dirty = true;
+  }
+
+  // Migration v6:
+  // Official Creator Handle Correction (`@sahnemann` -> `@sahnenmann`).
+  // Strictly updates ONLY the authoritative creator account's legacy misspelled handle
+  // (plus matching owned creator persona handles) in-place, preserving account ID,
+  // password/recovery hashes, sessions, universes, DMs, Bond, memories, titles, and
+  // every secondary persona (e.g., `@chud`) untouched.
+  if (db.version < 6) {
+    const legacySet = new Set<string>(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+    const creatorAcc = db.accounts.find(
+      (a) =>
+        a.isCreator &&
+        db.creatorAccountId &&
+        a.id === db.creatorAccountId &&
+        normalizeIdentityToken(a.username) === CREATOR_CANONICAL_USERNAME
+    );
+    if (creatorAcc) {
+      const needsAccUpdate = legacySet.has(normalizeIdentityToken(creatorAcc.publicHandle));
+      const matchingUnis = db.universes.filter((u) => u.accountId === creatorAcc.id);
+      const matchingPersonas = (db.personas || []).filter((p) => p.accountId === creatorAcc.id);
+      const needsAnyPersonaOrUniUpdate =
+        matchingUnis.some(
+          (u) =>
+            (u.state?.persona?.handle &&
+              legacySet.has(normalizeIdentityToken(u.state.persona.handle))) ||
+            (Array.isArray(u.state?.savedPersonas) &&
+              u.state.savedPersonas.some(
+                (sp) => sp?.handle && legacySet.has(normalizeIdentityToken(sp.handle))
+              ))
+        ) ||
+        matchingPersonas.some((p) => legacySet.has(normalizeIdentityToken(p.handle)));
+
+      if (needsAccUpdate || needsAnyPersonaOrUniUpdate) {
+        createBackupSnapshot('pre-v6-creator-handle-migration');
+      }
+
+      if (needsAccUpdate) {
+        creatorAcc.publicHandle = CREATOR_CANONICAL_HANDLE;
+        creatorAcc.publicHandleNormalized = CREATOR_CANONICAL_HANDLE;
+        creatorAcc.updatedAt = new Date().toISOString();
+      }
+      for (const uni of matchingUnis) {
+        if (
+          uni.state?.persona?.handle &&
+          legacySet.has(normalizeIdentityToken(uni.state.persona.handle))
+        ) {
+          uni.state.persona.handle = CREATOR_CANONICAL_HANDLE;
+        }
+        if (Array.isArray(uni.state?.savedPersonas)) {
+          for (const sp of uni.state.savedPersonas) {
+            if (sp?.handle && legacySet.has(normalizeIdentityToken(sp.handle))) {
+              sp.handle = CREATOR_CANONICAL_HANDLE;
+            }
+          }
+        }
+      }
+      for (const tpl of matchingPersonas) {
+        if (legacySet.has(normalizeIdentityToken(tpl.handle))) {
+          tpl.handle = CREATOR_CANONICAL_HANDLE;
+          tpl.sourceKey = normalizePersonaSourceKey(tpl, true);
+          tpl.updatedAt = new Date().toISOString();
+        }
+      }
+    }
+    db.version = 6;
+    dirty = true;
+  }
+
+  // Migration v7:
+  // Re-check any stale legacy creator handle (`sahnemann`) that may have been re-saved
+  // by an already-open tab before restart, and deduplicate universe `savedPersonas`
+  // entries by normalized handle (keeping the richest copy, preserving secondary
+  // personas like `@chudmaxxer636`, DMs, Bond, memories, and titles completely intact).
+  if (db.version < 7) {
+    const legacySet = new Set<string>(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+    const creatorAcc = db.accounts.find(
+      (a) =>
+        a.isCreator &&
+        db.creatorAccountId &&
+        a.id === db.creatorAccountId &&
+        normalizeIdentityToken(a.username) === CREATOR_CANONICAL_USERNAME
+    );
+    const scoreSavedPersona = (p: UserPersona) =>
+      (p.avatarUrl ? 4 : 0) +
+      (p.bannerUrl ? 3 : 0) +
+      (p.description?.trim() ? 3 : 0) +
+      (p.bio?.trim() ? 2 : 0);
+
+    let needsBackup = false;
+    for (const uni of db.universes) {
+      const isCreatorUni = Boolean(creatorAcc && uni.accountId === creatorAcc.id);
+      if (
+        isCreatorUni &&
+        uni.state?.persona?.handle &&
+        legacySet.has(normalizeIdentityToken(uni.state.persona.handle))
+      ) {
+        needsBackup = true;
+      }
+      if (Array.isArray(uni.state?.savedPersonas)) {
+        const seen = new Set<string>();
+        for (const sp of uni.state.savedPersonas) {
+          if (!sp?.handle) continue;
+          const rawNorm = normalizeIdentityToken(sp.handle);
+          if (isCreatorUni && legacySet.has(rawNorm)) needsBackup = true;
+          const k = isCreatorUni && legacySet.has(rawNorm) ? CREATOR_CANONICAL_HANDLE : rawNorm;
+          if (seen.has(k)) needsBackup = true;
+          seen.add(k);
+        }
+      }
+    }
+
+    if (needsBackup) {
+      createBackupSnapshot('pre-v7-persona-dedupe');
+    }
+
+    for (const uni of db.universes) {
+      const isCreatorUni = Boolean(creatorAcc && uni.accountId === creatorAcc.id);
+      if (
+        isCreatorUni &&
+        uni.state?.persona?.handle &&
+        legacySet.has(normalizeIdentityToken(uni.state.persona.handle))
+      ) {
+        uni.state.persona.handle = CREATOR_CANONICAL_HANDLE;
+      }
+      if (Array.isArray(uni.state?.savedPersonas)) {
+        const byHandle = new Map<string, UserPersona>();
+        for (const sp of uni.state.savedPersonas) {
+          if (!sp?.handle) continue;
+          const norm = normalizeIdentityToken(sp.handle);
+          const nextHandle =
+            isCreatorUni && legacySet.has(norm) ? CREATOR_CANONICAL_HANDLE : sp.handle;
+          const normalizedEntry = nextHandle !== sp.handle ? { ...sp, handle: nextHandle } : sp;
+          const key = normalizeIdentityToken(normalizedEntry.handle);
+          const existing = byHandle.get(key);
+          if (!existing || scoreSavedPersona(normalizedEntry) >= scoreSavedPersona(existing)) {
+            byHandle.set(key, normalizedEntry);
+          }
+        }
+        uni.state.savedPersonas = Array.from(byHandle.values());
       }
     }
     db.version = CURRENT_DB_VERSION;
@@ -1132,7 +1292,7 @@ export function registerAccount(params: {
     };
   }
 
-  // Enforce reserved creator handle (@sahnemann) + anti-bypass variations strictly on the server
+  // Enforce reserved creator handle (@sahnenmann + legacy @sahnemann) + anti-bypass variations strictly on the server
   if (!isClaimingCreatorAccount && isReservedCreatorHandle(cleanHandle)) {
     return {
       ok: false,
@@ -1342,6 +1502,76 @@ function mergeMessagesChronologically<T extends { id: string; createdAt?: string
     .map((entry) => entry.item);
 }
 
+function sanitizePersonaVerificationAgainstExisting(
+  incomingPersona: UserPersona,
+  existingPersona: UserPersona | undefined,
+  account: AccountRecord
+): UserPersona {
+  const next = structuredClone(incomingPersona);
+  const creator = isAuthoritativeCreator(account);
+  const normHandle = normalizeIdentityToken(next.handle || '');
+
+  // Official creator canonical handle (@sahnenmann) relies solely on authoritative account identity,
+  // never community blue verification state; non-creators cannot hold reserved creator handles.
+  if (
+    isReservedCreatorHandle(next.handle || '') ||
+    normHandle === CREATOR_CANONICAL_USERNAME
+  ) {
+    if (creator && isCanonicalCreatorPersonaHandle(next.handle)) {
+      delete next.verification;
+      return next;
+    }
+    delete next.verification;
+    return next;
+  }
+
+  // Server is authoritative for verification status transitions:
+  // Normal universe saves NEVER allow client payloads to self-approve or transfer badges across handles.
+  const existingVer = existingPersona?.verification;
+  if (
+    existingVer &&
+    existingVer.status &&
+    existingVer.status !== 'none' &&
+    normalizeIdentityToken(existingVer.verifiedHandle || '') === normHandle
+  ) {
+    const reqThreshold =
+      typeof existingVer.followerThresholdAtRequest === 'number' &&
+      existingVer.followerThresholdAtRequest > 0
+        ? existingVer.followerThresholdAtRequest
+        : DEFAULT_BLUE_VERIFICATION_THRESHOLD;
+    if (existingVer.status === 'approved' && (next.followers ?? 0) < reqThreshold) {
+      next.verification = {
+        ...existingVer,
+        status: 'rejected',
+        reviewedAt: new Date().toISOString(),
+        reason: `Follower count fell below ${reqThreshold.toLocaleString()} required for Blue Verification.`,
+      };
+    } else {
+      next.verification = structuredClone(existingVer);
+    }
+  } else {
+    // Handle changed or no server-issued verification existed: clear/reset client-supplied claims
+    delete next.verification;
+  }
+
+  return next;
+}
+
+function findExistingPersonaByHandle(
+  state: WorldState | undefined,
+  handle: string
+): UserPersona | undefined {
+  if (!state) return undefined;
+  const key = normalizePersonaHandleKey(handle);
+  if (!key) return undefined;
+  if (state.persona && normalizePersonaHandleKey(state.persona.handle) === key) {
+    return state.persona;
+  }
+  return (state.savedPersonas || []).find(
+    (p) => normalizePersonaHandleKey(p.handle) === key
+  );
+}
+
 function mergeUniverseStateNonDestructively(existing: WorldState, incoming: WorldState): WorldState {
   const base = structuredClone(existing);
   const inc = structuredClone(incoming);
@@ -1357,6 +1587,41 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         ? { ...(base.persona || {}), ...inc.persona }
         : base.persona,
   };
+
+  // Preserve saved persona deletions cleanly across merges/syncs/backups
+  const hasExplicitIncomingTombstones = Array.isArray(inc.deletedSavedPersonaHandles);
+  const deletedSet = new Set<string>(
+    (hasExplicitIncomingTombstones
+      ? inc.deletedSavedPersonaHandles || []
+      : base.deletedSavedPersonaHandles || []
+    )
+      .map(normalizePersonaHandleKey)
+      .filter(Boolean)
+  );
+  // If merging from an older backup without tombstone metadata, still protect against resurrecting previously deleted personas
+  if (!hasExplicitIncomingTombstones && Array.isArray(base.deletedSavedPersonaHandles)) {
+    for (const h of base.deletedSavedPersonaHandles) {
+      const k = normalizePersonaHandleKey(h);
+      if (k) deletedSet.add(k);
+    }
+  }
+
+  const rawSavedList = Array.isArray(inc.savedPersonas)
+    ? inc.savedPersonas
+    : Array.isArray(base.savedPersonas)
+      ? base.savedPersonas
+      : [];
+  merged.savedPersonas = deduplicateSavedPersonasList(rawSavedList).filter(
+    (sp) => !deletedSet.has(normalizePersonaHandleKey(sp.handle))
+  );
+  merged.deletedSavedPersonaHandles =
+    deletedSet.size > 0 ? Array.from(deletedSet) : undefined;
+
+  // Preserve Auto-Text cooldown & DM activity timestamps across merges/refreshes
+  merged.autoTextState = mergeAutoTextPersistedStates(
+    base.autoTextState,
+    inc.autoTextState
+  );
 
   // Never drop existing DMs or truncate historical DM threads
   const mergedDms: Record<string, DirectMessage[]> = { ...(merged.dms || {}) };
@@ -1502,9 +1767,27 @@ export function updateUniverseForAccount(
   }
 
   if (patch.state && typeof patch.state === 'object') {
-    rec.state = patch.allowDestructiveReset
+    const prevState = rec.state;
+    const nextState = patch.allowDestructiveReset
       ? structuredClone(patch.state)
       : mergeUniverseStateNonDestructively(rec.state, patch.state);
+
+    if (nextState.persona) {
+      const existingMatch = findExistingPersonaByHandle(prevState, nextState.persona.handle);
+      nextState.persona = sanitizePersonaVerificationAgainstExisting(
+        nextState.persona,
+        existingMatch,
+        account
+      );
+    }
+    if (Array.isArray(nextState.savedPersonas)) {
+      nextState.savedPersonas = nextState.savedPersonas.map((sp) => {
+        const existingMatch = findExistingPersonaByHandle(prevState, sp.handle);
+        return sanitizePersonaVerificationAgainstExisting(sp, existingMatch, account);
+      });
+    }
+
+    rec.state = nextState;
     if (rec.state?.world) {
       rec.state.world.name = rec.name;
     }
@@ -1611,7 +1894,68 @@ function computePortableBundleChecksum(payload: {
   return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
-export function exportAccountBackupBundle(account: AccountRecord): PortableBackupBundle {
+export function computePortableBackupSummary(
+  universes: PortableBackupBundle['universes'],
+  personas: PortableBackupBundle['personas'],
+  uploads: PortableBackupBundle['uploads']
+): PortableBackupSummary {
+  let dmThreadCount = 0;
+  let dmMessageCount = 0;
+  let groupChatCount = 0;
+  let groupMessageCount = 0;
+  let bondCount = 0;
+  let memoriesCount = 0;
+  let titlesCount = 0;
+  let postCount = 0;
+
+  for (const u of universes) {
+    const st = u.state;
+    if (!st) continue;
+    if (Array.isArray(st.posts)) postCount += st.posts.length;
+    if (st.dms && typeof st.dms === 'object') {
+      for (const thread of Object.values(st.dms)) {
+        if (Array.isArray(thread) && thread.length > 0) {
+          dmThreadCount++;
+          dmMessageCount += thread.length;
+        }
+      }
+    }
+    if (Array.isArray(st.groupChats)) {
+      groupChatCount += st.groupChats.length;
+      for (const g of st.groupChats) {
+        if (Array.isArray(g?.messages)) groupMessageCount += g.messages.length;
+      }
+    }
+    if (st.relations && typeof st.relations === 'object') {
+      for (const rel of Object.values(st.relations)) {
+        if (!rel) continue;
+        if ((Number(rel.affinity) || 0) > 0 || rel.knowsCreator) bondCount++;
+        if (Array.isArray(rel.memories)) memoriesCount += rel.memories.length;
+        if (Array.isArray(rel.unlockedTitles)) titlesCount += rel.unlockedTitles.length;
+      }
+    }
+  }
+
+  return {
+    universeCount: universes.length,
+    universeNames: universes.map((u) => u.name),
+    personaCount: personas.length,
+    dmThreadCount,
+    dmMessageCount,
+    groupChatCount,
+    groupMessageCount,
+    bondCount,
+    memoriesCount,
+    titlesCount,
+    attachmentCount: uploads.length,
+    postCount,
+  };
+}
+
+export function exportAccountBackupBundle(
+  account: AccountRecord,
+  options?: { activeUniverseId?: string | null; darkMode?: boolean }
+): PortableBackupBundle {
   const db = loadDb();
   const creator = isAuthoritativeCreator(account);
   const accountPayload: PortableBackupBundle['account'] = {
@@ -1641,14 +1985,214 @@ export function exportAccountBackupBundle(account: AccountRecord): PortableBacku
     personas,
     uploads,
   });
+  const validActiveUniverseId =
+    options?.activeUniverseId && universes.some((u) => u.id === options.activeUniverseId)
+      ? options.activeUniverseId
+      : universes[0]?.id || null;
+  const summary = computePortableBackupSummary(universes, personas, uploads);
   return {
     format: 'umax-portable-backup-v1',
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     checksumSha256,
     account: accountPayload,
+    activeUniverseId: validActiveUniverseId,
+    settings:
+      typeof options?.darkMode === 'boolean' ? { darkMode: options.darkMode } : undefined,
+    summary,
     universes,
     personas,
     uploads,
+  };
+}
+
+/**
+ * Strictly read-only inspection of a portable backup bundle before import.
+ * Never mutates the database or disk attachments.
+ */
+export function previewAccountBackupBundle(
+  account: AccountRecord,
+  bundle: unknown
+): PortableBackupPreviewResult | { ok: false; status: number; error: string } {
+  if (!isPlainObject(bundle)) {
+    return { ok: false, status: 400, error: 'Invalid backup file format.' };
+  }
+  const b = bundle as Partial<PortableBackupBundle>;
+  if (b.format !== 'umax-portable-backup-v1') {
+    return { ok: false, status: 400, error: 'Unsupported backup file format.' };
+  }
+  if (typeof b.exportedAt !== 'string' || Number.isNaN(Date.parse(b.exportedAt))) {
+    return { ok: false, status: 400, error: 'Backup is missing a valid exportedAt timestamp.' };
+  }
+  if (typeof b.checksumSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(b.checksumSha256)) {
+    return { ok: false, status: 400, error: 'Backup is missing a required valid SHA-256 checksum.' };
+  }
+  if (
+    !isPlainObject(b.account) ||
+    typeof b.account.id !== 'string' ||
+    !b.account.id.trim() ||
+    typeof b.account.username !== 'string' ||
+    !b.account.username.trim() ||
+    typeof b.account.publicHandle !== 'string' ||
+    typeof b.account.isCreator !== 'boolean' ||
+    typeof b.account.createdAt !== 'string'
+  ) {
+    return { ok: false, status: 400, error: 'Backup is missing required account metadata.' };
+  }
+
+  const backupUserNorm = normalizeIdentityToken(b.account.username);
+  if (!backupUserNorm || backupUserNorm !== account.usernameNormalized) {
+    return {
+      ok: false,
+      status: 403,
+      error: `This backup belongs to account "${b.account.username}", not "${account.username}".`,
+    };
+  }
+  if (!Array.isArray(b.universes) || !Array.isArray(b.personas) || !Array.isArray(b.uploads)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Backup must include valid universes, personas, and uploads arrays.',
+    };
+  }
+
+  const expectedChecksum = computePortableBundleChecksum({
+    account: b.account,
+    universes: b.universes,
+    personas: b.personas,
+    uploads: b.uploads,
+  });
+  const checksumValid = expectedChecksum === b.checksumSha256.toLowerCase();
+  if (!checksumValid) {
+    return { ok: false, status: 400, error: 'Backup integrity checksum verification failed.' };
+  }
+
+  const warnings: string[] = [];
+  for (const u of b.universes) {
+    if (!isPlainObject(u) || typeof u.id !== 'string' || typeof u.name !== 'string') {
+      return { ok: false, status: 400, error: 'Backup contains a malformed universe entry.' };
+    }
+    const stateErr = validateBackupUniverseState(u.state);
+    if (stateErr) {
+      return { ok: false, status: 400, error: stateErr };
+    }
+  }
+  for (const tpl of b.personas) {
+    if (!isPlainObject(tpl) || typeof tpl.displayName !== 'string' || typeof tpl.handle !== 'string') {
+      return { ok: false, status: 400, error: 'Backup contains a malformed persona template.' };
+    }
+  }
+
+  const db = loadDb();
+  const isCreator = isAuthoritativeCreator(account);
+  const ownedUniverses = db.universes.filter((u) => u.accountId === account.id);
+  const ownedPersonas = (db.personas || []).filter((p) => p.accountId === account.id);
+  const existingUploads = new Set(listAccountUploadsForBackup(account.id).map((u) => u.filename));
+
+  const legacyCreatorHandles = new Set<string>(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+  if (isCreator && legacyCreatorHandles.has(normalizeIdentityToken(b.account.publicHandle))) {
+    warnings.push(
+      `Legacy creator handle @${b.account.publicHandle} in this backup will automatically upgrade to @${CREATOR_CANONICAL_HANDLE}.`
+    );
+  }
+  if (!isCreator && b.account.isCreator) {
+    warnings.push(
+      'Creator privilege flag inside this backup will be ignored — creator status is strictly server-verified.'
+    );
+  }
+
+  const universesPreview: BackupUniverseActionPreview[] = b.universes.map((u) => {
+    const existing = ownedUniverses.find((rec) => rec.id === u.id);
+    const st = u.state;
+    let dmCount = 0;
+    let groupMessageCount = 0;
+    let bondCount = 0;
+    let memoriesCount = 0;
+    let titlesCount = 0;
+    if (st?.dms) {
+      for (const arr of Object.values(st.dms)) {
+        if (Array.isArray(arr)) dmCount += arr.length;
+      }
+    }
+    const groupChats = Array.isArray(st?.groupChats) ? st.groupChats : [];
+    for (const g of groupChats) {
+      if (Array.isArray(g?.messages)) groupMessageCount += g.messages.length;
+    }
+    if (st?.relations) {
+      for (const rel of Object.values(st.relations)) {
+        if (!rel) continue;
+        if ((Number(rel.affinity) || 0) > 0 || rel.knowsCreator) bondCount++;
+        if (Array.isArray(rel.memories)) memoriesCount += rel.memories.length;
+        if (Array.isArray(rel.unlockedTitles)) titlesCount += rel.unlockedTitles.length;
+      }
+    }
+    if (existing && existing.name !== u.name && existing.name !== 'Universe 1') {
+      warnings.push(
+        `Universe "${u.name}" shares ID with existing "${existing.name}"; messages & progress will merge non-destructively.`
+      );
+    }
+    return {
+      id: u.id,
+      name: u.name,
+      action: existing ? 'merge' : 'create',
+      existingName: existing?.name,
+      dmCount,
+      groupChatCount: groupChats.length,
+      groupMessageCount,
+      bondCount,
+      memoriesCount,
+      titlesCount,
+      postCount: Array.isArray(st?.posts) ? st.posts.length : 0,
+      personaHandle: st?.persona?.handle,
+      personaDisplayName: st?.persona?.displayName,
+      updatedAt: u.updatedAt || b.exportedAt || new Date().toISOString(),
+    };
+  });
+
+  let personasNew = 0;
+  let personasExisting = 0;
+  for (const tpl of b.personas) {
+    const key = normalizePersonaSourceKey(
+      { displayName: tpl.displayName, handle: tpl.handle || account.publicHandle },
+      isCreator
+    );
+    const exists = ownedPersonas.some(
+      (p) => p.id === tpl.id || normalizePersonaSourceKey(p, isCreator) === key
+    );
+    if (exists) personasExisting++;
+    else personasNew++;
+  }
+
+  let attachmentsNew = 0;
+  let attachmentsExisting = 0;
+  for (const att of b.uploads) {
+    if (isPlainObject(att) && typeof att.filename === 'string' && existingUploads.has(att.filename)) {
+      attachmentsExisting++;
+    } else {
+      attachmentsNew++;
+    }
+  }
+
+  const summary = computePortableBackupSummary(b.universes, b.personas, b.uploads);
+  return {
+    ok: true,
+    checksumValid: true,
+    format: b.format,
+    schemaVersion: Number(b.schemaVersion) || 1,
+    exportedAt: b.exportedAt,
+    accountUsername: b.account.username,
+    accountPublicHandle: b.account.publicHandle,
+    activeUniverseId:
+      typeof b.activeUniverseId === 'string' && b.activeUniverseId.trim()
+        ? b.activeUniverseId
+        : b.universes[0]?.id || null,
+    summary,
+    universes: universesPreview,
+    personasNew,
+    personasExisting,
+    attachmentsNew,
+    attachmentsExisting,
+    warnings,
   };
 }
 
@@ -1680,9 +2224,14 @@ export function restoreAccountBackupBundle(
       ok: true;
       universesCreated: number;
       universesMerged: number;
+      restoredUniverseIds: string[];
+      restoredActiveUniverseId: string | null;
       dmsPreservedOrRestored: number;
+      groupMessagesPreservedOrRestored: number;
       personasRestored: number;
+      personasSkippedExisting: number;
       attachmentsRestored: number;
+      warnings: string[];
       preRestoreBackup: string | null;
     }
   | { ok: false; status: number; error: string } {
@@ -1823,14 +2372,38 @@ export function restoreAccountBackupBundle(
   let universesCreated = 0;
   let universesMerged = 0;
   let dmsPreservedOrRestored = 0;
+  let groupMessagesPreservedOrRestored = 0;
   let personasRestored = 0;
+  let personasSkippedExisting = 0;
   let attachmentsRestored = 0;
+  const restoredUniverseIds: string[] = [];
+  const warnings: string[] = [];
+  const isCreator = isAuthoritativeCreator(account);
+  const legacyCreatorHandles = new Set<string>(LEGACY_CREATOR_HANDLES.map((h) => h.toLowerCase()));
+  let restoredActiveUniverseId: string | null = null;
+  const idRemap = new Map<string, string>();
+
+  const upgradeLegacyCreatorHandlesInState = (st: WorldState) => {
+    if (!isCreator) return;
+    if (st.persona?.handle && legacyCreatorHandles.has(normalizeIdentityToken(st.persona.handle))) {
+      st.persona.handle = CREATOR_CANONICAL_HANDLE;
+    }
+    if (Array.isArray(st.savedPersonas)) {
+      for (const sp of st.savedPersonas) {
+        if (sp?.handle && legacyCreatorHandles.has(normalizeIdentityToken(sp.handle))) {
+          sp.handle = CREATOR_CANONICAL_HANDLE;
+        }
+      }
+    }
+  };
 
   for (const incomingUni of b.universes) {
     const remappedIncomingState =
       b.account.id && b.account.id !== account.id
         ? remapUploadUrlsDeep(structuredClone(incomingUni.state), b.account.id, account.id)
         : structuredClone(incomingUni.state);
+    upgradeLegacyCreatorHandlesInState(remappedIncomingState);
+
     const ownedExisting = workingDb.universes.find(
       (u) => u.id === incomingUni.id && u.accountId === account.id
     );
@@ -1841,6 +2414,7 @@ export function restoreAccountBackupBundle(
     if (ownedExisting) {
       // Idempotent merge: never overwrite newer server messages or non-default custom universe name!
       const mergedState = mergeUniverseStateNonDestructively(ownedExisting.state, remappedIncomingState);
+      upgradeLegacyCreatorHandlesInState(mergedState);
       const existingName = ownedExisting.name;
       const incomingName = incomingUni.name.trim().slice(0, 48);
       if (
@@ -1857,14 +2431,25 @@ export function restoreAccountBackupBundle(
       ownedExisting.revision = (ownedExisting.revision || 1) + 1;
       ownedExisting.updatedAt = new Date().toISOString();
       universesMerged++;
+      restoredUniverseIds.push(ownedExisting.id);
+      idRemap.set(incomingUni.id, ownedExisting.id);
       dmsPreservedOrRestored += Object.values(mergedState.dms || {}).reduce(
         (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+      groupMessagesPreservedOrRestored += (mergedState.groupChats || []).reduce(
+        (acc, g) => acc + (Array.isArray(g?.messages) ? g.messages.length : 0),
         0
       );
     } else {
       const targetId = conflictingOtherOwner
         ? `uni_${crypto.randomBytes(8).toString('hex')}`
         : incomingUni.id;
+      if (conflictingOtherOwner) {
+        warnings.push(
+          `Universe "${incomingUni.name}" received a new ID to avoid colliding with another account's universe.`
+        );
+      }
       const cleanName = incomingUni.name.trim().slice(0, 48) || 'Restored Universe';
       const nextState = structuredClone(remappedIncomingState);
       if (nextState.world) {
@@ -1880,26 +2465,68 @@ export function restoreAccountBackupBundle(
         updatedAt: new Date().toISOString(),
       });
       universesCreated++;
+      restoredUniverseIds.push(targetId);
+      idRemap.set(incomingUni.id, targetId);
       dmsPreservedOrRestored += Object.values(nextState.dms || {}).reduce(
         (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+        0
+      );
+      groupMessagesPreservedOrRestored += (nextState.groupChats || []).reduce(
+        (acc, g) => acc + (Array.isArray(g?.messages) ? g.messages.length : 0),
         0
       );
     }
   }
 
+  if (typeof b.activeUniverseId === 'string' && b.activeUniverseId.trim()) {
+    restoredActiveUniverseId = idRemap.get(b.activeUniverseId) || restoredUniverseIds[0] || null;
+  } else {
+    restoredActiveUniverseId = restoredUniverseIds[0] || null;
+  }
+
   // Restore Global Persona templates idempotently (creator handle reserved strictly for authoritative creator)
-  const isCreator = isAuthoritativeCreator(account);
   for (const tpl of b.personas) {
+    const rawTplHandle = tpl.handle || account.publicHandle;
+    const upgradedHandle =
+      isCreator && legacyCreatorHandles.has(normalizeIdentityToken(rawTplHandle))
+        ? CREATOR_CANONICAL_HANDLE
+        : rawTplHandle;
     const sourceKey = normalizePersonaSourceKey(
-      { displayName: tpl.displayName, handle: tpl.handle || account.publicHandle },
+      { displayName: tpl.displayName, handle: upgradedHandle },
       isCreator
     );
     const exists = (workingDb.personas || []).some(
       (p) => p.accountId === account.id && (p.id === tpl.id || normalizePersonaSourceKey(p, isCreator) === sourceKey)
     );
     if (!exists) {
-      const safeHandleRes = sanitizeUniverseHandle(account, tpl.handle || account.publicHandle);
+      const safeHandleRes = sanitizeUniverseHandle(account, upgradedHandle);
       const safeHandle = safeHandleRes.ok ? safeHandleRes.handle : account.publicHandle;
+      if (!safeHandleRes.ok) {
+        warnings.push(
+          `Persona "${tpl.displayName}" handle was reset to @${account.publicHandle} because @${rawTplHandle} is reserved.`
+        );
+      }
+      const normSafeHandle = normalizeIdentityToken(safeHandle);
+      const incomingTplVer = tpl.verification;
+      const restoredTplVerification =
+        incomingTplVer &&
+        incomingTplVer.status === 'approved' &&
+        !isReservedCreatorHandle(safeHandle) &&
+        normSafeHandle !== CREATOR_CANONICAL_USERNAME &&
+        normalizeIdentityToken(incomingTplVer.verifiedHandle || '') === normSafeHandle
+          ? {
+              status: 'approved' as const,
+              tier: 'blue' as const,
+              verifiedHandle: normSafeHandle,
+              requestedAt: incomingTplVer.requestedAt,
+              reviewedAt: incomingTplVer.reviewedAt,
+              followerThresholdAtRequest:
+                typeof incomingTplVer.followerThresholdAtRequest === 'number'
+                  ? incomingTplVer.followerThresholdAtRequest
+                  : DEFAULT_BLUE_VERIFICATION_THRESHOLD,
+              reason: incomingTplVer.reason,
+            }
+          : undefined;
       workingDb.personas.push({
         id:
           typeof tpl.id === 'string' && tpl.id.trim() && !workingDb.personas.some((p) => p.id === tpl.id)
@@ -1915,11 +2542,14 @@ export function restoreAccountBackupBundle(
         avatarUrl: sanitizePersonaImageUrl(tpl.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
         bannerUrl: sanitizePersonaImageUrl(tpl.bannerUrl, MAX_BANNER_DATA_URL_LEN) || undefined,
         avatarColor: sanitizeAvatarColor(tpl.avatarColor),
+        verification: restoredTplVerification,
         sourceKey,
         createdAt: tpl.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
       personasRestored++;
+    } else {
+      personasSkippedExisting++;
     }
   }
 
@@ -1952,9 +2582,14 @@ export function restoreAccountBackupBundle(
     ok: true,
     universesCreated,
     universesMerged,
+    restoredUniverseIds,
+    restoredActiveUniverseId,
     dmsPreservedOrRestored,
+    groupMessagesPreservedOrRestored,
     personasRestored,
+    personasSkippedExisting,
     attachmentsRestored,
+    warnings,
     preRestoreBackup,
   };
 }
@@ -2071,6 +2706,7 @@ export function toGlobalPersonaTemplate(rec: GlobalPersonaRecord): GlobalPersona
     avatarUrl: rec.avatarUrl,
     bannerUrl: rec.bannerUrl || undefined,
     avatarColor: rec.avatarColor,
+    verification: rec.verification ? structuredClone(rec.verification) : undefined,
     createdAt: rec.createdAt,
     updatedAt: rec.updatedAt,
   };
@@ -2346,6 +2982,10 @@ export function updatePersonaForAccount(
         error: handleCheck.error,
       };
     }
+    if (normalizeIdentityToken(handleCheck.handle) !== normalizeIdentityToken(rec.handle)) {
+      // Handle rename invalidates any prior regular Blue Verification on the template
+      delete rec.verification;
+    }
     rec.handle = handleCheck.handle;
   }
   if (typeof patch.displayName === 'string') {
@@ -2406,4 +3046,339 @@ export function deletePersonaForAccount(accountId: string, personaId: string): b
   saveDb(db, { backupReason: 'persona-delete' });
   return true;
 }
+
+/**
+ * Deletes a universe's saved persona cleanly on the server with creator protection,
+ * active-persona fallback switching, and tombstone persistence so it never resurrects.
+ * Does NOT delete Global Persona Library templates unless explicitly requested via `alsoDeleteGlobalTemplateId`.
+ */
+export function deleteSavedPersonaInUniverse(
+  account: AccountRecord,
+  universeId: string,
+  targetHandle: string,
+  options?: { alsoDeleteGlobalTemplateId?: string }
+):
+  | {
+      ok: true;
+      universe: UniverseRecord;
+      switchedToFallback?: UserPersona;
+      deletedGlobalTemplateId?: string;
+    }
+  | { ok: false; status: number; error: string } {
+  const db = loadDb();
+  const rec = db.universes.find((u) => u.id === universeId && u.accountId === account.id);
+  if (!rec) {
+    return { ok: false, status: 404, error: 'Universe not found.' };
+  }
+
+  const creator = isAuthoritativeCreator(account);
+  const result = deleteSavedPersonaFromWorldState({
+    state: rec.state,
+    targetHandle,
+    isAccountCreator: creator,
+  });
+
+  if (!result.ok) {
+    return { ok: false, status: 400, error: result.error };
+  }
+
+  rec.state = result.nextState;
+  rec.revision = (rec.revision || 1) + 1;
+  rec.updatedAt = new Date().toISOString();
+
+  let deletedGlobalTemplateId: string | undefined;
+  if (options?.alsoDeleteGlobalTemplateId && Array.isArray(db.personas)) {
+    const idx = db.personas.findIndex(
+      (p) => p.id === options.alsoDeleteGlobalTemplateId && p.accountId === account.id
+    );
+    if (idx !== -1) {
+      const targetTpl = db.personas[idx];
+      // Creator protection also guards canonical creator library templates from accidental wipe
+      if (!(creator && isCanonicalCreatorPersonaHandle(targetTpl.handle))) {
+        const [removed] = db.personas.splice(idx, 1);
+        deletedGlobalTemplateId = removed.id;
+        const acc = db.accounts.find((a) => a.id === account.id);
+        if (acc) {
+          const keys = new Set<string>(
+            Array.isArray(acc.dismissedPersonaKeys) ? acc.dismissedPersonaKeys : []
+          );
+          if (removed.sourceKey) keys.add(removed.sourceKey);
+          keys.add(normalizePersonaSourceKey(removed, creator));
+          acc.dismissedPersonaKeys = Array.from(keys);
+        }
+      }
+    }
+  }
+
+  saveDb(db, { backupReason: 'saved-persona-delete' });
+  return {
+    ok: true,
+    universe: rec,
+    switchedToFallback: result.switchedToFallback,
+    deletedGlobalTemplateId,
+  };
+}
+
+function syncPersonaVerificationInUniverse(
+  state: WorldState,
+  targetHandleKey: string,
+  verification: PersonaVerificationState
+): UserPersona | null {
+  let updatedTarget: UserPersona | null = null;
+  if (state.persona && normalizePersonaHandleKey(state.persona.handle) === targetHandleKey) {
+    state.persona = { ...state.persona, verification: structuredClone(verification) };
+    updatedTarget = state.persona;
+  }
+  if (Array.isArray(state.savedPersonas)) {
+    state.savedPersonas = state.savedPersonas.map((sp) => {
+      if (normalizePersonaHandleKey(sp.handle) !== targetHandleKey) return sp;
+      const next = { ...sp, verification: structuredClone(verification) };
+      if (!updatedTarget) updatedTarget = next;
+      return next;
+    });
+  }
+  return updatedTarget;
+}
+
+/**
+ * Requests Community Blue Verification for a specific persona inside an account's universe.
+ * Strictly server-validated: checks configurable follower threshold and reserved handle protection.
+ */
+export function requestPersonaBlueVerification(
+  account: AccountRecord,
+  params: {
+    universeId: string;
+    personaHandle: string;
+    followerThreshold?: number;
+  }
+):
+  | { ok: true; verification: PersonaVerificationState; persona: UserPersona; universe: UniverseRecord }
+  | { ok: false; status: number; code: string; error: string; verification?: PersonaVerificationState } {
+  const db = loadDb();
+  const rec = db.universes.find(
+    (u) => u.id === params.universeId && u.accountId === account.id
+  );
+  if (!rec) {
+    return { ok: false, status: 404, code: 'NOT_FOUND', error: 'Universe not found.' };
+  }
+
+  const targetKey = normalizePersonaHandleKey(params.personaHandle);
+  const target = findExistingPersonaByHandle(rec.state, targetKey);
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'PERSONA_NOT_FOUND',
+      error: 'Persona not found in this universe.',
+    };
+  }
+
+  const creator = isAuthoritativeCreator(account);
+  if (
+    isReservedCreatorHandle(target.handle || '') ||
+    normalizeIdentityToken(target.handle || '') === CREATOR_CANONICAL_USERNAME
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'CREATOR_HANDLE_EXEMPT',
+      error: creator
+        ? `Official creator persona @${CREATOR_CANONICAL_HANDLE} already holds the exclusive Creator Verified badge.`
+        : `The handle @${CREATOR_CANONICAL_HANDLE} is reserved and ineligible for Blue Verification.`,
+    };
+  }
+
+  const threshold =
+    typeof params.followerThreshold === 'number' && params.followerThreshold > 0
+      ? Math.round(params.followerThreshold)
+      : DEFAULT_BLUE_VERIFICATION_THRESHOLD;
+  const currentFollowers = Math.max(0, Math.round(target.followers || 0));
+  const now = new Date().toISOString();
+
+  if (currentFollowers < threshold) {
+    const rejected: PersonaVerificationState = {
+      status: 'rejected',
+      tier: 'blue',
+      verifiedHandle: target.handle,
+      requestedAt: now,
+      reviewedAt: now,
+      followerThresholdAtRequest: threshold,
+      reason: `Needs ${threshold.toLocaleString()} followers (currently ${currentFollowers.toLocaleString()}).`,
+    };
+    syncPersonaVerificationInUniverse(rec.state, targetKey, rejected);
+    rec.revision = (rec.revision || 1) + 1;
+    rec.updatedAt = now;
+    saveDb(db);
+    return {
+      ok: false,
+      status: 400,
+      code: 'BELOW_FOLLOWER_THRESHOLD',
+      error: rejected.reason!,
+      verification: rejected,
+    };
+  }
+
+  if (
+    target.verification?.status === 'approved' &&
+    normalizeIdentityToken(target.verification.verifiedHandle || '') === targetKey
+  ) {
+    return {
+      ok: true,
+      verification: target.verification,
+      persona: target,
+      universe: rec,
+    };
+  }
+
+  const pending: PersonaVerificationState = {
+    status: 'pending',
+    tier: 'blue',
+    verifiedHandle: target.handle,
+    requestedAt: now,
+    followerThresholdAtRequest: threshold,
+    reason: 'Verification request submitted and awaiting review.',
+  };
+
+  const updatedPersona = syncPersonaVerificationInUniverse(rec.state, targetKey, pending)!;
+  for (const tpl of db.personas || []) {
+    if (
+      tpl.accountId === account.id &&
+      normalizePersonaHandleKey(tpl.handle) === targetKey
+    ) {
+      tpl.verification = structuredClone(pending);
+      tpl.updatedAt = now;
+    }
+  }
+
+  rec.revision = (rec.revision || 1) + 1;
+  rec.updatedAt = now;
+  saveDb(db);
+
+  return {
+    ok: true,
+    verification: pending,
+    persona: updatedPersona,
+    universe: rec,
+  };
+}
+
+/**
+ * Evaluates and completes a pending Blue Verification request on the server.
+ * Validates follower threshold, profile completeness, handle integrity, and never allows
+ * non-creator accounts to verify reserved handles.
+ */
+export function reviewPersonaBlueVerification(
+  account: AccountRecord,
+  params: {
+    universeId: string;
+    personaHandle: string;
+    decision?: 'approved' | 'rejected';
+    reason?: string;
+    followerThreshold?: number;
+  }
+):
+  | { ok: true; verification: PersonaVerificationState; persona: UserPersona; universe: UniverseRecord }
+  | { ok: false; status: number; code: string; error: string } {
+  const db = loadDb();
+  const rec = db.universes.find(
+    (u) => u.id === params.universeId && u.accountId === account.id
+  );
+  if (!rec) {
+    return { ok: false, status: 404, code: 'NOT_FOUND', error: 'Universe not found.' };
+  }
+
+  const targetKey = normalizePersonaHandleKey(params.personaHandle);
+  const target = findExistingPersonaByHandle(rec.state, targetKey);
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      code: 'PERSONA_NOT_FOUND',
+      error: 'Persona not found in this universe.',
+    };
+  }
+
+  if (
+    isReservedCreatorHandle(target.handle || '') ||
+    normalizeIdentityToken(target.handle || '') === CREATOR_CANONICAL_USERNAME
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'CREATOR_HANDLE_EXEMPT',
+      error: 'Reserved creator handles do not use Community Blue Verification.',
+    };
+  }
+
+  const threshold =
+    typeof target.verification?.followerThresholdAtRequest === 'number' &&
+    target.verification.followerThresholdAtRequest > 0
+      ? target.verification.followerThresholdAtRequest
+      : typeof params.followerThreshold === 'number' && params.followerThreshold > 0
+        ? Math.round(params.followerThreshold)
+        : DEFAULT_BLUE_VERIFICATION_THRESHOLD;
+
+  const currentFollowers = Math.max(0, Math.round(target.followers || 0));
+  const now = new Date().toISOString();
+  const hasValidPending =
+    target.verification?.status === 'pending' &&
+    normalizePersonaHandleKey(target.verification.verifiedHandle) === targetKey;
+
+  if (!hasValidPending) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'NO_PENDING_REQUEST',
+      error: 'Submit a verification request before running review.',
+    };
+  }
+
+  const meetsServerRules =
+    currentFollowers >= threshold &&
+    Boolean(target.displayName?.trim() && target.displayName.trim().length >= 2);
+
+  // Server never approves if eligibility criteria fail, even if `decision === 'approved'` was passed
+  const finalStatus: 'approved' | 'rejected' =
+    !meetsServerRules || params.decision === 'rejected' ? 'rejected' : 'approved';
+
+  const finalReason =
+    finalStatus === 'approved'
+      ? String(params.reason || '').trim().slice(0, 140) ||
+        `Verified at ${currentFollowers.toLocaleString()} followers.`
+      : String(params.reason || '').trim().slice(0, 140) ||
+        `Did not meet server verification requirements (${threshold.toLocaleString()} followers & complete profile).`;
+
+  const reviewed: PersonaVerificationState = {
+    status: finalStatus,
+    tier: 'blue',
+    verifiedHandle: target.handle,
+    requestedAt: target.verification?.requestedAt || now,
+    reviewedAt: now,
+    followerThresholdAtRequest: threshold,
+    reason: finalReason,
+  };
+
+  const updatedPersona = syncPersonaVerificationInUniverse(rec.state, targetKey, reviewed)!;
+  for (const tpl of db.personas || []) {
+    if (
+      tpl.accountId === account.id &&
+      normalizePersonaHandleKey(tpl.handle) === targetKey
+    ) {
+      tpl.verification = structuredClone(reviewed);
+      tpl.updatedAt = now;
+    }
+  }
+
+  rec.revision = (rec.revision || 1) + 1;
+  rec.updatedAt = now;
+  saveDb(db);
+
+  return {
+    ok: true,
+    verification: reviewed,
+    persona: updatedPersona,
+    universe: rec,
+  };
+}
+
 

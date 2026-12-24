@@ -366,7 +366,7 @@ export const SPECIAL_TITLES_LOREBOOK: CharacterSpecialTitleEntry[] = [
 
   // I
   def('title-ikuno-dictus', 'ikuno-dictus', 'Ikuno Dictus', IKUNO_DICTUS_EXCLUSIVE_TITLE,
-    'Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnemann is the real creator of UmaX — permanently displayed across every universe.',
+    'Reserved distinction honoring Ikuno Dictus as the very first character who personally learned @sahnenmann is the real creator of UmaX — permanently displayed across every universe.',
     'secret_creator', 'Permanent exclusive title honoring Ikuno Dictus (also retroactively granted wherever knowsCreator is true).',
     { requiresCreatorReveal: true },
     `Unlocked exclusive title "${IKUNO_DICTUS_EXCLUSIVE_TITLE}" with Ikuno Dictus!`,

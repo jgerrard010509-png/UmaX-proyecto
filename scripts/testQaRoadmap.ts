@@ -875,7 +875,7 @@ async function runAll() {
       {
         body: {
           username: 'sahnenmann',
-          publicHandle: 'sahnemann',
+          publicHandle: 'sahnenmann',
           password: 'qa-strong-password-1234',
         },
       }

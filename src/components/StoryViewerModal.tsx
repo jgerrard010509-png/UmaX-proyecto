@@ -24,6 +24,7 @@ import {
   resolveCharacterFromMention,
 } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
+import { PersonaVerifiedBadge } from './VerifiedBadge';
 
 function renderStoryMentions(text: string, onSelectCharacter: (charId: string) => void) {
   const tokens = text.split(/(@[A-Za-z0-9_]+)/g);
@@ -56,6 +57,7 @@ interface StoryViewerModalProps {
   authorStories: StoryItem[];
   relation?: CharacterRelation;
   userPersona: UserPersona;
+  isAccountCreator?: boolean;
   getPortraitStyle: (charId: string) => PortraitStyle;
   onSelectStory: (storyId: string) => void;
   onToggleLikeStory: (storyId: string) => void;
@@ -109,6 +111,7 @@ export function StoryViewerModal({
   authorStories,
   relation,
   userPersona,
+  isAccountCreator = false,
   getPortraitStyle,
   onSelectStory,
   onToggleLikeStory,
@@ -261,6 +264,13 @@ export function StoryViewerModal({
               <div className="flex items-center gap-1 text-white text-[14px] font-bold leading-tight drop-shadow">
                 <span className="truncate">{authorName}</span>
                 {char?.verified && <BadgeCheck className="w-4 h-4 text-[#1D9BF0] shrink-0" />}
+                {isUserStory && (
+                  <PersonaVerifiedBadge
+                    persona={userPersona}
+                    isAccountCreator={isAccountCreator}
+                    size="sm"
+                  />
+                )}
               </div>
               <div className="text-[12px] text-white/75 truncate drop-shadow">
                 @{authorHandle} · {formatRelativeTime(story.createdAt)}
@@ -440,6 +450,13 @@ export function StoryViewerModal({
                         ) : (
                           <>
                             <span className="truncate">{rName}</span>
+                            {topComment.authorId === 'user' && (
+                              <PersonaVerifiedBadge
+                                persona={userPersona}
+                                isAccountCreator={isAccountCreator}
+                                size="xs"
+                              />
+                            )}
                             <span className="font-normal text-white/65 truncate">@{rHandle}</span>
                           </>
                         )}
@@ -599,6 +616,13 @@ export function StoryViewerModal({
                       <div className="text-[14px] font-bold text-white flex items-center gap-1">
                         <span className={char ? 'hover:underline' : ''}>{authorName}</span>
                         {char?.verified && <BadgeCheck className="w-3.5 h-3.5 text-[#1D9BF0]" />}
+                        {isUserStory && (
+                          <PersonaVerifiedBadge
+                            persona={userPersona}
+                            isAccountCreator={isAccountCreator}
+                            size="xs"
+                          />
+                        )}
                       </div>
                       <div className="text-[12px] text-white/55 hover:underline">@{authorHandle}</div>
                     </div>
@@ -664,6 +688,13 @@ export function StoryViewerModal({
                           ) : (
                             <>
                               <span>{rName}</span>
+                              {cm.authorId === 'user' && (
+                                <PersonaVerifiedBadge
+                                  persona={userPersona}
+                                  isAccountCreator={isAccountCreator}
+                                  size="xs"
+                                />
+                              )}
                               <span className="font-normal text-white/55">@{rHandle}</span>
                             </>
                           )}

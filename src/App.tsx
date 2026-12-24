@@ -17,7 +17,6 @@ import {
   PenSquare,
   RefreshCw,
   Search,
-  ShieldCheck,
   Sun,
   User,
   UserRound,
@@ -67,6 +66,7 @@ import {
   apiCreatePersona,
   apiCreateUniverse,
   apiDeletePersona,
+  apiDeleteSavedPersonaInUniverse,
   apiDeleteUniverse,
   apiExpandReplies,
   apiExportAccountBackup,
@@ -83,11 +83,14 @@ import {
   apiListUniverses,
   apiLogout,
   apiNicknameReaction,
+  apiPreviewAccountBackup,
   apiProactiveDm,
   apiReactToPost,
   apiReplyInThread,
+  apiRequestPersonaVerification,
   apiRestoreAccountBackup,
   apiRestoreAccountSnapshot,
+  apiReviewPersonaVerification,
   apiSaveUniverse,
   apiSaveUniverseNow,
   apiSendDirectMessage,
@@ -101,6 +104,22 @@ import {
   type AccountBackupSummary,
   type StorageStatusPayload,
 } from './utils/api';
+import {
+  AUTO_TEXT_CONFIG,
+  buildAutoTextHistoryPayload,
+  computeNextRandomizedAutoTextDelayMs,
+  evaluateCharacterAutoTextEligibility,
+  evaluateGlobalAutoTextGate,
+  pickEligibleAutoTextCharacter,
+  recordAutoTextDeliveryState,
+  recordUserDmActivityState,
+} from './utils/autoTexts';
+import {
+  deleteSavedPersonaFromWorldState,
+  normalizePersonaHandleKey,
+} from './utils/personaManagement';
+import { resetVerificationIfHandleChanged } from './utils/verification';
+import { PersonaVerifiedBadge } from './components/VerifiedBadge';
 import {
   MAX_POST_IMAGES,
   compressImageFileToDataUrl,
@@ -166,6 +185,7 @@ import {
 import { ActivitiesView } from './components/ActivitiesView';
 import { ActivityLogModal } from './components/ActivityLogModal';
 import { AuthModal } from './components/AuthModal';
+import { BackupSummaryModal, type BackupModalState } from './components/BackupSummaryModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
 import { CharacterProfileModal } from './components/CharacterProfileModal';
 import { CharactersView } from './components/CharactersView';
@@ -285,11 +305,24 @@ function loadSavedState(): WorldState {
         : savedHandle !== '' &&
           savedHandle !== 'trainer_riku' &&
           savedHandle !== 'tracen_member';
-    const savedPersonas = Array.isArray(parsed.savedPersonas)
+    const rawSavedPersonas = Array.isArray(parsed.savedPersonas)
       ? parsed.savedPersonas
       : inferredConfigured
         ? [parsed.persona]
         : [];
+    const deletedKeys = new Set<string>(
+      Array.isArray(parsed.deletedSavedPersonaHandles)
+        ? parsed.deletedSavedPersonaHandles.map((h) => normalizePersonaHandleKey(h))
+        : []
+    );
+    const seenPersonaHandles = new Set<string>();
+    const savedPersonas = rawSavedPersonas.filter((p) => {
+      if (!p || !p.handle) return false;
+      const k = normalizePersonaHandleKey(p.handle);
+      if (!k || deletedKeys.has(k) || seenPersonaHandles.has(k)) return false;
+      seenPersonaHandles.add(k);
+      return true;
+    });
     return {
       ...base,
       ...parsed,
@@ -384,6 +417,7 @@ export default function App() {
   const [replyingPostId, setReplyingPostId] = useState<string | null>(null);
   const [expandingPostId, setExpandingPostId] = useState<string | null>(null);
   const [sendingDmCharId, setSendingDmCharId] = useState<string | null>(null);
+  const [verificationBusy, setVerificationBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [outcomePopup, setOutcomePopup] = useState<OutcomePopupData | null>(null);
@@ -420,6 +454,12 @@ export default function App() {
   const [isCommentingStory, setIsCommentingStory] = useState(false);
   const lastAutoDmAtRef = useRef<number>(0);
   const autoDmInFlightRef = useRef<boolean>(false);
+  const sendingDmCharIdRef = useRef<string | null>(null);
+  sendingDmCharIdRef.current = sendingDmCharId;
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  activeTabRef.current = activeTab;
+  const activeDmCharIdRef = useRef<string | null>(activeDmCharId);
+  activeDmCharIdRef.current = activeDmCharId;
   const activityLockRef = useRef<boolean>(false);
   const storyImagesAttemptedRef = useRef<Set<string>>(new Set());
   const stateRef = useRef<WorldState>(state);
@@ -434,6 +474,8 @@ export default function App() {
   const [activeUniverseId, setActiveUniverseId] = useState<string | null>(null);
   const [universeReady, setUniverseReady] = useState(false);
   const [showUniverseModal, setShowUniverseModal] = useState(false);
+  const [backupModalState, setBackupModalState] = useState<BackupModalState | null>(null);
+  const [backupImporting, setBackupImporting] = useState(false);
   const [globalPersonas, setGlobalPersonas] = useState<GlobalPersonaTemplate[]>([]);
   const [showPersonaLibraryModal, setShowPersonaLibraryModal] = useState(false);
   const saveTimerRef = useRef<number | null>(null);
@@ -2997,6 +3039,11 @@ export default function App() {
         ...stateRef.current.dms,
         [charId]: [...(stateRef.current.dms[charId] || []), userMsg],
       },
+      autoTextState: recordUserDmActivityState(
+        stateRef.current.autoTextState,
+        charId,
+        userMsg.createdAt
+      ),
       totalActions: stateRef.current.totalActions + 1,
     };
     saveUnsavedDraft(authUser?.id, activeUniverseId, nextWithUserMsg);
@@ -3007,6 +3054,11 @@ export default function App() {
         ...prev.dms,
         [charId]: [...(prev.dms[charId] || []), userMsg],
       },
+      autoTextState: recordUserDmActivityState(
+        prev.autoTextState,
+        charId,
+        userMsg.createdAt
+      ),
       totalActions: prev.totalActions + 1,
     }));
 
@@ -3955,9 +4007,19 @@ export default function App() {
   };
 
   const upsertSavedPersona = (list: UserPersona[], next: UserPersona): UserPersona[] => {
-    const key = next.handle.trim().toLowerCase();
-    const filtered = list.filter((p) => p.handle.trim().toLowerCase() !== key);
+    const key = normalizePersonaHandleKey(next.handle);
+    const filtered = list.filter((p) => normalizePersonaHandleKey(p.handle) !== key);
     return [next, ...filtered].slice(0, 8);
+  };
+
+  const clearDeletedTombstoneForHandle = (
+    tombstones: string[] | undefined,
+    handle: string
+  ): string[] | undefined => {
+    if (!Array.isArray(tombstones) || tombstones.length === 0) return undefined;
+    const key = normalizePersonaHandleKey(handle);
+    const next = tombstones.filter((h) => normalizePersonaHandleKey(h) !== key);
+    return next.length > 0 ? next : undefined;
   };
 
   const handleUpdatePersona = (persona: UserPersona) => {
@@ -3969,13 +4031,157 @@ export default function App() {
       showToast(`Are you sure? @${CREATOR_CANONICAL_HANDLE} is reserved for the verified creator.`);
       return;
     }
+    const { persona: safePersona } = resetVerificationIfHandleChanged(
+      persona,
+      state.persona.handle
+    );
     setState((prev) => ({
       ...prev,
-      persona,
+      persona: safePersona,
       personaConfigured: true,
-      savedPersonas: upsertSavedPersona(prev.savedPersonas || [], persona),
+      savedPersonas: upsertSavedPersona(prev.savedPersonas || [], safePersona),
+      deletedSavedPersonaHandles: clearDeletedTombstoneForHandle(
+        prev.deletedSavedPersonaHandles,
+        safePersona.handle
+      ),
     }));
     showToast('Profile saved');
+  };
+
+  const handleDeleteSavedPersona = async (
+    targetPersona: UserPersona,
+    options?: { alsoDeleteGlobalTemplateId?: string }
+  ) => {
+    const creatorFlag = Boolean(authUser?.isCreator);
+    if (activeUniverseId && authUser) {
+      try {
+        const res = await apiDeleteSavedPersonaInUniverse(activeUniverseId, {
+          handle: targetPersona.handle,
+          alsoDeleteGlobalTemplateId: options?.alsoDeleteGlobalTemplateId,
+        });
+        if (typeof res.universe.revision === 'number') {
+          universeRevisionsRef.current[activeUniverseId] = res.universe.revision;
+        }
+        setUniverses((prev) =>
+          prev.map((u) => (u.id === activeUniverseId ? res.universe : u))
+        );
+        setState(res.state);
+        saveUnsavedDraft(authUser.id, activeUniverseId, res.state);
+        if (res.deletedGlobalTemplateId) {
+          setGlobalPersonas((prev) =>
+            prev.filter((p) => p.id !== res.deletedGlobalTemplateId)
+          );
+        }
+        if (res.switchedToFallback) {
+          showToast(
+            `Deleted @${targetPersona.handle} and switched to ${res.switchedToFallback.displayName} (@${res.switchedToFallback.handle})`
+          );
+        } else {
+          showToast(`Deleted saved persona @${targetPersona.handle}`);
+        }
+        return;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not delete saved persona.');
+        return;
+      }
+    }
+
+    const localRes = deleteSavedPersonaFromWorldState({
+      state: stateRef.current,
+      targetHandle: targetPersona.handle,
+      isAccountCreator: creatorFlag,
+    });
+    if (!localRes.ok) {
+      showToast(localRes.error);
+      return;
+    }
+    immediateSaveNeededRef.current = true;
+    setState(localRes.nextState);
+    if (localRes.switchedToFallback) {
+      showToast(
+        `Deleted @${targetPersona.handle} and switched to ${localRes.switchedToFallback.displayName}`
+      );
+    } else {
+      showToast(`Deleted saved persona @${targetPersona.handle}`);
+    }
+  };
+
+  const handleRequestBlueVerification = async () => {
+    if (!activeUniverseId || !authUser || verificationBusy) return;
+    setVerificationBusy(true);
+    try {
+      const res = await apiRequestPersonaVerification({
+        universeId: activeUniverseId,
+        personaHandle: state.persona.handle,
+      });
+      if (typeof res.universe.revision === 'number') {
+        universeRevisionsRef.current[activeUniverseId] = res.universe.revision;
+      }
+      setState((prev) => {
+        const key = normalizePersonaHandleKey(res.persona.handle);
+        const nextSaved = (prev.savedPersonas || []).map((sp) =>
+          normalizePersonaHandleKey(sp.handle) === key ? res.persona : sp
+        );
+        return {
+          ...prev,
+          persona:
+            normalizePersonaHandleKey(prev.persona.handle) === key
+              ? res.persona
+              : prev.persona,
+          savedPersonas: nextSaved,
+        };
+      });
+      showToast('Blue Verification request submitted!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Verification request failed.');
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
+
+  const handleReviewBlueVerification = async (decision: 'approved' | 'rejected' = 'approved') => {
+    if (!activeUniverseId || !authUser || verificationBusy) return;
+    setVerificationBusy(true);
+    try {
+      const res = await apiReviewPersonaVerification({
+        universeId: activeUniverseId,
+        personaHandle: state.persona.handle,
+        decision,
+      });
+      if (typeof res.universe.revision === 'number') {
+        universeRevisionsRef.current[activeUniverseId] = res.universe.revision;
+      }
+      setState((prev) => {
+        const key = normalizePersonaHandleKey(res.persona.handle);
+        const nextSaved = (prev.savedPersonas || []).map((sp) =>
+          normalizePersonaHandleKey(sp.handle) === key ? res.persona : sp
+        );
+        return {
+          ...prev,
+          persona:
+            normalizePersonaHandleKey(prev.persona.handle) === key
+              ? res.persona
+              : prev.persona,
+          savedPersonas: nextSaved,
+        };
+      });
+      setGlobalPersonas((prev) =>
+        prev.map((tpl) =>
+          normalizePersonaHandleKey(tpl.handle) === normalizePersonaHandleKey(res.persona.handle)
+            ? { ...tpl, verification: res.verification }
+            : tpl
+        )
+      );
+      showToast(
+        res.verification.status === 'approved'
+          ? `@${res.persona.handle} is now Blue Verified!`
+          : `Verification status: ${res.verification.status}`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not complete verification review.');
+    } finally {
+      setVerificationBusy(false);
+    }
   };
 
   const handleSavePersonaFromModal = (
@@ -4001,6 +4207,10 @@ export default function App() {
         : persona,
       personaConfigured: true,
       savedPersonas: upsertSavedPersona(prev.savedPersonas || [], persona),
+      deletedSavedPersonaHandles: clearDeletedTombstoneForHandle(
+        prev.deletedSavedPersonaHandles,
+        persona.handle
+      ),
       ...(isOnboarding && starterCharId
         ? {
             starterCharId,
@@ -4429,6 +4639,7 @@ export default function App() {
       bannerUrl: tpl.bannerUrl || undefined,
       avatarColor: tpl.avatarColor || '#1D9BF0',
       reputationTitle: tpl.role || state.persona.reputationTitle,
+      verification: tpl.verification,
     };
     setState((prev) => ({
       ...prev,
@@ -4436,6 +4647,10 @@ export default function App() {
       personaConfigured: true,
       personaTemplateId: tpl.id,
       savedPersonas: upsertSavedPersona(prev.savedPersonas || [], snapshot),
+      deletedSavedPersonaHandles: clearDeletedTombstoneForHandle(
+        prev.deletedSavedPersonaHandles,
+        snapshot.handle
+      ),
     }));
     setShowPersonaLibraryModal(false);
     showToast(`Applied a fresh copy of "${tpl.displayName}" to this universe`);
@@ -4679,16 +4894,46 @@ export default function App() {
     if (!authUser) return;
     await flushActiveUniverseSave();
     try {
-      const bundle = await apiExportAccountBackup();
+      const bundle = await apiExportAccountBackup({
+        activeUniverseId,
+        darkMode,
+      });
       const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       const dateStr = new Date().toISOString().slice(0, 10);
-      a.download = `umax-portable-backup-${authUser.username}-${dateStr}.json`;
+      const filename = `umax-portable-backup-${authUser.username}-${dateStr}.json`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Portable account backup downloaded!');
+
+      const fallbackSummary = {
+        universeCount: bundle.universes.length,
+        universeNames: bundle.universes.map((u) => u.name),
+        personaCount: bundle.personas.length,
+        dmThreadCount: 0,
+        dmMessageCount: 0,
+        groupChatCount: 0,
+        groupMessageCount: 0,
+        bondCount: 0,
+        memoriesCount: 0,
+        titlesCount: 0,
+        attachmentCount: bundle.uploads.length,
+        postCount: 0,
+      };
+      setBackupModalState({
+        mode: 'export-complete',
+        filename,
+        exportedAt: bundle.exportedAt,
+        checksumSha256: bundle.checksumSha256,
+        summary: bundle.summary || fallbackSummary,
+        accountUsername: bundle.account.username,
+        accountHandle: bundle.account.publicHandle,
+      });
+      showToast(
+        `Backup exported (${bundle.universes.length} universe${bundle.universes.length === 1 ? '' : 's'})`
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to export portable backup.');
     }
@@ -4698,14 +4943,61 @@ export default function App() {
     if (!authUser) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text);
-      const res = await apiRestoreAccountBackup(parsed);
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        setBackupModalState({
+          mode: 'import-error',
+          filename: file.name,
+          error: 'Could not parse JSON. Make sure you selected a valid UmaX backup file.',
+        });
+        return;
+      }
+
+      // Backward compatibility for legacy single-universe WorldState JSON exports
+      if (!parsed.format && parsed.posts && parsed.persona) {
+        handleImportSave(file);
+        return;
+      }
+
+      const preview = await apiPreviewAccountBackup(parsed);
+      setBackupModalState({
+        mode: 'import-preview',
+        filename: file.name,
+        preview,
+        bundle: parsed as unknown as import('./types/social').PortableBackupBundle,
+      });
+    } catch (err) {
+      setBackupModalState({
+        mode: 'import-error',
+        filename: file.name,
+        error: err instanceof Error ? err.message : 'Backup validation failed.',
+      });
+    }
+  };
+
+  const handleConfirmRestoreBackup = async () => {
+    if (!authUser || !backupModalState || backupModalState.mode !== 'import-preview') return;
+    setBackupImporting(true);
+    try {
+      const res = await apiRestoreAccountBackup(backupModalState.bundle);
+      if (res.restoredActiveUniverseId) {
+        rememberActiveUniverse(authUser.id, res.restoredActiveUniverseId);
+      }
       await loadAccountUniverses(authUser);
+      setBackupModalState(null);
       showToast(
         `Restored backup: ${res.universesCreated} new, ${res.universesMerged} merged, ${res.dmsPreservedOrRestored} DMs intact`
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to restore portable backup.');
+      setBackupModalState({
+        mode: 'import-error',
+        filename: backupModalState.filename,
+        error: err instanceof Error ? err.message : 'Failed to restore portable backup.',
+      });
+    } finally {
+      setBackupImporting(false);
     }
   };
 
@@ -5148,10 +5440,24 @@ export default function App() {
 
   const handleTriggerProactiveDm = async (reason?: string, force = false) => {
     const snap = stateRef.current;
-    if (!force && snap.autoDmsEnabled === false) return;
-    if (autoDmInFlightRef.current || sendingDmCharId) return;
     const now = Date.now();
-    if (!force && now - lastAutoDmAtRef.current < 300_000) return;
+    const gate = evaluateGlobalAutoTextGate({
+      autoDmsEnabled: snap.autoDmsEnabled !== false,
+      isInFlight: autoDmInFlightRef.current,
+      sendingDmCharId: sendingDmCharIdRef.current,
+      isDocumentHidden: typeof document !== 'undefined' && document.hidden,
+      nowMs: now,
+      autoTextState: {
+        ...(snap.autoTextState || {}),
+        lastGlobalAutoTextAt:
+          snap.autoTextState?.lastGlobalAutoTextAt ||
+          (lastAutoDmAtRef.current > 0
+            ? new Date(lastAutoDmAtRef.current).toISOString()
+            : undefined),
+      },
+      force,
+    });
+    if (!gate.allowed) return;
 
     // Block away-texts & invites from any Uma currently mid-Plan with the player
     const activePlanCharIds = new Set(
@@ -5174,8 +5480,17 @@ export default function App() {
     const poolIds = Array.from(new Set([...dmIds, ...mutualIds]));
     if (poolIds.length === 0) return;
 
-    // Prefer an Uma who hasn't texted most recently, or random mutual
-    const chosenId = poolIds[Math.floor(Math.random() * poolIds.length)];
+    const chosenId = pickEligibleAutoTextCharacter({
+      candidateIds: poolIds,
+      activeTab: activeTabRef.current,
+      activeDmCharId: activeDmCharIdRef.current,
+      activePlanCharIds,
+      dms: snap.dms || {},
+      autoTextState: snap.autoTextState,
+      nowMs: now,
+      force,
+    });
+    if (!chosenId) return;
     const chosen = CHARACTER_BY_ID[chosenId];
     if (!chosen) return;
 
@@ -5203,12 +5518,13 @@ export default function App() {
       Math.random() < 0.25;
 
     autoDmInFlightRef.current = true;
+    const attemptIso = new Date(now).toISOString();
     lastAutoDmAtRef.current = now;
     try {
-      const history = existingDms.slice(-10).map((m) => ({
-        sender: m.senderId === 'user' ? 'user' : 'character',
-        text: m.text,
-      }));
+      const history = buildAutoTextHistoryPayload(
+        existingDms,
+        AUTO_TEXT_CONFIG.contextMessageWindow
+      );
       const recentTimeline = snap.posts.slice(0, 5).map((p) => ({
         authorName:
           p.authorId === 'user'
@@ -5244,13 +5560,25 @@ export default function App() {
       const bubbles = (res.replies || []).filter(Boolean);
       if (bubbles.length === 0) return;
 
-      // Hard client-side guard against duplicate SUGGESTED PLAN cards or mid-plan invites
+      // Post-await guard: ensure user didn't start chatting or open this exact thread while request was in flight
+      const latestSnap = stateRef.current;
       const latestActiveIds = new Set(
-        (stateRef.current.activities || [])
+        (latestSnap.activities || [])
           .filter((a) => a.status === 'active')
           .map((a) => a.charId)
       );
-      if (latestActiveIds.has(chosenId)) return;
+      const postFlightCheck = evaluateCharacterAutoTextEligibility({
+        charId: chosenId,
+        activeTab: activeTabRef.current,
+        activeDmCharId: activeDmCharIdRef.current,
+        activePlanCharIds: latestActiveIds,
+        messages: latestSnap.dms[chosenId] || [],
+        autoTextState: latestSnap.autoTextState,
+        nowMs: Date.now(),
+        force,
+      });
+      if (!postFlightCheck.allowed) return;
+      if (!force && sendingDmCharIdRef.current === chosenId) return;
 
       const candidateInvite =
         allowPlanInvite &&
@@ -5284,33 +5612,46 @@ export default function App() {
           : {}),
       }));
 
-      setState((prev) => ({
-        ...prev,
-        dms: {
-          ...prev.dms,
-          [chosenId]: [...(prev.dms[chosenId] || []), ...addedMsgs],
-        },
-        relations: applyRelationUpdates(prev.relations, [
-          {
-            authorId: chosenId,
-            mood: res.mood,
-            currentlyFeeling: res.currentlyFeeling,
+      setState((prev) => {
+        // Dedup guard inside reducer against accidental concurrent updates
+        const prevThread = prev.dms[chosenId] || [];
+        const latestMsgText = prevThread[prevThread.length - 1]?.text;
+        if (latestMsgText && latestMsgText === addedMsgs[0]?.text) {
+          return prev;
+        }
+        return {
+          ...prev,
+          dms: {
+            ...prev.dms,
+            [chosenId]: [...prevThread, ...addedMsgs],
           },
-        ]).relations,
-        notifications: [
-          {
-            id: createId('notif'),
-            type: 'dm' as const,
-            actorId: chosenId,
-            text: candidateInvite
-              ? `invited you to "${candidateInvite.title}": "${bubbles[0].slice(0, 50)}"`
-              : `texted you: "${bubbles[0].slice(0, 60)}${bubbles[0].length > 60 ? '…' : ''}"`,
-            createdAt: new Date().toISOString(),
-            read: false,
-          },
-          ...prev.notifications,
-        ].slice(0, 50),
-      }));
+          autoTextState: recordAutoTextDeliveryState(
+            prev.autoTextState,
+            chosenId,
+            attemptIso
+          ),
+          relations: applyRelationUpdates(prev.relations, [
+            {
+              authorId: chosenId,
+              mood: res.mood,
+              currentlyFeeling: res.currentlyFeeling,
+            },
+          ]).relations,
+          notifications: [
+            {
+              id: createId('notif'),
+              type: 'dm' as const,
+              actorId: chosenId,
+              text: candidateInvite
+                ? `invited you to "${candidateInvite.title}": "${bubbles[0].slice(0, 50)}"`
+                : `texted you: "${bubbles[0].slice(0, 60)}${bubbles[0].length > 60 ? '…' : ''}"`,
+              createdAt: new Date().toISOString(),
+              read: false,
+            },
+            ...prev.notifications,
+          ].slice(0, 50),
+        };
+      });
       showToast(
         candidateInvite
           ? `${chosen.name} invited you to hang out!`
@@ -5324,13 +5665,30 @@ export default function App() {
   };
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      if (document.hidden) return;
-      if (stateRef.current.autoDmsEnabled === false) return;
-      if (!stateRef.current.personaConfigured) return;
-      void handleTriggerProactiveDm('just randomly wanted to drop into your DMs');
-    }, 420_000);
-    return () => window.clearInterval(id);
+    let timerId: number | null = null;
+    let disposed = false;
+
+    const scheduleNext = () => {
+      if (disposed) return;
+      const delayMs = computeNextRandomizedAutoTextDelayMs();
+      timerId = window.setTimeout(() => {
+        if (disposed) return;
+        if (
+          !document.hidden &&
+          stateRef.current.autoDmsEnabled !== false &&
+          stateRef.current.personaConfigured
+        ) {
+          void handleTriggerProactiveDm('just randomly wanted to drop into your DMs');
+        }
+        scheduleNext();
+      }, delayMs);
+    };
+
+    scheduleNext();
+    return () => {
+      disposed = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
   }, []);
 
   const openDmWith = (charId: string) => {
@@ -5611,12 +5969,11 @@ export default function App() {
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate leading-tight flex items-center gap-1">
                     <span className="truncate">{state.persona.displayName}</span>
-                    {authUser.isCreator && (
-                      <ShieldCheck
-                        className="w-3.5 h-3.5 text-[#1D9BF0] shrink-0"
-                        aria-label="Verified creator account"
-                      />
-                    )}
+                    <PersonaVerifiedBadge
+                      persona={state.persona}
+                      isAccountCreator={Boolean(authUser.isCreator)}
+                      size="xs"
+                    />
                   </div>
                   <div className="text-[13px] text-[#536471] dark:text-[#71767B] truncate leading-tight">
                     @{state.persona.handle}
@@ -5867,6 +6224,7 @@ export default function App() {
                 <PostDetailView
                   post={targetPost}
                   userPersona={state.persona}
+                  isAccountCreator={Boolean(authUser.isCreator)}
                   simulationStartDate={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
                   getPortraitStyle={getPortraitStyle}
                   onBack={() => setSelectedPostId(null)}
@@ -6211,6 +6569,7 @@ export default function App() {
                       key={post.id}
                       post={post}
                       userPersona={state.persona}
+                      isAccountCreator={Boolean(authUser.isCreator)}
                       simulationStartDate={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
                       getPortraitStyle={getPortraitStyle}
                       onLikePost={handleLikePost}
@@ -6368,19 +6727,23 @@ export default function App() {
           {!selectedPostId && activeTab === 'profile' && (
             <ProfileView
               persona={state.persona}
+              isAccountCreator={Boolean(authUser.isCreator)}
               posts={state.posts}
               relations={state.relations}
               followingCount={followingCount}
               dayNumber={state.dayNumber}
               getPortraitStyle={getPortraitStyle}
               onUpdatePersona={handleUpdatePersona}
+              onRequestBlueVerification={handleRequestBlueVerification}
+              onReviewBlueVerification={handleReviewBlueVerification}
+              verificationBusy={verificationBusy}
               onOpenPersonaSetup={() => {
                 setPersonaModalMode('full');
                 setShowPersonaModal(true);
               }}
               onOpenActivityLog={() => setShowActivityLogModal(true)}
-              onExportSave={handleExportSave}
-              onImportSave={handleImportSave}
+              onExportSave={handleExportBackup}
+              onImportSave={handleRestoreBackup}
               onResetWorld={handleResetWorld}
               onLikePost={handleLikePost}
               onRepost={handleRepost}
@@ -6767,6 +7130,7 @@ export default function App() {
                 : undefined
             }
             userPersona={state.persona}
+            isAccountCreator={Boolean(authUser.isCreator)}
             getPortraitStyle={getPortraitStyle}
             onSelectStory={handleOpenStory}
             onToggleLikeStory={handleToggleLikeStory}
@@ -6805,11 +7169,13 @@ export default function App() {
           key={personaModalMode}
           initialPersona={state.persona}
           savedPersonas={state.savedPersonas || []}
+          globalPersonas={globalPersonas}
           initialStep={personaModalMode === 'starter' ? 'starter' : 'profile'}
           starterOnly={personaModalMode === 'starter'}
           isVerifiedCreator={Boolean(authUser.isCreator)}
           canClose={personaModalMode === 'starter' ? false : Boolean(state.personaConfigured)}
           onSavePersona={handleSavePersonaFromModal}
+          onDeleteSavedPersona={handleDeleteSavedPersona}
           onClose={() => setShowPersonaModal(false)}
         />
       )}
@@ -6896,6 +7262,18 @@ export default function App() {
           onDeletePersona={handleDeleteGlobalPersona}
           onApplyToCurrentUniverse={handleApplyGlobalPersonaToActiveUniverse}
           onClose={() => setShowPersonaLibraryModal(false)}
+        />
+      )}
+
+      {/* Portable Account Backup Export Summary & Import Preview Confirmation */}
+      {backupModalState && (
+        <BackupSummaryModal
+          modalState={backupModalState}
+          importing={backupImporting}
+          onConfirmImport={handleConfirmRestoreBackup}
+          onClose={() => {
+            if (!backupImporting) setBackupModalState(null);
+          }}
         />
       )}
 

@@ -17,7 +17,9 @@ import {
   isReservedCreatorHandle,
   normalizeIdentityToken,
 } from '../easter-eggs/CreatorRecognition';
+import { DEFAULT_BLUE_VERIFICATION_THRESHOLD } from '../utils/verification';
 import { CharacterAvatar } from './CharacterAvatar';
+import { PersonaVerifiedBadge } from './VerifiedBadge';
 
 interface PersonaLibraryModalProps {
   personas: GlobalPersonaTemplate[];
@@ -114,6 +116,7 @@ function toPreviewUserPersona(p: {
   avatarUrl: string;
   bannerUrl?: string;
   avatarColor: string;
+  verification?: import('../types/social').PersonaVerificationState;
 }): UserPersona {
   return {
     displayName: p.displayName || 'Persona',
@@ -124,8 +127,12 @@ function toPreviewUserPersona(p: {
     avatarUrl: p.avatarUrl || '',
     bannerUrl: p.bannerUrl || undefined,
     avatarColor: p.avatarColor || '#1D9BF0',
-    followers: 10000,
+    followers:
+      p.verification?.status === 'approved'
+        ? p.verification.followerThresholdAtRequest ?? DEFAULT_BLUE_VERIFICATION_THRESHOLD
+        : 10000,
     reputationTitle: p.role || 'Rising Member',
+    verification: p.verification,
   };
 }
 
@@ -339,10 +346,15 @@ export function PersonaLibraryModal({
                       <div className="flex items-start gap-3">
                         <CharacterAvatar userPersona={previewUser} size="md" />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[15px] font-extrabold text-[#0F1419] dark:text-white truncate">
                               {p.displayName}
                             </span>
+                            <PersonaVerifiedBadge
+                              persona={previewUser}
+                              isAccountCreator={isVerifiedCreator}
+                              size="sm"
+                            />
                             {p.label && p.label !== p.displayName && (
                               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#1D9BF0]/10 text-[#1D9BF0]">
                                 {p.label}
@@ -459,8 +471,13 @@ export function PersonaLibraryModal({
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-[14px] font-extrabold text-[#0F1419] dark:text-white">
-                    {preview.displayName}
+                  <div className="text-[14px] font-extrabold text-[#0F1419] dark:text-white flex items-center gap-1">
+                    <span>{preview.displayName}</span>
+                    <PersonaVerifiedBadge
+                      persona={preview}
+                      isAccountCreator={isVerifiedCreator}
+                      size="sm"
+                    />
                   </div>
                   <div className="text-[12px] text-[#536471] dark:text-[#71767B]">
                     @{preview.handle} · {preview.role}
