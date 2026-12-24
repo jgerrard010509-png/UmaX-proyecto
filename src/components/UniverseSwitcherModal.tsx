@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   Globe,
+  HardDrive,
   History,
   Loader2,
   Pencil,
@@ -20,8 +21,9 @@ import {
 import { CHARACTER_BY_ID } from '../data/characters';
 import type { GlobalPersonaTemplate, UniverseSummary, UserPersona } from '../types/social';
 import type { AccountBackupSummary, StorageStatusPayload } from '../utils/api';
+import type { BrowserVaultSnapshot } from '../utils/browserVault';
 import { CharacterAvatar } from './CharacterAvatar';
-import { formatSavedTimestamp, type SaveIndicatorState } from './SaveStatusIndicator';
+import { formatSavedTimestamp, type SaveIndicatorState, type VaultIndicatorState } from './SaveStatusIndicator';
 
 interface UniverseSwitcherModalProps {
   universes: UniverseSummary[];
@@ -32,9 +34,16 @@ interface UniverseSwitcherModalProps {
   lastSavedAt?: string | null;
   backupHistory?: AccountBackupSummary[];
   backupHistoryLoading?: boolean;
+  vaultStatus?: VaultIndicatorState;
+  vaultLastSavedAt?: string | null;
+  vaultError?: string | null;
+  vaultSnapshots?: BrowserVaultSnapshot[];
   onRefreshBackupHistory?: () => Promise<void>;
   onSaveNow?: () => Promise<void>;
+  onBackupVaultNow?: () => Promise<void>;
   onRestoreSnapshot?: (backupId: string) => Promise<void>;
+  onRestoreVaultSnapshot?: (snapshotId: string) => Promise<void>;
+  onDownloadVaultSnapshot?: (snapshotId: string) => Promise<void>;
   onSwitchUniverse: (id: string) => void;
   onCreateUniverse: (name: string, personaTemplateId?: string) => void;
   onRenameUniverse: (id: string, name: string) => void;
@@ -70,9 +79,16 @@ export function UniverseSwitcherModal({
   lastSavedAt = null,
   backupHistory = [],
   backupHistoryLoading = false,
+  vaultStatus = 'idle',
+  vaultLastSavedAt = null,
+  vaultError = null,
+  vaultSnapshots = [],
   onRefreshBackupHistory,
   onSaveNow,
+  onBackupVaultNow,
   onRestoreSnapshot,
+  onRestoreVaultSnapshot,
+  onDownloadVaultSnapshot,
   onSwitchUniverse,
   onCreateUniverse,
   onRenameUniverse,
@@ -89,8 +105,9 @@ export function UniverseSwitcherModal({
   const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
-  const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | 'save' | 'snapshot-restore' | null>(null);
+  const [backupBusy, setBackupBusy] = useState<'export' | 'restore' | 'save' | 'vault-save' | 'snapshot-restore' | 'vault-restore' | null>(null);
   const [confirmSnapshot, setConfirmSnapshot] = useState<AccountBackupSummary | null>(null);
+  const [confirmVaultSnapshot, setConfirmVaultSnapshot] = useState<BrowserVaultSnapshot | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     type: 'delete' | 'reset';
@@ -356,14 +373,20 @@ export function UniverseSwitcherModal({
                   </div>
                   <p className="text-[11px] text-[#536471] dark:text-[#8B98A5] leading-snug">
                     {saveStatus === 'saving'
-                      ? 'Saving...'
+                      ? 'Saving to server...'
                       : saveStatus === 'offline'
                         ? 'Offline — changes pending sync.'
                         : saveStatus === 'error'
-                          ? 'Last save failed. Please retry.'
+                          ? 'Last server save failed. Please retry.'
                           : lastSavedAt
-                            ? `Last saved: ${formatSavedTimestamp(lastSavedAt)}`
+                            ? `Server: ${formatSavedTimestamp(lastSavedAt)}`
                             : 'Auto-save active (safety snapshot every 5 min on changes).'}
+                    {vaultLastSavedAt && vaultStatus !== 'error' && (
+                      <> · Vault: {formatSavedTimestamp(vaultLastSavedAt)}</>
+                    )}
+                    {vaultStatus === 'error' && (
+                      <span className="text-rose-600 dark:text-rose-400"> · Vault backup failed</span>
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap shrink-0">
@@ -526,6 +549,113 @@ export function UniverseSwitcherModal({
                 ))}
               </div>
             )}
+            {/* Browser Vault (IndexedDB) Section */}
+            <div className="pt-3 mt-3 border-t border-[#EFF3F4] dark:border-[#2F3336] space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#0F1419] dark:text-white">
+                    <HardDrive className="w-4 h-4 text-[#1D9BF0]" />
+                    Browser Vault (IndexedDB · Local Device)
+                  </div>
+                  <p className="text-[11px] text-[#536471] dark:text-[#8B98A5] leading-snug mt-0.5">
+                    Saved inside this browser origin only — survives Cloud Run container resets, but does not sync across devices or between Preview and Published websites. Clearing browser data deletes it.
+                  </p>
+                </div>
+                {onBackupVaultNow && (
+                  <button
+                    type="button"
+                    disabled={backupBusy !== null || vaultStatus === 'syncing'}
+                    onClick={async () => {
+                      setBackupBusy('vault-save');
+                      try {
+                        await onBackupVaultNow();
+                      } finally {
+                        setBackupBusy(null);
+                      }
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[11.5px] font-bold disabled:opacity-50"
+                  >
+                    {backupBusy === 'vault-save' || vaultStatus === 'syncing' ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <HardDrive className="w-3 h-3" />
+                    )}
+                    Backup Now
+                  </button>
+                )}
+              </div>
+              {vaultError && (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11.5px] text-rose-700 dark:text-rose-300">
+                  {vaultError}
+                </div>
+              )}
+              {vaultSnapshots.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#CFD9DE] dark:border-[#2F3336] p-4 text-center text-[12px] text-[#536471] dark:text-[#8B98A5]">
+                  No verified Browser Vault snapshots yet on this browser origin.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {vaultSnapshots.map((vSnap, idx) => (
+                    <div
+                      key={vSnap.id}
+                      className={`rounded-2xl border p-3 flex items-center justify-between gap-2.5 ${
+                        idx === 0
+                          ? 'border-emerald-500/40 bg-emerald-500/[0.05]'
+                          : 'border-[#EFF3F4] dark:border-[#2F3336]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[12.5px] font-bold text-[#0F1419] dark:text-white">
+                            {formatSavedTimestamp(vSnap.savedAt)}
+                          </span>
+                          {idx === 0 && (
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-[#22C55E]">
+                              Latest verified
+                            </span>
+                          )}
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-[#536471] dark:text-[#8B98A5]">
+                            {vSnap.reason.replace(/-/g, ' ')}
+                          </span>
+                        </div>
+                        <div className="text-[11.5px] text-[#536471] dark:text-[#8B98A5] truncate">
+                          {vSnap.stats.universeCount} universe(s) · {vSnap.stats.dmCount + vSnap.stats.groupMessageCount} msg(s) · {vSnap.stats.personaCount} persona(s) · {Math.max(1, Math.round(vSnap.sizeBytes / 1024))} KB
+                        </div>
+                        {vSnap.stats.universeNames.length > 0 && (
+                          <div className="text-[10.5px] text-[#536471] dark:text-[#8B98A5] truncate">
+                            {vSnap.stats.universeNames.join(', ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onDownloadVaultSnapshot && (
+                          <button
+                            type="button"
+                            disabled={backupBusy !== null}
+                            onClick={() => void onDownloadVaultSnapshot(vSnap.id)}
+                            title="Download this Browser Vault snapshot as JSON"
+                            className="p-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[#536471] dark:text-[#A1A9B2] hover:bg-[#EFF3F4] dark:hover:bg-[#1E2024]"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {onRestoreVaultSnapshot && (
+                          <button
+                            type="button"
+                            disabled={backupBusy !== null}
+                            onClick={() => setConfirmVaultSnapshot(vSnap)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[11.5px] font-bold text-[#0F1419] dark:text-white hover:bg-[#EFF3F4] dark:hover:bg-[#1E2024] disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-3 h-3 text-[#1D9BF0]" />
+                            Restore
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
@@ -725,6 +855,58 @@ export function UniverseSwitcherModal({
               >
                 {backupBusy === 'snapshot-restore' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Restore snapshot
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* In-app confirm modal for Browser Vault Snapshot Restore */}
+      {confirmVaultSnapshot && onRestoreVaultSnapshot && (
+        <div
+          className="fixed inset-0 z-[85] bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setConfirmVaultSnapshot(null)}
+        >
+          <div
+            className="w-full max-w-[420px] rounded-3xl bg-white dark:bg-[#14161A] border border-[#EFF3F4] dark:border-[#2F3336] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-[17px] font-extrabold text-[#0F1419] dark:text-white">
+              Restore from Browser Vault?
+            </h3>
+            <p className="text-[13px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+              This will safely merge your verified local backup from{' '}
+              <strong>{formatSavedTimestamp(confirmVaultSnapshot.savedAt)}</strong> (
+              {confirmVaultSnapshot.stats.universeCount} universe(s),{' '}
+              {confirmVaultSnapshot.stats.dmCount + confirmVaultSnapshot.stats.groupMessageCount}{' '}
+              message(s), {confirmVaultSnapshot.stats.personaCount} persona(s)). A server{' '}
+              <strong>pre-restore</strong> safety snapshot is created first.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmVaultSnapshot(null)}
+                className="px-4 py-2 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[13px] font-bold text-[#0F1419] dark:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy !== null}
+                onClick={async () => {
+                  const snapId = confirmVaultSnapshot.id;
+                  setBackupBusy('vault-restore');
+                  try {
+                    await onRestoreVaultSnapshot(snapId);
+                    setConfirmVaultSnapshot(null);
+                    setStep('list');
+                  } finally {
+                    setBackupBusy(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[13px] font-bold disabled:opacity-50"
+              >
+                {backupBusy === 'vault-restore' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Restore Browser Vault
               </button>
             </div>
           </div>

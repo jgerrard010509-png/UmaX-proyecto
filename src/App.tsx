@@ -179,10 +179,22 @@ import { PersonaSetupModal } from './components/PersonaSetupModal';
 import { PostCard } from './components/PostCard';
 import { PostDetailView } from './components/PostDetailView';
 import { ProfileView } from './components/ProfileView';
-import { SaveStatusIndicator, type SaveIndicatorState } from './components/SaveStatusIndicator';
+import { SaveStatusIndicator, type SaveIndicatorState, type VaultIndicatorState } from './components/SaveStatusIndicator';
 import { StoriesBar } from './components/StoriesBar';
 import { CreateStoryModal, StoryViewerModal } from './components/StoryViewerModal';
 import { UniverseSwitcherModal } from './components/UniverseSwitcherModal';
+import { VaultRecoveryModal } from './components/VaultRecoveryModal';
+import {
+  compareVaultWithServer,
+  isIndexedDbAvailable,
+  listValidBrowserVaultSnapshots,
+  saveBrowserVaultSnapshot,
+  vaultSnapshotToPortableBundle,
+  type BrowserVaultSnapshot,
+  type BrowserVaultSnapshotReason,
+  type VaultServerComparison,
+  type VaultUniverseEntry,
+} from './utils/browserVault';
 
 const STORAGE_KEY = 'umax_world_v1';
 const LEGACY_STORAGE_KEY = 'tracenwire_world_v1';
@@ -387,6 +399,19 @@ export default function App() {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [backupHistory, setBackupHistory] = useState<AccountBackupSummary[]>([]);
   const [backupHistoryLoading, setBackupHistoryLoading] = useState(false);
+
+  // Browser Vault (IndexedDB) local recovery layer state
+  const [vaultStatus, setVaultStatus] = useState<VaultIndicatorState>(() =>
+    isIndexedDbAvailable() ? 'idle' : 'unavailable'
+  );
+  const [vaultLastSavedAt, setVaultLastSavedAt] = useState<string | null>(null);
+  const [vaultError, setVaultError] = useState<string | null>(null);
+  const [vaultSnapshots, setVaultSnapshots] = useState<BrowserVaultSnapshot[]>([]);
+  const [vaultRecoveryComparison, setVaultRecoveryComparison] = useState<VaultServerComparison | null>(null);
+  const vaultRecoveryPendingRef = useRef<boolean>(false);
+  const vaultSyncTimerRef = useRef<number | null>(null);
+  const vaultLastPeriodicAtRef = useRef<number>(Date.now());
+  const vaultInFlightRef = useRef<boolean>(false);
 
   // Stories & proactive auto-DM state
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
@@ -747,12 +772,52 @@ export default function App() {
           setWhoToFollowOrder(withDraft.whoToFollowOrder);
         }
         storyImagesAttemptedRef.current.clear();
-        apiListPersonas()
-          .then((pRes) => setGlobalPersonas(pRes.personas || []))
-          .catch(() => setGlobalPersonas([]));
+        const loadedPersonas = await apiListPersonas()
+          .then((pRes) => {
+            const list = pRes.personas || [];
+            setGlobalPersonas(list);
+            return list;
+          })
+          .catch(() => {
+            setGlobalPersonas([]);
+            return [] as GlobalPersonaTemplate[];
+          });
         apiGetStorageStatus()
           .then((sRes) => setStorageStatus(sRes.storage))
           .catch(() => {});
+        // Check Browser Vault (IndexedDB) for recovery BEFORE enabling auto-vault overwrite
+        if (isIndexedDbAvailable()) {
+          const localSnaps = await listValidBrowserVaultSnapshots(user.username);
+          setVaultSnapshots(localSnaps);
+          if (localSnaps.length > 0) {
+            setVaultLastSavedAt(localSnaps[0].savedAt);
+            setVaultStatus('saved');
+          }
+          const serverEntries: VaultUniverseEntry[] = [
+            {
+              id: loaded.universe.id,
+              name: loaded.universe.name,
+              revision: loaded.universe.revision || 1,
+              createdAt: loaded.universe.createdAt,
+              updatedAt: loaded.universe.updatedAt,
+              state: withDraft,
+            },
+          ];
+          const comp = await compareVaultWithServer({
+            account: user,
+            serverUniverses: serverEntries,
+            serverPersonas: loadedPersonas,
+            serverUpdatedAt: loaded.universe.updatedAt,
+            vaultSnapshots: localSnaps,
+          });
+          if (comp.shouldPrompt && comp.latestSnapshot) {
+            vaultRecoveryPendingRef.current = true;
+            setVaultRecoveryComparison(comp);
+          } else {
+            vaultRecoveryPendingRef.current = false;
+            setVaultRecoveryComparison(null);
+          }
+        }
         setUniverseReady(true);
         if (recoveredCount > 0) {
           showToast(`Recovered ${recoveredCount} unsaved DM message(s) and syncing now...`);
@@ -805,6 +870,35 @@ export default function App() {
       apiListPersonas()
         .then((pRes) => setGlobalPersonas(pRes.personas || []))
         .catch(() => setGlobalPersonas([]));
+      // Check Browser Vault (IndexedDB) for previous progress after a container wipe
+      if (isIndexedDbAvailable()) {
+        const localSnaps = await listValidBrowserVaultSnapshots(user.username);
+        setVaultSnapshots(localSnaps);
+        if (localSnaps.length > 0) {
+          setVaultLastSavedAt(localSnaps[0].savedAt);
+          setVaultStatus('saved');
+          const comp = await compareVaultWithServer({
+            account: user,
+            serverUniverses: [
+              {
+                id: created.universe.id,
+                name: created.universe.name,
+                revision: created.universe.revision || 1,
+                createdAt: created.universe.createdAt,
+                updatedAt: created.universe.updatedAt,
+                state: hydrated,
+              },
+            ],
+            serverPersonas: [],
+            serverUpdatedAt: created.universe.updatedAt,
+            vaultSnapshots: localSnaps,
+          });
+          if (comp.shouldPrompt && comp.latestSnapshot) {
+            vaultRecoveryPendingRef.current = true;
+            setVaultRecoveryComparison(comp);
+          }
+        }
+      }
       setUniverseReady(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load universes.');
@@ -988,16 +1082,143 @@ export default function App() {
     snapshotDirtyRef.current = true;
   }, [state, authUser, activeUniverseId, universeReady]);
 
+  // Helper to write a verified Browser Vault snapshot (IndexedDB) for ALL universes & personas
+  const writeBrowserVaultNow = async (
+    reason: BrowserVaultSnapshotReason,
+    options?: { force?: boolean; allowWhilePendingPrompt?: boolean }
+  ): Promise<boolean> => {
+    if (!authUser || !activeUniverseId) return false;
+    if (!options?.allowWhilePendingPrompt && vaultRecoveryPendingRef.current) return false;
+    if (!isIndexedDbAvailable()) {
+      setVaultStatus('unavailable');
+      return false;
+    }
+    if (vaultInFlightRef.current) return false;
+    vaultInFlightRef.current = true;
+    setVaultStatus('syncing');
+    try {
+      const entries: VaultUniverseEntry[] = [];
+      const activeSummary = universes.find((u) => u.id === activeUniverseId);
+      entries.push({
+        id: activeUniverseId,
+        name: activeSummary?.name || stateRef.current.world?.name || 'Universe 1',
+        revision: universeRevisionsRef.current[activeUniverseId] || activeSummary?.revision || 1,
+        createdAt: activeSummary?.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        state: stateRef.current,
+      });
+      // Best-effort include any other universes belonging to this account
+      for (const u of universes) {
+        if (u.id === activeUniverseId) continue;
+        try {
+          const other = await apiGetUniverse(u.id);
+          entries.push({
+            id: other.universe.id,
+            name: other.universe.name,
+            revision: other.universe.revision || 1,
+            createdAt: other.universe.createdAt,
+            updatedAt: other.universe.updatedAt,
+            state: hydrateLoadedUniverse(other.state),
+          });
+        } catch {
+          // Skip temporarily unreachable secondary universe without blocking active backup
+        }
+      }
+      const res = await saveBrowserVaultSnapshot({
+        account: authUser,
+        universes: entries,
+        personas: globalPersonas,
+        reason,
+        force: options?.force,
+      });
+      if (!res.ok) {
+        setVaultStatus(res.code === 'UNAVAILABLE' ? 'unavailable' : 'error');
+        setVaultError(res.error || 'Browser Vault backup failed.');
+        return false;
+      }
+      setVaultError(null);
+      if (res.snapshot) {
+        setVaultLastSavedAt(res.snapshot.savedAt);
+        vaultLastPeriodicAtRef.current = Date.now();
+      }
+      setVaultStatus('saved');
+      if (!res.skipped) {
+        const refreshed = await listValidBrowserVaultSnapshots(authUser.username);
+        setVaultSnapshots(refreshed);
+      }
+      return true;
+    } catch (err) {
+      setVaultStatus('error');
+      setVaultError(err instanceof Error ? err.message : 'Browser Vault sync failed.');
+      return false;
+    } finally {
+      vaultInFlightRef.current = false;
+    }
+  };
+
+  // Automatic debounced Browser Vault sync on meaningful state changes (pauses while recovery prompt is active)
+  useEffect(() => {
+    if (!authUser || !activeUniverseId || !universeReady) return;
+    if (vaultRecoveryPendingRef.current) return;
+    if (vaultSyncTimerRef.current) {
+      window.clearTimeout(vaultSyncTimerRef.current);
+      vaultSyncTimerRef.current = null;
+    }
+    vaultSyncTimerRef.current = window.setTimeout(() => {
+      vaultSyncTimerRef.current = null;
+      void writeBrowserVaultNow('auto');
+    }, 1500);
+    return () => {
+      if (vaultSyncTimerRef.current) window.clearTimeout(vaultSyncTimerRef.current);
+    };
+  }, [state, globalPersonas, authUser, activeUniverseId, universeReady]);
+
+  // Serialized helper for server save-now snapshots (prevents 409 races with background PUT autosaves!)
+  const runSerializedServerSaveNow = (
+    targetUniverseId: string,
+    reason: 'manual' | 'auto-5m'
+  ) => {
+    const task = async () => {
+      const attemptSave = async (expectedRev?: number) =>
+        apiSaveUniverseNow(targetUniverseId, {
+          state: stateRef.current,
+          expectedRevision: expectedRev,
+          reason,
+        });
+      try {
+        return await attemptSave(universeRevisionsRef.current[targetUniverseId]);
+      } catch (err) {
+        const apiErr = err as Error & {
+          status?: number;
+          code?: string;
+          universe?: UniverseSummary;
+        };
+        if (apiErr.status === 409 && apiErr.code === 'VERSION_CONFLICT') {
+          const latestRev =
+            apiErr.universe?.revision ??
+            (await apiGetUniverse(targetUniverseId).then((r) => r.universe.revision).catch(() => undefined));
+          if (typeof latestRev === 'number') {
+            universeRevisionsRef.current[targetUniverseId] = latestRev;
+            return await attemptSave(latestRev);
+          }
+        }
+        throw err;
+      }
+    };
+    const next = activeSaveChainRef.current.then(task, task);
+    activeSaveChainRef.current = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  };
+
   useEffect(() => {
     if (!authUser || !activeUniverseId || !universeReady) return;
     const timer = window.setInterval(() => {
       if (!snapshotDirtyRef.current || isOffline || isSavingNow || isManualSaving) return;
       if (Date.now() - lastSnapshotAtRef.current < 5 * 60 * 1000) return;
-      void apiSaveUniverseNow(activeUniverseId, {
-        state: stateRef.current,
-        expectedRevision: universeRevisionsRef.current[activeUniverseId],
-        reason: 'auto-5m',
-      })
+      void runSerializedServerSaveNow(activeUniverseId, 'auto-5m')
         .then((res) => {
           snapshotDirtyRef.current = false;
           lastSnapshotAtRef.current = Date.now();
@@ -1006,9 +1227,12 @@ export default function App() {
           setStorageStatus(res.storage);
           setLastSavedAt(res.savedAt);
           setPendingSaveError(null);
+          if (!vaultRecoveryPendingRef.current && Date.now() - vaultLastPeriodicAtRef.current >= 4.5 * 60 * 1000) {
+            void writeBrowserVaultNow('auto-5m');
+          }
         })
         .catch(() => {
-          // Leave snapshotDirtyRef true so the next cycle retries
+          // Leave snapshotDirtyRef true so the next cycle retries without noisy alerts
         });
     }, 30_000);
     return () => window.clearInterval(timer);
@@ -4309,48 +4533,132 @@ export default function App() {
     }
   };
 
+  const handleBackupVaultNow = async () => {
+    if (!authUser || !activeUniverseId) return;
+    const ok = await writeBrowserVaultNow('manual', { force: true, allowWhilePendingPrompt: true });
+    if (ok) {
+      showToast('Verified backup saved to Browser Vault (this device/browser).');
+    } else {
+      setErrorMsg(vaultError || 'Browser Vault backup failed. Download a portable JSON backup instead.');
+    }
+  };
+
+  const handleDownloadVaultSnapshot = async (snapshotId: string) => {
+    if (!authUser) return;
+    const snap = vaultSnapshots.find((s) => s.id === snapshotId);
+    if (!snap) return;
+    try {
+      const bundle = await vaultSnapshotToPortableBundle(snap, authUser);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `umax-vault-backup-${authUser.username}-${snap.savedAt.slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded Browser Vault backup as portable JSON.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not export Browser Vault snapshot.');
+    }
+  };
+
+  const handleRestoreVaultSnapshot = async (snapshotId: string) => {
+    if (!authUser) return;
+    const snap = vaultSnapshots.find((s) => s.id === snapshotId);
+    if (!snap) {
+      setErrorMsg('Selected Browser Vault snapshot could not be found.');
+      return;
+    }
+    try {
+      // Save a local pre-restore safety snapshot before changing server data
+      await writeBrowserVaultNow('pre-restore', { force: true, allowWhilePendingPrompt: true });
+      const bundle = await vaultSnapshotToPortableBundle(snap, authUser);
+      const res = await apiRestoreAccountBackup(bundle);
+      vaultRecoveryPendingRef.current = false;
+      setVaultRecoveryComparison(null);
+      await loadAccountUniverses(authUser);
+      // After restoring, prefer switching to the richest universe so recovered data appears immediately
+      const listRes = await apiListUniverses();
+      if (listRes.universes.length > 1) {
+        const best = [...listRes.universes].sort((a, b) => (b.dmThreadCount || 0) - (a.dmThreadCount || 0))[0];
+        if (best && best.id !== activeUniverseId) {
+          rememberActiveUniverse(authUser.id, best.id);
+          await loadAccountUniverses(authUser);
+        }
+      }
+      showToast(
+        `Restored from Browser Vault: ${res.universesCreated} new, ${res.universesMerged} merged, ${res.dmsPreservedOrRestored} DMs intact`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to restore from Browser Vault.');
+    }
+  };
+
   const handleManualSaveNow = async () => {
     if (!authUser || !activeUniverseId) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsOffline(true);
-      setErrorMsg('You appear to be offline. Changes remain pending until you reconnect.');
+      const vaultOk = await writeBrowserVaultNow('manual', { force: true, allowWhilePendingPrompt: true });
+      setErrorMsg(
+        vaultOk
+          ? 'Offline — server save pending, but a verified backup was saved to Browser Vault.'
+          : 'You appear to be offline. Changes remain pending until you reconnect.'
+      );
       return;
     }
     setIsManualSaving(true);
+    let serverSaved = false;
+    let serverRes: Awaited<ReturnType<typeof apiSaveUniverseNow>> | null = null;
+    let serverErrMsg: string | null = null;
     try {
       await flushActiveUniverseSave();
-      const res = await apiSaveUniverseNow(activeUniverseId, {
-        state: stateRef.current,
-        expectedRevision: universeRevisionsRef.current[activeUniverseId],
-        reason: 'manual',
-      });
+      serverRes = await runSerializedServerSaveNow(activeUniverseId, 'manual');
+      serverSaved = true;
       snapshotDirtyRef.current = false;
       dirtySaveRef.current = false;
       lastSnapshotAtRef.current = Date.now();
-      universeRevisionsRef.current[res.universe.id] = res.universe.revision || 1;
-      setUniverses((prev) => prev.map((u) => (u.id === res.universe.id ? res.universe : u)));
-      setStorageStatus(res.storage);
-      setLastSavedAt(res.savedAt);
+      universeRevisionsRef.current[serverRes.universe.id] = serverRes.universe.revision || 1;
+      setUniverses((prev) => prev.map((u) => (u.id === serverRes!.universe.id ? serverRes!.universe : u)));
+      setStorageStatus(serverRes.storage);
+      setLastSavedAt(serverRes.savedAt);
       setPendingSaveError(null);
-      const timeLabel = new Date(res.savedAt).toLocaleTimeString(undefined, {
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-      showToast(
-        res.storage.isPermanentCloud
-          ? `Saved to cloud & backed up at ${timeLabel}`
-          : `Saved to temporary server disk & snapshot created (${timeLabel})`
-      );
       void apiListAccountBackups()
         .then((bRes) => setBackupHistory(bRes.backups || []))
         .catch(() => {});
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Save failed.';
-      setPendingSaveError(`Save failed: ${msg}`);
-      setErrorMsg(`Save failed — unsaved changes may remain. (${msg})`);
-    } finally {
-      setIsManualSaving(false);
+      serverErrMsg = err instanceof Error ? err.message : 'Server save failed.';
+      setPendingSaveError(`Server save failed: ${serverErrMsg}`);
     }
+
+    const vaultSaved = await writeBrowserVaultNow('manual', {
+      force: true,
+      allowWhilePendingPrompt: !vaultRecoveryPendingRef.current,
+    });
+
+    setIsManualSaving(false);
+
+    if (serverSaved && serverRes) {
+      const timeLabel = new Date(serverRes.savedAt).toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      if (vaultSaved) {
+        showToast(
+          serverRes.storage.isPermanentCloud
+            ? `Saved to cloud & Browser Vault (${timeLabel})`
+            : `Saved to temp server disk + Browser Vault (${timeLabel})`
+        );
+      } else {
+        showToast(`Saved to temp server disk (${timeLabel}), but Browser Vault backup failed.`);
+      }
+      return;
+    }
+
+    setErrorMsg(
+      vaultSaved
+        ? `Server save failed (${serverErrMsg}), but your progress IS safely backed up in Browser Vault.`
+        : `Save failed on both server and Browser Vault (${serverErrMsg}). Please export a backup JSON.`
+    );
   };
 
   const handleRestoreSnapshot = async (backupId: string) => {
@@ -4445,6 +4753,11 @@ export default function App() {
     setLastSavedAt(null);
     setBackupHistory([]);
     setStorageStatus(null);
+    setVaultSnapshots([]);
+    setVaultLastSavedAt(null);
+    setVaultError(null);
+    setVaultRecoveryComparison(null);
+    vaultRecoveryPendingRef.current = false;
     setUniverses([]);
     setActiveUniverseId(null);
     universeRevisionsRef.current = {};
@@ -5271,6 +5584,9 @@ export default function App() {
               lastSavedAt={lastSavedAt}
               isPermanentCloud={Boolean(storageStatus?.isPermanentCloud)}
               errorMessage={pendingSaveError}
+              vaultStatus={vaultStatus}
+              vaultLastSavedAt={vaultLastSavedAt}
+              vaultError={vaultError}
               onSaveNow={() => void handleManualSaveNow()}
               savingManual={isManualSaving}
             />
@@ -6532,9 +6848,16 @@ export default function App() {
           lastSavedAt={lastSavedAt}
           backupHistory={backupHistory}
           backupHistoryLoading={backupHistoryLoading}
+          vaultStatus={vaultStatus}
+          vaultLastSavedAt={vaultLastSavedAt}
+          vaultError={vaultError}
+          vaultSnapshots={vaultSnapshots}
           onRefreshBackupHistory={handleRefreshBackupHistory}
           onSaveNow={handleManualSaveNow}
+          onBackupVaultNow={handleBackupVaultNow}
           onRestoreSnapshot={handleRestoreSnapshot}
+          onRestoreVaultSnapshot={handleRestoreVaultSnapshot}
+          onDownloadVaultSnapshot={handleDownloadVaultSnapshot}
           onSwitchUniverse={handleSwitchUniverse}
           onCreateUniverse={handleCreateUniverse}
           onRenameUniverse={handleRenameUniverse}
@@ -6547,6 +6870,19 @@ export default function App() {
             setShowPersonaLibraryModal(true);
           }}
           onClose={() => setShowUniverseModal(false)}
+        />
+      )}
+
+      {/* Browser Vault Automatic Recovery Detection Prompt */}
+      {vaultRecoveryComparison?.shouldPrompt && vaultRecoveryComparison.latestSnapshot && (
+        <VaultRecoveryModal
+          comparison={vaultRecoveryComparison}
+          onRestoreFromVault={handleRestoreVaultSnapshot}
+          onDownloadVaultJson={handleDownloadVaultSnapshot}
+          onKeepServer={() => {
+            vaultRecoveryPendingRef.current = false;
+            setVaultRecoveryComparison(null);
+          }}
         />
       )}
 
