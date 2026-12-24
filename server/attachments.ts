@@ -267,47 +267,108 @@ export function listAccountUploadsForBackup(accountId: string): PortableBackupAt
   return out;
 }
 
-export function restoreAccountUploadFromBackup(
-  accountId: string,
-  item: PortableBackupAttachment
-): { ok: true; filename: string; skippedExisting: boolean } | { ok: false; error: string } {
-  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
-    return { ok: false, error: 'Invalid account id.' };
+export interface ValidatedBackupAttachment {
+  filename: string;
+  buf: Buffer;
+  mime: string;
+  size: number;
+  sha256: string;
+}
+
+export function validateBackupAttachmentItem(
+  item: unknown
+): { ok: true; value: ValidatedBackupAttachment } | { ok: false; error: string } {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    return { ok: false, error: 'Malformed attachment entry.' };
   }
-  if (!item || typeof item.filename !== 'string' || !SAFE_FILENAME_RE.test(item.filename)) {
+  const att = item as Partial<PortableBackupAttachment>;
+  if (typeof att.filename !== 'string' || !SAFE_FILENAME_RE.test(att.filename)) {
     return { ok: false, error: 'Invalid attachment filename.' };
   }
-  if (typeof item.base64 !== 'string' || !item.base64) {
-    return { ok: false, error: 'Missing attachment content.' };
+  if (typeof att.mime !== 'string' || !Object.values(EXT_TO_MIME).includes(att.mime)) {
+    return { ok: false, error: 'Invalid attachment MIME type.' };
   }
-  const buf = Buffer.from(item.base64, 'base64');
-  if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) {
-    return { ok: false, error: 'Attachment size out of bounds.' };
+  if (
+    typeof att.size !== 'number' ||
+    !Number.isInteger(att.size) ||
+    att.size <= 0 ||
+    att.size > MAX_UPLOAD_BYTES
+  ) {
+    return { ok: false, error: 'Invalid attachment size metadata.' };
+  }
+  if (typeof att.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(att.sha256)) {
+    return { ok: false, error: 'Attachment entry is missing a valid SHA-256 checksum.' };
+  }
+  const maxB64Len = Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 16;
+  if (
+    typeof att.base64 !== 'string' ||
+    att.base64.length === 0 ||
+    att.base64.length > maxB64Len ||
+    !/^[A-Za-z0-9+/=]+$/.test(att.base64)
+  ) {
+    return { ok: false, error: 'Invalid attachment base64 payload.' };
+  }
+  const buf = Buffer.from(att.base64, 'base64');
+  if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES || buf.length !== att.size) {
+    return { ok: false, error: 'Attachment decoded size mismatch or out of bounds.' };
   }
   const detected = sniffImageFormat(buf);
   if (!detected) {
     return { ok: false, error: 'Attachment failed magic-byte image validation.' };
   }
-  if (item.sha256) {
-    const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
-    if (actualSha !== item.sha256) {
-      return { ok: false, error: 'Attachment checksum mismatch.' };
-    }
+  const fileExt = att.filename.split('.').pop()?.toLowerCase() || '';
+  if (detected.mime !== att.mime || detected.ext !== fileExt) {
+    return { ok: false, error: 'Attachment content type does not match extension or metadata.' };
   }
+  const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
+  if (actualSha !== att.sha256.toLowerCase()) {
+    return { ok: false, error: 'Attachment checksum mismatch.' };
+  }
+  return {
+    ok: true,
+    value: {
+      filename: att.filename,
+      buf,
+      mime: detected.mime,
+      size: buf.length,
+      sha256: actualSha,
+    },
+  };
+}
+
+export function restoreAccountUploadFromBackup(
+  accountId: string,
+  item: PortableBackupAttachment | ValidatedBackupAttachment
+):
+  | { ok: true; filename: string; targetPath: string; skippedExisting: boolean }
+  | { ok: false; error: string } {
+  if (!SAFE_ACCOUNT_ID_RE.test(accountId)) {
+    return { ok: false, error: 'Invalid account id.' };
+  }
+
+  let validated: ValidatedBackupAttachment;
+  if ('buf' in item && Buffer.isBuffer(item.buf)) {
+    validated = item;
+  } else {
+    const check = validateBackupAttachmentItem(item);
+    if (!check.ok) return { ok: false, error: check.error };
+    validated = check.value;
+  }
+
   const accountDir = path.resolve(getUploadsRoot(), accountId);
   if (!accountDir.startsWith(getUploadsRoot() + path.sep)) {
     return { ok: false, error: 'Invalid account directory.' };
   }
   fs.mkdirSync(accountDir, { recursive: true });
-  const targetPath = path.resolve(accountDir, item.filename);
+  const targetPath = path.resolve(accountDir, validated.filename);
   if (!targetPath.startsWith(accountDir + path.sep)) {
     return { ok: false, error: 'Invalid target file path.' };
   }
   if (fs.existsSync(targetPath)) {
-    return { ok: true, filename: item.filename, skippedExisting: true };
+    return { ok: true, filename: validated.filename, targetPath, skippedExisting: true };
   }
   const tmpPath = `${targetPath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmpPath, buf, { mode: 0o600 });
+  fs.writeFileSync(tmpPath, validated.buf, { mode: 0o600 });
   fs.renameSync(tmpPath, targetPath);
-  return { ok: true, filename: item.filename, skippedExisting: false };
+  return { ok: true, filename: validated.filename, targetPath, skippedExisting: false };
 }
