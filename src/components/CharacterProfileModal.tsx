@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Award,
   BadgeCheck,
   CalendarHeart,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Heart,
   HeartHandshake,
@@ -11,6 +14,7 @@ import {
   MessageSquare,
   Plus,
   Repeat2,
+  Sparkles,
   UserCheck,
   UserPlus,
   X,
@@ -24,7 +28,7 @@ import {
   getBondBarColor,
   getRelationshipBadgeClass,
 } from '../data/initialWorld';
-import { getDisplayedCharacterTitles } from '../data/specialTitles';
+import { getCharacterTitleDetails } from '../data/specialTitles';
 import { getNormalizedImageList } from '../utils/attachments';
 import { getVerifiedGameToraUrl } from '../utils/gametoraLinks';
 import {
@@ -108,6 +112,14 @@ export function CharacterProfileModal({
   const [showFeelingCard, setShowFeelingCard] = useState(false);
   const [editingChemistry, setEditingChemistry] = useState(false);
   const [customChemistry, setCustomChemistry] = useState('');
+  const [selectedBadgeTitle, setSelectedBadgeTitle] = useState<string | null>(null);
+  const [showTitleProgress, setShowTitleProgress] = useState(false);
+
+  useEffect(() => {
+    setSelectedBadgeTitle(null);
+    setShowTitleProgress(false);
+  }, [character.id]);
+
   const charPosts = posts.filter((p) => p.authorId === character.id);
   const charStories = stories
     .filter((s) => s.authorId === character.id)
@@ -124,7 +136,7 @@ export function CharacterProfileModal({
   const followingCount = computeRealisticFollowingCount(character);
   const followingList = getCharacterFollowingList(character);
   const prettyBirthday = formatBirthday(meta?.birthday);
-  const displayedTitles = getDisplayedCharacterTitles(character.id, relation);
+  const titleDetails = getCharacterTitleDetails(character.id, relation);
   const gameToraUrl = getVerifiedGameToraUrl(character.id);
 
   return (
@@ -562,16 +574,169 @@ export function CharacterProfileModal({
                 )}
               </div>
 
-              {displayedTitles.length > 0 && (
-                <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                  {displayedTitles.map((title) => (
-                    <span
-                      key={title}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-amber-400/50 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-500/40"
-                    >
-                      {title}
-                    </span>
-                  ))}
+              {(titleDetails.publicBadges.length > 0 || titleDetails.lorebookEntries.length > 0) && (
+                <div className="pt-1 space-y-2">
+                  {titleDetails.publicBadges.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {titleDetails.publicBadges.map((badge) => {
+                        const isActive = selectedBadgeTitle === badge.title;
+                        return (
+                          <button
+                            key={badge.title}
+                            type="button"
+                            onClick={() =>
+                              setSelectedBadgeTitle((cur) =>
+                                cur === badge.title ? null : badge.title
+                              )
+                            }
+                            title="Tap to inspect Special Title description"
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors ${
+                              isActive
+                                ? 'border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100'
+                                : 'border-amber-400/50 bg-amber-50 text-amber-800 hover:bg-amber-100/80 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-500/40 dark:hover:bg-amber-900/40'
+                            }`}
+                          >
+                            {badge.isExclusive ? (
+                              <Sparkles className="w-3 h-3 shrink-0" />
+                            ) : (
+                              <Award className="w-3 h-3 shrink-0" />
+                            )}
+                            <span>{badge.title}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectedBadgeTitle && (() => {
+                    const activeBadge = titleDetails.publicBadges.find(
+                      (b) => b.title === selectedBadgeTitle
+                    );
+                    if (!activeBadge) return null;
+                    return (
+                      <div className="rounded-xl border border-amber-400/40 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2 text-[12px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-amber-900 dark:text-amber-200">
+                            {activeBadge.title}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                            {activeBadge.isExclusive ? 'Always Public' : 'Unlocked'}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[#536471] dark:text-[#A1A9B2] leading-snug">
+                          {activeBadge.description}
+                        </p>
+                      </div>
+                    );
+                  })()}
+
+                  {titleDetails.lorebookEntries.length > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowTitleProgress((v) => !v)}
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D9BF0] hover:underline"
+                      >
+                        <Award className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Special Title{' '}
+                          {titleDetails.lorebookEntries.some((e) => e.unlocked)
+                            ? '(Unlocked)'
+                            : `(${titleDetails.lorebookEntries[0].hidden ? 'Hidden' : `${titleDetails.lorebookEntries[0].overallPct}%`})`}
+                        </span>
+                        {showTitleProgress ? (
+                          <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                      </button>
+
+                      {showTitleProgress && (
+                        <div className="mt-2 space-y-2">
+                          {titleDetails.lorebookEntries.map((entry) => {
+                            const isMaskedSecret = entry.hidden && !entry.unlocked;
+                            return (
+                              <div
+                                key={entry.id}
+                                className="rounded-xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#16181C] p-3 space-y-1.5 text-[12px]"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="inline-flex items-center gap-1.5 font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                                    {isMaskedSecret ? (
+                                      <Lock className="w-3.5 h-3.5 text-[#536471] dark:text-[#8B98A5] shrink-0" />
+                                    ) : entry.alwaysPublic ? (
+                                      <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                    ) : (
+                                      <Award
+                                        className={`w-3.5 h-3.5 shrink-0 ${
+                                          entry.unlocked
+                                            ? 'text-amber-500'
+                                            : 'text-[#536471] dark:text-[#8B98A5]'
+                                        }`}
+                                      />
+                                    )}
+                                    <span>{entry.title}</span>
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      entry.alwaysPublic
+                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                        : entry.unlocked
+                                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                          : 'bg-[#EFF3F4] dark:bg-[#24272B] text-[#536471] dark:text-[#8B98A5]'
+                                    }`}
+                                  >
+                                    {entry.alwaysPublic
+                                      ? 'Always Public'
+                                      : entry.unlocked
+                                        ? 'Unlocked'
+                                        : isMaskedSecret
+                                          ? 'Secret'
+                                          : `${entry.overallPct}%`}
+                                  </span>
+                                </div>
+
+                                <p className="text-[#536471] dark:text-[#A1A9B2] leading-snug">
+                                  {entry.description}
+                                </p>
+
+                                <p className="text-[11px] font-medium text-[#0F1419] dark:text-[#E7E9EA]">
+                                  {entry.requirementText}
+                                </p>
+
+                                {!isMaskedSecret && !entry.alwaysPublic && entry.steps.length > 0 && (
+                                  <div className="space-y-1.5 pt-0.5">
+                                    <div className="h-1.5 rounded-full bg-[#E1E8ED] dark:bg-[#2F3336] overflow-hidden">
+                                      <div
+                                        className={`h-full rounded-full transition-all duration-300 ${
+                                          entry.unlocked ? 'bg-emerald-500' : 'bg-[#1D9BF0]'
+                                        }`}
+                                        style={{ width: `${entry.overallPct}%` }}
+                                      />
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      {entry.steps.map((st, idx) => (
+                                        <span
+                                          key={`${entry.id}-step-${idx}`}
+                                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                            st.met
+                                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                              : 'border-[#CFD9DE] dark:border-[#2F3336] bg-white dark:bg-black text-[#536471] dark:text-[#8B98A5]'
+                                          }`}
+                                        >
+                                          {st.label}: {st.current}/{st.target}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

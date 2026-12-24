@@ -421,23 +421,6 @@ export default function App() {
       Array.isArray(rawState.whoToFollowOrder) && rawState.whoToFollowOrder.length > 0
         ? rawState.whoToFollowOrder
         : base.whoToFollowOrder;
-    return {
-      ...base,
-      ...rawState,
-      posts: sanitizeLoadedPosts(Array.isArray(rawState.posts) ? rawState.posts : base.posts),
-      persona: { ...base.persona, ...(rawState.persona || {}) },
-      activities: Array.isArray(rawState.activities) ? dedupeActivities(rawState.activities) : base.activities,
-      activityLog: Array.isArray(rawState.activityLog) ? rawState.activityLog : [],
-      events: Array.isArray(rawState.events) ? rawState.events : base.events,
-      groupChats: Array.isArray(rawState.groupChats) ? rawState.groupChats : [],
-      stories:
-        Array.isArray(rawState.stories) && rawState.stories.length > 0
-          ? rawState.stories
-          : base.stories,
-      umaFollowerCounts:
-        rawState.umaFollowerCounts && typeof rawState.umaFollowerCounts === 'object'
-          ? rawState.umaFollowerCounts
-          : {},
     const mergedRelations: WorldState['relations'] = { ...base.relations, ...(rawState.relations || {}) };
     // Preserve & retroactively reconcile Special Titles (including Ikuno Dictus's exclusive title)
     for (const [cid, rel] of Object.entries(mergedRelations)) {
@@ -1473,6 +1456,9 @@ export default function App() {
         summary: res.outcomeSummary,
         changes: postChanges,
       });
+      if (postTitleToasts.length > 0) {
+        showToast(postTitleToasts[0]);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to get replies.');
     } finally {
@@ -1703,6 +1689,7 @@ export default function App() {
       }));
 
       let replyChanges: ActivityLogChange[] = [];
+      let replyTitleToasts: string[] = [];
       const replyMentionsRace = isRaceMentionText(content);
       setState((prev) => {
         const applied = applyRelationUpdates(
@@ -1716,9 +1703,7 @@ export default function App() {
           }))
         );
         replyChanges = applied.changes;
-        if (applied.unlockedTitleMessages.length > 0) {
-          showToast(applied.unlockedTitleMessages[0]);
-        }
+        replyTitleToasts = applied.unlockedTitleMessages;
         const fDelta = res.followerDelta ?? 0;
         const replyLikes = Math.max(1, res.userReplyLikes ?? 1);
         return {
@@ -1784,6 +1769,9 @@ export default function App() {
         auraReason: res.auraReason,
         changes: replyChanges,
       });
+      if (replyTitleToasts.length > 0) {
+        showToast(replyTitleToasts[0]);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to generate thread reply.');
     } finally {
@@ -1992,8 +1980,30 @@ export default function App() {
       };
 
       const leadEventPost = eventPosts[0];
+      let triggerTitleToasts: string[] = [];
+      const eventMentionsRace = isRaceMentionText(`${params.title} ${params.description}`);
       setState((prev) => {
         const nextEventDay = prev.dayNumber + 1;
+        const castSet = Array.from(
+          new Set(
+            [
+              ...(params.castIds || []),
+              ...eventPosts.map((p) => p.authorId).filter((id) => id !== 'npc' && id !== 'user'),
+            ]
+          )
+        );
+        const applied = applyRelationUpdates(
+          prev.relations,
+          castSet.map((cid) => ({
+            authorId: cid,
+            affinityDelta: 0,
+            titleProgressDelta: {
+              eventCount: 1,
+              ...(eventMentionsRace ? { raceInteractions: 1 } : {}),
+            },
+          }))
+        );
+        triggerTitleToasts = applied.unlockedTitleMessages;
         return {
         ...prev,
         world: { ...prev.world, activeEvent: params.title },
@@ -2002,6 +2012,7 @@ export default function App() {
           ...prev.posts,
         ].slice(0, 80),
         events: [newEventItem, ...prev.events].slice(0, 20),
+        relations: applied.relations,
         trends: [
           ...res.trends.map((t) => ({
             id: createId('trend'),
@@ -2036,7 +2047,7 @@ export default function App() {
 
       setTagFilter(null);
       setActiveTab('feed');
-      showToast(`Event live: ${params.title}`);
+      showToast(triggerTitleToasts[0] || `Event live: ${params.title}`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to trigger event.');
     } finally {
@@ -2119,6 +2130,7 @@ export default function App() {
           }
         : null;
 
+      let startEventTitleToasts: string[] = [];
       setState((prev) => {
         const applied = applyRelationUpdates(
           prev.relations,
@@ -2132,9 +2144,7 @@ export default function App() {
             titleProgressDelta: { eventCount: 1 },
           }))
         );
-        if (applied.unlockedTitleMessages.length > 0) {
-          showToast(applied.unlockedTitleMessages[0]);
-        }
+        startEventTitleToasts = applied.unlockedTitleMessages;
         const fDelta = res.followerDelta ?? 0;
         return {
           ...prev,
@@ -2166,7 +2176,7 @@ export default function App() {
           totalActions: prev.totalActions + 1,
         };
       });
-      showToast(`Scene started: ${params.title}`);
+      showToast(startEventTitleToasts[0] || `Scene started: ${params.title}`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to start scene.');
     } finally {
@@ -2254,6 +2264,7 @@ export default function App() {
         : null;
 
       let eventChanges: ActivityLogChange[] = [];
+      let eventTitleToasts: string[] = [];
       setState((prev) => {
         const applied = applyRelationUpdates(
           prev.relations,
@@ -2267,9 +2278,7 @@ export default function App() {
             titleProgressDelta: { eventCount: 1 },
           }))
         );
-        if (applied.unlockedTitleMessages.length > 0) {
-          showToast(applied.unlockedTitleMessages[0]);
-        }
+        eventTitleToasts = applied.unlockedTitleMessages;
         eventChanges = applied.changes;
         const fDelta = res.followerDelta ?? 0;
         return {
@@ -2312,6 +2321,9 @@ export default function App() {
         summary: res.narration?.slice(0, 120),
         changes: eventChanges,
       });
+      if (eventTitleToasts.length > 0) {
+        showToast(eventTitleToasts[0]);
+      }
       if (timelinePost) {
         showToast('Scene rippled onto your timeline');
       }
@@ -2677,8 +2689,9 @@ export default function App() {
             }))
         );
         grpChanges = applied.changes;
-        if (applied.unlockedTitleMessages.length > 0) {
-          showToast(applied.unlockedTitleMessages[0]);
+        const groupTitleToasts = applied.unlockedTitleMessages;
+        if (groupTitleToasts.length > 0) {
+          window.setTimeout(() => showToast(groupTitleToasts[0]), 0);
         }
         return {
           ...prev,
@@ -2838,6 +2851,7 @@ export default function App() {
           : null;
 
       let finalAwardedDelta = 0;
+      let activityTitleToasts: string[] = [];
       setState((prev) => {
         const currentPlan = prev.activities.find((a) => a.id === activity.id);
         const startAff =
@@ -2892,9 +2906,7 @@ export default function App() {
             titleProgressDelta: { activityCount: 1 },
           },
         ]);
-        if (applied.unlockedTitleMessages.length > 0) {
-          showToast(applied.unlockedTitleMessages[0]);
-        }
+        activityTitleToasts = applied.unlockedTitleMessages;
         const newAffinity = roundBond(applied.relations[character.id]?.affinity ?? 0);
 
         return {
@@ -2953,7 +2965,7 @@ export default function App() {
             },
           ],
         });
-        showToast(`Completed "${activity.title}"`);
+        showToast(activityTitleToasts[0] || `Completed "${activity.title}"`);
       }
     } catch (err) {
       if (userInput) {

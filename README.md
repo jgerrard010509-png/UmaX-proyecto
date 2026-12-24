@@ -35,6 +35,8 @@ I'm sharing UmaX because I hope other *Umamusume* fans can enjoy it too. More th
 * **📊 Humor, Aura & Outcome Feedback:** Track social outcomes through Humor and Aura changes, relationship feedback, and Status AI–inspired outcome cards.
 * **🔔 Notifications & Activity Log:** Keep track of follows, replies, messages, relationship changes, and other events happening around your profile.
 * **👤 Custom Player Profile:** Set up your persona, customize your profile appearance and bio, and manage your in-game identity.
+* **🏆 Dynamic JRA Racing Calendar & Historical Archive:** Follow the chronological JRA race season backed by immutable real-world G1 winner records, career honors, and rivalries. Approaching majors spark pre-race announcements, contender predictions, and trending hashtags, while confirmed simulation outcomes trigger personality-driven winner celebrations, rival responses, and sports-press purse recaps.
+* **🎖️ Character-Specific Special Titles (175/175):** Every Uma features a unique personality-inspired cosmetic Special Title with tailored unlock requirements across DMs, timeline threads, events, group chats, activities, race moments, and hidden discoveries—displayed publicly on character profiles with inspectable progress and concealed secret criteria.
 * **📖 Tracen World Lorebook:** Modular lore covers dorm roommates, character groups, campus locations, racecourses, racing terminology, speech patterns, rivalries, and daily academy life.
 * **🖼️ Community Fanart Integration:** Character stories and social content can use artwork gathered through multi-source image lookup, with source and credit considerations built into the project.
 
@@ -50,6 +52,7 @@ UmaX is designed around more than simple chatbot replies. Characters can react a
 * Mutual follows and relationship-based social interactions.
 * Group dynamics, shared plans, and event casts.
 * Different reactions depending on the character and situation.
+* Purely cosmetic Special Titles and per-character progression tracked independently inside each universe (with all 175 characters remaining unlocked from Day 1).
 
 ---
 
@@ -57,8 +60,8 @@ UmaX is designed around more than simple chatbot replies. Characters can react a
 
 To keep the roster and Tracen Academy setting consistent, UmaX uses community references, character databases, and open lore resources:
 
-* **[GameTora](https://gametora.com):** Character roster references, profiles, trivia, and outfit/portrait references.
-* **[Umamusu Wiki](https://umamusu.wiki):** Dorm roommate pairings, world terminology, and broader *Umamusume* lore.
+* **[GameTora](https://gametora.com):** Character roster references, profiles, trivia, JRA race schedules, and outfit/portrait references.
+* **[Umamusu Wiki](https://umamusu.wiki) & [Umamusume Fandom Category:Races](https://umamusume.fandom.com/wiki/Category:Races):** Dorm roommate pairings, world terminology, historical G1 winners, and broader *Umamusume* lore.
 * **[TV Tropes](https://tvtropes.org):** Additional references for character speech habits, running gags, and personality quirks.
 * **[LoreBary (@thesmleweeb)](https://lorebary.com/user/thesmleweeb):** Public *Umamusume* lorebooks originally written by `@uma_enjoyer` and shared with the community.
 * **[Safebooru](https://safebooru.org), [Danbooru](https://danbooru.donmai.us), [Reddit — r/UmaMusume](https://www.reddit.com/r/UmaMusume/), and [Zerochan](https://www.zerochan.net):** Community artwork references used for visual content where available.

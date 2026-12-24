@@ -787,4 +787,41 @@ export async function apiProactiveDm(params: {
   });
 }
 
+export async function apiEvaluateTitles(params: {
+  universeId: string;
+  charId: string;
+}) {
+  return postJson<{
+    charId: string;
+    universeId: string;
+    unlockedTitles: string[];
+    newlyUnlockedMessages: string[];
+    publicBadges: Array<{ title: string; description: string; isExclusive: boolean }>;
+    lorebookEntries: import('../data/specialTitles').EvaluatedCharacterTitle[];
+  }>('/api/titles/evaluate', params);
+}
+
+export async function apiGeneratePostRaceReaction(params: {
+  world: WorldPreset;
+  persona: UserPersona;
+  raceId: string;
+  raceRecords: NonNullable<WorldState['raceRecords']>;
+  candidates: UmamusumeCharacter[];
+  relations: Record<string, CharacterRelation>;
+  simClock?: SimulationClockPayload;
+}) {
+  return postJson<{
+    posts: GeneratedPostPayload[];
+    hashtags: string[];
+  }>('/api/social/race-reaction', {
+    world: params.world,
+    persona: params.persona,
+    raceId: params.raceId,
+    raceRecords: params.raceRecords,
+    simClock: params.simClock,
+    candidateCharacters: params.candidates.map((c) =>
+      serializeCharacterBrief(c, params.relations[c.id])
+    ),
+  });
+}
 
