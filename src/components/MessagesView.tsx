@@ -106,7 +106,9 @@ interface MessageGroup {
   messages: DirectMessage[];
 }
 
-const MAX_COMPOSER_HEIGHT = 160;
+const MAX_COMPOSER_HEIGHT_DESKTOP = 160;
+const MAX_COMPOSER_HEIGHT_MOBILE = 124;
+const MAX_COMPOSER_HEIGHT_COMPACT = 88;
 const NEAR_BOTTOM_THRESHOLD = 140;
 
 function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
@@ -230,15 +232,76 @@ export function MessagesView({
     [activeConvKey]
   );
 
-  // Auto-resize multiline composer textarea smoothly up to MAX_COMPOSER_HEIGHT
+  const [composerLayout, setComposerLayout] = useState<{
+    maxHeight: number;
+    compactHeight: boolean;
+    keyboardOpen: boolean;
+  }>(() => ({
+    maxHeight:
+      typeof window !== 'undefined' && window.innerWidth >= 768
+        ? MAX_COMPOSER_HEIGHT_DESKTOP
+        : MAX_COMPOSER_HEIGHT_MOBILE,
+    compactHeight: typeof window !== 'undefined' ? window.innerHeight < 560 : false,
+    keyboardOpen: false,
+  }));
+
+  // Adapt composer max height & chrome density to soft keyboard / short viewports
+  useEffect(() => {
+    const syncLayout = () => {
+      const vv = window.visualViewport;
+      const visibleH = vv ? vv.height : window.innerHeight;
+      const width = vv ? vv.width : window.innerWidth;
+      const keyboardOpen = width < 1024 && window.innerHeight - visibleH > 120;
+      const compactHeight = visibleH < 560 || keyboardOpen;
+      const maxHeight =
+        width >= 768 && !compactHeight
+          ? MAX_COMPOSER_HEIGHT_DESKTOP
+          : compactHeight
+            ? MAX_COMPOSER_HEIGHT_COMPACT
+            : MAX_COMPOSER_HEIGHT_MOBILE;
+      setComposerLayout((prev) =>
+        prev.maxHeight === maxHeight &&
+        prev.compactHeight === compactHeight &&
+        prev.keyboardOpen === keyboardOpen
+          ? prev
+          : { maxHeight, compactHeight, keyboardOpen }
+      );
+      // Keep the latest message visible when keyboard shrinks viewport, only if user was already near bottom
+      const key = activeConvKeyRef.current;
+      const el = scrollContainerRef.current;
+      if (key && el && scrollPositionsRef.current[key]?.wasNearBottom !== false) {
+        requestAnimationFrame(() => {
+          if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+          }
+        });
+      }
+    };
+    syncLayout();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', syncLayout);
+    window.addEventListener('resize', syncLayout);
+    return () => {
+      vv?.removeEventListener('resize', syncLayout);
+      window.removeEventListener('resize', syncLayout);
+    };
+  }, []);
+
+  // Auto-resize multiline composer textarea smoothly up to responsive maxHeight
   useLayoutEffect(() => {
     const el = composerInputRef.current;
     if (!el) return;
+    const maxH = composerLayout.maxHeight;
+    el.style.maxHeight = `${maxH}px`;
     el.style.height = 'auto';
-    const nextH = Math.min(MAX_COMPOSER_HEIGHT, Math.max(40, el.scrollHeight));
+    const nextH = Math.min(maxH, Math.max(40, el.scrollHeight));
     el.style.height = `${nextH}px`;
-    el.style.overflowY = el.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden';
-  }, [draft, activeConvKey]);
+    const needsScroll = el.scrollHeight > maxH;
+    el.style.overflowY = needsScroll ? 'auto' : 'hidden';
+    if (needsScroll && el.selectionStart === el.value.length && el.selectionEnd === el.value.length) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [draft, activeConvKey, composerLayout.maxHeight]);
 
   const threadItems = useMemo(() => {
     const existingDmIds = new Set(
@@ -940,7 +1003,11 @@ export function MessagesView({
             )}
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+          <div
+            className={`flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336] ${
+              hasActivePane ? '' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'
+            }`}
+          >
             {pickerMode !== 'none' ? (
               pickerList.map((c) => {
                 const checked = selectedMemberIds.includes(c.id);
@@ -1368,7 +1435,8 @@ export function MessagesView({
               </div>
 
               {/* Group Mood & Bond Delta Strip */}
-              {(activeGroup.lastMoodSummary || (activeGroup.lastDeltas?.length ?? 0) > 0) && (
+              {!composerLayout.compactHeight &&
+                (activeGroup.lastMoodSummary || (activeGroup.lastDeltas?.length ?? 0) > 0) && (
                 <div className="px-4 sm:px-6 py-2 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] shrink-0">
                   <div className="max-w-[920px] mx-auto space-y-1">
                     {activeGroup.lastMoodSummary && (
@@ -1419,7 +1487,11 @@ export function MessagesView({
                   {renderComposerExtras('group')}
                   <form
                     onSubmit={handleSubmit}
-                    className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:pb-3 flex items-end gap-1.5 sm:gap-2"
+                    className={`px-2.5 sm:px-4 pt-2 sm:pt-3 ${
+                      composerLayout.keyboardOpen
+                        ? 'pb-2'
+                        : 'pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:pb-3'
+                    } flex items-end gap-1.5 sm:gap-2`}
                   >
                     <button
                       type="button"
@@ -1454,7 +1526,7 @@ export function MessagesView({
                       onChange={(e) => setDraftForActive(e.target.value)}
                       onKeyDown={handleComposerKeyDown}
                       placeholder={`Message ${activeGroup.name}...`}
-                      className="flex-1 min-w-0 max-h-[160px] resize-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
+                      className="flex-1 min-w-0 box-border overflow-x-hidden resize-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
                     />
                     <button
                       type="submit"
@@ -1523,7 +1595,7 @@ export function MessagesView({
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <div className="font-bold text-[14.5px] sm:text-[15.5px] text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline truncate flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <div className="font-bold text-[14.5px] sm:text-[15.5px] text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <span className="truncate">{activeCharDisplayName}</span>
                       {activeRel?.statusLabel && (
                         <span
@@ -1969,7 +2041,8 @@ export function MessagesView({
               </div>
 
               {/* Status AI Mood & Bond Delta Strip */}
-              {(stripMood || (typeof stripDelta === 'number' && stripDelta !== 0)) && (
+              {!composerLayout.compactHeight &&
+                (stripMood || (typeof stripDelta === 'number' && stripDelta !== 0)) && (
                 <div className="px-3 sm:px-6 py-2 sm:py-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] shrink-0">
                   <div className="max-w-[920px] mx-auto flex items-center gap-3">
                     <CharacterAvatar
@@ -2014,7 +2087,11 @@ export function MessagesView({
                   {renderComposerExtras('dm')}
                   <form
                     onSubmit={handleSubmit}
-                    className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:pb-3 flex items-end gap-1.5 sm:gap-2"
+                    className={`px-2.5 sm:px-4 pt-2 sm:pt-3 ${
+                      composerLayout.keyboardOpen
+                        ? 'pb-2'
+                        : 'pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:pb-3'
+                    } flex items-end gap-1.5 sm:gap-2`}
                   >
                     <button
                       type="button"
@@ -2049,7 +2126,7 @@ export function MessagesView({
                       onChange={(e) => setDraftForActive(e.target.value)}
                       onKeyDown={handleComposerKeyDown}
                       placeholder={`Message ${activeCharDisplayName}...`}
-                      className="flex-1 min-w-0 max-h-[160px] resize-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
+                      className="flex-1 min-w-0 box-border overflow-x-hidden resize-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
                     />
                     <button
                       type="submit"

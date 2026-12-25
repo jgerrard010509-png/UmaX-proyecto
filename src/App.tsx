@@ -395,6 +395,7 @@ export default function App() {
   const [showSkipMenu, setShowSkipMenu] = useState(false);
   const skipMenuRef = useRef<HTMLDivElement | null>(null);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
+  const [dmViewportStyle, setDmViewportStyle] = useState<{ top: number; height: number } | null>(null);
 
   const scrollMainToTop = (behavior: ScrollBehavior = 'smooth') => {
     if (mainScrollRef.current && mainScrollRef.current.scrollTop > 0) {
@@ -402,6 +403,41 @@ export default function App() {
     }
     window.scrollTo({ top: 0, behavior });
   };
+
+  useEffect(() => {
+    if (activeTab !== 'messages' || Boolean(selectedPostId)) {
+      setDmViewportStyle(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!vv) {
+      setDmViewportStyle(null);
+      return;
+    }
+    const syncViewport = () => {
+      const nextHeight = Math.round(vv.height);
+      const nextTop = Math.round(vv.offsetTop);
+      // Only override fixed inset-0 when visualViewport actually differs (e.g. soft keyboard open in iframe/iOS/older Android Chrome)
+      if (nextHeight > 0 && (Math.abs(window.innerHeight - nextHeight) > 8 || nextTop > 0)) {
+        setDmViewportStyle((prev) =>
+          prev && prev.top === nextTop && prev.height === nextHeight
+            ? prev
+            : { top: nextTop, height: nextHeight }
+        );
+      } else {
+        setDmViewportStyle((prev) => (prev === null ? prev : null));
+      }
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+    };
+  }, [activeTab, selectedPostId]);
 
   // Composer state
   const [composerText, setComposerText] = useState('');
@@ -5817,10 +5853,15 @@ export default function App() {
 
   return (
     <div
+      style={
+        isMessagesView && dmViewportStyle
+          ? { top: `${dmViewportStyle.top}px`, height: `${dmViewportStyle.height}px`, bottom: 'auto' }
+          : undefined
+      }
       className={
         isMessagesView
-          ? 'fixed inset-0 h-full w-full flex flex-col overflow-hidden bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]'
-          : 'min-h-[100dvh] h-auto bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA] pb-20 lg:pb-0'
+          ? 'fixed inset-0 w-full flex flex-col overflow-hidden bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]'
+          : 'min-h-[100dvh] bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA] pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0'
       }
     >
       {isMessagesView ? (
@@ -5857,7 +5898,7 @@ export default function App() {
           savingManual={isManualSaving}
         />
       ) : (
-      <div className="max-w-[1265px] w-full mx-auto flex flex-1 min-h-0 lg:flex-none lg:min-h-[100dvh]">
+      <div className="max-w-[1265px] w-full mx-auto flex min-h-[100dvh]">
         {/* LEFT SIDEBAR (Desktop) */}
         <aside className="hidden lg:flex flex-col w-[260px] shrink-0 sticky top-0 h-[100dvh] border-r border-[#EFF3F4] dark:border-[#2F3336] px-3 py-3 justify-between">
           <div className="space-y-4">
@@ -6045,9 +6086,9 @@ export default function App() {
         </aside>
 
         {/* CENTER COLUMN */}
-        <main className="flex-1 min-w-0 min-h-0 max-w-[600px] w-full mx-auto lg:mx-0 md:border-x lg:border-x-0 lg:border-r border-[#EFF3F4] dark:border-[#2F3336] flex flex-col overflow-hidden lg:overflow-visible">
+        <main className="flex-1 min-w-0 max-w-[600px] w-full mx-auto lg:mx-0 md:border-x lg:border-x-0 lg:border-r border-[#EFF3F4] dark:border-[#2F3336] flex flex-col">
           {/* Sticky Top Bar */}
-          <header className="shrink-0 lg:sticky lg:top-0 z-30 min-h-[53px] pt-[env(safe-area-inset-top)] px-3 sm:px-4 bg-white/85 dark:bg-black/80 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-2 sm:gap-3">
+          <header className="sticky top-0 z-30 shrink-0 min-h-[53px] pt-[env(safe-area-inset-top)] px-3 sm:px-4 bg-white/85 dark:bg-black/80 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <h1 className="font-bold text-[19px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
                 {selectedPostId ? 'Post' : pageTitle[activeTab]}
@@ -6217,11 +6258,11 @@ export default function App() {
             </div>
           </header>
 
-          {/* Independently scrollable center content on mobile; natural page flow on desktop */}
+          {/* Center content uses natural document scrolling so touch scrolling works reliably across all tabs */}
           <div
             ref={mainScrollRef}
             data-main-scroll="true"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain lg:overflow-visible lg:flex-none"
+            className="min-w-0"
           >
 
           {/* Pending Save Retry Banner (only shown when a server save actually failed) */}
@@ -6930,9 +6971,10 @@ export default function App() {
       {/* MOBILE BOTTOM NAVIGATION */}
       <nav
         className={`${
-          isMessagesView && hasActiveMobileThread ? 'hidden md:block' : 'block'
-        } lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#2F3336] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-center`}
+          isMessagesView && hasActiveMobileThread ? 'hidden' : 'block'
+        } lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#2F3336] pb-[env(safe-area-inset-bottom)]`}
       >
+        <div className="h-14 grid grid-cols-5 items-center">
         {[
           { id: 'feed' as ActiveTab, label: 'Home', icon: Home },
           { id: 'characters' as ActiveTab, label: 'Roster', icon: Users },
@@ -6968,6 +7010,7 @@ export default function App() {
             </button>
           );
         })}
+        </div>
       </nav>
 
       {/* Quick Post Composer Modal */}
@@ -7311,7 +7354,7 @@ export default function App() {
         <div
           className={`fixed left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2 rounded-full bg-[#1D9BF0] text-white text-[13px] font-semibold shadow-lg pointer-events-none text-center lg:bottom-6 ${
             isMessagesView && hasActiveMobileThread
-              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]'
+              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]'
               : 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))]'
           }`}
         >

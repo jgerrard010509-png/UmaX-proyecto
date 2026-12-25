@@ -13,9 +13,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     width: 100%;
-    overflow-x: clip;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -30,9 +27,6 @@
     @apply bg-white text-[#0F1419] dark:bg-[#000000] dark:text-[#E7E9EA] transition-colors duration-150;
     width: 100%;
     overflow-x: clip;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x pan-y;
   }
 }
 
