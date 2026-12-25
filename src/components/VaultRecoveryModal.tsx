@@ -44,7 +44,7 @@ export function VaultRecoveryModal({
       aria-modal="true"
       aria-label={heading}
     >
-      <div className="w-full max-w-[540px] max-h-[90vh] rounded-3xl bg-white dark:bg-[#0E1013] border border-[#CFD9DE] dark:border-[#2F3336] shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-[540px] max-h-[90dvh] rounded-3xl bg-white dark:bg-[#0E1013] border border-[#CFD9DE] dark:border-[#2F3336] shadow-2xl overflow-hidden flex flex-col">
         <div className="px-5 py-4 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-[#1D9BF0]/12 flex items-center justify-center shrink-0">

@@ -257,10 +257,10 @@ export function EventsView({
         role="dialog"
         aria-modal="true"
         aria-label={activeInteractive.title}
-        className="fixed inset-0 z-50 bg-white dark:bg-[#050608] flex flex-col overflow-hidden"
+        className="fixed inset-0 z-50 h-[100dvh] w-full bg-white dark:bg-[#050608] flex flex-col overflow-hidden"
       >
         {/* Full-Screen Scene Header */}
-        <header className="shrink-0 px-4 sm:px-6 py-3 bg-white/95 dark:bg-[#050608]/95 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#23272D]">
+        <header className="shrink-0 px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 bg-white/95 dark:bg-[#050608]/95 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#23272D]">
           <div className="max-w-3xl w-full mx-auto flex items-center justify-between gap-3">
             <button
               type="button"
@@ -318,7 +318,7 @@ export function EventsView({
         </header>
 
         {/* Scrollable Story Transcript */}
-        <main className="flex-1 overflow-y-auto custom-scrollbar">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar">
           <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 space-y-6">
             {(activeInteractive.turns || []).map((t, idx) => {
               if (t.speaker === 'narrator') {
@@ -378,7 +378,7 @@ export function EventsView({
 
         {/* Bottom Action Dock */}
         <footer className="shrink-0 bg-white/95 dark:bg-[#0B0D10]/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#23272D]">
-          <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-3.5 pb-5 space-y-3">
+          <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3">
             <div className="flex items-center justify-between gap-3">
               <span className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
                 What do you do?
@@ -434,7 +434,7 @@ export function EventsView({
                   onChange={(e) => setActionDraft(e.target.value)}
                   autoFocus
                   placeholder="Write your own move or reply..."
-                  className="flex-1 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+                  className="flex-1 min-w-0 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
                 />
                 <button
                   type="submit"
@@ -461,7 +461,7 @@ export function EventsView({
   }
 
   return (
-    <div className="pb-24 lg:pb-12 divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+    <div className="pb-10 lg:pb-12 divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
       {/* Event Director */}
       <section className="px-4 py-5">
         <div className="rounded-2xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#111316] p-4 space-y-4">

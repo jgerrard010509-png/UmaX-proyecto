@@ -56,7 +56,7 @@ export function OutcomePopup({
       aria-live="polite"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[calc(100vw-24px)] max-w-[420px] rounded-2xl border backdrop-blur-md shadow-2xl text-white p-3.5 animate-post-reveal ${containerClass}`}
+      className={`fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[95] w-[calc(100vw-24px)] max-w-[420px] rounded-2xl border backdrop-blur-md shadow-2xl text-white p-3.5 animate-post-reveal ${containerClass}`}
     >
       <button
         type="button"

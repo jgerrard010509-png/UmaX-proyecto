@@ -49,7 +49,7 @@ export function ActivityLogModal({
       aria-label="Activity Log"
     >
       <div
-        className="w-full sm:max-w-[600px] max-h-[88vh] bg-white dark:bg-[#0B0D10] sm:rounded-3xl rounded-t-3xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden flex flex-col shadow-2xl"
+        className="w-full sm:max-w-[600px] max-h-[88dvh] bg-white dark:bg-[#0B0D10] sm:rounded-3xl rounded-t-3xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden flex flex-col shadow-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">

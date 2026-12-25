@@ -334,7 +334,7 @@ export function PersonaSetupModal({
       onClick={() => canClose && onClose()}
     >
       <div
-        className="w-full max-w-[560px] max-h-[92vh] bg-white dark:bg-black rounded-3xl border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[560px] max-h-[92dvh] bg-white dark:bg-black rounded-3xl border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

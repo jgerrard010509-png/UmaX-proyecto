@@ -742,7 +742,7 @@ export function MessagesView({
   );
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA] overflow-hidden">
+    <div className="flex-1 min-h-0 w-full flex flex-col bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA] overflow-hidden">
       <input
         ref={fileInputRef}
         type="file"
@@ -753,7 +753,7 @@ export function MessagesView({
       />
 
       {/* Full-Screen Top App Bar */}
-      <div className="h-[54px] px-3 sm:px-5 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-white/95 dark:bg-black/95 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
+      <div className="min-h-[54px] pt-[env(safe-area-inset-top)] px-3 sm:px-5 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-white/95 dark:bg-black/95 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <MessageSquare className="w-5 h-5 text-[#1D9BF0] shrink-0" />
           <h1 className="text-[18px] font-extrabold tracking-tight truncate">Messages</h1>
@@ -940,7 +940,7 @@ export function MessagesView({
             )}
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar divide-y divide-[#EFF3F4] dark:divide-[#2F3336]">
             {pickerMode !== 'none' ? (
               pickerList.map((c) => {
                 const checked = selectedMemberIds.includes(c.id);
@@ -1097,11 +1097,11 @@ export function MessagesView({
           {activeGroup ? (
             <>
               {/* Group Chat Header */}
-              <div className="px-4 sm:px-6 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
+              <div className="px-2.5 sm:px-6 py-2.5 sm:py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 sm:gap-3 shrink-0 bg-white dark:bg-black">
                 <button
                   type="button"
                   onClick={() => onSelectActiveGroup(null)}
-                  className="md:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
+                  className="md:hidden p-1.5 -ml-0.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
                   aria-label="Back to conversations"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -1166,7 +1166,7 @@ export function MessagesView({
                 <div
                   ref={scrollContainerRef}
                   onScroll={handleScroll}
-                  className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 lg:px-8 py-5"
+                  className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar px-3 sm:px-6 lg:px-8 py-4 sm:py-5"
                 >
                   <div className="max-w-[920px] mx-auto space-y-4">
                     {activeGroup.messages.length === 0 && (
@@ -1417,12 +1417,15 @@ export function MessagesView({
               >
                 <div className="max-w-[920px] mx-auto">
                   {renderComposerExtras('group')}
-                  <form onSubmit={handleSubmit} className="px-3 sm:px-4 py-3 flex items-end gap-2">
+                  <form
+                    onSubmit={handleSubmit}
+                    className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:pb-3 flex items-end gap-1.5 sm:gap-2"
+                  >
                     <button
                       type="button"
                       disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
                       onClick={() => fileInputRef.current?.click()}
-                      className="p-2.5 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
+                      className="p-2 sm:p-2.5 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
                       title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
                       aria-label="Attach images"
                     >
@@ -1434,7 +1437,7 @@ export function MessagesView({
                         setReactionPickerTarget(null);
                         setEmojiPickerOpen((v) => !v);
                       }}
-                      className={`p-2.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0 ${
+                      className={`p-2 sm:p-2.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0 ${
                         emojiPickerOpen
                           ? 'text-[#1D9BF0] bg-[#1D9BF0]/10'
                           : 'text-[#536471] dark:text-[#8B98A5]'
@@ -1450,8 +1453,8 @@ export function MessagesView({
                       value={draft}
                       onChange={(e) => setDraftForActive(e.target.value)}
                       onKeyDown={handleComposerKeyDown}
-                      placeholder={`Message ${activeGroup.name}... (Shift+Enter for new line)`}
-                      className="flex-1 min-w-0 resize-none px-4 py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
+                      placeholder={`Message ${activeGroup.name}...`}
+                      className="flex-1 min-w-0 max-h-[160px] resize-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
                     />
                     <button
                       type="submit"
@@ -1500,11 +1503,11 @@ export function MessagesView({
           ) : (
             <>
               {/* DM Header */}
-              <div className="px-4 sm:px-6 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-3 shrink-0 bg-white dark:bg-black">
+              <div className="px-2.5 sm:px-6 py-2.5 sm:py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-2 sm:gap-3 shrink-0 bg-white dark:bg-black">
                 <button
                   type="button"
                   onClick={() => onSelectActiveChar(null)}
-                  className="md:hidden p-1.5 -ml-1.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]"
+                  className="md:hidden p-1.5 -ml-0.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0"
                   aria-label="Back to conversations"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -1512,7 +1515,7 @@ export function MessagesView({
                 <button
                   type="button"
                   onClick={() => onSelectCharacterProfile(activeChar.id)}
-                  className="flex items-center gap-3 min-w-0 flex-1 text-left group"
+                  className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 text-left group"
                 >
                   <CharacterAvatar
                     character={activeChar}
@@ -1520,11 +1523,11 @@ export function MessagesView({
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <div className="font-bold text-[15.5px] text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline truncate flex items-center gap-2 flex-wrap">
+                    <div className="font-bold text-[14.5px] sm:text-[15.5px] text-[#0F1419] dark:text-[#E7E9EA] group-hover:underline truncate flex items-center gap-1.5 sm:gap-2 flex-wrap">
                       <span className="truncate">{activeCharDisplayName}</span>
                       {activeRel?.statusLabel && (
                         <span
-                          className={`shrink-0 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border ${getRelationshipBadgeClass(
+                          className={`shrink-0 max-w-[140px] sm:max-w-none truncate text-[10px] sm:text-[10.5px] font-bold px-2 sm:px-2.5 py-0.5 rounded-full border ${getRelationshipBadgeClass(
                             activeRel.statusLabel
                           )}`}
                         >
@@ -1703,7 +1706,7 @@ export function MessagesView({
                 <div
                   ref={scrollContainerRef}
                   onScroll={handleScroll}
-                  className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 lg:px-8 py-5"
+                  className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar px-3 sm:px-6 lg:px-8 py-4 sm:py-5"
                 >
                   <div className="max-w-[920px] mx-auto space-y-5">
                     {activeMessages.length === 0 && (
@@ -1967,7 +1970,7 @@ export function MessagesView({
 
               {/* Status AI Mood & Bond Delta Strip */}
               {(stripMood || (typeof stripDelta === 'number' && stripDelta !== 0)) && (
-                <div className="px-4 sm:px-6 py-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] shrink-0">
+                <div className="px-3 sm:px-6 py-2 sm:py-2.5 border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] shrink-0">
                   <div className="max-w-[920px] mx-auto flex items-center gap-3">
                     <CharacterAvatar
                       character={activeChar}
@@ -2009,12 +2012,15 @@ export function MessagesView({
               >
                 <div className="max-w-[920px] mx-auto">
                   {renderComposerExtras('dm')}
-                  <form onSubmit={handleSubmit} className="px-3 sm:px-4 py-3 flex items-end gap-2">
+                  <form
+                    onSubmit={handleSubmit}
+                    className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:pb-3 flex items-end gap-1.5 sm:gap-2"
+                  >
                     <button
                       type="button"
                       disabled={uploadingImage || draftImages.length >= MAX_DM_IMAGES}
                       onClick={() => fileInputRef.current?.click()}
-                      className="p-2.5 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
+                      className="p-2 sm:p-2.5 rounded-full text-[#536471] dark:text-[#8B98A5] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-40 shrink-0"
                       title={`Attach images (up to ${MAX_DM_IMAGES}) or paste with Ctrl+V`}
                       aria-label="Attach images"
                     >
@@ -2026,7 +2032,7 @@ export function MessagesView({
                         setReactionPickerTarget(null);
                         setEmojiPickerOpen((v) => !v);
                       }}
-                      className={`p-2.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0 ${
+                      className={`p-2 sm:p-2.5 rounded-full hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] shrink-0 ${
                         emojiPickerOpen
                           ? 'text-[#1D9BF0] bg-[#1D9BF0]/10'
                           : 'text-[#536471] dark:text-[#8B98A5]'
@@ -2042,8 +2048,8 @@ export function MessagesView({
                       value={draft}
                       onChange={(e) => setDraftForActive(e.target.value)}
                       onKeyDown={handleComposerKeyDown}
-                      placeholder={`Message ${activeCharDisplayName}... (Shift+Enter for new line)`}
-                      className="flex-1 min-w-0 resize-none px-4 py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
+                      placeholder={`Message ${activeCharDisplayName}...`}
+                      className="flex-1 min-w-0 max-h-[160px] resize-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14.5px] leading-snug text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] dark:placeholder:text-[#71767B] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0] break-words"
                     />
                     <button
                       type="submit"

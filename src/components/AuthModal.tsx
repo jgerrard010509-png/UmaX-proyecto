@@ -201,7 +201,7 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
 
   if (issuedRecovery) {
     return (
-      <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-white dark:bg-black flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto">
         <div className="w-full max-w-[440px] rounded-3xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#0B0D10] p-6 shadow-xl space-y-5">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -268,7 +268,7 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
   }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-white dark:bg-black flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto">
       <div className="w-full max-w-[440px] rounded-3xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#0B0D10] p-6 shadow-xl space-y-5">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center space-y-2">

@@ -7031,6 +7031,182 @@ function evaluateCreatorRecognition(params) {
   };
 }
 
+// src/utils/verification.ts
+var COMMUNITY_VERIFICATION_TIERS = {
+  blue: {
+    id: "blue",
+    label: "Verified Account",
+    badgeColor: "#1D9BF0",
+    minFollowers: 25e3,
+    description: "Blue checkmark for established community personas with sustained reach at Tracen."
+  }
+};
+var DEFAULT_BLUE_VERIFICATION_THRESHOLD = COMMUNITY_VERIFICATION_TIERS.blue.minFollowers;
+function isCanonicalCreatorPersonaHandle2(handle) {
+  if (!handle) return false;
+  return normalizeIdentityToken(handle) === CREATOR_CANONICAL_HANDLE;
+}
+
+// src/utils/autoTexts.ts
+var AUTO_TEXT_CONFIG = {
+  globalCooldownMs: 15 * 60 * 1e3,
+  // 15 minutes globally
+  perCharacterCooldownMs: 45 * 60 * 1e3,
+  // 45 minutes per character
+  characterInactivityMs: 8 * 60 * 1e3,
+  // 8 minutes of thread inactivity
+  recentAnyDmGraceMs: 4 * 60 * 1e3,
+  // 4 minutes after user sends any DM
+  schedulerMinIntervalMs: 8 * 60 * 1e3,
+  // 8 minutes min randomized interval
+  schedulerMaxIntervalMs: 14 * 60 * 1e3,
+  // 14 minutes max randomized interval
+  contextMessageWindow: 14
+};
+function parseIsoMs(iso) {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+function mergeAutoTextPersistedStates(a, b) {
+  if (!a && !b) return void 0;
+  const maxIso = (x, y) => {
+    const mx = parseIsoMs(x);
+    const my = parseIsoMs(y);
+    if (mx === 0 && my === 0) return void 0;
+    return mx >= my ? x : y;
+  };
+  const mergeMap = (m1 = {}, m2 = {}) => {
+    const keys = /* @__PURE__ */ new Set([...Object.keys(m1), ...Object.keys(m2)]);
+    if (keys.size === 0) return void 0;
+    const out = {};
+    for (const k of keys) {
+      const winner = maxIso(m1[k], m2[k]);
+      if (winner) out[k] = winner;
+    }
+    return out;
+  };
+  return {
+    lastGlobalAutoTextAt: maxIso(a?.lastGlobalAutoTextAt, b?.lastGlobalAutoTextAt),
+    lastAnyUserDmAt: maxIso(a?.lastAnyUserDmAt, b?.lastAnyUserDmAt),
+    lastCharAutoTextAt: mergeMap(a?.lastCharAutoTextAt, b?.lastCharAutoTextAt),
+    lastCharUserActivityAt: mergeMap(a?.lastCharUserActivityAt, b?.lastCharUserActivityAt)
+  };
+}
+
+// src/utils/personaManagement.ts
+function normalizePersonaHandleKey(handle) {
+  return String(handle || "").trim().replace(/^@+/, "").toLowerCase();
+}
+function isProtectedCreatorPersona(persona, isAccountCreator) {
+  if (!persona) return false;
+  return Boolean(isAccountCreator) && isCanonicalCreatorPersonaHandle2(persona.handle);
+}
+function deduplicateSavedPersonasList(list) {
+  const score = (p) => (p.avatarUrl ? 4 : 0) + (p.bannerUrl ? 3 : 0) + (p.description?.trim() ? 3 : 0) + (p.bio?.trim() ? 2 : 0) + (p.verification?.status === "approved" ? 2 : 0);
+  const byHandle = /* @__PURE__ */ new Map();
+  for (const p of list || []) {
+    if (!p || !p.handle) continue;
+    const key = normalizePersonaHandleKey(p.handle);
+    if (!key) continue;
+    const existing = byHandle.get(key);
+    if (!existing || score(p) > score(existing)) {
+      byHandle.set(key, p);
+    }
+  }
+  return Array.from(byHandle.values());
+}
+function selectFallbackPersonaAfterDeletion(remaining, isAccountCreator) {
+  if (remaining.length === 0) return void 0;
+  if (isAccountCreator) {
+    const creatorPersona = remaining.find(
+      (p) => isCanonicalCreatorPersonaHandle2(p.handle)
+    );
+    if (creatorPersona) return creatorPersona;
+  }
+  return remaining[0];
+}
+function canDeleteSavedPersona(params) {
+  const targetKey = normalizePersonaHandleKey(params.targetPersona.handle);
+  const activeKey = normalizePersonaHandleKey(params.activePersona.handle);
+  const isActive = Boolean(targetKey && targetKey === activeKey);
+  if (!targetKey) {
+    return { allowed: false, isActive, reason: "Invalid persona handle." };
+  }
+  if (isProtectedCreatorPersona(params.targetPersona, params.isAccountCreator)) {
+    return {
+      allowed: false,
+      isActive,
+      reason: "The official creator identity (@sahnenmann) is protected and cannot be deleted."
+    };
+  }
+  const deduped = deduplicateSavedPersonasList(params.savedPersonas);
+  const remaining = deduped.filter(
+    (p) => normalizePersonaHandleKey(p.handle) !== targetKey
+  );
+  const activeExistsInRemaining = remaining.some(
+    (p) => normalizePersonaHandleKey(p.handle) === activeKey
+  );
+  const fallbackPersona = isActive ? selectFallbackPersonaAfterDeletion(remaining, params.isAccountCreator) : activeExistsInRemaining ? params.activePersona : selectFallbackPersonaAfterDeletion(remaining, params.isAccountCreator);
+  if (isActive && !fallbackPersona) {
+    return {
+      allowed: false,
+      isActive,
+      reason: "At least one active persona is required. Create or switch to another persona before deleting this one."
+    };
+  }
+  if (remaining.length === 0 && deduped.length <= 1) {
+    return {
+      allowed: false,
+      isActive,
+      reason: "Cannot delete your last remaining saved persona. Create another persona first."
+    };
+  }
+  return {
+    allowed: true,
+    isActive,
+    fallbackPersona
+  };
+}
+function deleteSavedPersonaFromWorldState(params) {
+  const targetKey = normalizePersonaHandleKey(params.targetHandle);
+  const deduped = deduplicateSavedPersonasList([
+    ...params.state.savedPersonas || [],
+    ...params.state.persona ? [params.state.persona] : []
+  ]);
+  const targetObj = deduped.find((p) => normalizePersonaHandleKey(p.handle) === targetKey) || params.state.persona;
+  const check = canDeleteSavedPersona({
+    savedPersonas: deduped,
+    activePersona: params.state.persona,
+    targetPersona: targetObj,
+    isAccountCreator: params.isAccountCreator
+  });
+  if (!check.allowed) {
+    return { ok: false, error: check.reason || "Cannot delete this persona." };
+  }
+  const remaining = deduped.filter(
+    (p) => normalizePersonaHandleKey(p.handle) !== targetKey
+  );
+  const switchedToFallback = check.isActive ? check.fallbackPersona : void 0;
+  const nextActivePersona = switchedToFallback || params.state.persona;
+  const tombstones = new Set(
+    (params.state.deletedSavedPersonaHandles || []).map(normalizePersonaHandleKey).filter(Boolean)
+  );
+  tombstones.add(targetKey);
+  const nextState = {
+    ...params.state,
+    persona: nextActivePersona,
+    savedPersonas: remaining,
+    deletedSavedPersonaHandles: Array.from(tombstones)
+  };
+  return {
+    ok: true,
+    nextState,
+    switchedToFallback,
+    deletedHandleKey: targetKey
+  };
+}
+
 // server/attachments.ts
 import crypto from "crypto";
 import fs from "fs";
@@ -8341,6 +8517,47 @@ function mergeMessagesChronologically(existing = [], incoming = []) {
     return a.order - b.order;
   }).map((entry) => entry.item);
 }
+function sanitizePersonaVerificationAgainstExisting(incomingPersona, existingPersona, account) {
+  const next = structuredClone(incomingPersona);
+  const creator = isAuthoritativeCreator(account);
+  const normHandle = normalizeIdentityToken(next.handle || "");
+  if (isReservedCreatorHandle(next.handle || "") || normHandle === CREATOR_CANONICAL_USERNAME) {
+    if (creator && isCanonicalCreatorPersonaHandle2(next.handle)) {
+      delete next.verification;
+      return next;
+    }
+    delete next.verification;
+    return next;
+  }
+  const existingVer = existingPersona?.verification;
+  if (existingVer && existingVer.status && existingVer.status !== "none" && normalizeIdentityToken(existingVer.verifiedHandle || "") === normHandle) {
+    const reqThreshold = typeof existingVer.followerThresholdAtRequest === "number" && existingVer.followerThresholdAtRequest > 0 ? existingVer.followerThresholdAtRequest : DEFAULT_BLUE_VERIFICATION_THRESHOLD;
+    if (existingVer.status === "approved" && (next.followers ?? 0) < reqThreshold) {
+      next.verification = {
+        ...existingVer,
+        status: "rejected",
+        reviewedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        reason: `Follower count fell below ${reqThreshold.toLocaleString()} required for Blue Verification.`
+      };
+    } else {
+      next.verification = structuredClone(existingVer);
+    }
+  } else {
+    delete next.verification;
+  }
+  return next;
+}
+function findExistingPersonaByHandle(state, handle) {
+  if (!state) return void 0;
+  const key = normalizePersonaHandleKey(handle);
+  if (!key) return void 0;
+  if (state.persona && normalizePersonaHandleKey(state.persona.handle) === key) {
+    return state.persona;
+  }
+  return (state.savedPersonas || []).find(
+    (p) => normalizePersonaHandleKey(p.handle) === key
+  );
+}
 function mergeUniverseStateNonDestructively(existing, incoming) {
   const base = structuredClone(existing);
   const inc = structuredClone(incoming);
@@ -8350,6 +8567,25 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
     world: inc.world && typeof inc.world === "object" ? { ...base.world || {}, ...inc.world } : base.world,
     persona: inc.persona && typeof inc.persona === "object" ? { ...base.persona || {}, ...inc.persona } : base.persona
   };
+  const hasExplicitIncomingTombstones = Array.isArray(inc.deletedSavedPersonaHandles);
+  const deletedSet = new Set(
+    (hasExplicitIncomingTombstones ? inc.deletedSavedPersonaHandles || [] : base.deletedSavedPersonaHandles || []).map(normalizePersonaHandleKey).filter(Boolean)
+  );
+  if (!hasExplicitIncomingTombstones && Array.isArray(base.deletedSavedPersonaHandles)) {
+    for (const h of base.deletedSavedPersonaHandles) {
+      const k = normalizePersonaHandleKey(h);
+      if (k) deletedSet.add(k);
+    }
+  }
+  const rawSavedList = Array.isArray(inc.savedPersonas) ? inc.savedPersonas : Array.isArray(base.savedPersonas) ? base.savedPersonas : [];
+  merged.savedPersonas = deduplicateSavedPersonasList(rawSavedList).filter(
+    (sp) => !deletedSet.has(normalizePersonaHandleKey(sp.handle))
+  );
+  merged.deletedSavedPersonaHandles = deletedSet.size > 0 ? Array.from(deletedSet) : void 0;
+  merged.autoTextState = mergeAutoTextPersistedStates(
+    base.autoTextState,
+    inc.autoTextState
+  );
   const mergedDms = { ...merged.dms || {} };
   for (const [charId, existingThread] of Object.entries(existing.dms || {})) {
     if (!Array.isArray(existingThread) || existingThread.length === 0) continue;
@@ -8450,7 +8686,23 @@ function updateUniverseForAccount(account, universeId, patch) {
     }
   }
   if (patch.state && typeof patch.state === "object") {
-    rec.state = patch.allowDestructiveReset ? structuredClone(patch.state) : mergeUniverseStateNonDestructively(rec.state, patch.state);
+    const prevState = rec.state;
+    const nextState = patch.allowDestructiveReset ? structuredClone(patch.state) : mergeUniverseStateNonDestructively(rec.state, patch.state);
+    if (nextState.persona) {
+      const existingMatch = findExistingPersonaByHandle(prevState, nextState.persona.handle);
+      nextState.persona = sanitizePersonaVerificationAgainstExisting(
+        nextState.persona,
+        existingMatch,
+        account
+      );
+    }
+    if (Array.isArray(nextState.savedPersonas)) {
+      nextState.savedPersonas = nextState.savedPersonas.map((sp) => {
+        const existingMatch = findExistingPersonaByHandle(prevState, sp.handle);
+        return sanitizePersonaVerificationAgainstExisting(sp, existingMatch, account);
+      });
+    }
+    rec.state = nextState;
     if (rec.state?.world) {
       rec.state.world.name = rec.name;
     }
@@ -8998,6 +9250,17 @@ function restoreAccountBackupBundle(account, bundle) {
           `Persona "${tpl.displayName}" handle was reset to @${account.publicHandle} because @${rawTplHandle} is reserved.`
         );
       }
+      const normSafeHandle = normalizeIdentityToken(safeHandle);
+      const incomingTplVer = tpl.verification;
+      const restoredTplVerification = incomingTplVer && incomingTplVer.status === "approved" && !isReservedCreatorHandle(safeHandle) && normSafeHandle !== CREATOR_CANONICAL_USERNAME && normalizeIdentityToken(incomingTplVer.verifiedHandle || "") === normSafeHandle ? {
+        status: "approved",
+        tier: "blue",
+        verifiedHandle: normSafeHandle,
+        requestedAt: incomingTplVer.requestedAt,
+        reviewedAt: incomingTplVer.reviewedAt,
+        followerThresholdAtRequest: typeof incomingTplVer.followerThresholdAtRequest === "number" ? incomingTplVer.followerThresholdAtRequest : DEFAULT_BLUE_VERIFICATION_THRESHOLD,
+        reason: incomingTplVer.reason
+      } : void 0;
       workingDb.personas.push({
         id: typeof tpl.id === "string" && tpl.id.trim() && !workingDb.personas.some((p) => p.id === tpl.id) ? tpl.id : `per_${crypto2.randomBytes(8).toString("hex")}`,
         accountId: account.id,
@@ -9010,6 +9273,7 @@ function restoreAccountBackupBundle(account, bundle) {
         avatarUrl: sanitizePersonaImageUrl(tpl.avatarUrl, MAX_AVATAR_DATA_URL_LEN),
         bannerUrl: sanitizePersonaImageUrl(tpl.bannerUrl, MAX_BANNER_DATA_URL_LEN) || void 0,
         avatarColor: sanitizeAvatarColor(tpl.avatarColor),
+        verification: restoredTplVerification,
         sourceKey,
         createdAt: tpl.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -9144,6 +9408,7 @@ function toGlobalPersonaTemplate(rec) {
     avatarUrl: rec.avatarUrl,
     bannerUrl: rec.bannerUrl || void 0,
     avatarColor: rec.avatarColor,
+    verification: rec.verification ? structuredClone(rec.verification) : void 0,
     createdAt: rec.createdAt,
     updatedAt: rec.updatedAt
   };
@@ -9343,6 +9608,9 @@ function updatePersonaForAccount(account, personaId, patch) {
         error: handleCheck.error
       };
     }
+    if (normalizeIdentityToken(handleCheck.handle) !== normalizeIdentityToken(rec.handle)) {
+      delete rec.verification;
+    }
     rec.handle = handleCheck.handle;
   }
   if (typeof patch.displayName === "string") {
@@ -9398,6 +9666,222 @@ function deletePersonaForAccount(accountId, personaId) {
   }
   saveDb(db, { backupReason: "persona-delete" });
   return true;
+}
+function deleteSavedPersonaInUniverse(account, universeId, targetHandle, options) {
+  const db = loadDb();
+  const rec = db.universes.find((u) => u.id === universeId && u.accountId === account.id);
+  if (!rec) {
+    return { ok: false, status: 404, error: "Universe not found." };
+  }
+  const creator = isAuthoritativeCreator(account);
+  const result = deleteSavedPersonaFromWorldState({
+    state: rec.state,
+    targetHandle,
+    isAccountCreator: creator
+  });
+  if (!result.ok) {
+    return { ok: false, status: 400, error: result.error };
+  }
+  rec.state = result.nextState;
+  rec.revision = (rec.revision || 1) + 1;
+  rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  let deletedGlobalTemplateId;
+  if (options?.alsoDeleteGlobalTemplateId && Array.isArray(db.personas)) {
+    const idx = db.personas.findIndex(
+      (p) => p.id === options.alsoDeleteGlobalTemplateId && p.accountId === account.id
+    );
+    if (idx !== -1) {
+      const targetTpl = db.personas[idx];
+      if (!(creator && isCanonicalCreatorPersonaHandle2(targetTpl.handle))) {
+        const [removed] = db.personas.splice(idx, 1);
+        deletedGlobalTemplateId = removed.id;
+        const acc = db.accounts.find((a) => a.id === account.id);
+        if (acc) {
+          const keys = new Set(
+            Array.isArray(acc.dismissedPersonaKeys) ? acc.dismissedPersonaKeys : []
+          );
+          if (removed.sourceKey) keys.add(removed.sourceKey);
+          keys.add(normalizePersonaSourceKey(removed, creator));
+          acc.dismissedPersonaKeys = Array.from(keys);
+        }
+      }
+    }
+  }
+  saveDb(db, { backupReason: "saved-persona-delete" });
+  return {
+    ok: true,
+    universe: rec,
+    switchedToFallback: result.switchedToFallback,
+    deletedGlobalTemplateId
+  };
+}
+function syncPersonaVerificationInUniverse(state, targetHandleKey, verification) {
+  let updatedTarget = null;
+  if (state.persona && normalizePersonaHandleKey(state.persona.handle) === targetHandleKey) {
+    state.persona = { ...state.persona, verification: structuredClone(verification) };
+    updatedTarget = state.persona;
+  }
+  if (Array.isArray(state.savedPersonas)) {
+    state.savedPersonas = state.savedPersonas.map((sp) => {
+      if (normalizePersonaHandleKey(sp.handle) !== targetHandleKey) return sp;
+      const next = { ...sp, verification: structuredClone(verification) };
+      if (!updatedTarget) updatedTarget = next;
+      return next;
+    });
+  }
+  return updatedTarget;
+}
+function requestPersonaBlueVerification(account, params) {
+  const db = loadDb();
+  const rec = db.universes.find(
+    (u) => u.id === params.universeId && u.accountId === account.id
+  );
+  if (!rec) {
+    return { ok: false, status: 404, code: "NOT_FOUND", error: "Universe not found." };
+  }
+  const targetKey = normalizePersonaHandleKey(params.personaHandle);
+  const target = findExistingPersonaByHandle(rec.state, targetKey);
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      code: "PERSONA_NOT_FOUND",
+      error: "Persona not found in this universe."
+    };
+  }
+  const creator = isAuthoritativeCreator(account);
+  if (isReservedCreatorHandle(target.handle || "") || normalizeIdentityToken(target.handle || "") === CREATOR_CANONICAL_USERNAME) {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREATOR_HANDLE_EXEMPT",
+      error: creator ? `Official creator persona @${CREATOR_CANONICAL_HANDLE} already holds the exclusive Creator Verified badge.` : `The handle @${CREATOR_CANONICAL_HANDLE} is reserved and ineligible for Blue Verification.`
+    };
+  }
+  const threshold = typeof params.followerThreshold === "number" && params.followerThreshold > 0 ? Math.round(params.followerThreshold) : DEFAULT_BLUE_VERIFICATION_THRESHOLD;
+  const currentFollowers = Math.max(0, Math.round(target.followers || 0));
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  if (currentFollowers < threshold) {
+    const rejected = {
+      status: "rejected",
+      tier: "blue",
+      verifiedHandle: target.handle,
+      requestedAt: now,
+      reviewedAt: now,
+      followerThresholdAtRequest: threshold,
+      reason: `Needs ${threshold.toLocaleString()} followers (currently ${currentFollowers.toLocaleString()}).`
+    };
+    syncPersonaVerificationInUniverse(rec.state, targetKey, rejected);
+    rec.revision = (rec.revision || 1) + 1;
+    rec.updatedAt = now;
+    saveDb(db);
+    return {
+      ok: false,
+      status: 400,
+      code: "BELOW_FOLLOWER_THRESHOLD",
+      error: rejected.reason,
+      verification: rejected
+    };
+  }
+  if (target.verification?.status === "approved" && normalizeIdentityToken(target.verification.verifiedHandle || "") === targetKey) {
+    return {
+      ok: true,
+      verification: target.verification,
+      persona: target,
+      universe: rec
+    };
+  }
+  const pending = {
+    status: "pending",
+    tier: "blue",
+    verifiedHandle: target.handle,
+    requestedAt: now,
+    followerThresholdAtRequest: threshold,
+    reason: "Verification request submitted and awaiting review."
+  };
+  const updatedPersona = syncPersonaVerificationInUniverse(rec.state, targetKey, pending);
+  for (const tpl of db.personas || []) {
+    if (tpl.accountId === account.id && normalizePersonaHandleKey(tpl.handle) === targetKey) {
+      tpl.verification = structuredClone(pending);
+      tpl.updatedAt = now;
+    }
+  }
+  rec.revision = (rec.revision || 1) + 1;
+  rec.updatedAt = now;
+  saveDb(db);
+  return {
+    ok: true,
+    verification: pending,
+    persona: updatedPersona,
+    universe: rec
+  };
+}
+function reviewPersonaBlueVerification(account, params) {
+  const db = loadDb();
+  const rec = db.universes.find(
+    (u) => u.id === params.universeId && u.accountId === account.id
+  );
+  if (!rec) {
+    return { ok: false, status: 404, code: "NOT_FOUND", error: "Universe not found." };
+  }
+  const targetKey = normalizePersonaHandleKey(params.personaHandle);
+  const target = findExistingPersonaByHandle(rec.state, targetKey);
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      code: "PERSONA_NOT_FOUND",
+      error: "Persona not found in this universe."
+    };
+  }
+  if (isReservedCreatorHandle(target.handle || "") || normalizeIdentityToken(target.handle || "") === CREATOR_CANONICAL_USERNAME) {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREATOR_HANDLE_EXEMPT",
+      error: "Reserved creator handles do not use Community Blue Verification."
+    };
+  }
+  const threshold = typeof target.verification?.followerThresholdAtRequest === "number" && target.verification.followerThresholdAtRequest > 0 ? target.verification.followerThresholdAtRequest : typeof params.followerThreshold === "number" && params.followerThreshold > 0 ? Math.round(params.followerThreshold) : DEFAULT_BLUE_VERIFICATION_THRESHOLD;
+  const currentFollowers = Math.max(0, Math.round(target.followers || 0));
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const hasValidPending = target.verification?.status === "pending" && normalizePersonaHandleKey(target.verification.verifiedHandle) === targetKey;
+  if (!hasValidPending) {
+    return {
+      ok: false,
+      status: 400,
+      code: "NO_PENDING_REQUEST",
+      error: "Submit a verification request before running review."
+    };
+  }
+  const meetsServerRules = currentFollowers >= threshold && Boolean(target.displayName?.trim() && target.displayName.trim().length >= 2);
+  const finalStatus = !meetsServerRules || params.decision === "rejected" ? "rejected" : "approved";
+  const finalReason = finalStatus === "approved" ? String(params.reason || "").trim().slice(0, 140) || `Verified at ${currentFollowers.toLocaleString()} followers.` : String(params.reason || "").trim().slice(0, 140) || `Did not meet server verification requirements (${threshold.toLocaleString()} followers & complete profile).`;
+  const reviewed = {
+    status: finalStatus,
+    tier: "blue",
+    verifiedHandle: target.handle,
+    requestedAt: target.verification?.requestedAt || now,
+    reviewedAt: now,
+    followerThresholdAtRequest: threshold,
+    reason: finalReason
+  };
+  const updatedPersona = syncPersonaVerificationInUniverse(rec.state, targetKey, reviewed);
+  for (const tpl of db.personas || []) {
+    if (tpl.accountId === account.id && normalizePersonaHandleKey(tpl.handle) === targetKey) {
+      tpl.verification = structuredClone(reviewed);
+      tpl.updatedAt = now;
+    }
+  }
+  rec.revision = (rec.revision || 1) + 1;
+  rec.updatedAt = now;
+  saveDb(db);
+  return {
+    ok: true,
+    verification: reviewed,
+    persona: updatedPersona,
+    universe: rec
+  };
 }
 
 // src/easter-eggs/creatorReactions.ts
@@ -19065,6 +19549,120 @@ app.delete("/api/personas/:id", async (req, res) => {
     res.status(503).json({ error: "Database temporarily unavailable." });
   }
 });
+app.post("/api/universes/:id/saved-personas/delete", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const universeId = String(req.params.id || "");
+  const { handle, alsoDeleteGlobalTemplateId } = req.body || {};
+  if (typeof handle !== "string" || !handle.trim()) {
+    res.status(400).json({ error: "Target persona handle is required." });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) return { ok: false, status: 401, error: "Authentication required." };
+      return deleteSavedPersonaInUniverse(account, universeId, handle, {
+        alsoDeleteGlobalTemplateId: typeof alsoDeleteGlobalTemplateId === "string" && alsoDeleteGlobalTemplateId.trim() ? alsoDeleteGlobalTemplateId.trim() : void 0
+      });
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json({
+      ok: true,
+      universe: toUniverseSummary(out.universe),
+      state: out.universe.state,
+      switchedToFallback: out.switchedToFallback || null,
+      deletedGlobalTemplateId: out.deletedGlobalTemplateId || null
+    });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to delete saved persona in universe:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.post("/api/personas/verification/request", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const { universeId, personaHandle } = req.body || {};
+  if (typeof universeId !== "string" || !universeId.trim() || typeof personaHandle !== "string" || !personaHandle.trim()) {
+    res.status(400).json({ error: "universeId and personaHandle are required." });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, code: "UNAUTHENTICATED", error: "Authentication required." };
+      }
+      return requestPersonaBlueVerification(account, {
+        universeId: universeId.trim(),
+        personaHandle: personaHandle.trim()
+      });
+    });
+    if (!out.ok) {
+      res.status(out.status).json({
+        code: out.code,
+        error: out.error,
+        verification: "verification" in out ? out.verification : void 0
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      verification: out.verification,
+      persona: out.persona,
+      universe: toUniverseSummary(out.universe)
+    });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to request persona verification:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
+app.post("/api/personas/verification/review", async (req, res) => {
+  if (!verifyMutationOrigin(req)) {
+    res.status(403).json({ error: "Invalid request origin." });
+    return;
+  }
+  const { universeId, personaHandle, decision, reason } = req.body || {};
+  if (typeof universeId !== "string" || !universeId.trim() || typeof personaHandle !== "string" || !personaHandle.trim()) {
+    res.status(400).json({ error: "universeId and personaHandle are required." });
+    return;
+  }
+  try {
+    const out = await withDbLock(() => {
+      const account = getAuthenticatedAccount(req);
+      if (!account) {
+        return { ok: false, status: 401, code: "UNAUTHENTICATED", error: "Authentication required." };
+      }
+      const safeDecision = decision === "rejected" || decision === "approved" ? decision : void 0;
+      return reviewPersonaBlueVerification(account, {
+        universeId: universeId.trim(),
+        personaHandle: personaHandle.trim(),
+        decision: safeDecision,
+        reason: typeof reason === "string" ? reason : void 0
+      });
+    });
+    if (!out.ok) {
+      res.status(out.status).json({ code: out.code, error: out.error });
+      return;
+    }
+    res.json({
+      ok: true,
+      verification: out.verification,
+      persona: out.persona,
+      universe: toUniverseSummary(out.universe)
+    });
+  } catch (err) {
+    console.error("[UmaX DB] Failed to review persona verification:", err);
+    res.status(503).json({ error: "Database temporarily unavailable." });
+  }
+});
 app.get("/api/media/post-image", async (req, res) => {
   const charName = String(req.query.char || "").slice(0, 80);
   const text = String(req.query.text || "").slice(0, 300);
@@ -21255,6 +21853,8 @@ app.post("/api/social/proactive-dm", async (req, res) => {
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
+    const recentDmWindow = (messages || []).slice(-14);
+    const hasOngoingConversation = recentDmWindow.length > 0;
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
 ${clockContext}
 ${upcomingPlansContext}
@@ -21263,19 +21863,20 @@ Personality: ${character.personality}. Voice: ${character.voiceStyle}.
 Relation: ${character.statusLabel || "Mutuals"} (${(character.affinity ?? 0).toFixed(1)}/100) | mood: ${character.mood || "neutral"} | tier: ${bp.label} | ${stage}
 User: ${formatPersonaLine(persona, allowPrivateBio)}
 Rules:
-- Send 1 to 2 short, natural CASUAL texting bubbles \u2014 sharing something funny that happened in the dorm/track, reacting to a recent timeline post, asking how their day is going, or playfully teasing them about being quiet.
-- Do NOT pressure them or spam hangout invitations! ${canPropose ? 'You may OPTIONALLY set "proposeActivity": true ONLY if a casual hangout fits naturally right now, with a fresh creative "activityTitle", "activityLocation", and "activityVibe" (chill | training | fun | spicy | deep | rivalry).' : 'Keep this purely normal conversation! Set "proposeActivity": false and DO NOT invite them to a hangout/plan.'}
+- Read the Recent DM history carefully BEFORE replying. ${hasOngoingConversation ? "If you were recently talking about something specific or an unfinished topic, naturally build on or follow up on THAT conversation instead of abruptly switching subjects out of nowhere or repeating an awkward cold greeting." : "Since you have not DMed directly yet, send a natural first check-in referencing campus or a recent timeline moment."}
+- Send 1 to 2 short, natural CASUAL texting bubbles matching how ${character.name} actually texts.
+- Do NOT pressure them, repeat lines you already sent recently, or spam hangout invitations! ${canPropose ? 'You may OPTIONALLY set "proposeActivity": true ONLY if a casual hangout fits naturally right now, with a fresh creative "activityTitle", "activityLocation", and "activityVibe" (chill | training | fun | spicy | deep | rivalry).' : 'Keep this purely normal conversation! Set "proposeActivity": false and DO NOT invite them to a hangout/plan.'}
 - NEVER output bracketed placeholder text like "[Sending attachment: ...]". Set "sendPhoto": true only occasionally when sharing a pic feels natural!
 - Match ${character.name}'s exact voice quirks and relationship vibe!
 - Also return "mood", short "moodDetail", and "currentlyFeeling" (1\u20132 inner monologue sentences).`;
     const prompt = `World: ${world.name} (${world.tone})
-Context trigger: ${reason || "Checking in spontaneously while browsing Tracen"}
-Recent DM history:
-${(messages || []).slice(-6).map((m) => `${m.sender === "user" ? persona.displayName : character.name}: ${m.text}`).join("\n") || "(no prior messages yet \u2014 mutuals!)"}
+Context trigger: ${reason || "Checking in spontaneously after a quiet pause"}
+Recent DM history (most recent 14 messages \u2014 stay grounded in this context!):
+${recentDmWindow.map((m) => `${m.sender === "user" ? persona.displayName : character.name}: ${m.text}`).join("\n") || "(no prior messages yet \u2014 mutuals!)"}
 Recent timeline:
 ${(recentTimeline || []).slice(0, 3).map((p) => `- ${p.authorName}: ${p.content}`).join("\n") || "(quiet)"}
 
-Send 1 to 2 natural spontaneous DM bubbles from ${character.name}.`;
+Send 1 to 2 natural, context-aware DM bubbles from ${character.name} that respect the conversation history above.`;
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,

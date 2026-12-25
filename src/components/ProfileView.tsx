@@ -247,7 +247,7 @@ export function ProfileView({
   const followerDelta = persona.lastFollowerDelta ?? 0;
 
   return (
-    <div className="pb-20 lg:pb-10">
+    <div className="pb-10">
       {/* Banner */}
       <div
         className="h-40 sm:h-48 overflow-hidden relative border-b border-[#EFF3F4] dark:border-[#2F3336] group"

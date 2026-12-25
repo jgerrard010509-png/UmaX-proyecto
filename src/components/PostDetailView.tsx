@@ -111,6 +111,8 @@ export function PostDetailView({
   const postImages = getNormalizedImageList(post);
 
   useEffect(() => {
+    const scroller = document.querySelector('[data-main-scroll="true"]');
+    if (scroller) scroller.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [post.id]);
 
@@ -158,9 +160,9 @@ export function PostDetailView({
   };
 
   return (
-    <div className="pb-20 lg:pb-12 flex flex-col">
+    <div className="pb-10 lg:pb-12 flex flex-col">
       {/* Sticky Sub-Header */}
-      <div className="sticky top-[53px] z-20 px-4 py-2.5 bg-white/90 dark:bg-black/85 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-4">
+      <div className="sticky top-0 lg:top-[53px] z-20 px-4 py-2.5 bg-white/90 dark:bg-black/85 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center gap-4">
         <button
           type="button"
           onClick={onBack}

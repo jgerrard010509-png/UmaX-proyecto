@@ -44,10 +44,13 @@ export function MessageOptionsMenu({
     const btn = buttonRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    // Close cleanly if the trigger button scrolled completely outside the viewport
-    if (rect.bottom < 0 || rect.top > vh) {
+    const vv = window.visualViewport;
+    const vw = vv?.width ?? window.innerWidth;
+    const vh = vv?.height ?? window.innerHeight;
+    const offsetTop = vv?.offsetTop ?? 0;
+    const offsetLeft = vv?.offsetLeft ?? 0;
+    // Close cleanly if the trigger button scrolled completely outside the visible viewport
+    if (rect.bottom < offsetTop || rect.top > offsetTop + vh) {
       onClose();
       return;
     }
@@ -55,13 +58,13 @@ export function MessageOptionsMenu({
     const menuW = Math.min(276, Math.max(216, vw - 24));
     const menuH = menuEl?.offsetHeight || 104;
     // Prefer placing above the trigger button; flip below if near the top header
-    const openAbove = rect.top > menuH + 64 || vh - rect.bottom < menuH + 24;
+    const openAbove = rect.top - offsetTop > menuH + 64 || offsetTop + vh - rect.bottom < menuH + 24;
     const top = openAbove
-      ? Math.max(12, rect.top - menuH - 8)
-      : Math.min(vh - menuH - 12, rect.bottom + 8);
+      ? Math.max(offsetTop + 12, rect.top - menuH - 8)
+      : Math.min(offsetTop + vh - menuH - 12, rect.bottom + 8);
     // Anchor right edge for user messages and left edge for character messages, then clamp inside viewport
     const desiredLeft = isUser ? rect.right - menuW : rect.left;
-    const left = Math.max(12, Math.min(vw - menuW - 12, desiredLeft));
+    const left = Math.max(offsetLeft + 12, Math.min(offsetLeft + vw - menuW - 12, desiredLeft));
     setCoords({ top, left, ready: true });
   }, [isUser, onClose]);
 
@@ -74,10 +77,14 @@ export function MessageOptionsMenu({
     const rafId = window.requestAnimationFrame(updatePosition);
     window.addEventListener('resize', updatePosition);
     window.addEventListener('scroll', updatePosition, true);
+    window.visualViewport?.addEventListener('resize', updatePosition);
+    window.visualViewport?.addEventListener('scroll', updatePosition);
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
+      window.visualViewport?.removeEventListener('resize', updatePosition);
+      window.visualViewport?.removeEventListener('scroll', updatePosition);
     };
   }, [open, updatePosition]);
 

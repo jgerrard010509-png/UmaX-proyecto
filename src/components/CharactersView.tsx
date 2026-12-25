@@ -87,7 +87,7 @@ export function CharactersView({
   );
 
   return (
-    <div className="min-h-full pb-20 lg:pb-8">
+    <div className="min-h-full pb-8">
       <div className="px-4 pt-3 pb-3 border-b border-[#EFF3F4] dark:border-[#2F3336] space-y-3">
         {/* Top Row: Count + Global Outfit Picker */}
         <div className="flex items-center justify-between gap-2 flex-wrap">

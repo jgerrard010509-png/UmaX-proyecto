@@ -269,7 +269,7 @@ export function PersonaLibraryModal({
       aria-label="Global Persona Library"
     >
       <div
-        className="w-full max-w-[580px] max-h-[88vh] rounded-3xl bg-white dark:bg-[#0E1013] border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[580px] max-h-[88dvh] rounded-3xl bg-white dark:bg-[#0E1013] border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

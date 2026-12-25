@@ -195,7 +195,7 @@ export function StoryViewerModal({
       aria-label={`${authorName}'s story`}
     >
       <div
-        className="relative w-full h-full sm:w-[430px] sm:h-[88vh] sm:max-h-[820px] sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-white/10"
+        className="relative w-full h-[100dvh] sm:w-[430px] sm:h-[88dvh] sm:max-h-[820px] sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-white/10"
         style={{
           background: `linear-gradient(180deg, ${story.gradientFrom} 0%, ${story.gradientTo} 100%)`,
         }}
@@ -226,7 +226,7 @@ export function StoryViewerModal({
         )}
 
         {/* Top Progress Bars */}
-        <div className="relative z-20 px-3 pt-3 flex items-center gap-1.5">
+        <div className="relative z-20 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-3 flex items-center gap-1.5">
           {authorStories.map((s, idx) => (
             <button
               key={s.id}
@@ -379,7 +379,7 @@ export function StoryViewerModal({
         </div>
 
         {/* Bottom Featured Comment Preview + Input Bar */}
-        <div className="relative z-20 px-3.5 pb-4 pt-2 bg-gradient-to-t from-black/85 via-black/45 to-transparent space-y-2.5">
+        <div className="relative z-20 px-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 pt-2 bg-gradient-to-t from-black/85 via-black/45 to-transparent space-y-2.5">
           {topComment && (
             <div
               onClick={() => setShowCommentsSheet(true)}
@@ -749,7 +749,7 @@ export function StoryViewerModal({
             {/* Free Comment Bar inside Sheet */}
             <form
               onSubmit={handleSubmit}
-              className="px-3.5 py-3 border-t border-white/10 bg-[#0E1013] flex items-center gap-2"
+              className="px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 border-t border-white/10 bg-[#0E1013] flex items-center gap-2 shrink-0"
             >
               <button
                 type="button"
@@ -765,7 +765,7 @@ export function StoryViewerModal({
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="Add a comment..."
-                className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-white/10 text-[13px] text-white placeholder:text-white/50 focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-white/10 text-[16px] sm:text-[13px] text-white placeholder:text-white/50 focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
               />
               <button
                 type="submit"

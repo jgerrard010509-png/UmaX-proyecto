@@ -159,7 +159,7 @@ export function CharacterProfileModal({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-[700px] max-h-[92vh] bg-white dark:bg-[#000000] sm:rounded-2xl rounded-t-3xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden flex flex-col shadow-2xl relative"
+        className="w-full sm:max-w-[700px] max-h-[92dvh] bg-white dark:bg-[#000000] sm:rounded-2xl rounded-t-3xl border border-[#EFF3F4] dark:border-[#2F3336] overflow-hidden flex flex-col shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Floating Close Button (always visible) */}
@@ -173,7 +173,7 @@ export function CharacterProfileModal({
         </button>
 
         {/* Single scroll container so Banner & overlapping Avatar never clip! */}
-        <div className="overflow-y-auto custom-scrollbar flex-1">
+        <div className="overflow-y-auto overscroll-contain custom-scrollbar flex-1 min-h-0 pb-[env(safe-area-inset-bottom)]">
           {/* Header Banner (official support art banner or subtle dual-tone theme) */}
           <div
             className="relative h-48 sm:h-56 w-full overflow-hidden"

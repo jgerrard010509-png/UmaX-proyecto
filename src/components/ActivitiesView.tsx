@@ -259,10 +259,10 @@ export function ActivitiesView({
         role="dialog"
         aria-modal="true"
         aria-label={activeActivity.title}
-        className="fixed inset-0 z-50 bg-white dark:bg-[#050608] flex flex-col overflow-hidden"
+        className="fixed inset-0 z-50 h-[100dvh] w-full bg-white dark:bg-[#050608] flex flex-col overflow-hidden"
       >
         {/* Full-Screen Status AI–style Scene Header */}
-        <header className="shrink-0 px-4 sm:px-6 py-3 bg-white/95 dark:bg-[#050608]/95 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#23272D]">
+        <header className="shrink-0 px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 bg-white/95 dark:bg-[#050608]/95 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#23272D]">
           <div className="max-w-3xl w-full mx-auto flex items-center justify-between gap-3">
             <button
               type="button"
@@ -335,7 +335,7 @@ export function ActivitiesView({
         </header>
 
         {/* Scrollable Story Transcript */}
-        <main className="flex-1 overflow-y-auto custom-scrollbar">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar">
           <div className="max-w-3xl w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 space-y-6">
             {activeActivity.turns.length === 0 ? (
               <div className="py-20 text-center space-y-4">
@@ -490,7 +490,7 @@ export function ActivitiesView({
         {/* Bottom Action Dock */}
         {activeActivity.status !== 'completed' && activeActivity.turns.length > 0 && (
           <footer className="shrink-0 bg-white/95 dark:bg-[#0B0D10]/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#23272D]">
-            <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-3.5 pb-5 space-y-3">
+            <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[15px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
                   What do you do?
@@ -588,7 +588,7 @@ export function ActivitiesView({
                     placeholder={
                       haveLastWord ? 'Write your final line...' : 'Write your own response...'
                     }
-                    className="flex-1 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
+                    className="flex-1 min-w-0 px-4 py-2.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[16px] sm:text-[14px] text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]"
                   />
                   <button
                     type="submit"
@@ -616,7 +616,7 @@ export function ActivitiesView({
   }
 
   return (
-    <div className="pb-24 lg:pb-12">
+    <div className="pb-10 lg:pb-12">
       {/* Intro Bar */}
       <div className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
         <p className="text-[13px] text-[#536471] dark:text-[#71767B]">

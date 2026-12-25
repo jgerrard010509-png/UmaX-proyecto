@@ -394,6 +394,14 @@ export default function App() {
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [showSkipMenu, setShowSkipMenu] = useState(false);
   const skipMenuRef = useRef<HTMLDivElement | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollMainToTop = (behavior: ScrollBehavior = 'smooth') => {
+    if (mainScrollRef.current && mainScrollRef.current.scrollTop > 0) {
+      mainScrollRef.current.scrollTo({ top: 0, behavior });
+    }
+    window.scrollTo({ top: 0, behavior });
+  };
 
   // Composer state
   const [composerText, setComposerText] = useState('');
@@ -5740,7 +5748,7 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-white dark:bg-black flex items-center justify-center">
         <Loader2 className="w-7 h-7 animate-spin text-[#1D9BF0]" />
       </div>
     );
@@ -5748,7 +5756,7 @@ export default function App() {
 
   if (authConnectionError && !authUser) {
     return (
-      <div className="min-h-screen bg-white dark:bg-black flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-white dark:bg-black flex items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <div className="w-full max-w-[400px] rounded-3xl border border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#0E1013] p-6 text-center space-y-4 shadow-xl">
           <div className="text-[18px] font-extrabold text-[#0F1419] dark:text-white">
             Reconnecting to UmaX
@@ -5789,7 +5797,7 @@ export default function App() {
 
   if (!universeReady) {
     return (
-      <div className="min-h-screen bg-white dark:bg-black flex flex-col items-center justify-center gap-3 text-[#536471] dark:text-[#8B98A5]">
+      <div className="min-h-[100dvh] bg-white dark:bg-black flex flex-col items-center justify-center gap-3 text-[#536471] dark:text-[#8B98A5]">
         <Loader2 className="w-7 h-7 animate-spin text-[#1D9BF0]" />
         <p className="text-[13.5px] font-medium">Loading your universes...</p>
       </div>
@@ -5804,11 +5812,54 @@ export default function App() {
         ? 'saving'
         : 'saved';
 
+  const isMessagesView = !selectedPostId && activeTab === 'messages';
+  const hasActiveMobileThread = Boolean(activeDmCharId || activeGroupId);
+
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]">
-      <div className="max-w-[1265px] mx-auto flex min-h-screen">
+    <div
+      className={
+        isMessagesView
+          ? 'fixed inset-0 h-full w-full flex flex-col overflow-hidden bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA]'
+          : 'min-h-[100dvh] h-auto bg-white dark:bg-black text-[#0F1419] dark:text-[#E7E9EA] pb-20 lg:pb-0'
+      }
+    >
+      {isMessagesView ? (
+        <MessagesView
+          dms={state.dms}
+          groupChats={state.groupChats || []}
+          relations={state.relations}
+          activeCharId={activeDmCharId}
+          activeGroupId={activeGroupId}
+          getPortraitStyle={getPortraitStyle}
+          onSelectActiveChar={setActiveDmCharId}
+          onSelectActiveGroup={setActiveGroupId}
+          onSendDm={handleSendDm}
+          onCreateGroupChat={handleCreateGroupChat}
+          onSendGroupMessage={handleSendGroupMessage}
+          onToggleDmReaction={handleToggleDmReaction}
+          onToggleGroupReaction={handleToggleGroupReaction}
+          onSetNickname={handleSetNickname}
+          onSelectCharacterProfile={setSelectedCharId}
+          onOpenImage={setLightboxImage}
+          onPlanActivityFromDm={handlePlanActivityFromDm}
+          onPlanEventFromGroup={handlePlanEventFromGroup}
+          onExitToHome={() => setActiveTab('feed')}
+          sendingCharId={sendingDmCharId}
+          sendingGroupId={sendingGroupId}
+          autoDmsEnabled={state.autoDmsEnabled !== false}
+          onToggleAutoDms={handleToggleAutoDms}
+          onRequestAutoDm={() => void handleTriggerProactiveDm('wanted to check in on you', true)}
+          saveStatus={saveIndicatorState}
+          lastSavedAt={lastSavedAt}
+          isPermanentCloud={Boolean(storageStatus?.isPermanentCloud)}
+          saveErrorMessage={pendingSaveError}
+          onSaveNow={() => void handleManualSaveNow()}
+          savingManual={isManualSaving}
+        />
+      ) : (
+      <div className="max-w-[1265px] w-full mx-auto flex flex-1 min-h-0 lg:flex-none lg:min-h-[100dvh]">
         {/* LEFT SIDEBAR (Desktop) */}
-        <aside className="hidden lg:flex flex-col w-[260px] shrink-0 sticky top-0 h-screen border-r border-[#EFF3F4] dark:border-[#2F3336] px-3 py-3 justify-between">
+        <aside className="hidden lg:flex flex-col w-[260px] shrink-0 sticky top-0 h-[100dvh] border-r border-[#EFF3F4] dark:border-[#2F3336] px-3 py-3 justify-between">
           <div className="space-y-4">
             {/* Brand Wordmark */}
             <button
@@ -5994,9 +6045,9 @@ export default function App() {
         </aside>
 
         {/* CENTER COLUMN */}
-        <main className="flex-1 min-w-0 max-w-[600px] border-r border-[#EFF3F4] dark:border-[#2F3336] flex flex-col">
+        <main className="flex-1 min-w-0 min-h-0 max-w-[600px] w-full mx-auto lg:mx-0 md:border-x lg:border-x-0 lg:border-r border-[#EFF3F4] dark:border-[#2F3336] flex flex-col overflow-hidden lg:overflow-visible">
           {/* Sticky Top Bar */}
-          <header className="sticky top-0 z-30 h-[53px] px-4 bg-white/85 dark:bg-black/80 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">
+          <header className="shrink-0 lg:sticky lg:top-0 z-30 min-h-[53px] pt-[env(safe-area-inset-top)] px-3 sm:px-4 bg-white/85 dark:bg-black/80 backdrop-blur-md border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <h1 className="font-bold text-[19px] text-[#0F1419] dark:text-[#E7E9EA] truncate">
                 {selectedPostId ? 'Post' : pageTitle[activeTab]}
@@ -6166,6 +6217,13 @@ export default function App() {
             </div>
           </header>
 
+          {/* Independently scrollable center content on mobile; natural page flow on desktop */}
+          <div
+            ref={mainScrollRef}
+            data-main-scroll="true"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain lg:overflow-visible lg:flex-none"
+          >
+
           {/* Pending Save Retry Banner (only shown when a server save actually failed) */}
           {pendingSaveError && activeUniverseId && (
             <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-900 flex items-center justify-between gap-3 text-[12.5px] text-amber-900 dark:text-amber-200">
@@ -6245,7 +6303,7 @@ export default function App() {
                     setQuotedPost(p);
                     setActiveTab('feed');
                     composerInputRef.current?.focus();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    scrollMainToTop('smooth');
                   }}
                   onOpenImage={setLightboxImage}
                   isReplying={replyingPostId === targetPost.id}
@@ -6254,7 +6312,7 @@ export default function App() {
               );
             })()
           ) : activeTab === 'feed' && (
-            <div className="pb-24 lg:pb-12">
+            <div className="pb-10 lg:pb-12">
               {/* Resume Active Plan Banner (like Status AI) */}
               {(() => {
                 const ongoing = state.activities.find((a) => a.status === 'active');
@@ -6583,7 +6641,7 @@ export default function App() {
                       onStartQuote={(p) => {
                         setQuotedPost(p);
                         composerInputRef.current?.focus();
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        scrollMainToTop('smooth');
                       }}
                       onOpenImage={setLightboxImage}
                       onOpenPost={(postId) => setSelectedPostId(postId)}
@@ -6623,41 +6681,6 @@ export default function App() {
               onSelectCharacter={setSelectedCharId}
               onToggleFollow={handleToggleFollow}
               onStartDm={openDmWith}
-            />
-          )}
-
-          {!selectedPostId && activeTab === 'messages' && (
-            <MessagesView
-              dms={state.dms}
-              groupChats={state.groupChats || []}
-              relations={state.relations}
-              activeCharId={activeDmCharId}
-              activeGroupId={activeGroupId}
-              getPortraitStyle={getPortraitStyle}
-              onSelectActiveChar={setActiveDmCharId}
-              onSelectActiveGroup={setActiveGroupId}
-              onSendDm={handleSendDm}
-              onCreateGroupChat={handleCreateGroupChat}
-              onSendGroupMessage={handleSendGroupMessage}
-              onToggleDmReaction={handleToggleDmReaction}
-              onToggleGroupReaction={handleToggleGroupReaction}
-              onSetNickname={handleSetNickname}
-              onSelectCharacterProfile={setSelectedCharId}
-              onOpenImage={setLightboxImage}
-              onPlanActivityFromDm={handlePlanActivityFromDm}
-              onPlanEventFromGroup={handlePlanEventFromGroup}
-              onExitToHome={() => setActiveTab('feed')}
-              sendingCharId={sendingDmCharId}
-              sendingGroupId={sendingGroupId}
-              autoDmsEnabled={state.autoDmsEnabled !== false}
-              onToggleAutoDms={handleToggleAutoDms}
-              onRequestAutoDm={() => void handleTriggerProactiveDm('wanted to check in on you', true)}
-              saveStatus={saveIndicatorState}
-              lastSavedAt={lastSavedAt}
-              isPermanentCloud={Boolean(storageStatus?.isPermanentCloud)}
-              saveErrorMessage={pendingSaveError}
-              onSaveNow={() => void handleManualSaveNow()}
-              savingManual={isManualSaving}
             />
           )}
 
@@ -6766,10 +6789,11 @@ export default function App() {
               expandingPostId={expandingPostId}
             />
           )}
+          </div>
         </main>
 
         {/* RIGHT SIDEBAR (Desktop) */}
-        <aside className="hidden xl:block w-[350px] shrink-0 pl-7 pr-4 pt-2 pb-12 space-y-4 sticky top-0 h-screen max-h-screen overflow-y-auto overscroll-contain custom-scrollbar">
+        <aside className="hidden xl:block w-[350px] shrink-0 pl-7 pr-4 pt-2 pb-12 space-y-4 sticky top-0 h-[100dvh] max-h-[100dvh] overflow-y-auto overscroll-contain custom-scrollbar">
           {/* Search */}
           <div className="relative pt-1">
             <Search className="w-4 h-4 text-[#536471] dark:text-[#71767B] absolute left-4 top-[calc(50%+2px)] -translate-y-1/2 pointer-events-none" />
@@ -6901,9 +6925,14 @@ export default function App() {
           </div>
         </aside>
       </div>
+      )}
 
       {/* MOBILE BOTTOM NAVIGATION */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#2F3336] grid grid-cols-5 items-center">
+      <nav
+        className={`${
+          isMessagesView && hasActiveMobileThread ? 'hidden md:block' : 'block'
+        } lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-[#EFF3F4] dark:border-[#2F3336] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-center`}
+      >
         {[
           { id: 'feed' as ActiveTab, label: 'Home', icon: Home },
           { id: 'characters' as ActiveTab, label: 'Roster', icon: Users },
@@ -6944,11 +6973,11 @@ export default function App() {
       {/* Quick Post Composer Modal */}
       {showComposerModal && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-[1px] pt-14 px-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-[1px] pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] px-3 sm:px-4 overflow-y-auto"
           onClick={() => setShowComposerModal(false)}
         >
           <div
-            className="w-full max-w-[580px] rounded-2xl bg-white dark:bg-black border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl p-4"
+            className="w-full max-w-[580px] max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto rounded-2xl bg-white dark:bg-black border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
@@ -7279,7 +7308,13 @@ export default function App() {
 
       {/* Subtle Toast */}
       {toastMsg && (
-        <div className="fixed bottom-18 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1D9BF0] text-white text-[13px] font-semibold shadow-lg pointer-events-none">
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-4 py-2 rounded-full bg-[#1D9BF0] text-white text-[13px] font-semibold shadow-lg pointer-events-none text-center lg:bottom-6 ${
+            isMessagesView && hasActiveMobileThread
+              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]'
+              : 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))]'
+          }`}
+        >
           {toastMsg}
         </div>
       )}

@@ -108,7 +108,7 @@ export function BackupSummaryModal({
         if (e.target === e.currentTarget && !importing) onClose();
       }}
     >
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#000000] border border-[#CFD9DE] dark:border-[#2F3336] shadow-2xl">
+      <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#000000] border border-[#CFD9DE] dark:border-[#2F3336] shadow-2xl">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-white/95 dark:bg-[#000000]/95 backdrop-blur-sm">
           <div className="flex items-center gap-2.5 min-w-0">

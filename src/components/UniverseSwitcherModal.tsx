@@ -137,7 +137,7 @@ export function UniverseSwitcherModal({
       aria-label="Manage Universes"
     >
       <div
-        className="w-full max-w-[540px] max-h-[86vh] rounded-3xl bg-white dark:bg-[#0E1013] border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[540px] max-h-[86dvh] rounded-3xl bg-white dark:bg-[#0E1013] border border-[#EFF3F4] dark:border-[#2F3336] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between gap-3">

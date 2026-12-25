@@ -22,7 +22,7 @@ export function NotificationsView({
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="pb-20 lg:pb-8">
+    <div className="pb-8">
       <div className="px-4 py-2.5 border-b border-[#EFF3F4] dark:border-[#2F3336] flex items-center justify-between text-[13px]">
         <span className="text-[#536471] dark:text-[#71767B]">
           {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
