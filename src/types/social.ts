@@ -436,6 +436,154 @@ export interface WorldState {
   whoToFollowOrder?: string[]; // Per-universe shuffled recommendation order across all 175 Umas
   personaTemplateId?: string; // Informational origin ID only — universe persona stays an independent snapshot
   raceRecords?: Record<string, RaceParticipationRecord[]>; // Universe-isolated recorded race entries & outcomes
+  trainer?: TrainerState; // Optional — only activated when persona explicitly selects 'Tracen Trainer'
+}
+
+export type AptitudeRank = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+export type TrainingStatKey = 'speed' | 'stamina' | 'power' | 'guts' | 'wit';
+export type TraineeMood = 'Great' | 'Good' | 'Normal' | 'Bad' | 'Awful';
+
+export type NegativeConditionId =
+  | 'practice-poor'
+  | 'migraine'
+  | 'night-owl'
+  | 'slacker'
+  | 'slow-metabolism'
+  | 'minor-strain';
+
+export interface TraineeStats {
+  speed: number;
+  stamina: number;
+  power: number;
+  guts: number;
+  wit: number;
+}
+
+export interface TraineeAptitudes {
+  turf: AptitudeRank;
+  dirt: AptitudeRank;
+  sprint: AptitudeRank;
+  mile: AptitudeRank;
+  medium: AptitudeRank;
+  long: AptitudeRank;
+  front: AptitudeRank;
+  pace: AptitudeRank;
+  late: AptitudeRank;
+  end: AptitudeRank;
+}
+
+export interface TraineeActiveCondition {
+  id: NegativeConditionId;
+  name: string;
+  effectSummary: string;
+  detectedDay: number;
+  severity: 'mild' | 'moderate' | 'serious';
+  recoveryDaysRemaining: number;
+  inInfirmary?: boolean;
+  source: 'canon' | 'gameplay';
+}
+
+export interface TrainingHistoryEntry {
+  id: string;
+  dayNumber: number;
+  period: 'morning' | 'afternoon' | 'night';
+  kind:
+    | 'training'
+    | 'rest'
+    | 'infirmary'
+    | 'recreation'
+    | 'shrine'
+    | 'crane-game'
+    | 'lottery'
+    | 'race'
+    | 'recruitment'
+    | 'skill';
+  stat?: TrainingStatKey;
+  title: string;
+  summary: string;
+  statDelta?: Partial<TraineeStats>;
+  energyDelta?: number;
+  skillPointsDelta?: number;
+  failed?: boolean;
+  createdAt: string;
+}
+
+export interface TraineeRecord {
+  charId: string;
+  recruitedAt: string;
+  recruitedDay: number;
+  recruitmentMethod: 'tazuna-recommendation' | 'tazuna-introduction' | 'direct-pitch';
+  stats: TraineeStats;
+  aptitudes: TraineeAptitudes;
+  energy: number; // 0..100
+  maxEnergy: number;
+  mood: TraineeMood;
+  skillPoints: number;
+  learnedSkillIds: string[];
+  activeConditions: TraineeActiveCondition[];
+  consecutiveTrainings: number; // Tracks overwork risk
+  totalTrainings: number;
+  totalRests: number;
+  totalRaces: number;
+  totalWins: number;
+  history: TrainingHistoryEntry[];
+  lastTrainedDay?: number;
+  lastTrainedPeriod?: 'morning' | 'afternoon' | 'night';
+  scheduledRaceId?: string;
+  targetGoalRaceId?: string;
+  notes?: string;
+}
+
+export interface TrainerInventory {
+  hotSpringTickets: number;
+  plushies: Array<{ id: string; name: string; rarity: 'common' | 'rare' | 'legendary'; wonAt: string; charId?: string }>;
+  lotteryRewards: Array<{ id: string; name: string; tier: string; wonAt: string; charId?: string }>;
+  carrotVouchers: number;
+}
+
+export interface TrainerState {
+  onboardingSentAt?: string;
+  onboardingUniverseDay?: number;
+  reputation: number; // 0..100 trainer standing recognized by other Umas
+  scoutAttempts: Record<string, { attempts: number; lastDay: number; lastOutcome: 'accepted' | 'declined' | 'deferred'; lastReason?: string }>;
+  trainees: Record<string, TraineeRecord>;
+  inventory: TrainerInventory;
+  lastLotteryDay?: number;
+  lastShrineDay?: number;
+  lastCraneDay?: number;
+  totalActionsCompleted: number;
+  pendingActivityFollowups?: Array<{
+    id: string;
+    charId: string;
+    kind: string;
+    summary: string;
+    createdAt: string;
+  }>;
+}
+
+export interface RaceDayOutcome {
+  raceId: string;
+  raceName: string;
+  grade: string;
+  charId: string;
+  finishPosition: number;
+  fieldSize: number;
+  status: 'won' | 'placed' | 'lost';
+  score: number;
+  staminaSufficient: boolean;
+  triggeredSkills: string[];
+  rushedPenalty: boolean;
+  gutsDuelTriggered: boolean;
+  suitabilitySummary: string;
+  encouragementChoice: 'calm' | 'hype' | 'tactical';
+  reactionText: string;
+  statGain: Partial<TraineeStats>;
+  skillPointsGain: number;
+  energyCost: number;
+  bondDelta: number;
+  reputationDelta: number;
+  simDateKey?: string;
+  recordedAt: string;
 }
 
 export type RaceParticipationStatus =
@@ -594,4 +742,5 @@ export type ActiveTab =
   | 'activities'
   | 'events'
   | 'notifications'
-  | 'profile';
+  | 'profile'
+  | 'trainer';

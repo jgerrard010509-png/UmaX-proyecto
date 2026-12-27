@@ -256,7 +256,7 @@ export function sanitizeIncomingRelationshipLabel(params: {
   relation?: Pick<CharacterRelation, 'affinity' | 'memories' | 'lastReason' | 'statusLabel' | 'relationshipDimensions'>;
   recentMessages?: Array<Pick<DirectMessage, 'text' | 'senderId'>>;
 }): { label?: string; correctedFrom?: string; correctionReason?: string } {
-  const clean = cleanRelationshipLabel(params.incomingTag);
+  const clean = sanitizeFemaleCharacterRelationshipLabel(params.incomingTag || '');
   if (!clean) return {};
   // If the AI repeated the existing status label with only casing/spacing drift,
   // preserve it verbatim so we never trigger a false-positive transition notification.
@@ -350,4 +350,85 @@ export function recalculateCharacterRelationship(params: {
     nextLabel: labelChanged ? check.suggestedReplacement : relation.statusLabel,
     explanation: check.reason || 'Adjusted relationship label to match actual interaction history.',
   };
+}
+
+const MALE_PARTNER_TERM_TEST_RE = /\b(boyfriend|husband|hubby|bf)\b/i;
+
+/**
+ * Ensures relationship labels for female Umamusume never introduce male partner
+ * terms (boyfriend/husband). Romantic titles remain strictly appropriate
+ * (girlfriend/wife/partner/lovers) when genuinely earned.
+ */
+export function sanitizeFemaleCharacterRelationshipLabel(label: string): string {
+  const clean = cleanRelationshipLabel(label);
+  if (!clean) return clean;
+  if (!MALE_PARTNER_TERM_TEST_RE.test(clean)) return clean;
+  return clean.replace(/\b(boyfriend|bf)\b/gi, 'Partner').replace(/\b(husband|hubby)\b/gi, 'Partner');
+}
+
+/**
+ * Evolves stale or outdated labels (such as "Strategic Allies with Tension")
+ * smoothly after meaningful positive milestones: shared plans, outings, race wins,
+ * or Trainer-Trainee bonding. Preserves genuine earned conflict or rivalry.
+ */
+export function evolveRelationshipLabelAfterMilestone(params: {
+  relation: CharacterRelation;
+  isTrainee?: boolean;
+  milestoneKind: 'activity' | 'race-win' | 'recruitment' | 'bond-milestone';
+  recentMessages?: Array<Pick<DirectMessage, 'text' | 'senderId'>>;
+}): { changed: boolean; nextLabel: string; reason?: string } {
+  const { relation, isTrainee, milestoneKind } = params;
+  const raw = sanitizeFemaleCharacterRelationshipLabel(relation.statusLabel || '');
+  const lower = raw.toLowerCase();
+  const affinity = Number(relation.affinity || 0);
+  const evidence = analyzeRelationshipEvidence({ relation, recentMessages: params.recentMessages });
+
+  // Always strip male partner terms if any leaked in
+  if (raw !== cleanRelationshipLabel(relation.statusLabel || '')) {
+    return { changed: true, nextLabel: raw, reason: 'Aligned relationship term with canon female Uma Musume characters.' };
+  }
+
+  // Resolve stale "with tension" / "strategic allies" labels once bond warms up & no active conflict exists
+  const hasStaleTension =
+    /\b(with tension|guarded|wary|awkward|strategic allies)\b/i.test(lower) &&
+    affinity >= 18 &&
+    !evidence.hasGenuineConflict;
+
+  if (hasStaleTension) {
+    const nextLabel = isTrainee
+      ? affinity >= 55
+        ? 'Devoted Trainer & Star'
+        : affinity >= 35
+          ? 'Trusted Trainer & Partner'
+          : 'Synced Trainer & Trainee'
+      : affinity >= 50
+        ? 'Close Confidants'
+        : affinity >= 30
+          ? 'Trusted Friends'
+          : 'Warm Allies';
+    return {
+      changed: normalizeRelationshipKey(nextLabel) !== normalizeRelationshipKey(raw),
+      nextLabel,
+      reason: `Positive ${milestoneKind.replace('-', ' ')} cleared outdated tension.`,
+    };
+  }
+
+  // Promote plain acquaintance/neutral labels when becoming official Trainer-Trainee or hitting Bond thresholds
+  if (isTrainee && /\b(stranger|acquaintance|neutral|casual|polite|follower)\b/i.test(lower)) {
+    return {
+      changed: true,
+      nextLabel: affinity >= 40 ? 'Trusted Trainer & Partner' : 'Trainer & Trainee',
+      reason: 'Recognized official Tracen Trainer partnership.',
+    };
+  }
+
+  if (isTrainee && milestoneKind === 'race-win' && /\b(trainer & trainee|synced trainer & trainee)\b/i.test(lower) && affinity >= 30) {
+    return {
+      changed: true,
+      nextLabel: 'Winning Duo',
+      reason: 'Earned victory together on Race Day.',
+    };
+  }
+
+  return { changed: false, nextLabel: raw || relation.statusLabel };
 }

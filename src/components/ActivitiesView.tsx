@@ -71,6 +71,18 @@ interface ActivitiesViewProps {
   onSelectCharacter: (charId: string) => void;
   onExitToMain?: () => void;
   busyActivityId: string | null;
+  upcomingRaces?: Array<{
+    raceId: string;
+    raceName: string;
+    grade: string;
+    dateLabel: string;
+    daysAway: number;
+    surface: string;
+    distance: string;
+    racetrack: string;
+    traineeName: string;
+  }>;
+  onOpenRaceDay?: () => void;
 }
 
 const VIBE_OPTIONS: Array<{ id: ActivityVibe; label: string }> = [
@@ -105,6 +117,8 @@ export function ActivitiesView({
   onSelectCharacter,
   onExitToMain,
   busyActivityId,
+  upcomingRaces,
+  onOpenRaceDay,
 }: ActivitiesViewProps) {
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const [browsingList, setBrowsingList] = useState<boolean>(Boolean(initialCharId));
@@ -634,6 +648,49 @@ export function ActivitiesView({
           New plan
         </button>
       </div>
+
+      {/* Upcoming Races surfaced automatically from JRA_RACE_CALENDAR for Tracen Trainers */}
+      {upcomingRaces && upcomingRaces.length > 0 && (
+        <div className="px-4 py-3 border-b border-[#EFF3F4] dark:border-[#2F3336] bg-emerald-500/5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[12px] font-bold text-emerald-700 dark:text-emerald-300">
+              Upcoming Trainee Races (JRA Calendar)
+            </div>
+            {onOpenRaceDay && (
+              <button
+                type="button"
+                onClick={onOpenRaceDay}
+                className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+              >
+                Open Race Day →
+              </button>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            {upcomingRaces.slice(0, 3).map((r) => (
+              <div
+                key={`${r.raceId}-${r.traineeName}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-white/70 dark:bg-[#16181C]/70 px-3 py-2 text-[12px]"
+              >
+                <div className="min-w-0">
+                  <span className="font-black text-emerald-700 dark:text-emerald-300 mr-1.5">
+                    {r.grade}
+                  </span>
+                  <span className="font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                    {r.raceName}
+                  </span>
+                  <span className="text-[#536471] dark:text-[#71767B] ml-1.5">
+                    · {r.traineeName} · {r.surface} {r.distance}
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold text-[#536471] dark:text-[#8B98A5] shrink-0">
+                  {r.dateLabel} ({r.daysAway === 0 ? 'Today' : `in ${r.daysAway}d`})
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Activity Creator */}
       {(showCreator || initialCharId) && (

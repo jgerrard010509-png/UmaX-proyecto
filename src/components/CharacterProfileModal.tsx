@@ -81,6 +81,7 @@ interface CharacterProfileModalProps {
   onRepost?: (postId: string) => void;
   onOpenPost?: (postId: string) => void;
   onOpenImage?: (img: LightboxImageData) => void;
+  isTrainee?: boolean;
 }
 
 const PORTRAIT_OPTIONS: Array<{ id: PortraitStyle; label: string }> = [
@@ -114,6 +115,7 @@ export function CharacterProfileModal({
   onRepost,
   onOpenPost,
   onOpenImage,
+  isTrainee = false,
 }: CharacterProfileModalProps) {
   const [showFollowingList, setShowFollowingList] = useState(false);
   const [showFeelingCard, setShowFeelingCard] = useState(false);
@@ -241,6 +243,11 @@ export function CharacterProfileModal({
                   <CalendarHeart className="w-3.5 h-3.5 text-[#1D9BF0]" />
                   Plan
                 </button>
+                {isTrainee && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+                    Trainee
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => onStartDm(character.id)}

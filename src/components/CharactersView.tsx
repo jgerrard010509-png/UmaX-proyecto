@@ -15,6 +15,7 @@ interface CharactersViewProps {
   onSelectCharacter: (charId: string) => void;
   onToggleFollow: (charId: string) => void;
   onStartDm: (charId: string) => void;
+  trainerTraineeIds?: Set<string>;
 }
 
 const OUTFIT_TABS: Array<{ id: PortraitStyle; label: string }> = [
@@ -33,6 +34,7 @@ export function CharactersView({
   onSelectCharacter,
   onToggleFollow,
   onStartDm,
+  trainerTraineeIds,
 }: CharactersViewProps) {
   const [query, setQuery] = useState('');
   const [era, setEra] = useState<(typeof ALL_ERAS)[number]>('All');
@@ -309,6 +311,11 @@ export function CharactersView({
                         {rel?.followsUser && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EFF3F4] dark:bg-[#202327] text-[#536471] dark:text-[#8B98A5]">
                             Follows you
+                          </span>
+                        )}
+                        {trainerTraineeIds?.has(c.id) && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                            Trainee
                           </span>
                         )}
                         <span aria-hidden="true">·</span>

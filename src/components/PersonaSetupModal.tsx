@@ -1,5 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  PERSONA_ROLE_DEFINITIONS,
+  getPersonaRoleDefinition,
+  isTracenTrainerRole,
+} from '../data/personaRoles';
+import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -56,14 +61,7 @@ interface PersonaSetupModalProps {
   onClose: () => void;
 }
 
-const ROLE_PRESETS = [
-  'Tracen Trainer',
-  'Classmate',
-  'Rival Trainee',
-  'Track Journalist',
-  'Student Council',
-  'Superfan',
-];
+
 
 const AVATAR_SWATCHES = ['#0F1419', '#1D9BF0', '#00BA7C', '#F91880', '#D97706', '#7C3AED'];
 
@@ -675,21 +673,47 @@ export function PersonaSetupModal({
                 Role at Tracen
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {ROLE_PRESETS.map((r) => (
+                {PERSONA_ROLE_DEFINITIONS.map((roleDef) => (
                   <button
-                    key={r}
+                    key={roleDef.id}
                     type="button"
-                    onClick={() => setRole(r)}
+                    onClick={() => setRole(roleDef.label)}
                     className={`px-2.5 py-1 rounded-full text-[12px] font-semibold transition-colors ${
-                      role === r
-                        ? 'bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419]'
+                      role.trim().toLowerCase() === roleDef.label.toLowerCase()
+                        ? roleDef.enablesTrainerSystem
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[#0F1419] dark:bg-[#EFF3F4] text-white dark:text-[#0F1419]'
                         : 'bg-[#EFF3F4] dark:bg-[#16181C] text-[#536471] dark:text-[#8B98A5] hover:text-[#0F1419] dark:hover:text-white'
                     }`}
                   >
-                    {r}
+                    {roleDef.label}
                   </button>
                 ))}
               </div>
+              {(() => {
+                const selectedDef = getPersonaRoleDefinition(role);
+                const trainerActive = isTracenTrainerRole(role);
+                if (!selectedDef && !role.trim()) return null;
+                return (
+                  <div
+                    className={`mt-1.5 px-3 py-2 rounded-xl border text-[11.5px] leading-relaxed ${
+                      trainerActive
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'
+                        : 'border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#16181C] text-[#536471] dark:text-[#8B98A5]'
+                    }`}
+                  >
+                    {trainerActive && (
+                      <div className="font-bold text-emerald-700 dark:text-emerald-300 mb-0.5">
+                        Tracen Trainer Mode Enabled
+                      </div>
+                    )}
+                    <span>
+                      {selectedDef?.description ||
+                        'Custom social role. Umamusume training mechanics remain disabled unless you select "Tracen Trainer".'}
+                    </span>
+                  </div>
+                );
+              })()}
               <input
                 type="text"
                 value={role}

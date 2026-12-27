@@ -9,6 +9,12 @@ import { LORE_WORLD_AND_DAILY_LIFE } from './lorebooks/worldAndDailyLife.js';
 import { LORE_TRACEN_AND_RACECOURSES } from './lorebooks/tracenAndRacecourses.js';
 import { LORE_DORMS_AND_GROUPS } from './lorebooks/dormsAndGroups.js';
 import { LORE_STAFF_AND_NPCS } from './lorebooks/staffAndNpcQuirks.js';
+import { LORE_BIOLOGY_AND_ANATOMY } from './lorebooks/biologyAndAnatomy.js';
+import { LORE_MEDICAL_AND_INFIRMARY } from './lorebooks/medicalAndInfirmary.js';
+import { LORE_RACING_MECHANICS } from './lorebooks/racingMechanics.js';
+import { LORE_TRAINING_AND_NUTRITION } from './lorebooks/trainingAndNutrition.js';
+import { LORE_DAILY_LIFE_AND_CULTURE } from './lorebooks/dailyLifeAndCulture.js';
+import { LORE_RECREATION_AND_LOTTERY } from './lorebooks/recreationAndLottery.js';
 import {
   SPEECH_QUIRKS_BY_ID,
   getSpeechQuirkForCharacter,
@@ -24,6 +30,12 @@ export {
   LORE_TRACEN_AND_RACECOURSES,
   LORE_DORMS_AND_GROUPS,
   LORE_STAFF_AND_NPCS,
+  LORE_BIOLOGY_AND_ANATOMY,
+  LORE_MEDICAL_AND_INFIRMARY,
+  LORE_RACING_MECHANICS,
+  LORE_TRAINING_AND_NUTRITION,
+  LORE_DAILY_LIFE_AND_CULTURE,
+  LORE_RECREATION_AND_LOTTERY,
   SPEECH_QUIRKS_BY_ID,
   getSpeechQuirkForCharacter,
   getSpeechQuirksForGroup,
@@ -37,7 +49,13 @@ export {
 export const TRACEN_WORLD_LOREBOOK = [
   '=== TRACEN ACADEMY WORLD LOREBOOK (modular edition, inspired by @uma_enjoyer) ===',
   LORE_WORLD_AND_DAILY_LIFE,
+  LORE_BIOLOGY_AND_ANATOMY,
   LORE_TRACEN_AND_RACECOURSES,
+  LORE_RACING_MECHANICS,
+  LORE_TRAINING_AND_NUTRITION,
+  LORE_MEDICAL_AND_INFIRMARY,
+  LORE_DAILY_LIFE_AND_CULTURE,
+  LORE_RECREATION_AND_LOTTERY,
   LORE_DORMS_AND_GROUPS,
   LORE_STAFF_AND_NPCS,
 ].join('\n\n');
@@ -54,7 +72,7 @@ const CORE_COMPACT_WORLD = `=== TRACEN ACADEMY CORE LORE (inspired by @uma_enjoy
  * SPEECH_QUIRKS_BY_ID to cut prompt tokens drastically while keeping full character accuracy.
  */
 export function buildDynamicLorebookContext(options: {
-  mode: 'feed' | 'reply' | 'dm' | 'welcome' | 'event' | 'activity' | 'suggest';
+  mode: 'feed' | 'reply' | 'dm' | 'welcome' | 'event' | 'activity' | 'suggest' | 'trainer';
   characterNames?: string[];
   characterIds?: string[];
   topicText?: string;
@@ -73,9 +91,61 @@ export function buildDynamicLorebookContext(options: {
     );
   if (includeWorld) sections.push(LORE_WORLD_AND_DAILY_LIFE);
 
+  if (/\b(ear|ears|tail|biology|anatomy|hearing|lifespan|bone|muscle|ornament|ribbon|stallion|mare|no male)\b/.test(haystack)) {
+    sections.push(LORE_BIOLOGY_AND_ANATOMY);
+  }
+
+  if (
+    options.mode === 'trainer' ||
+    /\b(infirmary|injury|strain|migraine|night owl|slacker|practice poor|slow metabolism|overweight|sick|hurt|doctor|medical|recover|rest day|fatigue|shin|tendon|acupuncture|riko)\b/.test(
+      haystack
+    )
+  ) {
+    sections.push(LORE_MEDICAL_AND_INFIRMARY);
+  }
+
+  if (
+    options.mode === 'trainer' ||
+    /\b(train|training|speed|stamina|power|guts|wit|energy|mood|failure|diet|nutrition|calorie|growth|protein|rest|skill)\b/.test(
+      haystack
+    )
+  ) {
+    sections.push(LORE_TRAINING_AND_NUTRITION);
+  }
+
+  if (
+    options.mode === 'trainer' ||
+    options.mode === 'event' ||
+    /\b(turf|dirt|sprint|mile|medium|long|front|pace|late|end|nige|senko|sashi|oikomi|last spurt|duel|rushed|kakari|aptitude|track condition|firm|soft|heavy|winning live|gambling)\b/.test(
+      haystack
+    )
+  ) {
+    sections.push(LORE_RACING_MECHANICS);
+  }
+
+  if (
+    options.mode === 'activity' ||
+    /\b(shop|shopping|restaurant|cafe|café|ramen|arcade|sightseeing|mall|karaoke|tokyo|fuchu|kyoto|hanshin|nakayama|sapporo|hakodate|commute|train station|fashion|clothes|cleat|brand)\b/.test(
+      haystack
+    )
+  ) {
+    sections.push(LORE_DAILY_LIFE_AND_CULTURE);
+  }
+
+  if (
+    options.mode === 'activity' ||
+    options.mode === 'trainer' ||
+    /\b(shrine|omikuji|fortune|daikichi|crane|claw|plushie|plush|lottery|raffle|garapon|hot spring|onsen|yukoma|ticket|outing|recreation)\b/.test(
+      haystack
+    )
+  ) {
+    sections.push(LORE_RECREATION_AND_LOTTERY);
+  }
+
   const includeRacecourses =
     options.mode === 'event' ||
     options.mode === 'activity' ||
+    options.mode === 'trainer' ||
     /\b(g1|g2|g3|race|derby|arima|tenno|kikuka|satsuki|oka|oaks|shuka|japan cup|takarazuka|arc|longchamp|meydan|dubai|sha tin|breeders|turf|dirt|track|winning live|concert|gym|pool|curfew|campus|stump|summer camp|sprint|closer|surger|pace|front)\b/.test(
       haystack
     );
@@ -86,6 +156,7 @@ export function buildDynamicLorebookContext(options: {
     options.mode === 'welcome' ||
     options.mode === 'activity' ||
     options.mode === 'event' ||
+    options.mode === 'trainer' ||
     /\b(dorm|room|roommate|ritto|miho|gold|mejiro|spica|bnw|canopus|v-sister|sisters|family|rival|team|friend|club)\b/.test(
       haystack
     );
@@ -110,13 +181,13 @@ export function buildDynamicLorebookContext(options: {
 
   const staffKeywords =
     /\b(rudolf|air groove|narita brian|akikawa|tazuna|otonashi|riko|kashimoto|aoi|kiryuin|sasami|beauty|anshinzawa|light hello|mei satake|ryoka|tsurugi|sonon|elfie|sugar lights|st-2|sati|tucker|bryne|kiyoko|hoshina|yunohana|azuma|casino drive|darley|godolphin|byerley|st lite|speed symboli|haiseiko|montjeu|venus paques|rigantona|bitter glasse|little cocon|council|staff|director|chairwoman|goddess|legend|zenith)\b/;
-  if (options.mode === 'event' || staffKeywords.test(haystack)) {
+  if (options.mode === 'event' || options.mode === 'trainer' || staffKeywords.test(haystack)) {
     sections.push(LORE_STAFF_AND_NPCS);
   }
 
   // Token-lean O(1) speech quirk injection using exact character IDs
   const ids = options.characterIds || [];
-  if (options.mode === 'dm' || options.mode === 'welcome' || options.mode === 'activity') {
+  if (options.mode === 'dm' || options.mode === 'welcome' || options.mode === 'activity' || options.mode === 'trainer') {
     const primaryQuirk = ids[0] ? getSpeechQuirkForCharacter(ids[0]) : '';
     if (primaryQuirk) {
       sections.push(`[CHARACTER SPEECH QUIRK]\n- ${primaryQuirk}`);

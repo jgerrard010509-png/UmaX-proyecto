@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Search,
   Sun,
+  Trophy,
   User,
   UserRound,
   Users,
@@ -48,11 +49,13 @@ import type {
   OutcomePopupData,
   PortraitStyle,
   PostItem,
+  RaceDayOutcome,
   ReplyItem,
   AuthUser,
   StoryComment,
   StoryItem,
   SuggestedActivityRef,
+  TrainingStatKey,
   UmamusumeCharacter,
   UniverseSummary,
   UserPersona,
@@ -97,6 +100,7 @@ import {
   apiSendGroupChatMessage,
   apiStarterWelcomeDm,
   apiSuggestIdea,
+  apiTrainerEventDm,
   apiTriggerEvent,
   apiUpdatePersona,
   apiUploadImage,
@@ -173,7 +177,32 @@ import {
   hasRelationshipLabelChanged,
   type RelationUpdateInput,
 } from './utils/relationshipTransitions';
-import { recalculateCharacterRelationship } from './utils/relationshipDimensions';
+import {
+  evolveRelationshipLabelAfterMilestone,
+  recalculateCharacterRelationship,
+} from './utils/relationshipDimensions';
+import { isTracenTrainerRole } from './data/personaRoles';
+import { getRaceById } from './data/racesLorebook';
+import type { RecreationType } from './data/trainer/recreationData';
+import {
+  buildCharacterEventDmFallback,
+  buildTazunaOnboardingMessage,
+  createTraineeRecord,
+  drawLottery,
+  ensureTrainerState,
+  evaluateRecruitmentAttempt,
+  getUpcomingMatchingRaces,
+  learnTraineeSkill,
+  performRecreation,
+  performRestDay,
+  performTrainingSession,
+  playCraneGame,
+  simulateRaceDay,
+  visitInfirmary,
+  visitShrine,
+  type PitchStyle,
+  type TrainerEventKind,
+} from './utils/trainerEngine';
 import { formatNicknameSystemNotice, validateCustomNickname } from './utils/nicknames';
 import { applyCharacterReaction, toggleUserReaction } from './utils/messageReactions';
 import {
@@ -203,6 +232,7 @@ import { SaveStatusIndicator, type SaveIndicatorState, type VaultIndicatorState 
 import { StoriesBar } from './components/StoriesBar';
 import { CreateStoryModal, StoryViewerModal } from './components/StoryViewerModal';
 import { UniverseSwitcherModal } from './components/UniverseSwitcherModal';
+import { TrainerHubView, type TrainerSubTab } from './components/trainer/TrainerHubView';
 import { VaultRecoveryModal } from './components/VaultRecoveryModal';
 import {
   compareVaultWithServer,
@@ -466,6 +496,9 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [outcomePopup, setOutcomePopup] = useState<OutcomePopupData | null>(null);
   const [showActivityLogModal, setShowActivityLogModal] = useState(false);
+  const [trainerStatusBanner, setTrainerStatusBanner] = useState<string | null>(null);
+  const [trainerLastRaceOutcome, setTrainerLastRaceOutcome] = useState<RaceDayOutcome | null>(null);
+  const [trainerInitialSubTab, setTrainerInitialSubTab] = useState<TrainerSubTab>('trainees');
 
   // Part 8: Honest Save Status, Manual Save Now & Backup History state
   const [storageStatus, setStorageStatus] = useState<StorageStatusPayload | null>(null);
@@ -3137,6 +3170,16 @@ export default function App() {
             (id) => CHARACTER_BY_ID[id]?.name ?? id
           ) || undefined,
         upcomingPlans: getUpcomingPlansForChar(charId, state),
+        trainerContext: isTracenTrainerRole(state.persona.role)
+          ? {
+              reputation: state.trainer?.reputation ?? 10,
+              isThisCharTrainee: Boolean(state.trainer?.trainees?.[charId]),
+              traineeNames: Object.keys(state.trainer?.trainees || {}).map(
+                (id) => CHARACTER_BY_ID[id]?.name || id
+              ),
+              recentNote: state.trainer?.trainees?.[charId]?.history?.[0]?.summary,
+            }
+          : undefined,
       });
 
       const groupId = createId('dmg');
@@ -3759,6 +3802,67 @@ export default function App() {
               ? `${character.name}: now ${activityRelTransition.toLabel}`
               : `Completed "${activity.title}"`)
         );
+
+        // Send a personalized in-character follow-up DM after completing a Plan
+        void (async () => {
+          let followUpText = buildCharacterEventDmFallback(character.id, 'plan-completed', {
+            planTitle: activity.title,
+          });
+          try {
+            const evRes = await apiTrainerEventDm({
+              persona: state.persona,
+              character,
+              relation: state.relations[character.id],
+              eventKind: 'plan-completed',
+              eventSummary: `Completed Plan "${activity.title}" at ${activity.location}. ${res.outcomeSummary || ''}`,
+              context: { planTitle: activity.title },
+              isTrainee: Boolean(state.trainer?.trainees?.[character.id]),
+              reputation: state.trainer?.reputation ?? 10,
+            });
+            if (evRes?.reply?.trim()) followUpText = evRes.reply.trim();
+          } catch {
+            // Keep personalized local fallback
+          }
+          const dmNow = new Date().toISOString();
+          setState((prev) => {
+            const prevRel = prev.relations[character.id];
+            const evolved = prevRel
+              ? evolveRelationshipLabelAfterMilestone({
+                  relation: prevRel,
+                  isTrainee: Boolean(prev.trainer?.trainees?.[character.id]),
+                  milestoneKind: 'activity',
+                  recentMessages: prev.dms[character.id] || [],
+                })
+              : null;
+            return {
+              ...prev,
+              dms: {
+                ...prev.dms,
+                [character.id]: [
+                  ...(prev.dms[character.id] || []),
+                  {
+                    id: createId('dm-plan'),
+                    senderId: character.id,
+                    text: followUpText,
+                    createdAt: dmNow,
+                    mood: res.mood || prevRel?.mood,
+                  },
+                ].slice(-120),
+              },
+              relations:
+                prevRel && evolved?.changed
+                  ? {
+                      ...prev.relations,
+                      [character.id]: {
+                        ...prevRel,
+                        statusLabel: evolved.nextLabel,
+                        lastReason: evolved.reason || prevRel.lastReason,
+                      },
+                    }
+                  : prev.relations,
+            };
+          });
+        })();
       }
     } catch (err) {
       if (userInput) {
@@ -5749,10 +5853,556 @@ export default function App() {
         ? 'Fan'
         : CHARACTER_BY_ID[authorId]?.name ?? 'Trainee';
 
+  const isTracenTrainer = isTracenTrainerRole(state.persona.role);
+  const trainerState = useMemo(() => ensureTrainerState(state), [state.trainer]);
+  const trainerTraineeIds = useMemo(
+    () => new Set(Object.keys(trainerState.trainees)),
+    [trainerState.trainees]
+  );
+
+  // Idempotent Tazuna Hayakawa onboarding DM when Tracen Trainer mode is active
+  useEffect(() => {
+    if (!state.personaConfigured || !isTracenTrainer) return;
+    if (state.trainer?.onboardingSentAt) return;
+    const nowIso = new Date().toISOString();
+    const introText = buildTazunaOnboardingMessage(state.persona.displayName || 'Trainer');
+    setState((prev) => {
+      if (!isTracenTrainerRole(prev.persona.role) || prev.trainer?.onboardingSentAt) {
+        return prev;
+      }
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.onboardingSentAt = nowIso;
+      nextTrainer.onboardingUniverseDay = prev.dayNumber;
+      const tazunaId = 'tazuna-hayakawa';
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        dms: {
+          ...prev.dms,
+          [tazunaId]: [
+            ...(prev.dms[tazunaId] || []),
+            {
+              id: createId('dm-tazuna-onboard'),
+              senderId: tazunaId,
+              text: introText,
+              createdAt: nowIso,
+              mood: 'Welcoming',
+            },
+          ].slice(-120),
+        },
+        notifications: [
+          {
+            id: createId('notif-tazuna'),
+            type: 'dm' as const,
+            actorId: tazunaId,
+            text: 'sent your Tracen Trainer onboarding briefing!',
+            createdAt: nowIso,
+            read: false,
+          },
+          ...prev.notifications,
+        ].slice(0, 50),
+      };
+    });
+  }, [state.personaConfigured, isTracenTrainer, state.trainer?.onboardingSentAt, state.persona.displayName]);
+
+  const upcomingTrainerRaces = useMemo(() => {
+    if (!isTracenTrainer) return [];
+    const trainees = Object.values(trainerState.trainees);
+    if (trainees.length === 0) return [];
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const items: Array<{
+      raceId: string;
+      raceName: string;
+      grade: string;
+      dateLabel: string;
+      daysAway: number;
+      surface: string;
+      distance: string;
+      racetrack: string;
+      traineeName: string;
+    }> = [];
+    for (const tr of trainees.slice(0, 3)) {
+      const c = CHARACTER_BY_ID[tr.charId];
+      const matches = getUpcomingMatchingRaces(state.dayNumber, epoch, tr, 45);
+      if (matches[0]) {
+        const m = matches[0];
+        items.push({
+          raceId: m.race.id,
+          raceName: m.race.name,
+          grade: m.race.grade,
+          dateLabel: `${m.race.month}/${m.race.day}`,
+          daysAway: m.daysAway,
+          surface: m.race.surface,
+          distance: m.race.distance,
+          racetrack: m.race.racetrack,
+          traineeName: c?.name || tr.charId,
+        });
+      }
+    }
+    return items.sort((a, b) => a.daysAway - b.daysAway);
+  }, [isTracenTrainer, trainerState.trainees, state.dayNumber, state.simulationStartDate]);
+
+  const currentPeriod: 'morning' | 'afternoon' | 'night' =
+    (state.timeOfDayHour ?? 9) < 12
+      ? 'morning'
+      : (state.timeOfDayHour ?? 9) < 18
+        ? 'afternoon'
+        : 'night';
+
+  const dispatchTrainerEventDm = (params: {
+    charId: string;
+    eventKind: TrainerEventKind;
+    eventSummary: string;
+    context?: Record<string, string | number | undefined>;
+    immediateFallback?: string;
+    milestoneKind?: 'activity' | 'race-win' | 'recruitment';
+  }) => {
+    const character = CHARACTER_BY_ID[params.charId];
+    if (!character) return;
+    const fallback =
+      params.immediateFallback ||
+      buildCharacterEventDmFallback(params.charId, params.eventKind, {
+        statLabel: typeof params.context?.statLabel === 'string' ? params.context.statLabel : undefined,
+        raceName: typeof params.context?.raceName === 'string' ? params.context.raceName : undefined,
+        finishPosition:
+          typeof params.context?.finishPosition === 'number'
+            ? params.context.finishPosition
+            : undefined,
+        prizeName: typeof params.context?.prizeName === 'string' ? params.context.prizeName : undefined,
+        activityLabel:
+          typeof params.context?.activityLabel === 'string'
+            ? params.context.activityLabel
+            : undefined,
+        fortuneLabel:
+          typeof params.context?.fortuneLabel === 'string' ? params.context.fortuneLabel : undefined,
+        pitchStyle:
+          typeof params.context?.pitchStyle === 'string' ? params.context.pitchStyle : undefined,
+        reason: typeof params.context?.reason === 'string' ? params.context.reason : undefined,
+      });
+
+    void (async () => {
+      let text = fallback;
+      try {
+        const res = await apiTrainerEventDm({
+          persona: stateRef.current.persona,
+          character,
+          relation: stateRef.current.relations[params.charId],
+          eventKind: params.eventKind,
+          eventSummary: params.eventSummary,
+          context: params.context,
+          isTrainee: Boolean(stateRef.current.trainer?.trainees?.[params.charId]),
+          reputation: stateRef.current.trainer?.reputation ?? 10,
+        });
+        if (res?.reply?.trim()) text = res.reply.trim();
+      } catch {
+        // Keep personalized local fallback
+      }
+      const nowIso = new Date().toISOString();
+      setState((prev) => {
+        const prevRel = prev.relations[params.charId];
+        const evolved =
+          prevRel && params.milestoneKind
+            ? evolveRelationshipLabelAfterMilestone({
+                relation: prevRel,
+                isTrainee: Boolean(prev.trainer?.trainees?.[params.charId]),
+                milestoneKind: params.milestoneKind,
+                recentMessages: prev.dms[params.charId] || [],
+              })
+            : null;
+        return {
+          ...prev,
+          dms: {
+            ...prev.dms,
+            [params.charId]: [
+              ...(prev.dms[params.charId] || []),
+              {
+                id: createId('dm-tr'),
+                senderId: params.charId,
+                text,
+                createdAt: nowIso,
+              },
+            ].slice(-120),
+          },
+          relations:
+            prevRel && evolved?.changed
+              ? {
+                  ...prev.relations,
+                  [params.charId]: {
+                    ...prevRel,
+                    statusLabel: evolved.nextLabel,
+                    lastReason: evolved.reason || prevRel.lastReason,
+                  },
+                }
+              : prev.relations,
+        };
+      });
+    })();
+  };
+
+  const applyBondDeltaToRelation = (
+    relations: WorldState['relations'],
+    charId: string,
+    delta: number,
+    reason: string,
+    isTrainee?: boolean
+  ): WorldState['relations'] => {
+    const existing = relations[charId] || {
+      affinity: 0,
+      statusLabel: 'Online Strangers',
+      mood: 'Neutral',
+      following: false,
+      followsUser: false,
+      memories: [],
+    };
+    const nextAffinity = Math.max(-100, Math.min(100, Math.round((existing.affinity + delta) * 10) / 10));
+    const nextRel = {
+      ...existing,
+      affinity: nextAffinity,
+      lastReason: reason,
+      lastInteractedAt: new Date().toISOString(),
+      memories: [...(existing.memories || []), reason].slice(-30),
+    };
+    const evolved = evolveRelationshipLabelAfterMilestone({
+      relation: nextRel,
+      isTrainee,
+      milestoneKind: 'bond-milestone',
+    });
+    return {
+      ...relations,
+      [charId]: evolved.changed ? { ...nextRel, statusLabel: evolved.nextLabel } : nextRel,
+    };
+  };
+
+  const handleSendTazunaAnswerToDm = (_charId: string, answer: string) => {
+    const tazunaId = 'tazuna-hayakawa';
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      dms: {
+        ...prev.dms,
+        [tazunaId]: [
+          ...(prev.dms[tazunaId] || []),
+          { id: createId('dm-tazuna-q'), senderId: tazunaId, text: answer, createdAt: nowIso },
+        ].slice(-120),
+      },
+    }));
+    showToast('Saved Tazuna’s scouting note to her DM.');
+  };
+
+  const handleTrainerAttemptRecruit = (params: {
+    charId: string;
+    pitchStyle: PitchStyle;
+    pitchNote: string;
+    tazunaIntro: boolean;
+  }) => {
+    const char = CHARACTER_BY_ID[params.charId];
+    if (!char) return;
+    const currentTrainer = ensureTrainerState(state);
+    const currentBond = Number(state.relations[params.charId]?.affinity || 0);
+    const result = evaluateRecruitmentAttempt({
+      char,
+      bond: currentBond,
+      reputation: currentTrainer.reputation,
+      pitchStyle: params.pitchStyle,
+      pitchNote: params.pitchNote,
+      tazunaIntro: params.tazunaIntro,
+      existingTraineeIds: Object.keys(currentTrainer.trainees),
+      alreadyRecruited: Boolean(currentTrainer.trainees[params.charId]),
+    });
+
+    const nowIso = new Date().toISOString();
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      const prevAttempt = nextTrainer.scoutAttempts[params.charId];
+      nextTrainer.scoutAttempts[params.charId] = {
+        attempts: (prevAttempt?.attempts || 0) + 1,
+        lastDay: prev.dayNumber,
+        lastOutcome: result.outcome,
+        lastReason: result.reason,
+      };
+      nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + result.reputationDelta));
+      nextTrainer.totalActionsCompleted += 1;
+      if (result.accepted && !nextTrainer.trainees[params.charId]) {
+        nextTrainer.trainees[params.charId] = createTraineeRecord(
+          params.charId,
+          prev.dayNumber,
+          params.tazunaIntro ? 'tazuna-introduction' : 'direct-pitch',
+          nowIso
+        );
+      }
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        relations: applyBondDeltaToRelation(
+          prev.relations,
+          params.charId,
+          result.bondDelta,
+          result.reason,
+          result.accepted
+        ),
+      };
+    });
+
+    setTrainerStatusBanner(result.reason);
+    showToast(result.accepted ? `${char.name} joined your Training Roster!` : result.reason);
+    dispatchTrainerEventDm({
+      charId: params.charId,
+      eventKind: result.accepted ? 'recruitment-accepted' : 'recruitment-declined',
+      eventSummary: result.reason,
+      context: { pitchStyle: params.pitchStyle, reason: result.reason },
+      immediateFallback: result.dmReaction,
+      milestoneKind: result.accepted ? 'recruitment' : undefined,
+    });
+  };
+
+  const handleTrainerTrain = (charId: string, stat: TrainingStatKey) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = performTrainingSession(tr, stat, state.dayNumber, currentPeriod);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + res.reputationDelta));
+      nextTrainer.totalActionsCompleted += 1;
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+      };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(res.failed ? `Training failed (${stat})` : `+${res.skillPointsDelta} SP (${stat})`);
+    dispatchTrainerEventDm({
+      charId,
+      eventKind: res.newCondition ? 'injury' : res.failed ? 'training-failed' : 'training',
+      eventSummary: res.summary,
+      context: { statLabel: stat },
+    });
+  };
+
+  const handleTrainerRest = (charId: string) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = performRestDay(tr, state.dayNumber, currentPeriod);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.totalActionsCompleted += 1;
+      return { ...prev, trainer: nextTrainer };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(`Rest day: +${res.energyDelta} Energy`);
+    dispatchTrainerEventDm({ charId, eventKind: 'rest', eventSummary: res.summary });
+  };
+
+  const handleTrainerInfirmary = (charId: string) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = visitInfirmary(tr, state.dayNumber, currentPeriod);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.totalActionsCompleted += 1;
+      return { ...prev, trainer: nextTrainer };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(res.curedNames.length ? `Cured: ${res.curedNames.join(', ')}` : 'Infirmary checkup complete');
+    dispatchTrainerEventDm({ charId, eventKind: 'infirmary', eventSummary: res.summary });
+  };
+
+  const handleTrainerLearnSkill = (charId: string, skillId: string) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = learnTraineeSkill(tr, skillId, state.dayNumber, currentPeriod);
+    if (!res.ok) {
+      setTrainerStatusBanner(res.reason || 'Cannot learn skill.');
+      return;
+    }
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      return { ...prev, trainer: nextTrainer };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(res.summary);
+    dispatchTrainerEventDm({ charId, eventKind: 'skill', eventSummary: res.summary });
+  };
+
+  const handleTrainerRecreation = (
+    charId: string,
+    activityId: Exclude<RecreationType, 'shrine' | 'crane-game' | 'lottery'>
+  ) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = performRecreation(tr, activityId, state.dayNumber, currentPeriod);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.totalActionsCompleted += 1;
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+      };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(`${res.activityLabel} (+${res.bondDelta.toFixed(1)} Bond)`);
+    dispatchTrainerEventDm({
+      charId,
+      eventKind: 'recreation',
+      eventSummary: res.summary,
+      context: { activityLabel: res.activityLabel },
+      milestoneKind: 'activity',
+    });
+  };
+
+  const handleTrainerShrine = (charId: string) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = visitShrine(tr, state.dayNumber, currentPeriod);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.lastShrineDay = prev.dayNumber;
+      nextTrainer.totalActionsCompleted += 1;
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+      };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(`Shrine: ${res.fortune.jpLabel} (${res.fortune.label})`);
+    dispatchTrainerEventDm({
+      charId,
+      eventKind: 'shrine',
+      eventSummary: res.summary,
+      context: { fortuneLabel: res.fortune.label },
+      milestoneKind: 'activity',
+    });
+  };
+
+  const handleTrainerCraneGame = (charId: string) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = playCraneGame(tr, state.dayNumber, currentPeriod);
+    const nowIso = new Date().toISOString();
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.lastCraneDay = prev.dayNumber;
+      nextTrainer.totalActionsCompleted += 1;
+      if (res.won && res.prize) {
+        nextTrainer.inventory.plushies = [
+          {
+            id: res.prize.id,
+            name: res.prize.name,
+            rarity: res.prize.rarity,
+            wonAt: nowIso,
+            charId,
+          },
+          ...nextTrainer.inventory.plushies,
+        ].slice(0, 60);
+      }
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+      };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(res.won && res.prize ? `Won ${res.prize.name}!` : 'Crane game missed!');
+    dispatchTrainerEventDm({
+      charId,
+      eventKind: 'crane-game',
+      eventSummary: res.summary,
+      context: { prizeName: res.prize?.name },
+      milestoneKind: 'activity',
+    });
+  };
+
+  const handleTrainerLottery = (charId: string) => {
+    const currentTrainer = ensureTrainerState(state);
+    const tr = currentTrainer.trainees[charId];
+    if (!tr) return;
+    const res = drawLottery(currentTrainer, tr, state.dayNumber, currentPeriod);
+    setState((prev) => ({
+      ...prev,
+      trainer: res.trainer,
+      relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+    }));
+    setTrainerStatusBanner(res.summary);
+    showToast(
+      res.wonHotSpringTicket
+        ? 'GRAND PRIZE: Hot Spring Ticket!!'
+        : `Lottery: ${res.prize.name}`
+    );
+    dispatchTrainerEventDm({
+      charId,
+      eventKind: res.wonHotSpringTicket ? 'hot-spring-ticket' : 'lottery',
+      eventSummary: res.summary,
+      context: { prizeName: res.prize.name },
+      milestoneKind: 'activity',
+    });
+  };
+
+  const handleTrainerRunRace = (params: {
+    charId: string;
+    raceId: string;
+    encouragement: 'calm' | 'hype' | 'tactical';
+  }) => {
+    const tr = ensureTrainerState(state).trainees[params.charId];
+    const race = getRaceById(params.raceId);
+    if (!tr || !race) return;
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const simDateKey = dayNumberToSimDate(state.dayNumber, epoch).dateKey;
+    const { trainee: nextTrainee, outcome } = simulateRaceDay({
+      trainee: tr,
+      race,
+      encouragement: params.encouragement,
+      dayNumber: state.dayNumber,
+      simDateKey,
+    });
+    setTrainerLastRaceOutcome(outcome);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[params.charId] = nextTrainee;
+      nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + outcome.reputationDelta));
+      nextTrainer.totalActionsCompleted += 1;
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        relations: applyBondDeltaToRelation(
+          prev.relations,
+          params.charId,
+          outcome.bondDelta,
+          `${race.name} finish #${outcome.finishPosition}`,
+          true
+        ),
+      };
+    });
+    setTrainerStatusBanner(`${race.name} (${race.grade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`);
+    showToast(`${race.name}: #${outcome.finishPosition}!`);
+    dispatchTrainerEventDm({
+      charId: params.charId,
+      eventKind:
+        outcome.status === 'won'
+          ? 'race-win'
+          : outcome.status === 'placed'
+            ? 'race-placed'
+            : 'race-lost',
+      eventSummary: `${race.name} (${race.grade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}.`,
+      context: { raceName: race.name, finishPosition: outcome.finishPosition },
+      immediateFallback: outcome.reactionText,
+      milestoneKind: outcome.status === 'won' ? 'race-win' : 'activity',
+    });
+  };
+
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Home; badge?: number }> = [
     { id: 'feed', label: 'Home', icon: Home },
     { id: 'characters', label: 'Roster', icon: Users },
     { id: 'messages', label: 'Messages', icon: MessageSquare },
+    ...(isTracenTrainer ? [{ id: 'trainer' as ActiveTab, label: 'Training', icon: Trophy }] : []),
     { id: 'activities', label: 'Plans', icon: CalendarHeart },
     { id: 'events', label: 'Events', icon: Compass },
     { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotifs || undefined },
@@ -5763,6 +6413,7 @@ export default function App() {
     feed: 'Home',
     characters: 'Characters',
     messages: 'Messages',
+    trainer: 'Tracen Training',
     activities: 'Plans & Activities',
     events: 'Events',
     notifications: 'Notifications',
@@ -6228,6 +6879,21 @@ export default function App() {
                     <span className="hidden sm:inline">Refresh</span>
                   </button>
                 </>
+              )}
+              {isTracenTrainer && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('trainer')}
+                  className={`lg:hidden p-2 rounded-full transition-colors ${
+                    activeTab === 'trainer'
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+                  }`}
+                  aria-label="Tracen Training Hub"
+                  title="Tracen Training Hub"
+                >
+                  <Trophy className="w-4 h-4" />
+                </button>
               )}
               <button
                 type="button"
@@ -6722,6 +7388,32 @@ export default function App() {
               onSelectCharacter={setSelectedCharId}
               onToggleFollow={handleToggleFollow}
               onStartDm={openDmWith}
+              trainerTraineeIds={isTracenTrainer ? trainerTraineeIds : undefined}
+            />
+          )}
+
+          {!selectedPostId && activeTab === 'trainer' && isTracenTrainer && (
+            <TrainerHubView
+              trainer={trainerState}
+              relations={state.relations}
+              dayNumber={state.dayNumber}
+              epochDateKey={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
+              initialSubTab={trainerInitialSubTab}
+              lastOutcome={trainerLastRaceOutcome}
+              statusBanner={trainerStatusBanner}
+              onDismissBanner={() => setTrainerStatusBanner(null)}
+              onOpenDm={openDmWith}
+              onSendTazunaAnswerToDm={handleSendTazunaAnswerToDm}
+              onAttemptRecruit={handleTrainerAttemptRecruit}
+              onTrain={handleTrainerTrain}
+              onRest={handleTrainerRest}
+              onInfirmary={handleTrainerInfirmary}
+              onLearnSkill={handleTrainerLearnSkill}
+              onRecreation={handleTrainerRecreation}
+              onShrine={handleTrainerShrine}
+              onCraneGame={handleTrainerCraneGame}
+              onLottery={handleTrainerLottery}
+              onRunRace={handleTrainerRunRace}
             />
           )}
 
@@ -6743,6 +7435,15 @@ export default function App() {
               onSelectCharacter={setSelectedCharId}
               onExitToMain={() => setActiveTab('feed')}
               busyActivityId={busyActivityId}
+              upcomingRaces={isTracenTrainer ? upcomingTrainerRaces : undefined}
+              onOpenRaceDay={
+                isTracenTrainer
+                  ? () => {
+                      setTrainerInitialSubTab('raceday');
+                      setActiveTab('trainer');
+                    }
+                  : undefined
+              }
             />
           )}
 
@@ -7157,6 +7858,7 @@ export default function App() {
           onChangeRelationshipLabel={handleChangeRelationshipLabel}
           onSetNickname={handleSetNickname}
           onRecalculateRelationship={handleRecalculateRelationship}
+          isTrainee={isTracenTrainer && trainerTraineeIds.has(selectedCharacter.id)}
           onClose={() => setSelectedCharId(null)}
           onToggleFollow={handleToggleFollow}
           onStartDm={openDmWith}

@@ -626,6 +626,12 @@ export async function apiSendDirectMessage(params: {
   upcomingPlans?: UpcomingPlanSummary[];
   recordedRaceResultsSummary?: string;
   replyTo?: MessageReplyRef;
+  trainerContext?: {
+    reputation?: number;
+    isThisCharTrainee?: boolean;
+    traineeNames?: string[];
+    recentNote?: string;
+  };
 }) {
   return postJson<{
     reply: string;
@@ -671,6 +677,7 @@ export async function apiSendDirectMessage(params: {
     upcomingPlans: params.upcomingPlans,
     recordedRaceResultsSummary: params.recordedRaceResultsSummary,
     replyTo: params.replyTo,
+    trainerContext: params.trainerContext,
   });
 }
 
@@ -1011,6 +1018,31 @@ export async function apiGeneratePostRaceReaction(params: {
     candidateCharacters: params.candidates.map((c) =>
       serializeCharacterBrief(c, params.relations[c.id])
     ),
+  });
+}
+
+export async function apiTrainerEventDm(params: {
+  persona: UserPersona;
+  character: UmamusumeCharacter;
+  relation?: CharacterRelation;
+  eventKind: import('./trainerEngine').TrainerEventKind;
+  eventSummary: string;
+  context?: Record<string, string | number | undefined>;
+  isTrainee?: boolean;
+  reputation?: number;
+}) {
+  return postJson<{
+    reply: string;
+    mood?: string;
+    usedFallback?: boolean;
+  }>('/api/social/trainer-event-dm', {
+    persona: { displayName: params.persona.displayName, role: params.persona.role },
+    character: serializeCharacterBrief(params.character, params.relation),
+    eventKind: params.eventKind,
+    eventSummary: params.eventSummary,
+    context: params.context,
+    isTrainee: params.isTrainee,
+    reputation: params.reputation,
   });
 }
 

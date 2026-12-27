@@ -5424,6 +5424,10 @@ export const CHARACTER_BY_ID: Record<string, UmamusumeCharacter> = Object.fromEn
   UMAMUSUME_CHARACTERS.map((c) => [c.id, c])
 );
 
+export function getCharacterById(id: string): UmamusumeCharacter | undefined {
+  return CHARACTER_BY_ID[id];
+}
+
 export const CHARACTER_BY_HANDLE: Record<string, UmamusumeCharacter> = Object.fromEntries(
   UMAMUSUME_CHARACTERS.map((c) => [c.handle.toLowerCase(), c])
 );

@@ -1623,6 +1623,60 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     inc.autoTextState
   );
 
+  // Preserve optional Tracen Trainer state non-destructively (never drop trainees, hot spring tickets, or training logs)
+  if (base.trainer || inc.trainer) {
+    const bt = base.trainer;
+    const it = inc.trainer;
+    const mergedTrainees: NonNullable<WorldState['trainer']>['trainees'] = {
+      ...(bt?.trainees || {}),
+      ...(it?.trainees || {}),
+    };
+    const mergedScoutAttempts: NonNullable<WorldState['trainer']>['scoutAttempts'] = {
+      ...(bt?.scoutAttempts || {}),
+      ...(it?.scoutAttempts || {}),
+    };
+    const basePlushies = bt?.inventory?.plushies || [];
+    const incPlushies = it?.inventory?.plushies || [];
+    const plushieMap = new Map<string, (typeof basePlushies)[number]>();
+    for (const p of [...basePlushies, ...incPlushies]) {
+      if (p?.id) plushieMap.set(p.id, p);
+    }
+    const baseRewards = bt?.inventory?.lotteryRewards || [];
+    const incRewards = it?.inventory?.lotteryRewards || [];
+    const rewardMap = new Map<string, (typeof baseRewards)[number]>();
+    for (const r of [...baseRewards, ...incRewards]) {
+      if (r?.id) rewardMap.set(r.id, r);
+    }
+    merged.trainer = {
+      ...(bt || {
+        reputation: 15,
+        scoutAttempts: {},
+        trainees: {},
+        inventory: { hotSpringTickets: 0, plushies: [], lotteryRewards: [], carrotVouchers: 0 },
+        totalActionsCompleted: 0,
+      }),
+      ...(it || {}),
+      onboardingSentAt: it?.onboardingSentAt || bt?.onboardingSentAt,
+      onboardingUniverseDay: it?.onboardingUniverseDay ?? bt?.onboardingUniverseDay,
+      reputation: Math.max(bt?.reputation ?? 15, it?.reputation ?? 15),
+      scoutAttempts: mergedScoutAttempts,
+      trainees: mergedTrainees,
+      inventory: {
+        hotSpringTickets: Math.max(
+          bt?.inventory?.hotSpringTickets ?? 0,
+          it?.inventory?.hotSpringTickets ?? 0
+        ),
+        carrotVouchers: it?.inventory?.carrotVouchers ?? bt?.inventory?.carrotVouchers ?? 0,
+        plushies: Array.from(plushieMap.values()),
+        lotteryRewards: Array.from(rewardMap.values()),
+      },
+      totalActionsCompleted: Math.max(
+        bt?.totalActionsCompleted ?? 0,
+        it?.totalActionsCompleted ?? 0
+      ),
+    };
+  }
+
   // Never drop existing DMs or truncate historical DM threads
   const mergedDms: Record<string, DirectMessage[]> = { ...(merged.dms || {}) };
   for (const [charId, existingThread] of Object.entries(existing.dms || {})) {

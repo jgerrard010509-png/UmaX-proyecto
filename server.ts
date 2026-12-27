@@ -12,6 +12,11 @@ import {
 } from './src/data/lorebook.js';
 import { UMAMUSUME_CHARACTERS } from './src/data/characters.js';
 import { MEDIA_ACCOUNT_BY_HANDLE } from './src/data/mediaAccounts.js';
+import { isTracenTrainerRole } from './src/data/personaRoles.js';
+import {
+  buildCharacterEventDmFallback,
+  type TrainerEventKind,
+} from './src/utils/trainerEngine.js';
 import {
   findSafeMultiSourceImage,
   isAllowedPostImageUrl,
@@ -3053,6 +3058,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       imageUrls,
       upcomingPlans,
       replyTo,
+      trainerContext,
     } = req.body as {
       world: { name: string; premise: string; tone: string; activeEvent?: string };
       persona: { displayName: string; handle: string; role: string; bio: string; description?: string; followers?: number };
@@ -3064,6 +3070,12 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       imageUrls?: string[];
       upcomingPlans?: UpcomingPlanRef[];
       replyTo?: { messageId: string; senderId: string; senderLabel: string; preview: string };
+      trainerContext?: {
+        reputation?: number;
+        isThisCharTrainee?: boolean;
+        traineeNames?: string[];
+        recentNote?: string;
+      };
     };
 
     const allowPrivateBio = Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25);
@@ -3138,12 +3150,23 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       statusLabel: character.statusLabel,
       mood: activeMood,
     });
+    const isTrainerRole = isTracenTrainerRole(persona?.role);
     const loreContext = buildDynamicLorebookContext({
-      mode: 'dm',
+      mode: isTrainerRole ? 'trainer' : 'dm',
       characterNames: [character.name, ...(character.closeFriends || [])],
       characterIds: [character.id, ...(character.closeFriends || [])],
       topicText: `${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
+    const trainerContextLine = isTrainerRole && trainerContext
+      ? `\n[TRACEN TRAINER CONTEXT]: ${persona.displayName} is an officially licensed Tracen Trainer (Reputation ${Math.round(Number(trainerContext.reputation ?? 10))}/100). ` +
+        (trainerContext.isThisCharTrainee
+          ? `${character.name} IS currently on their official Training Roster (independent from Following!).`
+          : `They are NOT ${character.name}'s official Trainer yet (Following alone does not mean trainee!).`) +
+        (trainerContext.traineeNames?.length
+          ? ` Current trainees on their team: ${trainerContext.traineeNames.slice(0, 6).join(', ')}.`
+          : ' They have not signed any trainees yet.') +
+        (trainerContext.recentNote ? ` Recent training note: ${trainerContext.recentNote}` : '')
+      : '';
 
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
@@ -3163,7 +3186,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
 ${loreContext}
 
 ${clockContext}
-${upcomingPlansContext}
+${upcomingPlansContext}${trainerContextLine}
 Character Sheet:
 - Dorm & Era: ${character.dorm} · ${character.era}
 - Personality: ${character.personality}
@@ -4597,6 +4620,97 @@ Send 1 to 2 natural, context-aware DM bubbles from ${character.name} that respec
   } catch (err) {
     const e = formatUpstreamError(err);
     res.status(e.status).json({ error: e.message });
+  }
+});
+
+// 8. Personalized character-specific DM reaction after Trainer activities, Plans,
+// shrine/crane/lottery/Hot Spring Ticket, infirmary, recruitment, or Race Day.
+app.post('/api/social/trainer-event-dm', async (req: Request, res: Response) => {
+  const {
+    persona,
+    character,
+    eventKind,
+    eventSummary,
+    context,
+    isTrainee,
+    reputation,
+  } = (req.body || {}) as {
+    persona?: { displayName?: string; role?: string };
+    character?: CharacterBrief;
+    eventKind?: TrainerEventKind;
+    eventSummary?: string;
+    context?: Record<string, string | number | undefined>;
+    isTrainee?: boolean;
+    reputation?: number;
+  };
+
+  if (!character?.id || !eventKind) {
+    return res.status(400).json({ error: 'character and eventKind are required.' });
+  }
+
+  const safeFallback = buildCharacterEventDmFallback(character.id, eventKind, {
+    statLabel: typeof context?.statLabel === 'string' ? context.statLabel : undefined,
+    raceName: typeof context?.raceName === 'string' ? context.raceName : undefined,
+    finishPosition: typeof context?.finishPosition === 'number' ? context.finishPosition : undefined,
+    prizeName: typeof context?.prizeName === 'string' ? context.prizeName : undefined,
+    activityLabel: typeof context?.activityLabel === 'string' ? context.activityLabel : undefined,
+    fortuneLabel: typeof context?.fortuneLabel === 'string' ? context.fortuneLabel : undefined,
+    pitchStyle: typeof context?.pitchStyle === 'string' ? context.pitchStyle : undefined,
+    reason: typeof context?.reason === 'string' ? context.reason : undefined,
+    planTitle: typeof context?.planTitle === 'string' ? context.planTitle : undefined,
+  });
+
+  if (!process.env.GEMINI_API_KEY) {
+    return res.json({ reply: safeFallback, usedFallback: true });
+  }
+
+  try {
+    const loreContext = buildDynamicLorebookContext({
+      mode: 'trainer',
+      characterNames: [character.name],
+      characterIds: [character.id],
+      topicText: `${eventKind} ${eventSummary || ''}`,
+    });
+    const speechQuirk = getSpeechQuirkForCharacter(character.id);
+    const systemInstruction = `You are ${character.name} (@${character.handle}) sending a short, genuinely personal follow-up DM inside UmaX right after a shared event.
+${loreContext}
+Personality: ${character.personality}
+Voice: ${character.voiceStyle}
+${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
+Relationship: ${character.statusLabel || 'Acquaintances'} (Bond ${(character.affinity ?? 0).toFixed(1)}/100)${isTrainee ? ' · Official Trainer & Trainee' : ''}${typeof reputation === 'number' ? ` · Trainer Rep ${Math.round(reputation)}/100` : ''}
+User: ${persona?.displayName || 'Trainer'} (${persona?.role || 'Tracen Trainer'})
+Rules:
+- Stay strictly in character — distinct voice, never generic template phrasing.
+- Do NOT mention male partner terms ("boyfriend"/"husband"); all Umamusume are female.
+- Do NOT force ears/tail mentions unless genuinely earned by a big emotional peak.
+- Write 1–3 concise, expressive texting sentences directly reacting to the exact event.`;
+
+    const interaction = await callGeminiInteraction({
+      input: `Event kind: ${eventKind}\nWhat just happened: ${String(eventSummary || '').slice(0, 400)}\nSend your natural, personal follow-up DM right now.`,
+      system_instruction: systemInstruction,
+      timeoutMs: 10_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            reply: { type: 'string' },
+            mood: { type: 'string' },
+          },
+          required: ['reply'],
+        },
+      },
+    });
+    const data = extractJson<{ reply?: string; mood?: string }>(interaction.output_text, 'Failed to parse trainer event DM');
+    const reply = (data.reply || '').trim();
+    return res.json({
+      reply: reply || safeFallback,
+      mood: data.mood?.trim().slice(0, 32) || undefined,
+      usedFallback: !reply,
+    });
+  } catch {
+    return res.json({ reply: safeFallback, usedFallback: true });
   }
 });
 
