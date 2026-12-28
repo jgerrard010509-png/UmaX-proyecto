@@ -188,6 +188,24 @@ export function OutcomePopup({
           </div>
         )}
 
+        {/* Key 14-dimension shifts preview */}
+        {outcome.dimensionChanges && outcome.dimensionChanges.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-white/80">
+            {outcome.dimensionChanges.slice(0, 3).map((dc, idx) => (
+              <span key={`${dc.charId}-${dc.dimension}-${idx}`} className="font-semibold tabular-nums">
+                {dc.label}{' '}
+                <span className={dc.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                  {dc.delta >= 0 ? '+' : ''}
+                  {Number.isInteger(dc.delta) ? dc.delta : dc.delta.toFixed(1)}
+                </span>
+              </span>
+            ))}
+            {outcome.dimensionChanges.length > 3 && (
+              <span className="text-white/55">+{outcome.dimensionChanges.length - 3} more</span>
+            )}
+          </div>
+        )}
+
         {/* Footer link */}
         <div className="pt-1 flex items-center justify-between">
           <button

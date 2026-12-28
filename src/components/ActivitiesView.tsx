@@ -31,6 +31,7 @@ import type {
   UserPersona,
 } from '../types/social';
 import { CharacterAvatar } from './CharacterAvatar';
+import { isProtectedCharacter } from '../data/relationships/protectedCharacters';
 import {
   DEFAULT_SIMULATION_START_DATE,
   PERIOD_LABELS,
@@ -174,6 +175,13 @@ export function ActivitiesView({
   // Keep synced if user clicked "Plan" on a character profile
   const activeCharId = initialCharId || chosenCharId;
   const chosenChar = CHARACTER_BY_ID[activeCharId] || UMAMUSUME_CHARACTERS[0];
+  const isChosenProtected = isProtectedCharacter(chosenChar.id);
+
+  useEffect(() => {
+    if (isChosenProtected && vibe === 'spicy') {
+      setVibe('fun');
+    }
+  }, [isChosenProtected, vibe]);
 
   const matchingChars = useMemo(() => {
     const q = charQuery.trim().toLowerCase();
@@ -567,7 +575,7 @@ export function ActivitiesView({
                             actionLockRef.current = false;
                           }
                         }}
-                        className="w-full text-left px-4 py-3 rounded-xl bg-[#2563EB]/90 hover:bg-[#1D4ED8] dark:bg-[#2F6690] dark:hover:bg-[#3A7CA5] text-white text-[14px] font-medium leading-snug disabled:opacity-50 transition-colors shadow-xs"
+                        className="w-full text-left px-4 py-3 rounded-xl bg-[#2563EB]/90 hover:bg-[#1D4ED8] dark:bg-[#2F6690] dark:hover:bg-[#3A7CA5] text-white text-[14px] font-medium leading-relaxed whitespace-normal break-words disabled:opacity-50 transition-colors shadow-xs"
                       >
                         {choice}
                       </button>
@@ -711,9 +719,13 @@ export function ActivitiesView({
                     if (idea) {
                       setTitle(idea.title || '');
                       if (idea.location) setLocation(idea.location);
-                      const allowed: ActivityVibe[] = ['chill', 'fun', 'training', 'deep', 'rivalry', 'spicy'];
+                      const allowed: ActivityVibe[] = isChosenProtected
+                        ? ['chill', 'fun', 'training', 'deep', 'rivalry']
+                        : ['chill', 'fun', 'training', 'deep', 'rivalry', 'spicy'];
                       if (idea.vibe && allowed.includes(idea.vibe as ActivityVibe)) {
                         setVibe(idea.vibe as ActivityVibe);
+                      } else if (isChosenProtected && idea.vibe === 'spicy') {
+                        setVibe('fun');
                       }
                     }
                   } finally {
@@ -785,14 +797,14 @@ export function ActivitiesView({
 
           {/* Quick presets */}
           <div className="flex gap-1.5 flex-wrap">
-            {ACTIVITY_PRESETS.map((p) => (
+            {ACTIVITY_PRESETS.filter((p) => !(isChosenProtected && p.vibe === 'spicy')).map((p) => (
               <button
                 key={p.title}
                 type="button"
                 onClick={() => {
                   setTitle(p.title);
                   setLocation(p.location);
-                  setVibe(p.vibe);
+                  setVibe(isChosenProtected && p.vibe === 'spicy' ? 'fun' : p.vibe);
                 }}
                 className="px-2.5 py-1 rounded-full bg-white dark:bg-black border border-[#EFF3F4] dark:border-[#2F3336] text-[12px] text-[#0F1419] dark:text-[#E7E9EA] hover:border-[#1D9BF0] transition-colors"
               >
@@ -895,7 +907,7 @@ export function ActivitiesView({
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex gap-1.5 flex-wrap">
-              {VIBE_OPTIONS.map((v) => (
+              {VIBE_OPTIONS.filter((v) => !(isChosenProtected && v.id === 'spicy')).map((v) => (
                 <button
                   key={v.id}
                   type="button"

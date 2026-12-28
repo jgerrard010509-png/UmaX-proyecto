@@ -540,6 +540,7 @@ export async function apiExpandReplies(params: {
   postAuthorId: string;
   postAuthorName: string;
   postContent: string;
+  postLikes?: number;
   existingReplies: Array<{ authorName: string; content: string }>;
   targetCount: number;
   candidates: UmamusumeCharacter[];
@@ -553,6 +554,7 @@ export async function apiExpandReplies(params: {
     postAuthorId: params.postAuthorId,
     postAuthorName: params.postAuthorName,
     postContent: params.postContent,
+    postLikes: params.postLikes,
     existingReplies: params.existingReplies,
     targetCount: params.targetCount,
     candidateCharacters: params.candidates.map((c) =>
@@ -567,6 +569,7 @@ export async function apiSuggestIdea(params: {
   persona: UserPersona;
   characters: UmamusumeCharacter[];
   relations: Record<string, CharacterRelation>;
+  recentTitles?: string[];
 }) {
   return postJson<{
     title: string;
@@ -581,6 +584,7 @@ export async function apiSuggestIdea(params: {
     characters: params.characters.map((c) =>
       serializeCharacterBrief(c, params.relations[c.id])
     ),
+    recentTitles: params.recentTitles,
   });
 }
 
@@ -660,6 +664,15 @@ export async function apiSendDirectMessage(params: {
     fakeCreatorPenalty?: number;
     fakeCreatorReason?: string;
     isSpecialEasterEgg?: boolean;
+    boundaryTriggered?: boolean;
+    boundarySeverity?: 'none' | 'mild' | 'moderate' | 'severe';
+    boundaryStrikes?: number;
+    deteriorationDelta?: number;
+    blockedByCharacter?: boolean;
+    blockedByCharacterReason?: string;
+    blockMessage?: string;
+    dimensionPenalties?: Partial<Record<import('../data/relationships/relationshipDimensions').RelationshipDimensionKey, number>>;
+    interactionType?: import('../data/relationships/relationshipDimensions').RelationshipInteractionType;
   }>('/api/social/dm', {
     world: params.world,
     persona: params.persona,
@@ -746,6 +759,11 @@ export async function apiInteractiveEventTurn(params: {
     }>;
     followerDelta?: number;
     followerReason?: string;
+    humorDelta?: number;
+    humorReason?: string;
+    auraDelta?: number;
+    auraReason?: string;
+    outcomeSummary?: string;
     timelinePost?: { charId: string; content: string };
   }>('/api/social/interactive-event', {
     world: params.world,
@@ -781,6 +799,19 @@ export async function apiActivityTurn(params: {
     memory?: string;
     outcomeSummary?: string;
     postCaption?: string;
+    humorDelta?: number;
+    humorReason?: string;
+    auraDelta?: number;
+    auraReason?: string;
+    boundaryTriggered?: boolean;
+    boundarySeverity?: 'none' | 'mild' | 'moderate' | 'severe';
+    boundaryStrikes?: number;
+    deteriorationDelta?: number;
+    blockedByCharacter?: boolean;
+    blockedByCharacterReason?: string;
+    blockMessage?: string;
+    dimensionPenalties?: Partial<Record<import('../data/relationships/relationshipDimensions').RelationshipDimensionKey, number>>;
+    interactionType?: import('../data/relationships/relationshipDimensions').RelationshipInteractionType;
   }>('/api/social/activity-turn', {
     world: params.world,
     persona: params.persona,
@@ -833,8 +864,26 @@ export async function apiSendGroupChatMessage(params: {
 }) {
   return postJson<{
     replies: Array<{ charId: string; text: string }>;
-    updates: Array<{ charId: string; affinityDelta: number; mood?: string; reason?: string }>;
+    updates: Array<{
+      charId: string;
+      affinityDelta: number;
+      mood?: string;
+      reason?: string;
+      boundaryStrikes?: number;
+      deteriorationDelta?: number;
+      blockedByCharacter?: boolean;
+      blockedByCharacterReason?: string;
+      dimensionPenalties?: Partial<
+        Record<
+          import('../data/relationships/relationshipDimensions').RelationshipDimensionKey,
+          number
+        >
+      >;
+      interactionType?: import('../data/relationships/relationshipDimensions').RelationshipInteractionType;
+    }>;
     moodSummary?: string;
+    boundaryTriggered?: boolean;
+    boundarySeverity?: 'none' | 'mild' | 'moderate' | 'severe';
     reactions?: Array<{ charId: string; emoji: string }>;
     attachment?: {
       charId: string;
@@ -962,6 +1011,8 @@ export async function apiProactiveDm(params: {
 }) {
   return postJson<{
     replies: string[];
+    skipped?: boolean;
+    reason?: string;
     mood: string;
     moodDetail?: string;
     currentlyFeeling?: string;
@@ -1035,6 +1086,7 @@ export async function apiTrainerEventDm(params: {
     reply: string;
     mood?: string;
     usedFallback?: boolean;
+    skipped?: boolean;
   }>('/api/social/trainer-event-dm', {
     persona: { displayName: params.persona.displayName, role: params.persona.role },
     character: serializeCharacterBrief(params.character, params.relation),
@@ -1046,3 +1098,33 @@ export async function apiTrainerEventDm(params: {
   });
 }
 
+export async function apiReconcileCharacter(params: {
+  charId: string;
+  relation: CharacterRelation;
+  method: import('../types/social').ReconciliationMethod;
+  message?: string;
+  mediatorCharId?: string;
+  currentDay?: number;
+  persona?: { displayName: string; handle: string; role: string };
+}) {
+  return postJson<{
+    outcome: import('../types/social').ReconciliationOutcome;
+    progressDelta: number;
+    nextProgress: number;
+    unblocked: boolean;
+    responseText: string;
+    mediatorNotice?: string;
+    nextReconciliation: import('../types/social').ReconciliationState;
+    nextDeterioration: number;
+    bondDelta: number;
+    nextRelation: CharacterRelation;
+  }>('/api/social/reconcile', {
+    charId: params.charId,
+    relation: params.relation,
+    method: params.method,
+    message: params.message,
+    mediatorCharId: params.mediatorCharId,
+    currentDay: params.currentDay,
+    persona: params.persona,
+  });
+}

@@ -99,6 +99,20 @@ export function getCharacterFollowingList(c: UmamusumeCharacter): UmamusumeChara
   return list;
 }
 
+export function computeScaledPostMetrics(
+  followers: number,
+  isMediaPost = false
+): { likes: number; reposts: number; views: number } {
+  const effectiveFollowers = isMediaPost ? 2_200_000 : Math.max(25_000, followers || 250_000);
+  const ratio = isMediaPost
+    ? 0.025 + Math.random() * 0.045
+    : 0.018 + Math.random() * 0.036;
+  const likes = Math.max(950, Math.min(480_000, Math.round(effectiveFollowers * ratio)));
+  const reposts = Math.max(85, Math.min(72_000, Math.round(likes * (0.09 + Math.random() * 0.11))));
+  const views = Math.max(likes * 8, Math.round(likes * (11 + Math.random() * 9)));
+  return { likes, reposts, views };
+}
+
 export function computeInitialReplyCount(likes: number, authorFollowers = 0): number {
   const fameBoost =
     authorFollowers >= 2_500_000
@@ -439,7 +453,23 @@ export function serializeCharacterBrief(
     ),
     knowsCreator: Boolean(relation?.knowsCreator),
     impersonationStrikes: relation?.impersonationStrikes ?? 0,
-    memories: relation?.memories?.slice(-14) ?? [],
+    boundaryStrikes: relation?.boundaryStrikes ?? 0,
+    deterioration: relation?.deterioration ?? 0,
+    blockedByCharacter: Boolean(relation?.blockedByCharacter),
+    blockedByUser: Boolean(relation?.blockedByUser),
+    memories: (() => {
+      const mems = relation?.memories || [];
+      if (mems.length <= 45) return mems;
+      const pinned = mems.filter((m) =>
+        /\b(creator|sahnenmann|developer-san|readme|easter\s*egg|secret\s*developer|screenshot|reconciled|recruited|first\s*message|promise|confessed)\b/i.test(m)
+      );
+      const keptPinned = pinned.slice(-Math.min(pinned.length, 25));
+      const pinnedSet = new Set(keptPinned);
+      const regularSlots = Math.max(0, 45 - keptPinned.length);
+      const keptRegular = mems.filter((m) => !pinnedSet.has(m)).slice(-regularSlots);
+      const keepSet = new Set([...keptPinned, ...keptRegular]);
+      return mems.filter((m) => keepSet.has(m)).slice(-45);
+    })(),
     ...(relation?.nickname ? { nickname: relation.nickname } : {}),
     ...(relation?.relationshipDimensions
       ? { relationshipDimensions: relation.relationshipDimensions }

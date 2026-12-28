@@ -64,6 +64,7 @@ interface TrainerHubViewProps {
     raceId: string;
     encouragement: 'calm' | 'hype' | 'tactical';
   }) => void;
+  onScoutPoolRotated?: (poolIds: string[], nextRefreshCount: number) => void;
 }
 
 const SUB_TABS: Array<{ id: TrainerSubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -96,6 +97,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   onCraneGame,
   onLottery,
   onRunRace,
+  onScoutPoolRotated,
 }) => {
   const [subTab, setSubTab] = useState<TrainerSubTab>(initialSubTab);
 
@@ -204,6 +206,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onAttemptRecruit={onAttemptRecruit}
           onOpenDm={onOpenDm}
           onSendTazunaAnswerToDm={onSendTazunaAnswerToDm}
+          onScoutPoolRotated={onScoutPoolRotated}
         />
       ) : subTab === 'trainees' ? (
         traineeList.length === 0 ? (

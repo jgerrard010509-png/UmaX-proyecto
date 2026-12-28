@@ -12,6 +12,7 @@
  */
 
 import { UMAMUSUME_CHARACTERS } from '../characters.js';
+import { CHARACTER_RELATIONSHIP_PROFILE_BY_ID } from '../relationships/characterRelationshipProfiles.js';
 import type {
   AptitudeRank,
   TraineeAptitudes,
@@ -37,6 +38,10 @@ export interface TraineeProfileData {
   minBondRequired: number;
   minReputationRequired: number;
   recruitmentExpectation: string;
+  acceptTriggers: string;
+  refusalTriggers: string;
+  trainerShouldDemonstrate: string;
+  tierRationale: string;
   tazunaNote: string;
   preferredPitchStyle: 'sincere' | 'ambitious' | 'analytical' | 'gentle' | 'bold';
   favoriteRecreation: string;
@@ -105,6 +110,19 @@ const VERIFIED_PROFILE_OVERRIDES: Record<string, Partial<TraineeProfileData>> = 
     favoriteRecreation: 'hangout',
     sourceNote: 'gametora-verified',
   },
+  'daiichi-ruby': {
+    aptitudes: { turf: 'A', dirt: 'G', sprint: 'A', mile: 'A', medium: 'D', long: 'G', front: 'E', pace: 'B', late: 'A', end: 'A' },
+    growthBonus: { speed: 10, stamina: 0, power: 10, guts: 0, wit: 10 },
+    difficulty: 'exceptional',
+    minBondRequired: 28,
+    minReputationRequired: 42,
+    recruitmentExpectation: 'Approach with impeccable conduct, clarity of purpose, and respect for her exacting aristocratic standards.',
+    tierRationale: 'Exceptional due to strict household prestige and her demand for flawless composure rather than trophy count alone.',
+    tazunaNote: 'Daiichi Ruby evaluates character and discipline long before entertaining a partnership. Flattery or impulsiveness fails immediately.',
+    preferredPitchStyle: 'analytical',
+    favoriteRecreation: 'shopping',
+    sourceNote: 'canon-derived',
+  },
   'almond-eye': {
     aptitudes: { turf: 'A', dirt: 'G', sprint: 'E', mile: 'A', medium: 'A', long: 'B', front: 'C', pace: 'A', late: 'A', end: 'E' },
     growthBonus: { speed: 15, stamina: 0, power: 10, guts: 0, wit: 5 },
@@ -112,6 +130,7 @@ const VERIFIED_PROFILE_OVERRIDES: Record<string, Partial<TraineeProfileData>> = 
     minBondRequired: 28,
     minReputationRequired: 42,
     recruitmentExpectation: 'Present an unmistakable championship vision worthy of rewriting racing history.',
+    tierRationale: 'Exceptional because her calm perfectionism expects a Trainer whose ambition and preparation match generational standards.',
     tazunaNote: 'Generational talent with sky-high expectations. She only partners with Trainers aiming for absolute greatness.',
     preferredPitchStyle: 'ambitious',
     favoriteRecreation: 'shopping',
@@ -223,6 +242,45 @@ const VERIFIED_PROFILE_OVERRIDES: Record<string, Partial<TraineeProfileData>> = 
     preferredPitchStyle: 'analytical',
     favoriteRecreation: 'restaurant',
     sourceNote: 'gametora-verified',
+  },
+  'dream-journey': {
+    aptitudes: { turf: 'A', dirt: 'G', sprint: 'G', mile: 'B', medium: 'A', long: 'A', front: 'G', pace: 'E', late: 'B', end: 'A' },
+    growthBonus: { speed: 10, stamina: 10, power: 0, guts: 0, wit: 10 },
+    difficulty: 'exceptional',
+    minBondRequired: 30,
+    minReputationRequired: 44,
+    recruitmentExpectation: 'Stay composed beneath her razor-polite scrutiny and prove you will never betray her trust.',
+    tierRationale: 'Exceptional due to extreme psychological guardedness and uncompromising standards for loyalty and discretion.',
+    tazunaNote: 'Dream Journey reads people effortlessly; shallow enthusiasm earns an immediate polite refusal.',
+    preferredPitchStyle: 'analytical',
+    favoriteRecreation: 'shrine',
+    sourceNote: 'canon-derived',
+  },
+  'mejiro-ramonu': {
+    aptitudes: { turf: 'A', dirt: 'G', sprint: 'E', mile: 'A', medium: 'A', long: 'C', front: 'C', pace: 'A', late: 'A', end: 'G' },
+    growthBonus: { speed: 10, stamina: 0, power: 10, guts: 0, wit: 10 },
+    difficulty: 'exceptional',
+    minBondRequired: 30,
+    minReputationRequired: 45,
+    recruitmentExpectation: 'Offer quiet, unshakeable artistic vision — she rejects noisy hype and timid half-measures alike.',
+    tierRationale: 'Exceptional because she treats racing as austere mastery and only consents to partners who earn silent awe.',
+    tazunaNote: 'The original Triple Tiara stands aloof from ordinary flattery. Earn her attention through poise and substance.',
+    preferredPitchStyle: 'ambitious',
+    favoriteRecreation: 'sightseeing',
+    sourceNote: 'canon-derived',
+  },
+  'narita-brian': {
+    aptitudes: { turf: 'A', dirt: 'G', sprint: 'G', mile: 'B', medium: 'A', long: 'A', front: 'F', pace: 'A', late: 'A', end: 'D' },
+    growthBonus: { speed: 10, stamina: 20, power: 0, guts: 0, wit: 0 },
+    difficulty: 'exceptional',
+    minBondRequired: 26,
+    minReputationRequired: 40,
+    recruitmentExpectation: 'Drop pleasantries and prove you can sharpen her hunger without ever trying to tame her fire.',
+    tierRationale: 'Exceptional due to fierce solitary instincts and complete intolerance for soft or controlling Trainers.',
+    tazunaNote: 'Narita Brian cares only for racing truth and formidable rivals. Meet her eye-to-eye without flinching.',
+    preferredPitchStyle: 'bold',
+    favoriteRecreation: 'sightseeing',
+    sourceNote: 'canon-derived',
   },
   'oguri-cap': {
     aptitudes: { turf: 'A', dirt: 'B', sprint: 'E', mile: 'A', medium: 'A', long: 'B', front: 'F', pace: 'A', late: 'A', end: 'E' },
@@ -336,6 +394,23 @@ function hashSeed(str: string): number {
   return Math.abs(h);
 }
 
+function stripSafeguardingFromRecruitmentText(raw: string): string {
+  const parts = raw
+    .replace(/\.+$/, '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(
+      (part) =>
+        part.length > 0 &&
+        !/\b(inappropriate|suggestive|creepy|sleazy|sexual|explicit|propositions?)\b/i.test(part)
+    );
+  if (parts.length === 0) {
+    return 'Pushing too hard before earning trust or ignoring her personal pace.';
+  }
+  const cleaned = parts.join(', ');
+  return cleaned.endsWith('.') ? cleaned : `${cleaned}.`;
+}
+
 function buildSynthesizedProfile(char: UmamusumeCharacter): TraineeProfileData {
   const tagsLower = char.tags.join(' ').toLowerCase();
   const persLower = char.personality.toLowerCase();
@@ -425,6 +500,38 @@ function buildSynthesizedProfile(char: UmamusumeCharacter): TraineeProfileData {
   if (aptitudes.long === 'A') distLabels.push('Long');
 
   const override = VERIFIED_PROFILE_OVERRIDES[char.id];
+  const relProfile = CHARACTER_RELATIONSHIP_PROFILE_BY_ID[char.id];
+  const resolvedDifficulty = override?.difficulty || difficulty;
+  const resolvedMinBond = override?.minBondRequired ?? minBondRequired;
+  const resolvedMinRep = override?.minReputationRequired ?? minReputationRequired;
+  const resolvedPitchStyle = override?.preferredPitchStyle || preferredPitchStyle;
+
+  const acceptTriggers =
+    override?.acceptTriggers ||
+    (relProfile
+      ? `${relProfile.preferredInteractions}`
+      : `Match ${char.name}’s ${resolvedPitchStyle} outlook and respect her ${char.runningStyle} rhythm.`);
+  const refusalTriggers =
+    override?.refusalTriggers ||
+    (relProfile
+      ? stripSafeguardingFromRecruitmentText(relProfile.dislikedInteractions)
+      : `Pushing too hard before earning trust or ignoring her personal pace.`);
+  const trainerShouldDemonstrate =
+    override?.trainerShouldDemonstrate ||
+    (relProfile
+      ? `${relProfile.admirationAndRespectTriggers}`
+      : `Steady follow-through, clear planning, and genuine care for her conditioning.`);
+  const tierRationale =
+    override?.tierRationale ||
+    (resolvedDifficulty === 'exceptional'
+      ? `Exceptional: ${char.name} maintains uncompromising trust and standing standards (${resolvedMinBond}+ Bond, ${resolvedMinRep}+ Rep).`
+      : resolvedDifficulty === 'demanding'
+        ? `Demanding: ${char.name} tests reliability and compatibility closely before committing (${resolvedMinBond}+ Bond, ${resolvedMinRep}+ Rep).`
+        : resolvedDifficulty === 'selective'
+          ? `Selective: ${char.name} warms selectively and values proven respect over quick pitches.`
+          : resolvedDifficulty === 'moderate'
+            ? `Moderate: ${char.name} welcomes sincere preparation and clear communication.`
+            : `Approachable: ${char.name} is open to beginning a partnership with a respectful, dedicated Trainer.`);
 
   return {
     charId: char.id,
@@ -438,19 +545,27 @@ function buildSynthesizedProfile(char: UmamusumeCharacter): TraineeProfileData {
       guts: 88 + ((h >> 7) % 18),
       wit: 90 + ((h >> 9) % 20),
     },
-    difficulty: override?.difficulty || difficulty,
-    minBondRequired: override?.minBondRequired ?? minBondRequired,
-    minReputationRequired: override?.minReputationRequired ?? minReputationRequired,
+    difficulty: resolvedDifficulty,
+    minBondRequired: resolvedMinBond,
+    minReputationRequired: resolvedMinRep,
     recruitmentExpectation:
       override?.recruitmentExpectation ||
-      `Respect ${char.name}’s personality (${char.personality.split(',')[0].trim()}) and match her ${char.runningStyle} racing philosophy.`,
+      (relProfile
+        ? `${relProfile.trustTendency} To earn her trust, lean into ${resolvedPitchStyle} communication and show ${relProfile.admirationAndRespectTriggers.toLowerCase()}`
+        : `Demonstrate ${resolvedPitchStyle} commitment aligned with ${char.name}’s ${char.runningStyle} racing philosophy.`),
+    acceptTriggers,
+    refusalTriggers,
+    trainerShouldDemonstrate,
+    tierRationale,
     tazunaNote:
       override?.tazunaNote ||
-      `${char.name} runs best as a ${char.runningStyle} contender on ${surfaceLabel} (${distLabels.join('/') || 'Medium'}). ${char.catchphrase}`,
-    preferredPitchStyle: override?.preferredPitchStyle || preferredPitchStyle,
+      (relProfile
+        ? `${char.name} is a ${char.runningStyle} contender on ${surfaceLabel} (${distLabels.join('/') || 'Medium'}). ${relProfile.socialPreferences} ${relProfile.communicationStyle}`
+        : `${char.name} runs best as a ${char.runningStyle} contender on ${surfaceLabel} (${distLabels.join('/') || 'Medium'}). ${char.catchphrase}`),
+    preferredPitchStyle: resolvedPitchStyle,
     favoriteRecreation: override?.favoriteRecreation || favoriteRecreation,
     recommendedForBeginners:
-      override?.recommendedForBeginners ?? (difficulty === 'approachable'),
+      override?.recommendedForBeginners ?? (resolvedDifficulty === 'approachable'),
     sourceNote: override?.sourceNote || 'canon-derived',
   };
 }
@@ -469,6 +584,161 @@ export const TRAINEE_PROFILE_BY_ID: Record<string, TraineeProfileData> = Object.
   TRAINEE_PROFILES_LIST.map((p) => [p.charId, p])
 );
 
+/**
+ * Deterministic-yet-rotating shuffled helper (keeps underlying A–Z registries untouched!).
+ */
+function seededOrder<T extends { charId: string }>(items: T[], seed: number): T[] {
+  return [...items]
+    .map((item) => ({
+      item,
+      score: hashSeed(`${item.charId}:${seed}`),
+    }))
+    .sort((a, b) => a.score - b.score)
+    .map((x) => x.item);
+}
+
+/**
+ * Dynamic, progression-aware Tazuna Hayakawa recommendations (Phase 7).
+ * - Excludes already-recruited trainees & all NPCs/staff.
+ * - Avoids routinely recommending Exceptional/Demanding stars to rookie Trainers.
+ * - Varies smoothly across seeds/refreshes instead of returning a fixed static list.
+ */
+export function getDynamicTazunaRecommendations(params: {
+  recruitedIds?: Iterable<string>;
+  reputation?: number;
+  seed?: number;
+  count?: number;
+  excludeIds?: Iterable<string>;
+} = {}): TraineeProfileData[] {
+  const recruitedSet = new Set(params.recruitedIds || []);
+  const excludeSet = new Set(params.excludeIds || []);
+  const rep = Number.isFinite(params.reputation) ? Number(params.reputation) : 0;
+  const count = Math.max(1, Math.min(10, Math.floor(params.count ?? 6)));
+  const seed = Number.isFinite(params.seed) ? Math.floor(Number(params.seed)) : Math.floor(Date.now() / 60_000);
+
+  const eligible = TRAINEE_PROFILES_LIST.filter(
+    (p) => !recruitedSet.has(p.charId) && !excludeSet.has(p.charId)
+  );
+  if (eligible.length <= count) return eligible;
+
+  const rookiePool = eligible.filter(
+    (p) => p.difficulty === 'approachable' || p.difficulty === 'moderate'
+  );
+  const midPool = eligible.filter(
+    (p) => p.difficulty === 'moderate' || p.difficulty === 'selective'
+  );
+  const advancedPool = eligible.filter(
+    (p) => p.difficulty === 'selective' || p.difficulty === 'demanding'
+  );
+  const elitePool = eligible.filter((p) => p.difficulty === 'exceptional');
+
+  const picks: TraineeProfileData[] = [];
+  const used = new Set<string>();
+  const addFrom = (pool: TraineeProfileData[], limit: number, salt: number) => {
+    for (const p of seededOrder(pool, seed + salt)) {
+      if (picks.length >= count || limit <= 0) break;
+      if (used.has(p.charId)) continue;
+      used.add(p.charId);
+      picks.push(p);
+      limit--;
+    }
+  };
+
+  if (rep < 20) {
+    // Rookie Trainer: welcoming approachable & moderate partners — zero routine Exceptional suggestions!
+    addFrom(rookiePool, Math.max(4, count - 1), 11);
+    addFrom(midPool, count - picks.length, 29);
+  } else if (rep < 45) {
+    // Developing Trainer: balanced mix of approachable/moderate/selective and a stretch demanding pick
+    addFrom(midPool, Math.ceil(count * 0.5), 37);
+    addFrom(rookiePool, Math.floor(count * 0.25), 53);
+    addFrom(advancedPool, count - picks.length, 71);
+  } else {
+    // Established Trainer: selective, demanding, and occasional exceptional contenders
+    addFrom(advancedPool, Math.ceil(count * 0.5), 89);
+    addFrom(elitePool, 1, 103);
+    addFrom(midPool, count - picks.length, 131);
+  }
+
+  // Top up gracefully if any tier was exhausted
+  addFrom(eligible, count - picks.length, 157);
+  return picks.slice(0, count);
+}
+
+/**
+ * Rotating Scout pool selector (Phase 8).
+ * - Excludes recruited trainees and NPCs/staff.
+ * - Avoids showing the exact same list twice in a row against `previousPoolIds`.
+ * - Keeps underlying `TRAINEE_PROFILES_LIST` strictly A–Z untouched.
+ */
+export function selectRotatingScoutPool(params: {
+  recruitedIds?: Iterable<string>;
+  reputation?: number;
+  previousPoolIds?: string[];
+  refreshCount?: number;
+  size?: number;
+} = {}): {
+  pool: TraineeProfileData[];
+  poolIds: string[];
+  nextRefreshCount: number;
+} {
+  const recruitedSet = new Set(params.recruitedIds || []);
+  const prevSet = new Set(params.previousPoolIds || []);
+  const size = Math.max(3, Math.min(12, Math.floor(params.size ?? 6)));
+  const nextRefreshCount = Math.max(1, Math.floor((params.refreshCount || 0) + 1));
+
+  const unrecruited = TRAINEE_PROFILES_LIST.filter((p) => !recruitedSet.has(p.charId));
+  if (unrecruited.length <= size) {
+    return {
+      pool: unrecruited,
+      poolIds: unrecruited.map((p) => p.charId),
+      nextRefreshCount,
+    };
+  }
+
+  const baseSeed = nextRefreshCount * 97 + Math.floor(Number(params.reputation || 0) * 13);
+  // First pass: prefer characters NOT in previousPoolIds so refreshes always feel genuinely new
+  const freshPool = getDynamicTazunaRecommendations({
+    recruitedIds: recruitedSet,
+    reputation: params.reputation,
+    seed: baseSeed,
+    count: size,
+    excludeIds: prevSet,
+  });
+
+  let finalPool = freshPool;
+  if (finalPool.length < size) {
+    const used = new Set(finalPool.map((p) => p.charId));
+    for (const p of seededOrder(unrecruited, baseSeed + 211)) {
+      if (finalPool.length >= size) break;
+      if (!used.has(p.charId)) {
+        finalPool.push(p);
+        used.add(p.charId);
+      }
+    }
+  }
+
+  // Guarantee non-identical order/composition if enough candidates exist
+  const finalIds = finalPool.map((p) => p.charId);
+  if (
+    prevSet.size > 0 &&
+    finalIds.length === prevSet.size &&
+    finalIds.every((id) => prevSet.has(id))
+  ) {
+    finalPool = seededOrder(unrecruited, baseSeed + 409).slice(0, size);
+  }
+
+  return {
+    pool: finalPool,
+    poolIds: finalPool.map((p) => p.charId),
+    nextRefreshCount,
+  };
+}
+
+/**
+ * @deprecated Prefer `getDynamicTazunaRecommendations()` for live progression-aware recommendations.
+ * Kept solely for backward compatibility with any external script references.
+ */
 export const TAZUNA_DEFAULT_RECOMMENDATIONS = [
   'special-week',
   'tokai-teio',

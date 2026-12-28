@@ -5,6 +5,27 @@ import type {
 } from '../types/social.js';
 import { cleanRelationshipLabel, normalizeRelationshipKey } from './relationshipTransitions.js';
 
+export {
+  RELATIONSHIP_DIMENSION_DEFINITIONS,
+  RELATIONSHIP_DIMENSION_ORDER,
+  applyDimensionInteraction,
+  applyNeglectDecay,
+  clampDimScore,
+  computeDiminishingFactor,
+  createInitialAdvancedDimensions,
+  normalizeAdvancedDimensions,
+  type AdvancedRelationshipDimensions,
+  type DimensionInteractionLog,
+  type DimensionModifiers,
+  type RelationshipDimensionKey,
+  type RelationshipInteractionType,
+} from '../data/relationships/relationshipDimensions.js';
+import {
+  normalizeAdvancedDimensions as _normalizeAdvDims,
+} from '../data/relationships/relationshipDimensions.js';
+import { isProtectedCharacter } from '../data/relationships/protectedCharacters.js';
+export { isProtectedCharacter } from '../data/relationships/protectedCharacters.js';
+
 /**
  * Multi-dimensional relationship evaluator for UmaX (Part 5).
  *
@@ -296,6 +317,7 @@ export function sanitizeIncomingRelationshipLabel(params: {
  * titles, and valid romantic progress while fixing contradictory labels.
  */
 export function recalculateCharacterRelationship(params: {
+  charId?: string;
   relation: CharacterRelation;
   recentMessages?: Array<Pick<DirectMessage, 'text' | 'senderId'>>;
   nowIso?: string;
@@ -308,6 +330,9 @@ export function recalculateCharacterRelationship(params: {
 } {
   const { relation } = params;
   const nowIso = params.nowIso || new Date().toISOString();
+  const safeAdvancedDims = relation.advancedDimensions
+    ? _normalizeAdvDims(relation.advancedDimensions as unknown as Record<string, unknown>)
+    : undefined;
   const evidence = analyzeRelationshipEvidence({
     relation,
     recentMessages: params.recentMessages,
@@ -327,7 +352,11 @@ export function recalculateCharacterRelationship(params: {
   if (!check.contradictory || !check.suggestedReplacement) {
     return {
       updated: false,
-      nextRelation: { ...relation, relationshipDimensions: dimensions },
+      nextRelation: {
+        ...relation,
+        ...(safeAdvancedDims ? { advancedDimensions: safeAdvancedDims } : {}),
+        relationshipDimensions: dimensions,
+      },
       previousLabel: relation.statusLabel,
       nextLabel: relation.statusLabel,
       explanation: 'Relationship label is consistent with your Bond and recorded history.',
@@ -343,6 +372,7 @@ export function recalculateCharacterRelationship(params: {
     nextRelation: {
       ...relation,
       statusLabel: labelChanged ? check.suggestedReplacement : relation.statusLabel,
+      ...(safeAdvancedDims ? { advancedDimensions: safeAdvancedDims } : {}),
       relationshipDimensions: dimensions,
       lastInteractedAt: nowIso,
     },
@@ -367,11 +397,87 @@ export function sanitizeFemaleCharacterRelationshipLabel(label: string): string 
 }
 
 /**
+ * Derives a nuanced, personality-safe dynamic relationship title from the 14
+ * psychological relationship dimensions (never using boyfriend/husband terms
+ * and never assigning romantic titles to protected characters).
+ */
+export function deriveDynamicRelationshipTitle(params: {
+  charId?: string;
+  affinity: number;
+  advancedDimensions?: Partial<
+    import('../data/relationships/relationshipDimensions.js').AdvancedRelationshipDimensions
+  >;
+  isTrainee?: boolean;
+  hasGenuineConflict?: boolean;
+  currentStatusLabel?: string;
+}): string | undefined {
+  const d = params.advancedDimensions;
+  if (!d) return undefined;
+  const protectedChar = params.charId ? isProtectedCharacter(params.charId) : false;
+  const trust = Number(d.trust || 0);
+  const comfort = Number(d.comfort || 0);
+  const devotion = Number(d.devotion || 0);
+  const admiration = Number(d.admiration || 0);
+  const intellectual = Number(d.intellectualConnection || 0);
+  const playfulness = Number(d.playfulness || 0);
+  const closeness = Number(d.emotionalCloseness || 0);
+  const respect = Number(d.respect || 0);
+  const longing = Number(d.longing || 0);
+  const attachment = Number(d.attachment || 0);
+  const affection = Number(d.affection || 0);
+  const passion = Number(d.passion || 0);
+  const jealousy = Number(d.jealousy || 0);
+  const romantic = protectedChar ? 0 : Number(d.romanticInterest || 0);
+
+  if (params.hasGenuineConflict || params.affinity <= -15) return undefined;
+
+  // Romantic tier (strictly blocked for protected characters)
+  if (!protectedChar) {
+    if (romantic >= 70 && trust >= 55 && devotion >= 50 && comfort >= 45) {
+      return 'Established Romantic Partners';
+    }
+    if (romantic >= 45 && (passion >= 40 || jealousy >= 35 || longing >= 40)) {
+      return 'Romantic Tension';
+    }
+    if (romantic >= 35 && longing >= 30 && (attachment >= 25 || affection >= 30)) {
+      return 'Mutual Longing';
+    }
+  }
+
+  // Deep non-romantic & loyalty-driven evolution
+  if (devotion >= 60 && trust >= 50) {
+    return params.isTrainee ? 'Deeply Devoted Duo' : 'Deep Devotion';
+  }
+  if (closeness >= 50 && trust >= 50 && comfort >= 45) {
+    return 'Loyal Confidants';
+  }
+  if (longing >= 40 && (attachment >= 25 || affection >= 30) && trust >= 20) {
+    return 'Mutual Longing';
+  }
+  if (intellectual >= 35 && respect >= 30 && romantic < 30) {
+    return jealousy >= 25 ? 'Intellectual Rivals' : 'Strategic Allies';
+  }
+  if (playfulness >= 45 && comfort >= 35 && trust >= 25 && romantic < 35) {
+    return 'Kindred Spirits';
+  }
+  if (admiration >= 35 && respect >= 25 && trust < 45) {
+    return 'Growing Admiration';
+  }
+  if (trust >= 40 && comfort >= 35) {
+    return params.isTrainee ? 'Trusted Trainer & Partner' : 'Trusted Companions';
+  }
+
+  return undefined;
+}
+
+/**
  * Evolves stale or outdated labels (such as "Strategic Allies with Tension")
  * smoothly after meaningful positive milestones: shared plans, outings, race wins,
- * or Trainer-Trainee bonding. Preserves genuine earned conflict or rivalry.
+ * or Trainer-Trainee bonding. Also evolves dynamically from the 14 relationship
+ * dimensions while preserving genuine earned conflict or rivalry.
  */
 export function evolveRelationshipLabelAfterMilestone(params: {
+  charId?: string;
   relation: CharacterRelation;
   isTrainee?: boolean;
   milestoneKind: 'activity' | 'race-win' | 'recruitment' | 'bond-milestone';
@@ -388,7 +494,27 @@ export function evolveRelationshipLabelAfterMilestone(params: {
     return { changed: true, nextLabel: raw, reason: 'Aligned relationship term with canon female Uma Musume characters.' };
   }
 
-  // Resolve stale "with tension" / "strategic allies" labels once bond warms up & no active conflict exists
+  // Dynamic evolution from the 15 relationship dimensions
+  const dimTitle = deriveDynamicRelationshipTitle({
+    charId: params.charId,
+    affinity,
+    advancedDimensions: relation.advancedDimensions,
+    isTrainee,
+    hasGenuineConflict: evidence.hasGenuineConflict,
+    currentStatusLabel: raw,
+  });
+  if (
+    dimTitle &&
+    normalizeRelationshipKey(dimTitle) !== normalizeRelationshipKey(raw)
+  ) {
+    return {
+      changed: true,
+      nextLabel: dimTitle,
+      reason: `Relationship dimensions evolved smoothly into ${dimTitle}.`,
+    };
+  }
+
+  // Resolve stale "with tension" / "guarded" labels once bond warms up & no active conflict exists
   const hasStaleTension =
     /\b(with tension|guarded|wary|awkward|strategic allies)\b/i.test(lower) &&
     affinity >= 18 &&

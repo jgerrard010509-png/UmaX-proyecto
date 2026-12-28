@@ -152,7 +152,7 @@ export interface DirectMessage {
   replyTo?: MessageReplyRef;
   reactions?: MessageReaction[];
   isSystemNotice?: boolean;
-  systemNoticeKind?: 'nickname';
+  systemNoticeKind?: 'nickname' | 'block' | 'reconciliation' | 'user_block';
 }
 
 export interface CharacterTitleProgress {
@@ -186,6 +186,58 @@ export interface CharacterRelation {
   nickname?: string; // Custom conversation-only display nickname (never mutates official character name/ID/lore)
   nicknameSetAt?: string;
   relationshipDimensions?: RelationshipDimensions; // Evaluated multi-dimensional relationship signals
+  advancedDimensions?: import('../data/relationships/relationshipDimensions').AdvancedRelationshipDimensions;
+  dimensionInteractionLog?: import('../data/relationships/relationshipDimensions').DimensionInteractionLog;
+  boundaryStrikes?: number; // Isolated per-character inappropriate-interaction strike count
+  lastBoundaryViolationAt?: string;
+  deterioration?: number; // 0–100 relationship deterioration / boundary violation meter
+  blockedByCharacter?: boolean; // True when this character independently blocked the user
+  blockedByCharacterAt?: string;
+  blockedByCharacterReason?: string;
+  blockedByUser?: boolean; // Independent optional user-initiated block
+  blockedByUserAt?: string;
+  reconciliation?: ReconciliationState; // Reconciliation progress & attempt history when blocked or recovering
+}
+
+export type ReconciliationMethod =
+  | 'sincere_apology'
+  | 'public_apology'
+  | 'friend_mediation'
+  | 'reconciliation_activity'
+  | 'consistent_improvement';
+
+export type ReconciliationOutcome =
+  | 'progressed'
+  | 'needs_time'
+  | 'refused'
+  | 'accepted';
+
+export interface ReconciliationAttemptRecord {
+  id: string;
+  method: ReconciliationMethod;
+  outcome: ReconciliationOutcome;
+  progressDelta: number;
+  resultingProgress: number;
+  mediatorCharId?: string;
+  summary: string;
+  responseText: string;
+  sincere: boolean;
+  createdAt: string;
+}
+
+export interface ReconciliationState {
+  progress: number; // 0–100 (reaching 100 does NOT guarantee acceptance)
+  attempts: number;
+  insincereStreak: number;
+  behaviorImprovementStreak: number;
+  publicApologyPostedAt?: string;
+  reconciliationActivityCompletedAt?: string;
+  pendingMediatorId?: string;
+  lastAttemptAt?: string;
+  lastAttemptDay?: number;
+  lastAttemptTextHash?: string;
+  lastOutcome?: ReconciliationOutcome;
+  history: ReconciliationAttemptRecord[];
 }
 
 export interface ActivityLogChange {
@@ -195,10 +247,22 @@ export interface ActivityLogChange {
   statusLabel?: string;
 }
 
+export interface ActivityLogDimensionChange {
+  charId: string;
+  dimension: import('../data/relationships/relationshipDimensions').RelationshipDimensionKey;
+  label: string;
+  delta: number;
+  triggerMessage?: string;
+  reason: string;
+}
+
 export interface ActivityLogItem {
   id: string;
   kind: 'post' | 'reply' | 'dm' | 'plan' | 'event' | 'story';
   title?: string;
+  promptText?: string;
+  userActionText?: string;
+  featuredCharId?: string;
   summary: string;
   followerDelta?: number;
   followerReason?: string;
@@ -206,8 +270,11 @@ export interface ActivityLogItem {
   humorReason?: string;
   auraDelta?: number;
   auraReason?: string;
+  reputationDelta?: number;
+  reputationReason?: string;
   dayNumber?: number;
   changes: ActivityLogChange[];
+  dimensionChanges?: ActivityLogDimensionChange[];
   createdAt: string;
 }
 
@@ -220,6 +287,7 @@ export interface OutcomePopupData {
   auraDelta?: number;
   auraReason?: string;
   changes: ActivityLogChange[];
+  dimensionChanges?: ActivityLogDimensionChange[];
   summary?: string;
 }
 
@@ -287,7 +355,9 @@ export interface NotificationItem {
   actorId: string;
   npcAuthor?: NpcAuthor;
   text: string;
+  replyContent?: string;
   postId?: string;
+  dayNumber?: number;
   createdAt: string;
   read: boolean;
 }
@@ -559,6 +629,8 @@ export interface TrainerState {
     summary: string;
     createdAt: string;
   }>;
+  lastScoutPoolIds?: string[];
+  scoutRefreshCount?: number;
 }
 
 export interface RaceDayOutcome {

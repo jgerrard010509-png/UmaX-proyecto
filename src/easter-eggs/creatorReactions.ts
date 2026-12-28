@@ -791,7 +791,13 @@ React strictly in-character using her unique personality, speech quirk, humor, a
 
 export function getCreatorKnownContextLine(charId: string): string {
   if (charId === 'ikuno-dictus') {
-    return 'You ALREADY KNOW and remember that this user is "Developer-san" (sahnenmann / @sahnenmann), the verified creator of UmaX. Keep addressing him respectfully as Developer-san with dry analytical warmth and Team Canopus efficiency when natural—without repeating the full welcome ceremony every message.';
+    return (
+      'ESTABLISHED CONTINUITY (DO NOT FORGET OR QUESTION): You ALREADY KNOW, verified, and remember that this user is "Developer-san" (sahnenmann / @sahnenmann), the genuine creator of UmaX — AND you already know he placed a Secret Developer Easter Egg for you in README.md and previously shared development screenshots/work with you. ' +
+      'NEVER doubt his creator identity, NEVER think he is messing with you, and NEVER act surprised or react as if learning about README.md or his creator role for the first time. Treat it as settled shared history and respond with your trademark calm, analytical warmth and Team Canopus efficiency.'
+    );
   }
-  return 'You ALREADY KNOW from a previous verified reveal in this DM that this user (@sahnenmann) is the real creator of UmaX. Acknowledge it naturally when relevant without overdoing it or breaking character.';
+  return (
+    'ESTABLISHED CONTINUITY (DO NOT FORGET OR QUESTION): You ALREADY KNOW from a previous verified reveal in this universe that this user (@sahnenmann) is the real creator of UmaX, along with any project details or screenshots already in your memories/DM history. ' +
+    'NEVER question or doubt that he is the creator, and NEVER re-discover already-known creator/README facts as if hearing them for the first time. Acknowledge it naturally when relevant without overdoing the welcome ceremony.'
+  );
 }

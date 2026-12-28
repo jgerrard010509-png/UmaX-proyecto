@@ -32,11 +32,14 @@ import {
   isAptitudeAtLeast,
 } from '../data/trainer/skillsCatalog.js';
 import {
-  TAZUNA_DEFAULT_RECOMMENDATIONS,
   TRAINEE_PROFILE_BY_ID,
+  getDynamicTazunaRecommendations,
   isRecruitableUma,
+  selectRotatingScoutPool,
   type TraineeProfileData,
 } from '../data/trainer/traineeProfiles.js';
+
+export { getDynamicTazunaRecommendations, selectRotatingScoutPool };
 import type {
   AptitudeRank,
   NegativeConditionId,
@@ -51,6 +54,7 @@ import type {
   UmamusumeCharacter,
   WorldState,
 } from '../types/social.js';
+import { isTracenTrainerRole } from '../data/personaRoles.js';
 import { dayNumberToSimDate } from './simulationCalendar.js';
 
 export type PitchStyle = 'sincere' | 'ambitious' | 'analytical' | 'gentle' | 'bold';
@@ -193,7 +197,7 @@ function appendHistory(trainee: TraineeRecord, entry: TrainingHistoryEntry): Tra
 
 export function createInitialTrainerState(): TrainerState {
   return {
-    reputation: 10,
+    reputation: 0,
     scoutAttempts: {},
     trainees: {},
     inventory: {
@@ -204,6 +208,8 @@ export function createInitialTrainerState(): TrainerState {
     },
     totalActionsCompleted: 0,
     pendingActivityFollowups: [],
+    lastScoutPoolIds: [],
+    scoutRefreshCount: 0,
   };
 }
 
@@ -214,7 +220,7 @@ export function ensureTrainerState(state: Pick<WorldState, 'trainer'>): TrainerS
   return {
     ...base,
     ...existing,
-    reputation: Number.isFinite(existing.reputation) ? clamp(existing.reputation, 0, 100) : 10,
+    reputation: Number.isFinite(existing.reputation) ? clamp(existing.reputation, 0, 100) : 0,
     scoutAttempts: { ...(existing.scoutAttempts || {}) },
     trainees: { ...(existing.trainees || {}) },
     inventory: {
@@ -229,6 +235,10 @@ export function ensureTrainerState(state: Pick<WorldState, 'trainer'>): TrainerS
     pendingActivityFollowups: Array.isArray(existing.pendingActivityFollowups)
       ? [...existing.pendingActivityFollowups]
       : [],
+    lastScoutPoolIds: Array.isArray(existing.lastScoutPoolIds)
+      ? [...existing.lastScoutPoolIds]
+      : [],
+    scoutRefreshCount: Math.max(0, Number(existing.scoutRefreshCount || 0)),
   };
 }
 
@@ -283,19 +293,183 @@ export function createTraineeRecord(
   };
 }
 
-export function buildTazunaOnboardingMessage(trainerName: string): string {
-  const recNames = TAZUNA_DEFAULT_RECOMMENDATIONS.slice(0, 4)
-    .map((id) => getCharacterById(id)?.name)
-    .filter(Boolean)
-    .join(', ');
+export function buildTazunaOnboardingMessage(
+  trainerName: string,
+  options?: {
+    recruitedIds?: Iterable<string>;
+    reputation?: number;
+    seed?: number;
+  }
+): string {
+  const dynamicPicks = getDynamicTazunaRecommendations({
+    recruitedIds: options?.recruitedIds,
+    reputation: options?.reputation ?? 0,
+    seed: options?.seed ?? Math.floor(Date.now() / 60_000),
+    count: 4,
+  });
+  const recNames = dynamicPicks.map((p) => p.name).join(', ');
+  const rep = Math.round(options?.reputation ?? 0);
+  const standingLine =
+    rep < 20
+      ? `Since you are starting fresh with your new license (Rep ${rep}), building trust with approachable contenders first is the smartest route — formidable stars like Gentildonna expect serious standing and conviction before saying yes.`
+      : `With your current standing (Rep ${rep}), you can consider ambitious prospects alongside dependable partners.`;
   return (
     `Congratulations on receiving your official Tracen Academy Trainer license, ${trainerName}! ` +
     `Welcome to the team. Remember our academy motto: "Eclipse first, the rest nowhere." ` +
     `Whenever you're ready, open the Training Hub to review potential trainees, request an introduction, ` +
-    `or ask me about any specific Umamusume's aptitudes and temperament. For a promising start, ` +
-    `${recNames} have all been looking for a dedicated Trainer lately — though formidable stars like ` +
-    `Gentildonna expect serious standing and ambition before saying yes. Please don't hesitate to message me anytime!`
+    `or ask me about any specific Umamusume's aptitudes and temperament. ${
+      recNames ? `Right now, ${recNames} stand out as strong matches to check in with first. ` : ''
+    }${standingLine} Please don't hesitate to message me anytime!`
   );
+}
+
+export const TAZUNA_CHAR_ID = 'tazuna-hayakawa';
+
+export function hasTazunaOnboardingDm(dms: WorldState['dms'] | undefined): boolean {
+  const thread = dms?.[TAZUNA_CHAR_ID];
+  if (!Array.isArray(thread) || thread.length === 0) return false;
+  return thread.some(
+    (m) =>
+      m &&
+      m.senderId === TAZUNA_CHAR_ID &&
+      (m.id.startsWith('dm-tazuna-onboard') ||
+        /official tracen academy trainer license/i.test(m.text || ''))
+  );
+}
+
+export function hasTazunaOnboardingNotification(
+  notifications: WorldState['notifications'] | undefined
+): boolean {
+  if (!Array.isArray(notifications)) return false;
+  return notifications.some(
+    (n) =>
+      n &&
+      n.actorId === TAZUNA_CHAR_ID &&
+      (n.id.startsWith('notif-tazuna-onboard') ||
+        n.id.startsWith('notif-tazuna') ||
+        /onboarding|trainer license/i.test(n.text || ''))
+  );
+}
+
+/**
+ * Idempotently delivers Tazuna Hayakawa's onboarding DM + notification into the
+ * active Trainer universe state, strictly ordered AFTER any earlier starter Uma
+ * follow/welcome messages. Also safely recovers incomplete onboarding states
+ * (e.g., DM saved without notification or flag set without DM) without ever
+ * duplicating existing welcome messages or notifications.
+ */
+export function ensureTazunaOnboardingInState(
+  prev: WorldState,
+  nowMs: number = Date.now()
+): {
+  state: WorldState;
+  changed: boolean;
+  deliveredDm: boolean;
+  deliveredNotification: boolean;
+} {
+  if (!isTracenTrainerRole(prev.persona?.role)) {
+    return { state: prev, changed: false, deliveredDm: false, deliveredNotification: false };
+  }
+
+  const existingThread = Array.isArray(prev.dms?.[TAZUNA_CHAR_ID])
+    ? prev.dms[TAZUNA_CHAR_ID]
+    : [];
+  const existingOnboardMsg = existingThread.find(
+    (m) =>
+      m &&
+      m.senderId === TAZUNA_CHAR_ID &&
+      (m.id.startsWith('dm-tazuna-onboard') ||
+        /official tracen academy trainer license/i.test(m.text || ''))
+  );
+  const hasDm = Boolean(existingOnboardMsg);
+  const hasNotif = hasTazunaOnboardingNotification(prev.notifications);
+  const hasFlag = Boolean(prev.trainer?.onboardingSentAt);
+
+  if (hasDm && hasNotif && hasFlag) {
+    return { state: prev, changed: false, deliveredDm: false, deliveredNotification: false };
+  }
+
+  // Compute guaranteed chronological floor AFTER any starter Uma follow/welcome DM
+  let latestExistingMs = 0;
+  for (const thread of Object.values(prev.dms || {})) {
+    if (!Array.isArray(thread)) continue;
+    for (const m of thread) {
+      const t = m?.createdAt ? Date.parse(m.createdAt) : 0;
+      if (Number.isFinite(t) && t > latestExistingMs) latestExistingMs = t;
+    }
+  }
+  for (const n of prev.notifications || []) {
+    const t = n?.createdAt ? Date.parse(n.createdAt) : 0;
+    if (Number.isFinite(t) && t > latestExistingMs) latestExistingMs = t;
+  }
+
+  const safeMs = Math.max(nowMs, latestExistingMs > 0 ? latestExistingMs + 1500 : nowMs);
+  const safeIso = new Date(safeMs).toISOString();
+  const nextTrainer = ensureTrainerState(prev);
+
+  let nextDms = prev.dms || {};
+  let deliveredDm = false;
+  if (!hasDm) {
+    const introText = buildTazunaOnboardingMessage(prev.persona.displayName || 'Trainer', {
+      recruitedIds: Object.keys(nextTrainer.trainees),
+      reputation: nextTrainer.reputation,
+      seed: (prev.dayNumber || 1) + 17,
+    });
+    nextDms = {
+      ...nextDms,
+      [TAZUNA_CHAR_ID]: [
+        ...existingThread,
+        {
+          id: makeId('dm-tazuna-onboard'),
+          senderId: TAZUNA_CHAR_ID,
+          text: introText,
+          createdAt: safeIso,
+          mood: 'Welcoming',
+        },
+      ].slice(-120),
+    };
+    deliveredDm = true;
+  }
+
+  let nextNotifications = Array.isArray(prev.notifications) ? prev.notifications : [];
+  let deliveredNotification = false;
+  if (!hasNotif) {
+    const notifIso =
+      existingOnboardMsg?.createdAt && !deliveredDm
+        ? existingOnboardMsg.createdAt
+        : safeIso;
+    nextNotifications = [
+      {
+        id: makeId('notif-tazuna-onboard'),
+        type: 'dm' as const,
+        actorId: TAZUNA_CHAR_ID,
+        text: 'sent your Tracen Trainer onboarding briefing!',
+        createdAt: notifIso,
+        read: false,
+      },
+      ...nextNotifications,
+    ]
+      .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
+      .slice(0, 50);
+    deliveredNotification = true;
+  }
+
+  nextTrainer.onboardingSentAt =
+    nextTrainer.onboardingSentAt || existingOnboardMsg?.createdAt || safeIso;
+  nextTrainer.onboardingUniverseDay =
+    nextTrainer.onboardingUniverseDay ?? prev.dayNumber ?? 1;
+
+  return {
+    state: {
+      ...prev,
+      trainer: nextTrainer,
+      dms: nextDms,
+      notifications: nextNotifications,
+    },
+    changed: true,
+    deliveredDm,
+    deliveredNotification,
+  };
 }
 
 export function buildTazunaInquiryAnswer(

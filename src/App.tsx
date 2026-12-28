@@ -50,6 +50,8 @@ import type {
   PortraitStyle,
   PostItem,
   RaceDayOutcome,
+  ReconciliationMethod,
+  ReconciliationOutcome,
   ReplyItem,
   AuthUser,
   StoryComment,
@@ -89,6 +91,7 @@ import {
   apiPreviewAccountBackup,
   apiProactiveDm,
   apiReactToPost,
+  apiReconcileCharacter,
   apiReplyInThread,
   apiRequestPersonaVerification,
   apiRestoreAccountBackup,
@@ -156,6 +159,7 @@ import {
   bumpUmaFollowerCounts,
   computeInitialReplyCount,
   computeRealisticCommentLikes,
+  computeScaledPostMetrics,
   createId,
   dedupeActivities,
   extractHashtags,
@@ -189,6 +193,7 @@ import {
   buildTazunaOnboardingMessage,
   createTraineeRecord,
   drawLottery,
+  ensureTazunaOnboardingInState,
   ensureTrainerState,
   evaluateRecruitmentAttempt,
   getUpcomingMatchingRaces,
@@ -205,6 +210,7 @@ import {
 } from './utils/trainerEngine';
 import { formatNicknameSystemNotice, validateCustomNickname } from './utils/nicknames';
 import { applyCharacterReaction, toggleUserReaction } from './utils/messageReactions';
+import { applyUserBlockToggle, isContactBlocked } from './utils/blockingReconciliation';
 import {
   clearUnsavedDraftFromStorage,
   executeUniverseSaveWithRecovery,
@@ -1556,7 +1562,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     },
     ...(prevLog || []),
-  ].slice(0, 60);
+  ].slice(0, 150);
 
   const applyPersonaStats = (
     persona: UserPersona,
@@ -1593,6 +1599,7 @@ export default function App() {
       (data.followerDelta ?? 0) !== 0 ||
       (data.humorDelta ?? 0) !== 0 ||
       (data.auraDelta ?? 0) !== 0 ||
+      (data.dimensionChanges?.length ?? 0) > 0 ||
       data.changes.some((c) => c.delta !== 0);
     if (!hasSomething) return;
     setOutcomePopup({ ...data, id: createId('out') });
@@ -1600,7 +1607,8 @@ export default function App() {
 
   const makeFollowNotifs = (
     charIds: string[],
-    prevRelations: WorldState['relations']
+    prevRelations: WorldState['relations'],
+    dayNumber?: number
   ) =>
     charIds.map((cid) => ({
       id: createId('notif'),
@@ -1609,6 +1617,7 @@ export default function App() {
       text: prevRelations[cid]?.following
         ? 'started following you back!'
         : 'started following you',
+      dayNumber,
       createdAt: new Date().toISOString(),
       read: false,
     }));
@@ -1655,6 +1664,7 @@ export default function App() {
       return;
     }
     const result = recalculateCharacterRelationship({
+      charId,
       relation: rel,
       recentMessages: stateRef.current.dms[charId] || [],
     });
@@ -1670,6 +1680,236 @@ export default function App() {
       showToast(`${character.name}: adjusted "${result.previousLabel}" → "${result.nextLabel}"`);
     } else {
       showToast(`${character.name}: "${result.nextLabel}" matches your Bond & history.`);
+    }
+  };
+
+  const handleToggleUserBlock = (charId: string, blocked: boolean) => {
+    const character = CHARACTER_BY_ID[charId];
+    if (!character) return;
+    const nowIso = new Date().toISOString();
+    const sysText = blocked
+      ? `You blocked ${character.name}. Unsolicited DMs are paused, while your messages, memories, Bond, and relationship dimensions stay preserved.`
+      : `You unblocked ${character.name}. Direct messaging is open again.`;
+    const sysMsg: DirectMessage = {
+      id: createId('dmsys'),
+      senderId: 'user',
+      text: sysText,
+      createdAt: nowIso,
+      isSystemNotice: true,
+      systemNoticeKind: 'user_block',
+    };
+    immediateSaveNeededRef.current = true;
+    setState((prev) => {
+      const cur = prev.relations[charId] || {
+        affinity: 0,
+        statusLabel: 'Online Strangers',
+        mood: 'Neutral',
+        following: false,
+        followsUser: false,
+        memories: [],
+      };
+      const updatedRel = applyUserBlockToggle(cur, blocked, nowIso);
+      const nextState: WorldState = {
+        ...prev,
+        relations: {
+          ...prev.relations,
+          [charId]: updatedRel,
+        },
+        dms: {
+          ...prev.dms,
+          [charId]: [...(prev.dms[charId] || []), sysMsg],
+        },
+      };
+      saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+      return nextState;
+    });
+    showToast(blocked ? `Blocked ${character.name}` : `Unblocked ${character.name}`);
+  };
+
+  const handleAttemptReconciliation = async (params: {
+    charId: string;
+    method: ReconciliationMethod;
+    message?: string;
+    mediatorCharId?: string;
+  }): Promise<{
+    ok: boolean;
+    outcome?: ReconciliationOutcome;
+    responseText?: string;
+    progressDelta?: number;
+    nextProgress?: number;
+    unblocked?: boolean;
+    mediatorNotice?: string;
+    error?: string;
+  }> => {
+    const character = CHARACTER_BY_ID[params.charId];
+    if (!character) return { ok: false, error: 'Character not found.' };
+    const currentRel = stateRef.current.relations[params.charId] || {
+      affinity: 0,
+      statusLabel: 'Online Strangers',
+      mood: 'Neutral',
+      following: false,
+      followsUser: false,
+      memories: [],
+    };
+
+    try {
+      const res = await apiReconcileCharacter({
+        charId: params.charId,
+        relation: currentRel,
+        method: params.method,
+        message: params.message,
+        mediatorCharId: params.mediatorCharId,
+        currentDay: stateRef.current.dayNumber,
+        persona: {
+          displayName: stateRef.current.persona.displayName,
+          handle: stateRef.current.persona.handle,
+          role: stateRef.current.persona.role,
+        },
+      });
+
+      const nowIso = new Date().toISOString();
+      const addedMsgs: DirectMessage[] = [];
+      if (res.mediatorNotice) {
+        addedMsgs.push({
+          id: createId('dmsys'),
+          senderId: 'user',
+          text: res.mediatorNotice,
+          createdAt: nowIso,
+          isSystemNotice: true,
+          systemNoticeKind: 'reconciliation',
+        });
+      }
+
+      if (res.unblocked) {
+        addedMsgs.push({
+          id: createId('dmsys'),
+          senderId: 'user',
+          text: `${character.name} lifted the block and is giving you another chance.`,
+          createdAt: new Date(Date.now() + 200).toISOString(),
+          isSystemNotice: true,
+          systemNoticeKind: 'reconciliation',
+        });
+        addedMsgs.push({
+          id: createId('dm-rec'),
+          senderId: character.id,
+          text: res.responseText,
+          createdAt: new Date(Date.now() + 600).toISOString(),
+          mood: res.nextRelation.mood || 'Thoughtful',
+          delta: roundBond(res.bondDelta ?? 0),
+          deltaReason: 'Accepted reconciliation and reopened contact.',
+        });
+      } else {
+        addedMsgs.push({
+          id: createId('dmsys'),
+          senderId: 'user',
+          text: `${character.name}: "${res.responseText}"`,
+          createdAt: new Date(Date.now() + 200).toISOString(),
+          isSystemNotice: true,
+          systemNoticeKind: 'reconciliation',
+        });
+      }
+
+      const publicApologyPost: PostItem | null =
+        params.method === 'public_apology' && params.message?.trim()
+          ? {
+              id: createId('post'),
+              authorId: 'user',
+              content: `@${character.handle} ${params.message.trim()}`.slice(0, 400),
+              createdAt: nowIso,
+              dayPosted: stateRef.current.dayNumber,
+              likes: 4,
+              reposts: 0,
+              likedByUser: false,
+              repostedByUser: false,
+              bookmarkedByUser: false,
+              replies: [],
+              hashtags: ['#TracenAccountability'],
+            }
+          : null;
+
+      immediateSaveNeededRef.current = true;
+      setState((prev) => {
+        const nextNotifs = [...prev.notifications];
+        if (res.unblocked) {
+          nextNotifs.unshift({
+            id: createId('notif'),
+            type: 'dm',
+            actorId: character.id,
+            text: `accepted your reconciliation and unblocked your messages.`,
+            createdAt: nowIso,
+            read: false,
+          });
+        } else if (res.mediatorNotice && params.mediatorCharId && CHARACTER_BY_ID[params.mediatorCharId]) {
+          nextNotifs.unshift({
+            id: createId('notif'),
+            type: 'dm',
+            actorId: params.mediatorCharId,
+            text: `spoke with ${character.name} on your behalf.`,
+            createdAt: nowIso,
+            read: false,
+          });
+        }
+
+        const nextState: WorldState = {
+          ...prev,
+          relations: {
+            ...prev.relations,
+            [params.charId]: res.nextRelation,
+          },
+          dms: {
+            ...prev.dms,
+            [params.charId]: [...(prev.dms[params.charId] || []), ...addedMsgs],
+          },
+          posts: publicApologyPost ? [publicApologyPost, ...prev.posts].slice(0, 80) : prev.posts,
+          notifications: nextNotifs.slice(0, 50),
+          activityLog: prependActivityLog(prev.activityLog, {
+            kind: 'dm',
+            title: `Reconciliation with ${character.name}`,
+            summary: res.unblocked
+              ? `${character.name} lifted the block (${res.nextRelation.statusLabel}).`
+              : `${params.method.replace(/_/g, ' ')} → ${res.outcome} (${res.nextProgress.toFixed(0)}/100)`,
+            dayNumber: prev.dayNumber,
+            changes: [
+              {
+                charId: character.id,
+                delta: roundBond(res.bondDelta ?? 0),
+                reason: res.nextRelation.lastReason,
+                ...(res.unblocked ? { statusLabel: res.nextRelation.statusLabel } : {}),
+              },
+            ],
+          }),
+        };
+        saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
+        return nextState;
+      });
+
+      await new Promise((r) => setTimeout(r, 30));
+      await activeSaveChainRef.current;
+
+      if (res.unblocked) {
+        showToast(`${character.name} unblocked you and sent a message.`);
+      } else if (res.outcome === 'refused') {
+        showToast(`${character.name} refused reconciliation right now.`);
+      } else if (res.outcome === 'needs_time') {
+        showToast(`${character.name} asked for more time (${res.nextProgress.toFixed(0)}/100).`);
+      } else {
+        showToast(`Reconciliation progress with ${character.name}: ${res.nextProgress.toFixed(0)}/100`);
+      }
+
+      return {
+        ok: true,
+        outcome: res.outcome,
+        responseText: res.responseText,
+        progressDelta: res.progressDelta,
+        nextProgress: res.nextProgress,
+        unblocked: res.unblocked,
+        mediatorNotice: res.mediatorNotice,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to process reconciliation attempt.',
+      };
     }
   };
 
@@ -1800,6 +2040,9 @@ export default function App() {
               affinityDelta: res.affinityDelta,
               mood: res.mood,
               reason: res.reason,
+              interactionType: 'romantic_moment',
+              triggerMessage: 'Updated chat nickname',
+              currentDay: prev.dayNumber,
             },
           ]);
           const nextState: WorldState = {
@@ -2111,6 +2354,7 @@ export default function App() {
       }));
 
       let postChanges: ActivityLogChange[] = [];
+      let postDimChanges: ActivityLogItem['dimensionChanges'] = [];
       let postTitleToasts: string[] = [];
       const postMentionsRace = isRaceMentionText(text);
       setState((prev) => {
@@ -2118,6 +2362,14 @@ export default function App() {
           prev.relations,
           res.replies.map((r) => ({
             ...r,
+            interactionType:
+              (r.affinityDelta ?? 0) < 0
+                ? ('broken_promise' as const)
+                : postMentionsRace
+                  ? ('race_victory' as const)
+                  : ('casual_chat' as const),
+            triggerMessage: text.slice(0, 120),
+            currentDay: prev.dayNumber,
             titleProgressDelta: {
               replyCount: 1,
               ...(postMentionsRace ? { raceInteractions: 1 } : {}),
@@ -2125,15 +2377,18 @@ export default function App() {
           }))
         );
         postChanges = applied.changes;
+        postDimChanges = applied.dimensionChanges;
         postTitleToasts = applied.unlockedTitleMessages;
         const nextNotifs = [
-          ...makeFollowNotifs(applied.newFollowers, prev.relations),
+          ...makeFollowNotifs(applied.newFollowers, prev.relations, prev.dayNumber),
           ...res.replies.map((r) => ({
             id: createId('notif'),
             type: 'reply' as const,
             actorId: r.authorId,
             npcAuthor: r.npcAuthor,
             text: `replied to your post: "${r.content.slice(0, 60)}${r.content.length > 60 ? '…' : ''}"`,
+            replyContent: r.content,
+            dayNumber: prev.dayNumber,
             postId: newPostId,
             createdAt: new Date().toISOString(),
             read: false,
@@ -2164,6 +2419,8 @@ export default function App() {
           activityLog: prependActivityLog(prev.activityLog, {
             kind: 'post',
             title: text.slice(0, 56) + (text.length > 56 ? '…' : ''),
+            promptText: text,
+            featuredCharId: res.replies.find((r) => CHARACTER_BY_ID[r.authorId])?.authorId,
             summary: res.outcomeSummary || `Your post pulled ${formatCompactCount(res.likes)} likes.`,
             followerDelta: res.followerDelta,
             followerReason: res.followerReason,
@@ -2173,6 +2430,7 @@ export default function App() {
             auraReason: res.auraReason,
             dayNumber: prev.dayNumber,
             changes: applied.changes,
+            dimensionChanges: applied.dimensionChanges,
           }),
           notifications: [...nextNotifs, ...prev.notifications].slice(0, 50),
         };
@@ -2187,6 +2445,7 @@ export default function App() {
         auraReason: res.auraReason,
         summary: res.outcomeSummary,
         changes: postChanges,
+        dimensionChanges: postDimChanges,
       });
       if (postTitleToasts.length > 0) {
         showToast(postTitleToasts[0]);
@@ -2421,6 +2680,7 @@ export default function App() {
       }));
 
       let replyChanges: ActivityLogChange[] = [];
+      let replyDimChanges: ActivityLogItem['dimensionChanges'] = [];
       let replyTitleToasts: string[] = [];
       const replyMentionsRace = isRaceMentionText(content);
       setState((prev) => {
@@ -2428,6 +2688,14 @@ export default function App() {
           prev.relations,
           res.replies.map((r) => ({
             ...r,
+            interactionType:
+              (r.affinityDelta ?? 0) < 0
+                ? ('broken_promise' as const)
+                : replyMentionsRace
+                  ? ('race_victory' as const)
+                  : ('casual_chat' as const),
+            triggerMessage: content.slice(0, 120),
+            currentDay: prev.dayNumber,
             titleProgressDelta: {
               replyCount: 1,
               ...(replyMentionsRace ? { raceInteractions: 1 } : {}),
@@ -2435,28 +2703,66 @@ export default function App() {
           }))
         );
         replyChanges = applied.changes;
+        replyDimChanges = applied.dimensionChanges;
         replyTitleToasts = applied.unlockedTitleMessages;
         const fDelta = res.followerDelta ?? 0;
         const replyLikes = Math.max(1, res.userReplyLikes ?? 1);
+        const replyNotifs = res.replies.map((r) => ({
+          id: createId('notif'),
+          type: 'reply' as const,
+          actorId: r.authorId,
+          npcAuthor: r.npcAuthor,
+          text: `replied to you: "${r.content.slice(0, 60)}${r.content.length > 60 ? '…' : ''}"`,
+          replyContent: r.content,
+          dayNumber: prev.dayNumber,
+          postId,
+          createdAt: new Date().toISOString(),
+          read: false,
+        }));
         return {
           ...prev,
-          posts: prev.posts.map((p) =>
-            p.id === postId
-              ? {
-                  ...p,
-                  replies: [
-                    ...p.replies.map((r) =>
-                      r.id === userReplyItem.id ? { ...r, likes: replyLikes } : r
-                    ),
-                    ...followUps,
-                  ],
-                  totalReplies: Math.max(
-                    p.totalReplies || 0,
-                    p.replies.length + followUps.length
-                  ),
-                }
-              : p
-          ),
+          posts: prev.posts.map((p) => {
+            if (p.id !== postId) return p;
+            const authorFollowers =
+              p.authorId === 'user'
+                ? prev.persona.followers ?? 10_000
+                : p.authorId === 'npc'
+                  ? 500_000
+                  : getLiveFollowerCount(p.authorId, prev.umaFollowerCounts);
+            const floorMetrics = computeScaledPostMetrics(authorFollowers, p.authorId === 'npc');
+            const highestReplyLikes = Math.max(
+              replyLikes,
+              ...followUps.map((r) => r.likes || 0)
+            );
+            const targetLikes =
+              p.likes < floorMetrics.likes || p.likes < highestReplyLikes * 2.2
+                ? Math.max(p.likes, floorMetrics.likes, Math.round(highestReplyLikes * 2.8))
+                : p.likes + Math.max(1, Math.round(Math.max(10, p.likes) * 0.015));
+            const targetReposts = Math.max(
+              p.reposts,
+              Math.round(targetLikes * (0.09 + Math.random() * 0.05))
+            );
+            const targetViews = Math.max(
+              p.views || 0,
+              Math.round(targetLikes * 12)
+            );
+            return {
+              ...p,
+              likes: targetLikes,
+              reposts: targetReposts,
+              views: targetViews,
+              replies: [
+                ...p.replies.map((r) =>
+                  r.id === userReplyItem.id ? { ...r, likes: replyLikes } : r
+                ),
+                ...followUps,
+              ],
+              totalReplies: Math.max(
+                p.totalReplies || 0,
+                p.replies.length + followUps.length
+              ),
+            };
+          }),
           persona: applyPersonaStats(prev.persona, {
             followerDelta: fDelta,
             followerReason: res.followerReason,
@@ -2468,12 +2774,20 @@ export default function App() {
           relations: applied.relations,
           activityLog:
             applied.changes.length > 0 ||
+            applied.dimensionChanges.length > 0 ||
             fDelta !== 0 ||
             (res.humorDelta ?? 0) !== 0 ||
             (res.auraDelta ?? 0) !== 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'reply',
                   title: `Replied: "${content.slice(0, 44)}${content.length > 44 ? '…' : ''}"`,
+                  promptText: targetPost.content,
+                  userActionText: content,
+                  featuredCharId:
+                    res.replies.find((r) => CHARACTER_BY_ID[r.authorId])?.authorId ||
+                    (targetPost.authorId !== 'user' && targetPost.authorId !== 'npc'
+                      ? targetPost.authorId
+                      : undefined),
                   summary: `Your reply drew ${formatCompactCount(replyLikes)} likes.`,
                   followerDelta: fDelta || undefined,
                   followerReason: res.followerReason,
@@ -2483,12 +2797,14 @@ export default function App() {
                   auraReason: res.auraReason,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
+                  dimensionChanges: applied.dimensionChanges,
                 })
               : prev.activityLog,
-          notifications:
-            applied.newFollowers.length > 0
-              ? [...makeFollowNotifs(applied.newFollowers, prev.relations), ...prev.notifications].slice(0, 50)
-              : prev.notifications,
+          notifications: [
+            ...makeFollowNotifs(applied.newFollowers, prev.relations, prev.dayNumber),
+            ...replyNotifs,
+            ...prev.notifications,
+          ].slice(0, 50),
         };
       });
 
@@ -2500,6 +2816,7 @@ export default function App() {
         auraDelta: res.auraDelta,
         auraReason: res.auraReason,
         changes: replyChanges,
+        dimensionChanges: replyDimChanges,
       });
       if (replyTitleToasts.length > 0) {
         showToast(replyTitleToasts[0]);
@@ -2555,6 +2872,7 @@ export default function App() {
               ? targetPost.npcAuthor?.name ?? 'Fan'
               : CHARACTER_BY_ID[targetPost.authorId]?.name ?? 'Trainee',
         postContent: targetPost.content,
+        postLikes: targetPost.likes,
         existingReplies,
         targetCount,
         candidates,
@@ -2605,6 +2923,7 @@ export default function App() {
         persona: state.persona,
         characters: [ch],
         relations: state.relations,
+        recentTitles: state.activities.slice(0, 12).map((a) => a.title),
       });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to generate plan idea.');
@@ -2624,6 +2943,7 @@ export default function App() {
         persona: state.persona,
         characters: cast,
         relations: state.relations,
+        recentTitles: state.events.slice(0, 12).map((e) => e.title),
       });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to generate event idea.');
@@ -2845,21 +3165,27 @@ export default function App() {
       };
 
       const timelinePost: PostItem | null = res.timelinePost
-        ? {
-            id: createId('post'),
-            authorId: res.timelinePost.charId,
-            content: res.timelinePost.content,
-            createdAt: now,
-            dayPosted: state.dayNumber,
-            likes: Math.floor(40 + Math.random() * 180),
-            reposts: Math.floor(5 + Math.random() * 40),
-            likedByUser: false,
-            repostedByUser: false,
-            bookmarkedByUser: false,
-            hashtags: extractHashtags(res.timelinePost.content),
-            eventTitle: params.title,
-            replies: [],
-          }
+        ? (() => {
+            const pFollowers = getLiveFollowerCount(res.timelinePost!.charId, state.umaFollowerCounts);
+            const metrics = computeScaledPostMetrics(pFollowers, false);
+            return {
+              id: createId('post'),
+              authorId: res.timelinePost!.charId,
+              content: res.timelinePost!.content,
+              createdAt: now,
+              dayPosted: state.dayNumber,
+              likes: metrics.likes,
+              reposts: metrics.reposts,
+              views: metrics.views,
+              totalReplies: computeInitialReplyCount(metrics.likes, pFollowers),
+              likedByUser: false,
+              repostedByUser: false,
+              bookmarkedByUser: false,
+              hashtags: extractHashtags(res.timelinePost!.content),
+              eventTitle: params.title,
+              replies: [],
+            };
+          })()
         : null;
 
       let startEventTitleToasts: string[] = [];
@@ -2873,6 +3199,10 @@ export default function App() {
             mood: u.mood,
             memory: u.memory,
             reason: u.reason,
+            interactionType:
+              (u.affinityDelta ?? 0) < 0 ? ('broken_promise' as const) : ('shared_recreation' as const),
+            triggerMessage: params.title,
+            currentDay: prev.dayNumber,
             titleProgressDelta: { eventCount: 1 },
           }))
         );
@@ -2885,24 +3215,25 @@ export default function App() {
           posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
           persona:
             fDelta !== 0
-              ? {
-                  ...prev.persona,
-                  followers: Math.max(100, prev.persona.followers + fDelta),
-                  lastFollowerDelta: fDelta,
-                  lastFollowerReason: res.followerReason || prev.persona.lastFollowerReason,
-                }
+              ? applyPersonaStats(prev.persona, {
+                  followerDelta: fDelta,
+                  followerReason: res.followerReason,
+                })
               : prev.persona,
           relations: applied.relations,
           activityLog:
-            applied.changes.length > 0 || fDelta !== 0
+            applied.changes.length > 0 || applied.dimensionChanges.length > 0 || fDelta !== 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'event',
                   title: params.title,
-                  summary: res.narration?.slice(0, 140) || `Event scene beat in "${params.title}".`,
+                  promptText: params.description || params.title,
+                  featuredCharId: cast[0]?.id || applied.changes[0]?.charId,
+                  summary: res.narration || `Event scene beat in "${params.title}".`,
                   followerDelta: fDelta || undefined,
                   followerReason: res.followerReason,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
+                  dimensionChanges: applied.dimensionChanges,
                 })
               : prev.activityLog,
           totalActions: prev.totalActions + 1,
@@ -2978,24 +3309,31 @@ export default function App() {
       ];
 
       const timelinePost: PostItem | null = res.timelinePost
-        ? {
-            id: createId('post'),
-            authorId: res.timelinePost.charId,
-            content: res.timelinePost.content,
-            createdAt: now,
-            dayPosted: state.dayNumber,
-            likes: Math.floor(45 + Math.random() * 210),
-            reposts: Math.floor(6 + Math.random() * 45),
-            likedByUser: false,
-            repostedByUser: false,
-            bookmarkedByUser: false,
-            hashtags: extractHashtags(res.timelinePost.content),
-            eventTitle: target.title,
-            replies: [],
-          }
+        ? (() => {
+            const pFollowers = getLiveFollowerCount(res.timelinePost!.charId, state.umaFollowerCounts);
+            const metrics = computeScaledPostMetrics(pFollowers, false);
+            return {
+              id: createId('post'),
+              authorId: res.timelinePost!.charId,
+              content: res.timelinePost!.content,
+              createdAt: now,
+              dayPosted: state.dayNumber,
+              likes: metrics.likes,
+              reposts: metrics.reposts,
+              views: metrics.views,
+              totalReplies: computeInitialReplyCount(metrics.likes, pFollowers),
+              likedByUser: false,
+              repostedByUser: false,
+              bookmarkedByUser: false,
+              hashtags: extractHashtags(res.timelinePost!.content),
+              eventTitle: target.title,
+              replies: [],
+            };
+          })()
         : null;
 
       let eventChanges: ActivityLogChange[] = [];
+      let eventDimChanges: ActivityLogItem['dimensionChanges'] = [];
       let eventTitleToasts: string[] = [];
       setState((prev) => {
         const applied = applyRelationUpdates(
@@ -3007,12 +3345,21 @@ export default function App() {
             mood: u.mood,
             memory: u.memory,
             reason: u.reason,
+            interactionType:
+              (u.affinityDelta ?? 0) < 0 ? ('broken_promise' as const) : ('shared_recreation' as const),
+            triggerMessage: actionText.slice(0, 120),
+            currentDay: prev.dayNumber,
             titleProgressDelta: { eventCount: 1 },
           }))
         );
         eventTitleToasts = applied.unlockedTitleMessages;
         eventChanges = applied.changes;
+        eventDimChanges = applied.dimensionChanges;
         const fDelta = res.followerDelta ?? 0;
+        const hDelta = res.humorDelta ?? 0;
+        const aDelta = res.auraDelta ?? 0;
+        const eventSummary =
+          res.outcomeSummary || res.narration || `Event scene beat in "${target.title}".`;
         return {
           ...prev,
           events: prev.events.map((e) =>
@@ -3026,23 +3373,39 @@ export default function App() {
           ),
           posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
           persona:
-            fDelta !== 0
+            fDelta !== 0 || hDelta !== 0 || aDelta !== 0
               ? applyPersonaStats(prev.persona, {
                   followerDelta: fDelta,
                   followerReason: res.followerReason,
+                  humorDelta: hDelta,
+                  humorReason: res.humorReason,
+                  auraDelta: aDelta,
+                  auraReason: res.auraReason,
                 })
               : prev.persona,
           relations: applied.relations,
           activityLog:
-            applied.changes.length > 0 || fDelta !== 0
+            applied.changes.length > 0 ||
+            applied.dimensionChanges.length > 0 ||
+            fDelta !== 0 ||
+            hDelta !== 0 ||
+            aDelta !== 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'event',
                   title: target.title,
-                  summary: res.narration?.slice(0, 140) || `Event scene beat in "${target.title}".`,
+                  promptText: target.description || target.title,
+                  userActionText: actionText,
+                  featuredCharId: target.castIds?.[0] || applied.changes[0]?.charId,
+                  summary: eventSummary,
                   followerDelta: fDelta || undefined,
                   followerReason: res.followerReason,
+                  humorDelta: hDelta || undefined,
+                  humorReason: res.humorReason,
+                  auraDelta: aDelta || undefined,
+                  auraReason: res.auraReason,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
+                  dimensionChanges: applied.dimensionChanges,
                 })
               : prev.activityLog,
         };
@@ -3050,8 +3413,13 @@ export default function App() {
       pushOutcomePopup({
         followerDelta: res.followerDelta,
         followerReason: res.followerReason,
-        summary: res.narration?.slice(0, 120),
+        humorDelta: res.humorDelta,
+        humorReason: res.humorReason,
+        auraDelta: res.auraDelta,
+        auraReason: res.auraReason,
+        summary: res.outcomeSummary || res.narration?.slice(0, 140),
         changes: eventChanges,
+        dimensionChanges: eventDimChanges,
       });
       if (eventTitleToasts.length > 0) {
         showToast(eventTitleToasts[0]);
@@ -3093,6 +3461,15 @@ export default function App() {
   ) => {
     const character = CHARACTER_BY_ID[charId];
     if (!character || sendingDmCharId) return;
+    const currentRel = state.relations[charId];
+    if (currentRel?.blockedByCharacter) {
+      setErrorMsg(`${character.name} has blocked your messages. Use Reconciliation to apologize or request mediation.`);
+      return;
+    }
+    if (currentRel?.blockedByUser) {
+      setErrorMsg(`You blocked ${character.name}. Unblock her first to send messages.`);
+      return;
+    }
 
     setErrorMsg(null);
     setSendingDmCharId(charId);
@@ -3172,7 +3549,7 @@ export default function App() {
         upcomingPlans: getUpcomingPlansForChar(charId, state),
         trainerContext: isTracenTrainerRole(state.persona.role)
           ? {
-              reputation: state.trainer?.reputation ?? 10,
+              reputation: state.trainer?.reputation ?? 0,
               isThisCharTrainee: Boolean(state.trainer?.trainees?.[charId]),
               traineeNames: Object.keys(state.trainer?.trainees || {}).map(
                 (id) => CHARACTER_BY_ID[id]?.name || id
@@ -3230,6 +3607,7 @@ export default function App() {
       });
 
       let dmChanges: ActivityLogChange[] = [];
+      let dmDimChanges: ActivityLogItem['dimensionChanges'] = [];
       let dmTitleToasts: string[] = [];
       let dmRelationshipTransition: { fromLabel: string; toLabel: string } | undefined;
       const dmMentionsRace = isRaceMentionText(text);
@@ -3248,6 +3626,14 @@ export default function App() {
             knowsPrivateBio: res.learnedPrivateBio ? true : undefined,
             knowsCreator: res.revealedCreator ? true : undefined,
             impersonationStrikes: res.impersonationStrikes,
+            boundaryStrikes: res.boundaryTriggered ? res.boundaryStrikes : undefined,
+            deteriorationDelta: res.deteriorationDelta,
+            blockedByCharacter: res.blockedByCharacter,
+            blockedByCharacterReason: res.blockedByCharacterReason,
+            interactionType: res.interactionType,
+            triggerMessage: text.slice(0, 120),
+            dimensionDeltas: res.boundaryTriggered ? res.dimensionPenalties : undefined,
+            currentDay: prev.dayNumber,
             titleProgressDelta: {
               dmCount: 1,
               ...(dmMentionsRace ? { raceInteractions: 1 } : {}),
@@ -3255,6 +3641,7 @@ export default function App() {
           },
         ]);
         dmChanges = applied.changes;
+        dmDimChanges = applied.dimensionChanges;
         dmTitleToasts = applied.unlockedTitleMessages;
         dmRelationshipTransition = applied.relationshipTransitions.find(
           (t) => t.charId === charId
@@ -3275,27 +3662,59 @@ export default function App() {
             )
           : prev.dms[charId] || [];
 
+        const blockNoticeMsgs: DirectMessage[] = res.blockedByCharacter
+          ? [
+              {
+                id: createId('dmsys'),
+                senderId: 'user',
+                text: `${character.name} blocked your messages (${res.blockedByCharacterReason || 'repeated boundary violations'}). Open Relationship Details or Reconciliation to make amends.`,
+                createdAt: new Date(baseMs + bubbles.length * 1200 + 300).toISOString(),
+                isSystemNotice: true,
+                systemNoticeKind: 'block',
+              },
+            ]
+          : [];
+
+        const nextNotifs = [...prev.notifications];
+        if (applied.newFollowers.length > 0) {
+          nextNotifs.unshift(...makeFollowNotifs(applied.newFollowers, prev.relations, prev.dayNumber));
+        }
+        if (res.blockedByCharacter) {
+          nextNotifs.unshift({
+            id: createId('notif'),
+            type: 'dm',
+            actorId: charId,
+            text: `blocked your messages (${res.blockedByCharacterReason || 'crossed boundaries'}).`,
+            dayNumber: prev.dayNumber,
+            createdAt: new Date().toISOString(),
+            read: false,
+          });
+        }
+
         const nextState: WorldState = {
           ...prev,
           dms: {
             ...prev.dms,
-            [charId]: [...existingThreadWithAiReaction, ...replyMsgs],
+            [charId]: [...existingThreadWithAiReaction, ...replyMsgs, ...blockNoticeMsgs],
           },
           relations: applied.relations,
           activityLog:
-            applied.changes.length > 0
+            applied.changes.length > 0 || applied.dimensionChanges.length > 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'dm',
                   title: `DM with ${character.name}`,
-                  summary: res.moodDetail || res.reason || `Exchanged messages with ${character.name}.`,
+                  promptText: text,
+                  userActionText: bubbles[0] ? `${character.name}: "${bubbles[0].slice(0, 120)}${bubbles[0].length > 120 ? '…' : ''}"` : undefined,
+                  featuredCharId: charId,
+                  summary: res.blockedByCharacter
+                    ? `${character.name} blocked contact (${res.blockedByCharacterReason || 'boundary violations'}).`
+                    : res.moodDetail || res.reason || `Exchanged messages with ${character.name}.`,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
+                  dimensionChanges: applied.dimensionChanges,
                 })
               : prev.activityLog,
-          notifications:
-            applied.newFollowers.length > 0
-              ? [...makeFollowNotifs(applied.newFollowers, prev.relations), ...prev.notifications].slice(0, 50)
-              : prev.notifications,
+          notifications: nextNotifs.slice(0, 50),
         };
         saveUnsavedDraft(authUser?.id, activeUniverseId, nextState);
         return nextState;
@@ -3307,8 +3726,11 @@ export default function App() {
       pushOutcomePopup({
         summary: res.reason || res.moodDetail,
         changes: dmChanges,
+        dimensionChanges: dmDimChanges,
       });
-      if (res.isSpecialEasterEgg && res.revealedCreator) {
+      if (res.blockedByCharacter) {
+        showToast(`${character.name} blocked your messages.`);
+      } else if (res.isSpecialEasterEgg && res.revealedCreator) {
         showToast(
           'Special Easter Egg unlocked: Ikuno Dictus verified Developer-san & earned "The Creator\'s Not-So-Secret Favorite"!'
         );
@@ -3411,7 +3833,7 @@ export default function App() {
     }));
 
     try {
-      const historyForApi = [...existingMsgs, userMsg].slice(-16).map((m) => ({
+      const historyForApi = [...existingMsgs, userMsg].slice(-80).map((m) => ({
         sender:
           m.senderId === 'user'
             ? state.persona.displayName
@@ -3477,6 +3899,7 @@ export default function App() {
         }));
 
       let grpChanges: ActivityLogChange[] = [];
+      let grpDimChanges: ActivityLogItem['dimensionChanges'] = [];
       immediateSaveNeededRef.current = true;
       setState((prev) => {
         const applied = applyRelationUpdates(
@@ -3488,14 +3911,37 @@ export default function App() {
               affinityDelta: u.affinityDelta,
               mood: u.mood,
               reason: u.reason,
+              boundaryStrikes: u.boundaryStrikes,
+              deteriorationDelta: u.deteriorationDelta,
+              blockedByCharacter: u.blockedByCharacter,
+              blockedByCharacterReason: u.blockedByCharacterReason,
+              dimensionDeltas: u.dimensionPenalties,
+              interactionType:
+                u.interactionType ||
+                ((u.affinityDelta ?? 0) < 0 ? ('divided_attention' as const) : ('casual_chat' as const)),
+              triggerMessage: text.slice(0, 120),
+              currentDay: prev.dayNumber,
               titleProgressDelta: { groupChatCount: 1 },
             }))
         );
         grpChanges = applied.changes;
+        grpDimChanges = applied.dimensionChanges;
         const groupTitleToasts = applied.unlockedTitleMessages;
         if (groupTitleToasts.length > 0) {
           window.setTimeout(() => showToast(groupTitleToasts[0]), 0);
         }
+        const newlyBlockedIds = (res.updates || [])
+          .filter((u) => u.blockedByCharacter && !prev.relations[u.charId]?.blockedByCharacter)
+          .map((u) => u.charId);
+        const blockNotifs = newlyBlockedIds.map((cid) => ({
+          id: createId('notif'),
+          type: 'dm' as const,
+          actorId: cid,
+          text: `blocked your messages after group chat boundary violations.`,
+          dayNumber: prev.dayNumber,
+          createdAt: new Date().toISOString(),
+          read: false,
+        }));
         const nextState: WorldState = {
           ...prev,
           groupChats: (prev.groupChats || []).map((g) => {
@@ -3526,14 +3972,21 @@ export default function App() {
             };
           }),
           relations: applied.relations,
+          notifications:
+            blockNotifs.length > 0
+              ? [...blockNotifs, ...prev.notifications].slice(0, 50)
+              : prev.notifications,
           activityLog:
-            applied.changes.length > 0
+            applied.changes.length > 0 || applied.dimensionChanges.length > 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'dm',
                   title: `Group: ${group.name}`,
+                  promptText: text,
+                  featuredCharId: rawReplies[0]?.charId || group.memberIds[0],
                   summary: res.moodSummary || `Chatted in ${group.name}.`,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
+                  dimensionChanges: applied.dimensionChanges,
                 })
               : prev.activityLog,
         };
@@ -3546,6 +3999,7 @@ export default function App() {
       pushOutcomePopup({
         summary: res.moodSummary,
         changes: grpChanges,
+        dimensionChanges: grpDimChanges,
       });
     } catch (err) {
       await new Promise((r) => setTimeout(r, 30));
@@ -3661,23 +4115,30 @@ export default function App() {
 
       const captionPost: PostItem | null =
         shouldConclude && res.postCaption
-          ? {
-              id: createId('post'),
-              authorId: character.id,
-              content: res.postCaption,
-              createdAt: now,
-              dayPosted: state.dayNumber,
-              likes: Math.floor(60 + Math.random() * 240),
-              reposts: Math.floor(8 + Math.random() * 55),
-              likedByUser: false,
-              repostedByUser: false,
-              bookmarkedByUser: false,
-              hashtags: extractHashtags(res.postCaption),
-              replies: [],
-            }
+          ? (() => {
+              const pFollowers = getLiveFollowerCount(character.id, state.umaFollowerCounts);
+              const metrics = computeScaledPostMetrics(pFollowers, false);
+              return {
+                id: createId('post'),
+                authorId: character.id,
+                content: res.postCaption,
+                createdAt: now,
+                dayPosted: state.dayNumber,
+                likes: metrics.likes,
+                reposts: metrics.reposts,
+                views: metrics.views,
+                totalReplies: computeInitialReplyCount(metrics.likes, pFollowers),
+                likedByUser: false,
+                repostedByUser: false,
+                bookmarkedByUser: false,
+                hashtags: extractHashtags(res.postCaption),
+                replies: [],
+              };
+            })()
           : null;
 
       let finalAwardedDelta = 0;
+      let activityDimChanges: ActivityLogItem['dimensionChanges'] = [];
       let activityTitleToasts: string[] = [];
       let activityRelTransition: { fromLabel: string; toLabel: string } | undefined;
       setState((prev) => {
@@ -3690,7 +4151,102 @@ export default function App() {
         const turnDelta = roundBond(res.affinityDelta ?? 0);
 
         if (!shouldConclude) {
-          // Accumulate silently during intermediate turns — NO bond awarded mid-plan!
+          // If a boundary violation happened mid-plan, apply penalty IMMEDIATELY to this
+          // character ONLY (never silently deferred or forgiven!).
+          if (res.boundaryTriggered) {
+            const penaltyApplied = applyRelationUpdates(prev.relations, [
+              {
+                authorId: character.id,
+                affinityDelta: turnDelta,
+                mood: res.mood,
+                reason: res.reason || 'Personal boundary crossed during outing.',
+                currentlyFeeling: res.reason || 'Uncomfortable after a boundary violation.',
+                memory: res.memory,
+                boundaryStrikes: res.boundaryStrikes,
+                deteriorationDelta: res.deteriorationDelta,
+                blockedByCharacter: res.blockedByCharacter,
+                blockedByCharacterReason: res.blockedByCharacterReason,
+                interactionType: res.interactionType,
+                triggerMessage: userInput ? userInput.slice(0, 120) : activity.title,
+                dimensionDeltas: res.dimensionPenalties,
+                currentDay: prev.dayNumber,
+              },
+            ]);
+            const endEarly = res.boundarySeverity === 'severe' || Boolean(res.blockedByCharacter);
+            const newAffinity = roundBond(penaltyApplied.relations[character.id]?.affinity ?? 0);
+            const blockDmMsgs: DirectMessage[] =
+              res.blockedByCharacter
+                ? [
+                    ...(res.blockMessage
+                      ? [
+                          {
+                            id: createId('dm-blk'),
+                            senderId: character.id,
+                            text: res.blockMessage,
+                            createdAt: now,
+                            mood: res.mood || 'Uncomfortable',
+                          } as DirectMessage,
+                        ]
+                      : []),
+                    {
+                      id: createId('dmsys'),
+                      senderId: 'user',
+                      text: `${character.name} ended the outing and blocked your messages (${res.blockedByCharacterReason || 'boundary violations'}).`,
+                      createdAt: new Date(Date.now() + 200).toISOString(),
+                      isSystemNotice: true,
+                      systemNoticeKind: 'block',
+                    },
+                  ]
+                : [];
+            return {
+              ...prev,
+              activities: dedupeActivities(
+                prev.activities.map((a) =>
+                  a.id !== activity.id
+                    ? a
+                    : {
+                        ...a,
+                        status: endEarly ? 'completed' : 'active',
+                        turns: [...(a.turns || []), ...addedTurns],
+                        suggestedChoices: endEarly ? [] : res.choices,
+                        outcomeSummary: res.outcomeSummary || a.outcomeSummary,
+                        startingAffinity: startAff,
+                        ...(endEarly
+                          ? {
+                              endingAffinity: newAffinity,
+                              bondDelta: roundBond(newAffinity - startAff),
+                              pendingBondDelta: 0,
+                              completedAt: now,
+                            }
+                          : { pendingBondDelta: prevPending }),
+                      }
+                )
+              ),
+              dms: blockDmMsgs.length > 0
+                ? {
+                    ...prev.dms,
+                    [character.id]: [...(prev.dms[character.id] || []), ...blockDmMsgs],
+                  }
+                : prev.dms,
+              notifications: res.blockedByCharacter
+                ? [
+                    {
+                      id: createId('notif'),
+                      type: 'activity' as const,
+                      actorId: character.id,
+                      text: `ended "${activity.title}" and blocked your messages (${res.blockedByCharacterReason || 'boundary violations'}).`,
+                      dayNumber: prev.dayNumber,
+                      createdAt: now,
+                      read: false,
+                    },
+                    ...prev.notifications,
+                  ].slice(0, 50)
+                : prev.notifications,
+              relations: penaltyApplied.relations,
+            };
+          }
+
+          // Accumulate silently during intermediate normal turns — NO bond awarded mid-plan!
           const nextPending = roundBond(Math.max(-7, Math.min(7, prevPending + turnDelta)));
           const softRel = applyRelationUpdates(prev.relations, [
             {
@@ -3698,6 +4254,9 @@ export default function App() {
               affinityDelta: 0,
               mood: res.mood,
               currentlyFeeling: res.reason || res.outcomeSummary,
+              interactionType: res.interactionType,
+              triggerMessage: userInput ? userInput.slice(0, 120) : activity.title,
+              currentDay: prev.dayNumber,
             },
           ]);
           return {
@@ -3722,7 +4281,9 @@ export default function App() {
         }
 
         // Award accumulated bond EXACTLY ONCE when the outing finishes!
-        finalAwardedDelta = roundBond(Math.max(-7, Math.min(7, prevPending + turnDelta)));
+        finalAwardedDelta = res.boundaryTriggered
+          ? turnDelta
+          : roundBond(Math.max(-7, Math.min(7, prevPending + turnDelta)));
         const applied = applyRelationUpdates(prev.relations, [
           {
             authorId: character.id,
@@ -3731,15 +4292,49 @@ export default function App() {
             mood: res.mood,
             memory: res.memory,
             reason: res.reason || res.outcomeSummary,
+            boundaryStrikes: res.boundaryTriggered ? res.boundaryStrikes : undefined,
+            deteriorationDelta: res.deteriorationDelta,
+            blockedByCharacter: res.blockedByCharacter,
+            blockedByCharacterReason: res.blockedByCharacterReason,
+            interactionType: res.interactionType,
+            triggerMessage: userInput ? userInput.slice(0, 120) : activity.title,
+            dimensionDeltas: res.boundaryTriggered ? res.dimensionPenalties : undefined,
+            currentDay: prev.dayNumber,
             titleProgressDelta: { activityCount: 1 },
           },
         ]);
+        activityDimChanges = applied.dimensionChanges;
         activityTitleToasts = applied.unlockedTitleMessages;
         activityRelTransition = applied.relationshipTransitions.find(
           (t) => t.charId === character.id
         );
         const newAffinity = roundBond(applied.relations[character.id]?.affinity ?? 0);
+        const concludeBlockMsgs: DirectMessage[] = res.blockedByCharacter
+          ? [
+              ...(res.blockMessage
+                ? [
+                    {
+                      id: createId('dm-blk'),
+                      senderId: character.id,
+                      text: res.blockMessage,
+                      createdAt: now,
+                      mood: res.mood || 'Uncomfortable',
+                    } as DirectMessage,
+                  ]
+                : []),
+              {
+                id: createId('dmsys'),
+                senderId: 'user',
+                text: `${character.name} ended the outing and blocked your messages (${res.blockedByCharacterReason || 'boundary violations'}).`,
+                createdAt: new Date(Date.now() + 200).toISOString(),
+                isSystemNotice: true,
+                systemNoticeKind: 'block',
+              },
+            ]
+          : [];
 
+        const hDelta = res.humorDelta ?? 0;
+        const aDelta = res.auraDelta ?? 0;
         return {
           ...prev,
           activities: dedupeActivities(
@@ -3761,21 +4356,48 @@ export default function App() {
                   }
             )
           ),
+          dms:
+            concludeBlockMsgs.length > 0
+              ? {
+                  ...prev.dms,
+                  [character.id]: [...(prev.dms[character.id] || []), ...concludeBlockMsgs],
+                }
+              : prev.dms,
           posts: captionPost ? [captionPost, ...prev.posts].slice(0, 80) : prev.posts,
+          persona:
+            hDelta !== 0 || aDelta !== 0
+              ? applyPersonaStats(prev.persona, {
+                  humorDelta: hDelta,
+                  humorReason: res.humorReason,
+                  auraDelta: aDelta,
+                  auraReason: res.auraReason,
+                })
+              : prev.persona,
           relations: applied.relations,
           activityLog: prependActivityLog(prev.activityLog, {
             kind: 'plan',
             title: activity.title,
+            promptText: `${activity.title} · ${activity.location} (${activity.vibe})`,
+            userActionText: userInput,
+            featuredCharId: character.id,
             summary: res.outcomeSummary || `Spent time with ${character.name} at ${activity.location}.`,
+            humorDelta: hDelta || undefined,
+            humorReason: res.humorReason,
+            auraDelta: aDelta || undefined,
+            auraReason: res.auraReason,
             dayNumber: prev.dayNumber,
             changes: applied.changes,
+            dimensionChanges: applied.dimensionChanges,
           }),
           notifications: [
             {
               id: createId('notif'),
               type: 'activity' as const,
               actorId: character.id,
-              text: `wrapped up "${activity.title}" with you${activityRelTransition ? ` (${activityRelTransition.toLabel})` : ''}`,
+              text: res.blockedByCharacter
+                ? `ended "${activity.title}" and blocked your messages (${res.blockedByCharacterReason || 'boundary violations'}).`
+                : `wrapped up "${activity.title}" with you${activityRelTransition ? ` (${activityRelTransition.toLabel})` : ''}`,
+              dayNumber: prev.dayNumber,
               createdAt: now,
               read: false,
             },
@@ -3786,6 +4408,10 @@ export default function App() {
 
       if (shouldConclude) {
         pushOutcomePopup({
+          humorDelta: res.humorDelta,
+          humorReason: res.humorReason,
+          auraDelta: res.auraDelta,
+          auraReason: res.auraReason,
           summary: res.outcomeSummary || res.reason,
           changes: [
             {
@@ -3795,74 +4421,136 @@ export default function App() {
               ...(activityRelTransition ? { statusLabel: activityRelTransition.toLabel } : {}),
             },
           ],
+          dimensionChanges: activityDimChanges,
         });
         showToast(
-          activityTitleToasts[0] ||
-            (activityRelTransition
-              ? `${character.name}: now ${activityRelTransition.toLabel}`
-              : `Completed "${activity.title}"`)
+          res.blockedByCharacter
+            ? `${character.name} blocked your messages.`
+            : activityTitleToasts[0] ||
+                (activityRelTransition
+                  ? `${character.name}: now ${activityRelTransition.toLabel}`
+                  : `Completed "${activity.title}"`)
         );
 
-        // Send a personalized in-character follow-up DM after completing a Plan
-        void (async () => {
-          let followUpText = buildCharacterEventDmFallback(character.id, 'plan-completed', {
-            planTitle: activity.title,
-          });
-          try {
-            const evRes = await apiTrainerEventDm({
-              persona: state.persona,
-              character,
-              relation: state.relations[character.id],
-              eventKind: 'plan-completed',
-              eventSummary: `Completed Plan "${activity.title}" at ${activity.location}. ${res.outcomeSummary || ''}`,
-              context: { planTitle: activity.title },
-              isTrainee: Boolean(state.trainer?.trainees?.[character.id]),
-              reputation: state.trainer?.reputation ?? 10,
+        // Automatically seed natural starter comments on the Plan post in the background
+        // so posts by popular Umamusume never sit at 0 visible comments.
+        if (captionPost) {
+          void (async () => {
+            try {
+              const starterCandidates = pickCandidateCharacters({
+                count: 10,
+                textHint: captionPost.content,
+                preferredIds: [character.id],
+                relations: stateRef.current.relations,
+              });
+              const expRes = await apiExpandReplies({
+                world: stateRef.current.world,
+                persona: stateRef.current.persona,
+                postAuthorId: character.id,
+                postAuthorName: character.name,
+                postContent: captionPost.content,
+                postLikes: captionPost.likes,
+                existingReplies: [],
+                targetCount: 5,
+                candidates: starterCandidates,
+                relations: stateRef.current.relations,
+              });
+              const baseTs = Date.now();
+              const seededReplies: ReplyItem[] = (expRes.replies || []).map((r, i) => ({
+                id: createId('reply'),
+                authorId: r.authorId,
+                npcAuthor: r.npcAuthor,
+                content: r.content,
+                createdAt: new Date(baseTs - (expRes.replies.length - i) * 35_000).toISOString(),
+                likes: r.likes,
+                likedByUser: false,
+              }));
+              if (seededReplies.length === 0) return;
+              setState((prev) => ({
+                ...prev,
+                posts: prev.posts.map((p) =>
+                  p.id !== captionPost.id
+                    ? p
+                    : {
+                        ...p,
+                        replies: [...seededReplies, ...p.replies],
+                        totalReplies: Math.max(
+                          p.totalReplies || 0,
+                          p.replies.length + seededReplies.length
+                        ),
+                      }
+                ),
+              }));
+            } catch {
+              // Non-fatal background enrichment
+            }
+          })();
+        }
+
+        // Send a personalized in-character follow-up DM after completing a Plan (only if not blocked!)
+        if (!res.blockedByCharacter && !isContactBlocked(stateRef.current.relations[character.id])) {
+          void (async () => {
+            let followUpText = buildCharacterEventDmFallback(character.id, 'plan-completed', {
+              planTitle: activity.title,
             });
-            if (evRes?.reply?.trim()) followUpText = evRes.reply.trim();
-          } catch {
-            // Keep personalized local fallback
-          }
-          const dmNow = new Date().toISOString();
-          setState((prev) => {
-            const prevRel = prev.relations[character.id];
-            const evolved = prevRel
-              ? evolveRelationshipLabelAfterMilestone({
-                  relation: prevRel,
-                  isTrainee: Boolean(prev.trainer?.trainees?.[character.id]),
-                  milestoneKind: 'activity',
-                  recentMessages: prev.dms[character.id] || [],
-                })
-              : null;
-            return {
-              ...prev,
-              dms: {
-                ...prev.dms,
-                [character.id]: [
-                  ...(prev.dms[character.id] || []),
-                  {
-                    id: createId('dm-plan'),
-                    senderId: character.id,
-                    text: followUpText,
-                    createdAt: dmNow,
-                    mood: res.mood || prevRel?.mood,
-                  },
-                ].slice(-120),
-              },
-              relations:
-                prevRel && evolved?.changed
-                  ? {
-                      ...prev.relations,
-                      [character.id]: {
-                        ...prevRel,
-                        statusLabel: evolved.nextLabel,
-                        lastReason: evolved.reason || prevRel.lastReason,
-                      },
-                    }
-                  : prev.relations,
-            };
-          });
-        })();
+            try {
+              const evRes = await apiTrainerEventDm({
+                persona: state.persona,
+                character,
+                relation: state.relations[character.id],
+                eventKind: 'plan-completed',
+                eventSummary: `Completed Plan "${activity.title}" at ${activity.location}. ${res.outcomeSummary || ''}`,
+                context: { planTitle: activity.title },
+                isTrainee: Boolean(state.trainer?.trainees?.[character.id]),
+                reputation: state.trainer?.reputation ?? 10,
+              });
+              if (evRes?.skipped) return;
+              if (evRes?.reply?.trim()) followUpText = evRes.reply.trim();
+            } catch {
+              // Keep personalized local fallback
+            }
+            const dmNow = new Date().toISOString();
+            setState((prev) => {
+              const prevRel = prev.relations[character.id];
+              if (isContactBlocked(prevRel)) return prev;
+              const evolved = prevRel
+                ? evolveRelationshipLabelAfterMilestone({
+                    relation: prevRel,
+                    isTrainee: Boolean(prev.trainer?.trainees?.[character.id]),
+                    milestoneKind: 'activity',
+                    recentMessages: prev.dms[character.id] || [],
+                  })
+                : null;
+              return {
+                ...prev,
+                dms: {
+                  ...prev.dms,
+                  [character.id]: [
+                    ...(prev.dms[character.id] || []),
+                    {
+                      id: createId('dm-plan'),
+                      senderId: character.id,
+                      text: followUpText,
+                      createdAt: dmNow,
+                      mood: res.mood || prevRel?.mood,
+                    },
+                  ],
+                },
+                relations:
+                  prevRel && evolved?.changed
+                    ? {
+                        ...prev.relations,
+                        [character.id]: {
+                          ...prevRel,
+                          statusLabel: evolved.nextLabel,
+                          lastReason: evolved.reason || prevRel.lastReason,
+                        },
+                      }
+                    : prev.relations,
+              };
+            });
+          })();
+        }
       }
     } catch (err) {
       if (userInput) {
@@ -3892,6 +4580,11 @@ export default function App() {
     scheduledPeriod?: SimulationPeriod;
   }) => {
     if (activityLockRef.current || busyActivityId) return;
+    if (isContactBlocked(state.relations[params.charId])) {
+      const chName = CHARACTER_BY_ID[params.charId]?.name || 'This character';
+      showToast(`${chName} cannot start a plan while contact is blocked.`);
+      return;
+    }
     const startAffinity = state.relations[params.charId]?.affinity ?? 0;
     const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
     const defaultDay = state.dayNumber;
@@ -4130,6 +4823,11 @@ export default function App() {
     charId: string,
     ref?: SuggestedActivityRef
   ) => {
+    if (isContactBlocked(state.relations[charId])) {
+      const chName = CHARACTER_BY_ID[charId]?.name || 'This character';
+      showToast(`${chName} cannot start a plan while contact is blocked.`);
+      return;
+    }
     setSelectedCharId(null);
     setActiveTab('activities');
     if (ref) {
@@ -4367,6 +5065,13 @@ export default function App() {
             groupChats: [],
             activities: [],
             activityLog: [],
+            trainer: prev.trainer
+              ? {
+                  ...prev.trainer,
+                  onboardingSentAt: undefined,
+                  onboardingUniverseDay: undefined,
+                }
+              : prev.trainer,
             notifications: [
               {
                 id: createId('notif'),
@@ -4443,65 +5148,98 @@ export default function App() {
                 }
               : {}),
           }));
-          setState((prev) => ({
-            ...prev,
-            dms: {
-              ...prev.dms,
-              [starterChar.id]: welcomeMsgs,
-            },
-            notifications: [
-              {
-                id: createId('notif'),
-                type: 'dm' as const,
-                actorId: starterChar.id,
-                text: `sent you a message: "${bubbles[0]?.slice(0, 60) || 'Hey!'}"`,
-                createdAt: new Date().toISOString(),
-                read: false,
+          const expectTazuna = isTracenTrainerRole(persona.role);
+          setState((prev) => {
+            const withStarter: WorldState = {
+              ...prev,
+              dms: {
+                ...prev.dms,
+                [starterChar.id]: welcomeMsgs,
               },
-              ...prev.notifications,
-            ].slice(0, 50),
-          }));
-          showToast(`New message from ${starterChar.name}`);
+              notifications: [
+                {
+                  id: createId('notif'),
+                  type: 'dm' as const,
+                  actorId: starterChar.id,
+                  text: `sent you a message: "${bubbles[0]?.slice(0, 60) || 'Hey!'}"`,
+                  createdAt: new Date(baseMs).toISOString(),
+                  read: false,
+                },
+                ...prev.notifications,
+              ].slice(0, 50),
+            };
+            if (!isTracenTrainerRole(withStarter.persona.role)) {
+              return withStarter;
+            }
+            const onboard = ensureTazunaOnboardingInState(
+              withStarter,
+              baseMs + bubbles.length * 1200 + 1500
+            );
+            return onboard.state;
+          });
+          immediateSaveNeededRef.current = true;
+          showToast(
+            expectTazuna
+              ? `New messages from ${starterChar.name} & Tazuna Hayakawa`
+              : `New message from ${starterChar.name}`
+          );
         })
         .catch(() => {
           // Graceful in-character fallback welcome bubbles if API is briefly busy
           const groupId = createId('dmg');
+          const baseMs = Date.now();
           const fallback = [
             `hey @${persona.handle}! welcome to UmaX.`,
             `looks like i'm the first one from Tracen to hit follow on you — let's see what you post!`,
           ];
-          setState((prev) => ({
-            ...prev,
-            dms: {
-              ...prev.dms,
-              [starterChar.id]: fallback.map((txt, idx) => ({
-                id: createId('dm'),
-                groupId,
-                senderId: starterChar.id,
-                text: txt,
-                createdAt: new Date(Date.now() + idx * 1200).toISOString(),
-                ...(idx === fallback.length - 1
-                  ? {
-                      mood: 'Friendly',
-                      delta: 0,
-                      deltaReason: `First from Tracen to follow @${persona.handle}.`,
-                    }
-                  : {}),
-              })),
-            },
-            notifications: [
-              {
-                id: createId('notif'),
-                type: 'dm' as const,
-                actorId: starterChar.id,
-                text: `sent you a message: "${fallback[0]}"`,
-                createdAt: new Date().toISOString(),
-                read: false,
+          const expectTazuna = isTracenTrainerRole(persona.role);
+          setState((prev) => {
+            const withStarter: WorldState = {
+              ...prev,
+              dms: {
+                ...prev.dms,
+                [starterChar.id]: fallback.map((txt, idx) => ({
+                  id: createId('dm'),
+                  groupId,
+                  senderId: starterChar.id,
+                  text: txt,
+                  createdAt: new Date(baseMs + idx * 1200).toISOString(),
+                  ...(idx === fallback.length - 1
+                    ? {
+                        mood: 'Friendly',
+                        delta: 0,
+                        deltaReason: `First from Tracen to follow @${persona.handle}.`,
+                      }
+                    : {}),
+                })),
               },
-              ...prev.notifications,
-            ].slice(0, 50),
-          }));
-          showToast(`New message from ${starterChar.name}`);
+              notifications: [
+                {
+                  id: createId('notif'),
+                  type: 'dm' as const,
+                  actorId: starterChar.id,
+                  text: `sent you a message: "${fallback[0]}"`,
+                  createdAt: new Date(baseMs).toISOString(),
+                  read: false,
+                },
+                ...prev.notifications,
+              ].slice(0, 50),
+            };
+            if (!isTracenTrainerRole(withStarter.persona.role)) {
+              return withStarter;
+            }
+            const onboard = ensureTazunaOnboardingInState(
+              withStarter,
+              baseMs + fallback.length * 1200 + 1500
+            );
+            return onboard.state;
+          });
+          immediateSaveNeededRef.current = true;
+          showToast(
+            expectTazuna
+              ? `New messages from ${starterChar.name} & Tazuna Hayakawa`
+              : `New message from ${starterChar.name}`
+          );
         })
         .finally(() => {
           setSendingDmCharId((cur) => (cur === starterChar.id ? null : cur));
@@ -5471,8 +6209,9 @@ export default function App() {
       }));
 
       let storyChanges: ActivityLogChange[] = [];
+      let storyDimChanges: ActivityLogItem['dimensionChanges'] = [];
       setState((prev) => {
-        const relUpdates = (res.replies || []).map((r) => ({
+        const relUpdates: RelationUpdateInput[] = (res.replies || []).map((r) => ({
           authorId: r.authorId,
           affinityDelta: r.affinityDelta,
           relationshipTag: r.relationshipTag,
@@ -5480,6 +6219,10 @@ export default function App() {
           memory: r.memory,
           reason: r.reason,
           followsUser: r.followsUser,
+          interactionType:
+            (r.affinityDelta ?? 0) < 0 ? ('broken_promise' as const) : ('casual_chat' as const),
+          triggerMessage: content.slice(0, 120),
+          currentDay: prev.dayNumber,
           currentlyFeeling:
             storyAuthor && r.authorId === storyAuthor.id ? res.currentlyFeeling : undefined,
         }));
@@ -5497,10 +6240,14 @@ export default function App() {
             reason: undefined,
             followsUser: undefined,
             currentlyFeeling: res.currentlyFeeling,
+            interactionType: 'casual_chat',
+            triggerMessage: content.slice(0, 120),
+            currentDay: prev.dayNumber,
           });
         }
         const applied = applyRelationUpdates(prev.relations, relUpdates);
         storyChanges = applied.changes;
+        storyDimChanges = applied.dimensionChanges;
         const fDelta = res.followerDelta ?? 0;
         const finalCommentLikes = Math.max(
           optimisticStoryLikes,
@@ -5536,12 +6283,16 @@ export default function App() {
           relations: applied.relations,
           activityLog:
             applied.changes.length > 0 ||
+            applied.dimensionChanges.length > 0 ||
             fDelta !== 0 ||
             (res.humorDelta ?? 0) !== 0 ||
             (res.auraDelta ?? 0) !== 0
               ? prependActivityLog(prev.activityLog, {
                   kind: 'story',
                   title: `Story: "${targetStory.headline.slice(0, 38)}${targetStory.headline.length > 38 ? '…' : ''}"`,
+                  promptText: targetStory.headline,
+                  userActionText: content,
+                  featuredCharId: storyAuthor?.id || applied.changes[0]?.charId,
                   summary: `Commented: "${content.slice(0, 60)}" (${formatCompactCount(finalCommentLikes)} likes)`,
                   followerDelta: fDelta || undefined,
                   followerReason: res.followerReason,
@@ -5551,11 +6302,12 @@ export default function App() {
                   auraReason: res.auraReason,
                   dayNumber: prev.dayNumber,
                   changes: applied.changes,
+                  dimensionChanges: applied.dimensionChanges,
                 })
               : prev.activityLog,
           notifications:
             applied.newFollowers.length > 0
-              ? [...makeFollowNotifs(applied.newFollowers, prev.relations), ...prev.notifications].slice(0, 50)
+              ? [...makeFollowNotifs(applied.newFollowers, prev.relations, prev.dayNumber), ...prev.notifications].slice(0, 50)
               : prev.notifications,
         };
       });
@@ -5568,6 +6320,7 @@ export default function App() {
         auraDelta: res.auraDelta,
         auraReason: res.auraReason,
         changes: storyChanges,
+        dimensionChanges: storyDimChanges,
       });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to post story comment.');
@@ -5618,12 +6371,13 @@ export default function App() {
       (id) =>
         Boolean(CHARACTER_BY_ID[id]) &&
         !activePlanCharIds.has(id) &&
+        !isContactBlocked(snap.relations?.[id]) &&
         (snap.dms[id]?.length ?? 0) > 0
     );
     const mutualIds = Object.keys(snap.relations || {}).filter((id) => {
       if (!CHARACTER_BY_ID[id] || activePlanCharIds.has(id)) return false;
       const r = snap.relations[id];
-      return Boolean(r?.following && r?.followsUser);
+      return Boolean(r?.following && r?.followsUser && !isContactBlocked(r));
     });
     const poolIds = Array.from(new Set([...dmIds, ...mutualIds]));
     if (poolIds.length === 0) return;
@@ -5633,6 +6387,7 @@ export default function App() {
       activeTab: activeTabRef.current,
       activeDmCharId: activeDmCharIdRef.current,
       activePlanCharIds,
+      relations: snap.relations,
       dms: snap.dms || {},
       autoTextState: snap.autoTextState,
       nowMs: now,
@@ -5671,7 +6426,7 @@ export default function App() {
     try {
       const history = buildAutoTextHistoryPayload(
         existingDms,
-        AUTO_TEXT_CONFIG.contextMessageWindow
+        Math.max(60, AUTO_TEXT_CONFIG.contextMessageWindow)
       );
       const recentTimeline = snap.posts.slice(0, 5).map((p) => ({
         authorName:
@@ -5705,6 +6460,7 @@ export default function App() {
         upcomingPlans: getUpcomingPlansForChar(chosenId, snap),
       });
 
+      if (res.skipped) return;
       const bubbles = (res.replies || []).filter(Boolean);
       if (bubbles.length === 0) return;
 
@@ -5720,6 +6476,7 @@ export default function App() {
         activeTab: activeTabRef.current,
         activeDmCharId: activeDmCharIdRef.current,
         activePlanCharIds: latestActiveIds,
+        relation: latestSnap.relations?.[chosenId],
         messages: latestSnap.dms[chosenId] || [],
         autoTextState: latestSnap.autoTextState,
         nowMs: Date.now(),
@@ -5860,50 +6617,35 @@ export default function App() {
     [trainerState.trainees]
   );
 
-  // Idempotent Tazuna Hayakawa onboarding DM when Tracen Trainer mode is active
+  // Idempotent Tazuna Hayakawa onboarding DM + notification sync & recovery.
+  // Waits until persona/starter modal closes AND any in-flight starter welcome DM
+  // finishes so Tazuna ALWAYS arrives chronologically after the starter Uma.
   useEffect(() => {
     if (!state.personaConfigured || !isTracenTrainer) return;
-    if (state.trainer?.onboardingSentAt) return;
-    const nowIso = new Date().toISOString();
-    const introText = buildTazunaOnboardingMessage(state.persona.displayName || 'Trainer');
+    if (showPersonaModal) return;
+    if (state.starterCharId && sendingDmCharId === state.starterCharId) return;
+    const check = ensureTazunaOnboardingInState(state);
+    if (!check.changed) return;
     setState((prev) => {
-      if (!isTracenTrainerRole(prev.persona.role) || prev.trainer?.onboardingSentAt) {
-        return prev;
-      }
-      const nextTrainer = ensureTrainerState(prev);
-      nextTrainer.onboardingSentAt = nowIso;
-      nextTrainer.onboardingUniverseDay = prev.dayNumber;
-      const tazunaId = 'tazuna-hayakawa';
-      return {
-        ...prev,
-        trainer: nextTrainer,
-        dms: {
-          ...prev.dms,
-          [tazunaId]: [
-            ...(prev.dms[tazunaId] || []),
-            {
-              id: createId('dm-tazuna-onboard'),
-              senderId: tazunaId,
-              text: introText,
-              createdAt: nowIso,
-              mood: 'Welcoming',
-            },
-          ].slice(-120),
-        },
-        notifications: [
-          {
-            id: createId('notif-tazuna'),
-            type: 'dm' as const,
-            actorId: tazunaId,
-            text: 'sent your Tracen Trainer onboarding briefing!',
-            createdAt: nowIso,
-            read: false,
-          },
-          ...prev.notifications,
-        ].slice(0, 50),
-      };
+      if (!isTracenTrainerRole(prev.persona.role)) return prev;
+      const result = ensureTazunaOnboardingInState(prev);
+      return result.changed ? result.state : prev;
     });
-  }, [state.personaConfigured, isTracenTrainer, state.trainer?.onboardingSentAt, state.persona.displayName]);
+    immediateSaveNeededRef.current = true;
+    if (check.deliveredDm) {
+      showToast('New message from Tazuna Hayakawa');
+    }
+  }, [
+    state.personaConfigured,
+    isTracenTrainer,
+    showPersonaModal,
+    state.starterCharId,
+    sendingDmCharId,
+    state.trainer?.onboardingSentAt,
+    state.dms,
+    state.notifications,
+    state.persona.displayName,
+  ]);
 
   const upcomingTrainerRaces = useMemo(() => {
     if (!isTracenTrainer) return [];
@@ -5959,6 +6701,7 @@ export default function App() {
   }) => {
     const character = CHARACTER_BY_ID[params.charId];
     if (!character) return;
+    if (isContactBlocked(stateRef.current.relations[params.charId])) return;
     const fallback =
       params.immediateFallback ||
       buildCharacterEventDmFallback(params.charId, params.eventKind, {
@@ -6000,6 +6743,7 @@ export default function App() {
       const nowIso = new Date().toISOString();
       setState((prev) => {
         const prevRel = prev.relations[params.charId];
+        if (isContactBlocked(prevRel)) return prev;
         const evolved =
           prevRel && params.milestoneKind
             ? evolveRelationshipLabelAfterMilestone({
@@ -6021,7 +6765,7 @@ export default function App() {
                 text,
                 createdAt: nowIso,
               },
-            ].slice(-120),
+            ],
           },
           relations:
             prevRel && evolved?.changed
@@ -6046,29 +6790,40 @@ export default function App() {
     reason: string,
     isTrainee?: boolean
   ): WorldState['relations'] => {
-    const existing = relations[charId] || {
-      affinity: 0,
-      statusLabel: 'Online Strangers',
-      mood: 'Neutral',
-      following: false,
-      followsUser: false,
-      memories: [],
-    };
-    const nextAffinity = Math.max(-100, Math.min(100, Math.round((existing.affinity + delta) * 10) / 10));
-    const nextRel = {
-      ...existing,
-      affinity: nextAffinity,
-      lastReason: reason,
-      lastInteractedAt: new Date().toISOString(),
-      memories: [...(existing.memories || []), reason].slice(-30),
-    };
+    const lowerReason = reason.toLowerCase();
+    const interactionType =
+      lowerReason.includes('1st place') || lowerReason.includes('finished 1/') || lowerReason.includes('won ')
+        ? 'race_victory'
+        : lowerReason.includes('lost') || lowerReason.includes('tough finish') || lowerReason.includes('failed')
+          ? 'race_defeat_support'
+          : lowerReason.includes('training')
+            ? 'training_guidance'
+            : lowerReason.includes('crane') || lowerReason.includes('lottery') || lowerReason.includes('plush') || lowerReason.includes('caught a')
+              ? 'gift_or_prize'
+              : lowerReason.includes('outing') || lowerReason.includes('shrine') || lowerReason.includes('omikuji') || lowerReason.includes('café') || lowerReason.includes('restaurant')
+                ? 'shared_recreation'
+                : 'casual_chat';
+
+    const applied = applyRelationUpdatesToMap(relations, [
+      {
+        authorId: charId,
+        affinityDelta: delta,
+        reason,
+        memory: reason,
+        interactionType,
+        triggerMessage: reason.slice(0, 120),
+        currentDay: state.dayNumber,
+      },
+    ]);
+    const nextRel = applied.relations[charId];
+    if (!nextRel) return applied.relations;
     const evolved = evolveRelationshipLabelAfterMilestone({
       relation: nextRel,
       isTrainee,
       milestoneKind: 'bond-milestone',
     });
     return {
-      ...relations,
+      ...applied.relations,
       [charId]: evolved.changed ? { ...nextRel, statusLabel: evolved.nextLabel } : nextRel,
     };
   };
@@ -6083,7 +6838,7 @@ export default function App() {
         [tazunaId]: [
           ...(prev.dms[tazunaId] || []),
           { id: createId('dm-tazuna-q'), senderId: tazunaId, text: answer, createdAt: nowIso },
-        ].slice(-120),
+        ],
       },
     }));
     showToast('Saved Tazuna’s scouting note to her DM.');
@@ -6130,16 +6885,45 @@ export default function App() {
           nowIso
         );
       }
+      const scoutApplied = applyRelationUpdatesToMap(prev.relations, [
+        {
+          authorId: params.charId,
+          affinityDelta: result.bondDelta,
+          reason: result.reason,
+          memory: result.reason,
+          interactionType: result.accepted ? 'training_guidance' : 'casual_chat',
+          triggerMessage: params.pitchNote?.trim() || `${params.pitchStyle} recruitment pitch`,
+          currentDay: prev.dayNumber,
+        },
+      ]);
+      const nextScoutRel = scoutApplied.relations[params.charId];
+      const scoutEvolved = nextScoutRel
+        ? evolveRelationshipLabelAfterMilestone({
+            relation: nextScoutRel,
+            isTrainee: result.accepted,
+            milestoneKind: result.accepted ? 'recruitment' : 'bond-milestone',
+          })
+        : null;
+      const finalRelations =
+        nextScoutRel && scoutEvolved?.changed
+          ? { ...scoutApplied.relations, [params.charId]: { ...nextScoutRel, statusLabel: scoutEvolved.nextLabel } }
+          : scoutApplied.relations;
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(
-          prev.relations,
-          params.charId,
-          result.bondDelta,
-          result.reason,
-          result.accepted
-        ),
+        relations: finalRelations,
+        activityLog: prependActivityLog(prev.activityLog, {
+          kind: 'plan',
+          title: result.accepted ? `Recruited ${char.name}` : `Scouted ${char.name}`,
+          promptText: params.pitchNote?.trim() || `Recruitment pitch (${params.pitchStyle})`,
+          featuredCharId: char.id,
+          summary: result.reason,
+          reputationDelta: result.reputationDelta || undefined,
+          reputationReason: result.reputationDelta ? (result.accepted ? 'Successful recruitment' : 'Scouting impression') : undefined,
+          dayNumber: prev.dayNumber,
+          changes: scoutApplied.changes,
+          dimensionChanges: scoutApplied.dimensionChanges,
+        }),
       };
     });
 
@@ -6369,16 +7153,46 @@ export default function App() {
       nextTrainer.trainees[params.charId] = nextTrainee;
       nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + outcome.reputationDelta));
       nextTrainer.totalActionsCompleted += 1;
+      const raceReason = `${race.name} finish #${outcome.finishPosition}/${outcome.fieldSize}`;
+      const raceApplied = applyRelationUpdatesToMap(prev.relations, [
+        {
+          authorId: params.charId,
+          affinityDelta: outcome.bondDelta,
+          reason: raceReason,
+          memory: raceReason,
+          interactionType: outcome.finishPosition === 1 ? 'race_victory' : outcome.finishPosition > 5 ? 'race_defeat_support' : 'training_guidance',
+          triggerMessage: `${race.name} (${params.encouragement} call)`,
+          currentDay: prev.dayNumber,
+        },
+      ]);
+      const nextRaceRel = raceApplied.relations[params.charId];
+      const raceEvolved = nextRaceRel
+        ? evolveRelationshipLabelAfterMilestone({
+            relation: nextRaceRel,
+            isTrainee: true,
+            milestoneKind: outcome.status === 'won' ? 'race-win' : 'bond-milestone',
+          })
+        : null;
+      const finalRaceRelations =
+        nextRaceRel && raceEvolved?.changed
+          ? { ...raceApplied.relations, [params.charId]: { ...nextRaceRel, statusLabel: raceEvolved.nextLabel } }
+          : raceApplied.relations;
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(
-          prev.relations,
-          params.charId,
-          outcome.bondDelta,
-          `${race.name} finish #${outcome.finishPosition}`,
-          true
-        ),
+        relations: finalRaceRelations,
+        activityLog: prependActivityLog(prev.activityLog, {
+          kind: 'event',
+          title: `${race.name} (${race.grade})`,
+          promptText: `Entered ${CHARACTER_BY_ID[params.charId]?.name || params.charId} in ${race.name} (${race.distance})`,
+          featuredCharId: params.charId,
+          summary: outcome.suitabilitySummary || raceReason,
+          reputationDelta: outcome.reputationDelta || undefined,
+          reputationReason: outcome.reputationDelta ? raceReason : undefined,
+          dayNumber: prev.dayNumber,
+          changes: raceApplied.changes,
+          dimensionChanges: raceApplied.dimensionChanges,
+        }),
       };
     });
     setTrainerStatusBanner(`${race.name} (${race.grade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`);
@@ -6531,6 +7345,8 @@ export default function App() {
           onToggleDmReaction={handleToggleDmReaction}
           onToggleGroupReaction={handleToggleGroupReaction}
           onSetNickname={handleSetNickname}
+          onAttemptReconciliation={handleAttemptReconciliation}
+          onToggleUserBlock={handleToggleUserBlock}
           onSelectCharacterProfile={setSelectedCharId}
           onOpenImage={setLightboxImage}
           onPlanActivityFromDm={handlePlanActivityFromDm}
@@ -7414,6 +8230,14 @@ export default function App() {
               onCraneGame={handleTrainerCraneGame}
               onLottery={handleTrainerLottery}
               onRunRace={handleTrainerRunRace}
+              onScoutPoolRotated={(poolIds, nextRefreshCount) => {
+                setState((prev) => {
+                  const nextTrainer = ensureTrainerState(prev);
+                  nextTrainer.lastScoutPoolIds = poolIds;
+                  nextTrainer.scoutRefreshCount = nextRefreshCount;
+                  return { ...prev, trainer: nextTrainer };
+                });
+              }}
             />
           )}
 
@@ -7486,6 +8310,13 @@ export default function App() {
               }
               onSelectCharacter={setSelectedCharId}
               onOpenDm={openDmWith}
+              onSelectPost={(postId) => {
+                if (state.posts.some((p) => p.id === postId)) {
+                  setSelectedPostId(postId);
+                } else {
+                  showToast('Original post is no longer on the timeline.');
+                }
+              }}
             />
           )}
 
@@ -7858,6 +8689,8 @@ export default function App() {
           onChangeRelationshipLabel={handleChangeRelationshipLabel}
           onSetNickname={handleSetNickname}
           onRecalculateRelationship={handleRecalculateRelationship}
+          onAttemptReconciliation={handleAttemptReconciliation}
+          onToggleUserBlock={handleToggleUserBlock}
           isTrainee={isTracenTrainer && trainerTraineeIds.has(selectedCharacter.id)}
           onClose={() => setSelectedCharId(null)}
           onToggleFollow={handleToggleFollow}

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  Ban,
   CalendarHeart,
   Check,
   CheckCheck,
   Compass,
   ExternalLink,
+  Handshake,
   ImagePlus,
   Loader2,
   Lock,
@@ -15,6 +18,8 @@ import {
   Reply,
   Search,
   Send,
+  ShieldAlert,
+  SlidersHorizontal,
   Smile,
   UserPlus,
   Users,
@@ -30,6 +35,8 @@ import type {
   GroupChat,
   MessageReplyRef,
   PortraitStyle,
+  ReconciliationMethod,
+  ReconciliationOutcome,
   SuggestedActivityRef,
 } from '../types/social';
 import { formatRelativeTime } from '../utils/format';
@@ -53,6 +60,7 @@ import { EmojiPicker } from './EmojiPicker';
 import type { LightboxImageData } from './ImageViewerModal';
 import { MessageOptionsMenu, MessageReactionPills } from './MessageActionControls';
 import { MultiImageGrid } from './MultiImageGrid';
+import { RelationshipDetailsPanel } from './relationships/RelationshipDetailsPanel';
 import { SaveStatusIndicator, type SaveIndicatorState } from './SaveStatusIndicator';
 
 interface MessagesViewProps {
@@ -82,6 +90,22 @@ interface MessagesViewProps {
   onToggleDmReaction?: (charId: string, messageId: string, emoji: string) => void;
   onToggleGroupReaction?: (groupId: string, messageId: string, emoji: string) => void;
   onSetNickname?: (charId: string, nickname: string | null) => Promise<{ ok: boolean; error?: string }>;
+  onAttemptReconciliation?: (params: {
+    charId: string;
+    method: ReconciliationMethod;
+    message?: string;
+    mediatorCharId?: string;
+  }) => Promise<{
+    ok: boolean;
+    outcome?: ReconciliationOutcome;
+    responseText?: string;
+    progressDelta?: number;
+    nextProgress?: number;
+    unblocked?: boolean;
+    mediatorNotice?: string;
+    error?: string;
+  }>;
+  onToggleUserBlock?: (charId: string, blocked: boolean) => void;
   onSelectCharacterProfile: (charId: string) => void;
   onOpenImage?: (img: LightboxImageData) => void;
   onPlanActivityFromDm: (charId: string, ref?: SuggestedActivityRef) => void;
@@ -110,6 +134,8 @@ const MAX_COMPOSER_HEIGHT_DESKTOP = 160;
 const MAX_COMPOSER_HEIGHT_MOBILE = 124;
 const MAX_COMPOSER_HEIGHT_COMPACT = 88;
 const NEAR_BOTTOM_THRESHOLD = 140;
+const INITIAL_VISIBLE_MESSAGES = 140;
+const LOAD_EARLIER_STEP = 120;
 
 function groupMessages(msgs: DirectMessage[]): MessageGroup[] {
   const groups: MessageGroup[] = [];
@@ -160,6 +186,8 @@ export function MessagesView({
   onToggleDmReaction,
   onToggleGroupReaction,
   onSetNickname,
+  onAttemptReconciliation,
+  onToggleUserBlock,
   onSelectCharacterProfile,
   onOpenImage,
   onPlanActivityFromDm,
@@ -199,7 +227,13 @@ export function MessagesView({
   const [nicknameDraft, setNicknameDraft] = useState('');
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [savingNickname, setSavingNickname] = useState(false);
+  const [showRelDrawer, setShowRelDrawer] = useState(false);
   const [unseenCount, setUnseenCount] = useState(0);
+  const [visibleCountByConv, setVisibleCountByConv] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setShowRelDrawer(false);
+  }, [activeCharId, activeGroupId]);
 
   const touchSwipeRef = useRef<{ msgId: string; startX: number; startY: number } | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -213,6 +247,11 @@ export function MessagesView({
   const prevMsgCountByConvRef = useRef<Record<string, number>>({});
   const userJustSentRef = useRef(false);
   const activeConvKeyRef = useRef<string>('');
+  const pendingScrollAdjustRef = useRef<
+    | { convKey: string; mode: 'prepend'; prevScrollHeight: number; prevScrollTop: number }
+    | { convKey: string; mode: 'top' }
+    | null
+  >(null);
 
   const activeChar = activeCharId ? CHARACTER_BY_ID[activeCharId] : undefined;
   const activeGroup = activeGroupId ? groupChats.find((g) => g.id === activeGroupId) : undefined;
@@ -386,8 +425,30 @@ export function MessagesView({
 
   const activeMessages = activeCharId ? dms[activeCharId] ?? [] : [];
   const activeRel = activeCharId ? relations[activeCharId] : undefined;
-  const activeMsgCount = activeGroup ? activeGroup.messages.length : activeMessages.length;
-  const groupedMessages = useMemo(() => groupMessages(activeMessages), [activeMessages]);
+  const activeRawGroupMessages = activeGroup ? activeGroup.messages : [];
+  const activeMsgCount = activeGroup ? activeRawGroupMessages.length : activeMessages.length;
+  const currentVisibleLimit = activeConvKey
+    ? visibleCountByConv[activeConvKey] ?? INITIAL_VISIBLE_MESSAGES
+    : INITIAL_VISIBLE_MESSAGES;
+  const visibleGroupMessages = useMemo(
+    () =>
+      activeRawGroupMessages.length > currentVisibleLimit
+        ? activeRawGroupMessages.slice(-currentVisibleLimit)
+        : activeRawGroupMessages,
+    [activeRawGroupMessages, currentVisibleLimit]
+  );
+  const visibleDmMessages = useMemo(
+    () =>
+      activeMessages.length > currentVisibleLimit
+        ? activeMessages.slice(-currentVisibleLimit)
+        : activeMessages,
+    [activeMessages, currentVisibleLimit]
+  );
+  const hiddenOlderCount = Math.max(
+    0,
+    activeMsgCount - (activeGroup ? visibleGroupMessages.length : visibleDmMessages.length)
+  );
+  const groupedMessages = useMemo(() => groupMessages(visibleDmMessages), [visibleDmMessages]);
 
   const latestStatusMsg = useMemo(() => {
     for (let i = activeMessages.length - 1; i >= 0; i--) {
@@ -452,10 +513,43 @@ export function MessagesView({
     return () => document.removeEventListener('keydown', handleKey);
   }, [onExitToHome, openMenuMsgId, emojiPickerOpen, reactionPickerTarget, editingNickname, replyingTo]);
 
+  const loadEarlierMessages = useCallback(() => {
+    const key = activeConvKeyRef.current;
+    const el = scrollContainerRef.current;
+    if (!key || !el || pendingScrollAdjustRef.current) return;
+    pendingScrollAdjustRef.current = {
+      convKey: key,
+      mode: 'prepend',
+      prevScrollHeight: el.scrollHeight,
+      prevScrollTop: el.scrollTop,
+    };
+    setVisibleCountByConv((prev) => ({
+      ...prev,
+      [key]: (prev[key] ?? INITIAL_VISIBLE_MESSAGES) + LOAD_EARLIER_STEP,
+    }));
+  }, []);
+
+  const jumpToFirstMessage = useCallback(() => {
+    const key = activeConvKeyRef.current;
+    if (!key) return;
+    const total = activeGroup ? activeGroup.messages.length : activeMessages.length;
+    pendingScrollAdjustRef.current = { convKey: key, mode: 'top' };
+    setVisibleCountByConv((prev) => ({
+      ...prev,
+      [key]: Math.max(total, INITIAL_VISIBLE_MESSAGES),
+    }));
+    requestAnimationFrame(() => {
+      if (scrollContainerRef.current && activeConvKeyRef.current === key) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
+    });
+  }, [activeGroup, activeMessages.length]);
+
   const handleScroll = useCallback(() => {
     const el = scrollContainerRef.current;
     const key = activeConvKeyRef.current;
     if (!el || !key) return;
+    const prevTop = scrollPositionsRef.current[key]?.scrollTop ?? el.scrollTop;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     const nearBottom = distanceFromBottom <= NEAR_BOTTOM_THRESHOLD;
     scrollPositionsRef.current[key] = {
@@ -465,7 +559,10 @@ export function MessagesView({
     if (nearBottom && unseenCount > 0) {
       setUnseenCount(0);
     }
-  }, [unseenCount]);
+    if (hiddenOlderCount > 0 && prevTop > 24 && el.scrollTop <= 16) {
+      loadEarlierMessages();
+    }
+  }, [unseenCount, hiddenOlderCount, loadEarlierMessages]);
 
   const scrollToLatest = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const el = scrollContainerRef.current;
@@ -482,6 +579,29 @@ export function MessagesView({
       };
     }
   }, []);
+
+  // Preserve visual scroll anchor when prepending older messages or jumping to Message #1
+  useLayoutEffect(() => {
+    const pending = pendingScrollAdjustRef.current;
+    const el = scrollContainerRef.current;
+    if (!pending || !el || pending.convKey !== activeConvKey) return;
+    pendingScrollAdjustRef.current = null;
+    if (pending.mode === 'top') {
+      el.scrollTop = 0;
+      scrollPositionsRef.current[activeConvKey] = {
+        scrollTop: 0,
+        wasNearBottom: el.scrollHeight - el.clientHeight <= NEAR_BOTTOM_THRESHOLD,
+      };
+    } else {
+      const heightDelta = Math.max(0, el.scrollHeight - pending.prevScrollHeight);
+      const nextTop = pending.prevScrollTop + heightDelta;
+      el.scrollTop = nextTop;
+      scrollPositionsRef.current[activeConvKey] = {
+        scrollTop: nextTop,
+        wasNearBottom: el.scrollHeight - nextTop - el.clientHeight <= NEAR_BOTTOM_THRESHOLD,
+      };
+    }
+  }, [visibleGroupMessages.length, visibleDmMessages.length, activeConvKey]);
 
   // Restore scroll position on conversation switch without hijacking readers
   useLayoutEffect(() => {
@@ -1134,8 +1254,18 @@ export function MessagesView({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
-                          {getConversationDisplayName(c, relations[c.id])}
+                        <span className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate flex items-center gap-1.5">
+                          <span className="truncate">{getConversationDisplayName(c, relations[c.id])}</span>
+                          {relations[c.id]?.blockedByCharacter && (
+                            <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                              Blocked
+                            </span>
+                          )}
+                          {!relations[c.id]?.blockedByCharacter && relations[c.id]?.blockedByUser && (
+                            <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-600 dark:text-slate-300">
+                              You blocked
+                            </span>
+                          )}
                         </span>
                         <span className="text-[11px] text-[#536471] dark:text-[#71767B] shrink-0 tabular-nums">
                           {formatRelativeTime(item.createdAt)}
@@ -1247,7 +1377,31 @@ export function MessagesView({
                       </div>
                     )}
 
-                    {activeGroup.messages.map((m) => {
+                    {hiddenOlderCount > 0 ? (
+                      <div className="flex flex-wrap items-center justify-center gap-2 py-2 border-b border-[#EFF3F4] dark:border-[#2F3336]">
+                        <button
+                          type="button"
+                          onClick={loadEarlierMessages}
+                          className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#16181C] hover:bg-[#E2E8EB] dark:hover:bg-[#202327] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                          Load earlier ({Math.min(LOAD_EARLIER_STEP, hiddenOlderCount)} of {hiddenOlderCount} older)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={jumpToFirstMessage}
+                          className="min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] text-[12px] font-semibold text-[#1D9BF0] transition-colors"
+                        >
+                          Jump to Message #1
+                        </button>
+                      </div>
+                    ) : activeGroup.messages.length > 25 ? (
+                      <div className="text-center py-1 text-[11px] font-medium text-[#536471] dark:text-[#71767B]">
+                        Beginning of conversation · {activeGroup.messages.length} messages total
+                      </div>
+                    ) : null}
+
+                    {visibleGroupMessages.map((m) => {
                       if (m.isSystemNotice) {
                         return (
                           <div key={m.id} className="flex justify-center py-1">
@@ -1606,6 +1760,18 @@ export function MessagesView({
                           {activeRel.statusLabel}
                         </span>
                       )}
+                      {activeRel?.blockedByCharacter && (
+                        <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35">
+                          <ShieldAlert className="w-2.5 h-2.5" />
+                          Blocked you
+                        </span>
+                      )}
+                      {activeRel?.blockedByUser && (
+                        <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/35">
+                          <Ban className="w-2.5 h-2.5" />
+                          Blocked
+                        </span>
+                      )}
                     </div>
                     <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
                       @{activeChar.handle}
@@ -1756,8 +1922,23 @@ export function MessagesView({
                 })()}
                 <button
                   type="button"
+                  onClick={() => setShowRelDrawer((v) => !v)}
+                  title="Relationship Details, 14 Dimensions & Boundaries"
+                  aria-label="Relationship Details"
+                  className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[12px] font-bold transition-colors whitespace-nowrap ${
+                    showRelDrawer
+                      ? 'border-[#1D9BF0] bg-[#1D9BF0]/10 text-[#1D9BF0]'
+                      : 'border-[#CFD9DE] dark:border-[#333639] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Details</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(activeRel?.blockedByCharacter || activeRel?.blockedByUser)}
                   onClick={() => onPlanActivityFromDm(activeChar.id)}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
                 >
                   <CalendarHeart className="w-3.5 h-3.5 text-[#1D9BF0]" />
                   <span className="hidden sm:inline">Plan</span>
@@ -1772,6 +1953,42 @@ export function MessagesView({
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              {showRelDrawer && (
+                <div className="border-b border-[#EFF3F4] dark:border-[#2F3336] bg-white dark:bg-[#0D0F12] max-h-[58dvh] overflow-y-auto overscroll-contain custom-scrollbar px-3 sm:px-6 py-3.5 shrink-0">
+                  <div className="max-w-[920px] mx-auto space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12.5px] font-extrabold text-[#0F1419] dark:text-[#E7E9EA]">
+                        Relationship Details — {activeChar.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowRelDrawer(false)}
+                        className="text-[11.5px] font-semibold text-[#1D9BF0] hover:underline"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <RelationshipDetailsPanel
+                      charId={activeChar.id}
+                      charName={activeChar.name}
+                      relation={
+                        activeRel || {
+                          affinity: 0,
+                          statusLabel: 'Online Strangers',
+                          mood: 'Neutral',
+                          following: false,
+                          followsUser: false,
+                          memories: [],
+                        }
+                      }
+                      onAttemptReconciliation={onAttemptReconciliation}
+                      onToggleUserBlock={onToggleUserBlock}
+                      defaultOpenReconcile={Boolean(activeRel?.blockedByCharacter)}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* DM Messages Scroll Region */}
               <div className="relative flex-1 min-h-0 flex flex-col">
@@ -1799,12 +2016,46 @@ export function MessagesView({
                       </div>
                     )}
 
+                    {hiddenOlderCount > 0 ? (
+                      <div className="flex flex-wrap items-center justify-center gap-2 py-2 border-b border-[#EFF3F4] dark:border-[#2F3336]">
+                        <button
+                          type="button"
+                          onClick={loadEarlierMessages}
+                          className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#16181C] hover:bg-[#E2E8EB] dark:hover:bg-[#202327] text-[12px] font-bold text-[#0F1419] dark:text-[#E7E9EA] inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5 text-[#1D9BF0]" />
+                          Load earlier ({Math.min(LOAD_EARLIER_STEP, hiddenOlderCount)} of {hiddenOlderCount} older)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={jumpToFirstMessage}
+                          className="min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#333639] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] text-[12px] font-semibold text-[#1D9BF0] transition-colors"
+                        >
+                          Jump to Message #1
+                        </button>
+                      </div>
+                    ) : activeMessages.length > 25 ? (
+                      <div className="text-center py-1 text-[11px] font-medium text-[#536471] dark:text-[#71767B]">
+                        Beginning of conversation · {activeMessages.length} messages total
+                      </div>
+                    ) : null}
+
                     {groupedMessages.map((group) => {
                       if (group.senderId === '__system__') {
                         const sysMsg = group.messages[0];
+                        const noticeStyle =
+                          sysMsg.systemNoticeKind === 'block'
+                            ? 'bg-rose-500/10 border-rose-500/35 text-rose-700 dark:text-rose-300'
+                            : sysMsg.systemNoticeKind === 'reconciliation'
+                              ? 'bg-[#1D9BF0]/10 border-[#1D9BF0]/35 text-[#0F1419] dark:text-[#E7E9EA]'
+                              : sysMsg.systemNoticeKind === 'user_block'
+                                ? 'bg-slate-500/10 border-slate-500/35 text-slate-700 dark:text-slate-300'
+                                : 'bg-[#EFF3F4] dark:bg-[#16181C] border-[#CFD9DE]/50 dark:border-[#2F3336] text-[#536471] dark:text-[#8B98A5]';
                         return (
                           <div key={group.key} className="flex justify-center py-1">
-                            <span className="px-3 py-1 rounded-full bg-[#EFF3F4] dark:bg-[#16181C] border border-[#CFD9DE]/50 dark:border-[#2F3336] text-[11.5px] font-medium text-[#536471] dark:text-[#8B98A5] text-center max-w-[90%] break-words">
+                            <span
+                              className={`px-3.5 py-1.5 rounded-2xl border text-[11.5px] font-medium text-center max-w-[90%] break-words ${noticeStyle}`}
+                            >
                               {sysMsg.text}
                             </span>
                           </div>
@@ -2078,7 +2329,58 @@ export function MessagesView({
                 </div>
               )}
 
-              {/* Multiline Expanding Composer */}
+              {/* Multiline Expanding Composer or Blocked Contact Banner */}
+              {activeRel?.blockedByCharacter ? (
+                <div className="border-t border-rose-500/30 bg-rose-500/5 dark:bg-[#140B0E] px-3 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3.5 shrink-0">
+                  <div className="max-w-[920px] mx-auto flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <ShieldAlert className="w-4.5 h-4.5 text-rose-500 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold text-rose-700 dark:text-rose-300">
+                          {activeChar.name} has blocked your messages
+                        </div>
+                        <p className="text-[11.5px] text-[#536471] dark:text-[#A1A9B2] leading-snug">
+                          {activeRel.blockedByCharacterReason ||
+                            'Repeated boundary violations led her to pause contact. Open Reconciliation to make amends.'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRelDrawer((v) => !v)}
+                      className="min-h-[40px] px-4 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[12.5px] font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                    >
+                      <Handshake className="w-4 h-4" />
+                      {showRelDrawer ? 'Hide Reconciliation' : 'Open Reconciliation'}
+                    </button>
+                  </div>
+                </div>
+              ) : activeRel?.blockedByUser ? (
+                <div className="border-t border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#0D0F12] px-3 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3.5 shrink-0">
+                  <div className="max-w-[920px] mx-auto flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <Ban className="w-4.5 h-4.5 text-[#536471] shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                          You blocked {activeCharDisplayName}
+                        </div>
+                        <p className="text-[11.5px] text-[#536471] dark:text-[#8B98A5] leading-snug">
+                          Conversations, memories, Bond, and all 14 relationship dimensions remain preserved.
+                        </p>
+                      </div>
+                    </div>
+                    {onToggleUserBlock && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleUserBlock(activeChar.id, false)}
+                        className="min-h-[40px] px-4 py-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[12.5px] font-bold shrink-0 transition-colors"
+                      >
+                        Unblock Contact
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
               <div
                 onPaste={handleComposerPaste}
                 className="relative border-t border-[#EFF3F4] dark:border-[#2F3336] shrink-0 bg-white dark:bg-black"
@@ -2143,6 +2445,7 @@ export function MessagesView({
                   </form>
                 </div>
               </div>
+              )}
             </>
           )}
         </section>

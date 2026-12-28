@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BadgeCheck, MessageSquare, Search, UserCheck, UserPlus } from 'lucide-react';
+import { BadgeCheck, Ban, MessageSquare, Search, ShieldAlert, UserCheck, UserPlus } from 'lucide-react';
 import { ALL_ERAS, UMAMUSUME_CHARACTERS } from '../data/characters';
 import { getRelationshipBadgeClass } from '../data/initialWorld';
 import type { CharacterRelation, EraCategory, PortraitStyle } from '../types/social';
@@ -40,7 +40,7 @@ export function CharactersView({
   const [era, setEra] = useState<(typeof ALL_ERAS)[number]>('All');
   const [dormFilter, setDormFilter] = useState<'All' | 'Ritto Dorm' | 'Miho Dorm' | 'Tracen Campus'>('All');
   const [statusFilter, setStatusFilter] = useState<'All' | 'playable' | 'upcoming' | 'npc'>('All');
-  const [relFilter, setRelFilter] = useState<'All' | 'Friends' | 'Rivals' | 'Spicy' | 'Lovers' | 'Enemies' | 'Mentor'>('All');
+  const [relFilter, setRelFilter] = useState<'All' | 'Friends' | 'Rivals' | 'Spicy' | 'Lovers' | 'Enemies' | 'Mentor' | 'Blocked'>('All');
   const [sortBy, setSortBy] = useState<'default' | 'az' | 'bond' | 'followers'>('default');
   const [onlyFollowing, setOnlyFollowing] = useState(false);
 
@@ -60,6 +60,7 @@ export function CharactersView({
         if (relFilter === 'Lovers' && !/lover/.test(lbl)) return false;
         if (relFilter === 'Enemies' && !/enem/.test(lbl)) return false;
         if (relFilter === 'Mentor' && !/mentor|mentee/.test(lbl)) return false;
+        if (relFilter === 'Blocked' && !rel?.blockedByCharacter && !rel?.blockedByUser) return false;
       }
       if (!q) return true;
       return (
@@ -156,7 +157,7 @@ export function CharactersView({
 
         {/* Relationship Tag Filter */}
         <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
-          {(['All', 'Friends', 'Rivals', 'Mentor', 'Spicy', 'Lovers', 'Enemies'] as const).map((rf) => (
+          {(['All', 'Friends', 'Rivals', 'Mentor', 'Spicy', 'Lovers', 'Enemies', 'Blocked'] as const).map((rf) => (
             <button
               key={rf}
               type="button"
@@ -316,6 +317,18 @@ export function CharactersView({
                         {trainerTraineeIds?.has(c.id) && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                             Trainee
+                          </span>
+                        )}
+                        {rel?.blockedByCharacter && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                            <ShieldAlert className="w-2.5 h-2.5" />
+                            Blocked you
+                          </span>
+                        )}
+                        {rel?.blockedByUser && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-slate-500/40 bg-slate-500/15 text-slate-700 dark:text-slate-300">
+                            <Ban className="w-2.5 h-2.5" />
+                            You blocked
                           </span>
                         )}
                         <span aria-hidden="true">·</span>

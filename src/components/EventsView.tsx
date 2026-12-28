@@ -518,9 +518,9 @@ export function EventsView({
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            rows={2}
-            placeholder="What happens in this scene?"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F9F9] dark:bg-[#16181C] border border-[#EFF3F4] dark:border-[#2F3336] text-[14px] text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0] resize-none"
+            rows={4}
+            placeholder="What happens in this scene? (e.g., secret almost leaked, unexpected rival challenge, escalating stakes, and what you need to decide before time runs out)"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F9F9] dark:bg-[#16181C] border border-[#EFF3F4] dark:border-[#2F3336] text-[14px] leading-relaxed text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0] resize-y"
           />
 
           {/* Cast Picker (up to 4) */}
@@ -660,7 +660,7 @@ export function EventsView({
                   <div className="text-[14px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
                     {ev.title}
                   </div>
-                  <p className="text-[12px] text-[#536471] dark:text-[#71767B] mt-0.5 leading-snug">
+                  <p className="text-[12.5px] text-[#536471] dark:text-[#71767B] mt-1 leading-relaxed">
                     {ev.description}
                   </p>
                 </div>

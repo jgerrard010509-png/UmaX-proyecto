@@ -45,6 +45,7 @@ export type AutoTextBlockReason =
   | 'recent_user_dm'
   | 'viewing_active_thread'
   | 'active_plan'
+  | 'contact_blocked'
   | 'char_cooldown'
   | 'recent_conversation';
 
@@ -123,6 +124,7 @@ export function evaluateCharacterAutoTextEligibility(params: {
   activeTab?: string;
   activeDmCharId?: string | null;
   activePlanCharIds?: Set<string>;
+  relation?: { blockedByCharacter?: boolean; blockedByUser?: boolean };
   messages?: DirectMessage[];
   autoTextState?: AutoTextPersistedState;
   nowMs?: number;
@@ -131,6 +133,10 @@ export function evaluateCharacterAutoTextEligibility(params: {
 }): { allowed: boolean; reason?: AutoTextBlockReason } {
   const cfg = params.config || AUTO_TEXT_CONFIG;
   const now = params.nowMs ?? Date.now();
+
+  if (params.relation?.blockedByCharacter || params.relation?.blockedByUser) {
+    return { allowed: false, reason: 'contact_blocked' };
+  }
 
   if (params.activePlanCharIds?.has(params.charId)) {
     return { allowed: false, reason: 'active_plan' };
@@ -170,6 +176,7 @@ export function pickEligibleAutoTextCharacter(params: {
   activeTab?: string;
   activeDmCharId?: string | null;
   activePlanCharIds?: Set<string>;
+  relations?: Record<string, { blockedByCharacter?: boolean; blockedByUser?: boolean }>;
   dms: Record<string, DirectMessage[]>;
   autoTextState?: AutoTextPersistedState;
   nowMs?: number;
@@ -183,6 +190,7 @@ export function pickEligibleAutoTextCharacter(params: {
       activeTab: params.activeTab,
       activeDmCharId: params.activeDmCharId,
       activePlanCharIds: params.activePlanCharIds,
+      relation: params.relations?.[charId],
       messages: params.dms[charId] || [],
       autoTextState: params.autoTextState,
       nowMs: params.nowMs,

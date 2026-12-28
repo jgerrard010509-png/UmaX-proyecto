@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import {
   Award,
   BadgeCheck,
+  Ban,
   CalendarHeart,
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Handshake,
   Heart,
   HeartHandshake,
   Loader2,
@@ -16,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Repeat2,
+  ShieldAlert,
   Sparkles,
   UserCheck,
   UserPlus,
@@ -43,6 +46,8 @@ import type {
   CharacterRelation,
   PortraitStyle,
   PostItem,
+  ReconciliationMethod,
+  ReconciliationOutcome,
   StoryItem,
   UmamusumeCharacter,
 } from '../types/social';
@@ -56,6 +61,7 @@ import {
 } from '../utils/format';
 import { CharacterAvatar } from './CharacterAvatar';
 import type { LightboxImageData } from './ImageViewerModal';
+import { RelationshipDetailsPanel } from './relationships/RelationshipDetailsPanel';
 
 interface CharacterProfileModalProps {
   character: UmamusumeCharacter;
@@ -68,6 +74,22 @@ interface CharacterProfileModalProps {
   onChangeRelationshipLabel: (charId: string, label: string) => void;
   onSetNickname?: (charId: string, nickname: string | null) => Promise<{ ok: boolean; error?: string }>;
   onRecalculateRelationship?: (charId: string) => void;
+  onAttemptReconciliation?: (params: {
+    charId: string;
+    method: ReconciliationMethod;
+    message?: string;
+    mediatorCharId?: string;
+  }) => Promise<{
+    ok: boolean;
+    outcome?: ReconciliationOutcome;
+    responseText?: string;
+    progressDelta?: number;
+    nextProgress?: number;
+    unblocked?: boolean;
+    mediatorNotice?: string;
+    error?: string;
+  }>;
+  onToggleUserBlock?: (charId: string, blocked: boolean) => void;
   onClose: () => void;
   onToggleFollow: (charId: string) => void;
   onStartDm: (charId: string) => void;
@@ -102,6 +124,8 @@ export function CharacterProfileModal({
   onChangeRelationshipLabel,
   onSetNickname,
   onRecalculateRelationship,
+  onAttemptReconciliation,
+  onToggleUserBlock,
   onClose,
   onToggleFollow,
   onStartDm,
@@ -127,6 +151,7 @@ export function CharacterProfileModal({
   const [savingNickname, setSavingNickname] = useState(false);
   const [selectedBadgeTitle, setSelectedBadgeTitle] = useState<string | null>(null);
   const [showTitleProgress, setShowTitleProgress] = useState(false);
+  const [showRelationshipDetails, setShowRelationshipDetails] = useState(true);
 
   useEffect(() => {
     setSelectedBadgeTitle(null);
@@ -134,6 +159,7 @@ export function CharacterProfileModal({
     setEditingNickname(false);
     setNicknameDraft(relation.nickname || '');
     setNicknameError(null);
+    setShowRelationshipDetails(true);
   }, [character.id]);
 
   const charPosts = posts.filter((p) => p.authorId === character.id);
@@ -237,8 +263,14 @@ export function CharacterProfileModal({
               <div className="flex items-center gap-2 pt-3 flex-wrap pointer-events-auto">
                 <button
                   type="button"
+                  disabled={Boolean(relation.blockedByCharacter || relation.blockedByUser)}
                   onClick={() => onPlanActivity(character.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+                  title={
+                    relation.blockedByCharacter || relation.blockedByUser
+                      ? 'Unavailable while contact is blocked'
+                      : `Plan an activity with ${character.name}`
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
                 >
                   <CalendarHeart className="w-3.5 h-3.5 text-[#1D9BF0]" />
                   Plan
@@ -251,10 +283,23 @@ export function CharacterProfileModal({
                 <button
                   type="button"
                   onClick={() => onStartDm(character.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#CFD9DE] dark:border-[#536471] text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C] transition-colors whitespace-nowrap"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[13px] font-bold transition-colors whitespace-nowrap ${
+                    relation.blockedByCharacter
+                      ? 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
+                      : 'border-[#CFD9DE] dark:border-[#536471] text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#16181C]'
+                  }`}
                 >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  DM
+                  {relation.blockedByCharacter ? (
+                    <>
+                      <Handshake className="w-3.5 h-3.5" />
+                      Reconcile
+                    </>
+                  ) : (
+                    <>
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      DM
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -325,6 +370,18 @@ export function CharacterProfileModal({
                 >
                   {relation.statusLabel}
                 </span>
+                {relation.blockedByCharacter && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35">
+                    <ShieldAlert className="w-3 h-3" />
+                    Blocked you
+                  </span>
+                )}
+                {relation.blockedByUser && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/35">
+                    <Ban className="w-3 h-3" />
+                    Blocked by you
+                  </span>
+                )}
               </div>
               <div className="text-[14px] text-[#536471] dark:text-[#71767B] flex items-center gap-1.5 flex-wrap">
                 <span>@{character.handle}</span>
@@ -935,6 +992,32 @@ export function CharacterProfileModal({
                   ))}
                 </ul>
               )}
+
+              {/* Relationship Details: 14 Dimensions, Deterioration Meter, Blocking & Reconciliation */}
+              <div className="pt-2 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowRelationshipDetails((v) => !v)}
+                  className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#16181C] text-[12.5px] font-bold text-[#0F1419] dark:text-[#E7E9EA] hover:bg-[#EFF3F4] dark:hover:bg-[#202327] transition-colors"
+                >
+                  <span>Relationship Details, Boundaries &amp; 14 Dimensions</span>
+                  {showRelationshipDetails ? (
+                    <ChevronUp className="w-4 h-4 text-[#536471]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[#536471]" />
+                  )}
+                </button>
+                {showRelationshipDetails && (
+                  <RelationshipDetailsPanel
+                    charId={character.id}
+                    charName={character.name}
+                    relation={relation}
+                    onAttemptReconciliation={onAttemptReconciliation}
+                    onToggleUserBlock={onToggleUserBlock}
+                    defaultOpenReconcile={Boolean(relation.blockedByCharacter)}
+                  />
+                )}
+              </div>
             </div>
 
             {/* Status AI–style Stories Highlight Row (3 Cards) */}

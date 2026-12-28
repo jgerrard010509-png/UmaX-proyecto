@@ -688,6 +688,10 @@ export function loadDb(): UmaXDatabase {
     const beforeSessions = loaded.sessions.length;
     pruneExpiredSessions(loaded);
     const migrated = runMigrations(loaded);
+    // Strip legacy sexualInterest key in-memory on load without forcing a disk rewrite.
+    for (const u of loaded.universes) {
+      stripLegacySexualInterest(u.state);
+    }
     cachedDb = loaded;
     cachedDbPath = dbFile;
     if (loaded.accounts.length > 0 || loaded.universes.length > 0) {
@@ -1022,6 +1026,7 @@ export function restoreAccountFromSnapshot(
     const otherUniverses = liveDb.universes.filter((u) => u.accountId !== account.id);
     const clonedOwned = snapshotUniverses.map((u) => {
       const clonedState = structuredClone(u.state);
+      stripLegacySexualInterest(clonedState);
       const dms = clonedState?.dms || {};
       for (const list of Object.values(dms)) {
         if (Array.isArray(list)) restoredDms += list.length;
@@ -1458,6 +1463,7 @@ export function createUniverseForAccount(
   const now = new Date().toISOString();
   const cleanName = (name || 'New Universe').trim().slice(0, 48) || 'New Universe';
   const nextState = structuredClone(state);
+  stripLegacySexualInterest(nextState);
   if (nextState.world) {
     nextState.world.name = cleanName;
   }
@@ -1572,6 +1578,23 @@ function findExistingPersonaByHandle(
   );
 }
 
+/**
+ * Backward-compatible cleanup: removes the discontinued legacy `sexualInterest`
+ * key from any relationship record while preserving all 14 active dimensions verbatim.
+ */
+function stripLegacySexualInterest(state: WorldState | undefined | null): void {
+  if (!state || !state.relations || typeof state.relations !== 'object') return;
+  for (const rel of Object.values(state.relations)) {
+    if (!rel || !rel.advancedDimensions || typeof rel.advancedDimensions !== 'object') continue;
+    const raw = rel.advancedDimensions as unknown as Record<string, unknown>;
+    if ('sexualInterest' in raw) {
+      const next = { ...raw };
+      delete next.sexualInterest;
+      rel.advancedDimensions = next as unknown as typeof rel.advancedDimensions;
+    }
+  }
+}
+
 function mergeUniverseStateNonDestructively(existing: WorldState, incoming: WorldState): WorldState {
   const base = structuredClone(existing);
   const inc = structuredClone(incoming);
@@ -1649,7 +1672,7 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     }
     merged.trainer = {
       ...(bt || {
-        reputation: 15,
+        reputation: 0,
         scoutAttempts: {},
         trainees: {},
         inventory: { hotSpringTickets: 0, plushies: [], lotteryRewards: [], carrotVouchers: 0 },
@@ -1658,7 +1681,7 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
       ...(it || {}),
       onboardingSentAt: it?.onboardingSentAt || bt?.onboardingSentAt,
       onboardingUniverseDay: it?.onboardingUniverseDay ?? bt?.onboardingUniverseDay,
-      reputation: Math.max(bt?.reputation ?? 15, it?.reputation ?? 15),
+      reputation: Math.max(bt?.reputation ?? 0, it?.reputation ?? 0),
       scoutAttempts: mergedScoutAttempts,
       trainees: mergedTrainees,
       inventory: {
@@ -1685,6 +1708,33 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     mergedDms[charId] = mergeMessagesChronologically(existingThread, incomingThread);
   }
   merged.dms = mergedDms;
+
+  // Preserve Tazuna onboarding notifications if their onboarding DM exists and incoming omitted them
+  const existingNotifs = Array.isArray(existing.notifications) ? existing.notifications : [];
+  const incomingNotifs = Array.isArray(merged.notifications) ? merged.notifications : [];
+  const tazunaOnboardNotif = existingNotifs.find(
+    (n) =>
+      n &&
+      n.actorId === 'tazuna-hayakawa' &&
+      (n.id.startsWith('notif-tazuna-onboard') ||
+        n.id.startsWith('notif-tazuna') ||
+        /onboarding|trainer license/i.test(n.text || ''))
+  );
+  const incomingHasTazunaNotif = incomingNotifs.some(
+    (n) =>
+      n &&
+      n.actorId === 'tazuna-hayakawa' &&
+      (n.id.startsWith('notif-tazuna-onboard') ||
+        n.id.startsWith('notif-tazuna') ||
+        /onboarding|trainer license/i.test(n.text || ''))
+  );
+  const mergedHasTazunaDm =
+    Array.isArray(mergedDms['tazuna-hayakawa']) && mergedDms['tazuna-hayakawa'].length > 0;
+  if (tazunaOnboardNotif && !incomingHasTazunaNotif && mergedHasTazunaDm) {
+    merged.notifications = [tazunaOnboardNotif, ...incomingNotifs]
+      .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
+      .slice(0, 50);
+  }
 
   // Never drop existing group chats or historical group chat messages
   const existingGroups = Array.isArray(existing.groupChats) ? existing.groupChats : [];
@@ -1725,6 +1775,12 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         (prevRel.statusLabel && prevRel.statusLabel !== 'Online Strangers') ||
         Boolean(prevRel.nickname) ||
         Boolean(prevRel.relationshipDimensions) ||
+        Boolean(prevRel.advancedDimensions) ||
+        (prevRel.boundaryStrikes ?? 0) > 0 ||
+        (prevRel.deterioration ?? 0) > 0 ||
+        Boolean(prevRel.blockedByCharacter) ||
+        Boolean(prevRel.blockedByUser) ||
+        Boolean(prevRel.reconciliation) ||
         Boolean(prevRel.lastInteractedAt)
       ) {
         mergedRelations[charId] = structuredClone(prevRel);
@@ -1737,6 +1793,32 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     }
     if (prevRel.knowsPrivateBio && !nextRel.knowsPrivateBio) {
       nextRel.knowsPrivateBio = true;
+    }
+    if (prevRel.advancedDimensions && !nextRel.advancedDimensions) {
+      nextRel.advancedDimensions = structuredClone(prevRel.advancedDimensions);
+    }
+    if (prevRel.dimensionInteractionLog && !nextRel.dimensionInteractionLog) {
+      nextRel.dimensionInteractionLog = structuredClone(prevRel.dimensionInteractionLog);
+    }
+    if ((prevRel.boundaryStrikes ?? 0) > (nextRel.boundaryStrikes ?? 0)) {
+      nextRel.boundaryStrikes = prevRel.boundaryStrikes;
+      nextRel.lastBoundaryViolationAt =
+        prevRel.lastBoundaryViolationAt || nextRel.lastBoundaryViolationAt;
+    }
+    if (prevRel.deterioration !== undefined && nextRel.deterioration === undefined) {
+      nextRel.deterioration = prevRel.deterioration;
+    }
+    if (prevRel.blockedByCharacter !== undefined && nextRel.blockedByCharacter === undefined) {
+      nextRel.blockedByCharacter = prevRel.blockedByCharacter;
+      nextRel.blockedByCharacterAt = prevRel.blockedByCharacterAt;
+      nextRel.blockedByCharacterReason = prevRel.blockedByCharacterReason;
+    }
+    if (prevRel.blockedByUser !== undefined && nextRel.blockedByUser === undefined) {
+      nextRel.blockedByUser = prevRel.blockedByUser;
+      nextRel.blockedByUserAt = prevRel.blockedByUserAt;
+    }
+    if (prevRel.reconciliation && !nextRel.reconciliation) {
+      nextRel.reconciliation = structuredClone(prevRel.reconciliation);
     }
     if (prevRel.titleProgress) {
       const p = prevRel.titleProgress;
@@ -1758,6 +1840,7 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     }
   }
   merged.relations = mergedRelations;
+  stripLegacySexualInterest(merged);
 
   return merged;
 }
@@ -1825,6 +1908,7 @@ export function updateUniverseForAccount(
     const nextState = patch.allowDestructiveReset
       ? structuredClone(patch.state)
       : mergeUniverseStateNonDestructively(rec.state, patch.state);
+    stripLegacySexualInterest(nextState);
 
     if (nextState.persona) {
       const existingMatch = findExistingPersonaByHandle(prevState, nextState.persona.handle);
@@ -2021,14 +2105,18 @@ export function exportAccountBackupBundle(
   };
   const universes: PortableBackupBundle['universes'] = db.universes
     .filter((u) => u.accountId === account.id)
-    .map((u) => ({
-      id: u.id,
-      name: u.name,
-      revision: u.revision || 1,
-      state: structuredClone(u.state),
-      createdAt: u.createdAt,
-      updatedAt: u.updatedAt,
-    }));
+    .map((u) => {
+      const clonedState = structuredClone(u.state);
+      stripLegacySexualInterest(clonedState);
+      return {
+        id: u.id,
+        name: u.name,
+        revision: u.revision || 1,
+        state: clonedState,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
+      };
+    });
   const personas = (db.personas || [])
     .filter((p) => p.accountId === account.id)
     .map(toGlobalPersonaTemplate);
@@ -2506,6 +2594,7 @@ export function restoreAccountBackupBundle(
       }
       const cleanName = incomingUni.name.trim().slice(0, 48) || 'Restored Universe';
       const nextState = structuredClone(remappedIncomingState);
+      stripLegacySexualInterest(nextState);
       if (nextState.world) {
         nextState.world.name = cleanName;
       }
