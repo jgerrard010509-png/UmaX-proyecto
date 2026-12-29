@@ -395,6 +395,7 @@ export interface UserPersona {
   lastAuraDelta?: number;
   lastAuraReason?: string;
   reputationTitle: string;
+  birthday?: string; // Optional MM-DD format for timezone-aware annual birthday events
   verification?: PersonaVerificationState;
 }
 
@@ -567,7 +568,12 @@ export interface TrainingHistoryEntry {
     | 'lottery'
     | 'race'
     | 'recruitment'
-    | 'skill';
+    | 'skill'
+    | 'evolve-skill'
+    | 'event'
+    | 'gift'
+    | 'item'
+    | 'seasonal';
   stat?: TrainingStatKey;
   title: string;
   summary: string;
@@ -576,6 +582,19 @@ export interface TrainingHistoryEntry {
   skillPointsDelta?: number;
   failed?: boolean;
   createdAt: string;
+}
+
+export interface TrainerTempEffect {
+  id: string;
+  label: string;
+  source: 'shrine' | 'event' | 'item' | 'seasonal';
+  kind: 'buff' | 'debuff';
+  failureRateMod: number; // e.g. -8 lowers failure chance by 8%, +12 raises by 12%
+  trainingGainMod: number; // e.g. +0.12 = +12% stat gain, -0.10 = -10%
+  raceScoreMod: number; // flat race score mod
+  daysRemaining: number;
+  appliedDay: number;
+  description: string;
 }
 
 export interface TraineeRecord {
@@ -590,7 +609,9 @@ export interface TraineeRecord {
   mood: TraineeMood;
   skillPoints: number;
   learnedSkillIds: string[];
+  evolvedSkillIds?: string[];
   activeConditions: TraineeActiveCondition[];
+  tempEffects?: TrainerTempEffect[];
   consecutiveTrainings: number; // Tracks overwork risk
   totalTrainings: number;
   totalRests: number;
@@ -599,23 +620,202 @@ export interface TraineeRecord {
   history: TrainingHistoryEntry[];
   lastTrainedDay?: number;
   lastTrainedPeriod?: 'morning' | 'afternoon' | 'night';
+  lastRestDay?: number;
+  lastInfirmaryDay?: number;
+  lastRaceDay?: number;
+  dailyResetDay?: number;
+  dailyTrainingCount?: number;
+  dailyRecreationCount?: number;
+  dailyInfirmaryCount?: number;
   scheduledRaceId?: string;
   targetGoalRaceId?: string;
+  goalRaceIds?: string[];
   notes?: string;
+}
+
+export type InventoryItemCategory = 'consumable' | 'collectible' | 'gift' | 'special';
+
+export interface TrainerInventoryItem {
+  id: string;
+  name: string;
+  category: InventoryItemCategory;
+  rarity: 'common' | 'uncommon' | 'rare' | 'legendary';
+  description: string;
+  quantity: number;
+  effectSummary?: string;
+  source?: 'lottery' | 'crane-game' | 'event' | 'seasonal' | 'shrine';
+  charId?: string; // Set when item is a specific character plushie / keepsake
+  size?: 'ordinary' | 'giant';
+  obtainedAt: string;
+  energyRestore?: number;
+  moodStep?: number;
+  skillPointsBonus?: number;
+  bondBonus?: number;
+  clearsMinorCondition?: boolean;
+}
+
+export interface PlushieCollectionEntry {
+  id: string;
+  name: string;
+  size: 'ordinary' | 'giant';
+  rarity: 'common' | 'rare' | 'legendary';
+  charId?: string;
+  count: number;
+  giftedCount?: number;
+  firstWonAt: string;
+  lastWonAt: string;
+}
+
+export interface CraneGameRoundResult {
+  round: number;
+  outcome: 'miss' | 'single' | 'connected' | 'giant';
+  caught: Array<{
+    id: string;
+    name: string;
+    size: 'ordinary' | 'giant';
+    rarity: 'common' | 'rare' | 'legendary';
+    charId?: string;
+    isOwnPlushie?: boolean;
+  }>;
+  description: string;
+}
+
+export interface CraneGameSessionResult {
+  rounds: CraneGameRoundResult[];
+  ordinaryCount: number;
+  giantCount: number;
+  totalPrizes: number;
+  tier: 'miss' | 'small-success' | 'big-win';
+  reactionText: string;
+  moodStep: number;
+  skillPointsDelta: number;
+  bondDelta: number;
+  summary: string;
+}
+
+export interface CareerLogEntry {
+  id: string;
+  dayNumber: number;
+  simDateKey?: string;
+  period: 'morning' | 'afternoon' | 'night';
+  speaker: 'trainee' | 'tazuna' | 'trainer' | 'system';
+  charId?: string;
+  category:
+    | 'training'
+    | 'rest'
+    | 'infirmary'
+    | 'recreation'
+    | 'shrine'
+    | 'crane-game'
+    | 'lottery'
+    | 'race'
+    | 'paddock'
+    | 'event'
+    | 'gift'
+    | 'item'
+    | 'skill'
+    | 'seasonal'
+    | 'scout';
+  title: string;
+  text: string;
+  detail?: string;
+  createdAt: string;
+}
+
+export interface DynamicCareerEventChoice {
+  id: string;
+  label: string;
+  hint: string;
+  statDelta?: Partial<TraineeStats>;
+  energyDelta?: number;
+  moodStep?: number;
+  skillPointsDelta?: number;
+  bondDelta?: number;
+  reputationDelta?: number;
+  clearsMinorCondition?: boolean;
+  grantsItemId?: string;
+  interactionType?:
+    | 'training_guidance'
+    | 'shared_recreation'
+    | 'gift_or_prize'
+    | 'race_victory'
+    | 'race_defeat_support'
+    | 'casual_chat';
+  outcomeText: string;
+}
+
+export interface DynamicCareerEvent {
+  id: string;
+  templateId: string;
+  charId: string;
+  kind:
+    | 'teammate'
+    | 'rival'
+    | 'struggle'
+    | 'post-race'
+    | 'recovery'
+    | 'recreation'
+    | 'celebration'
+    | 'secret'
+    | 'valentine'
+    | 'birthday';
+  title: string;
+  description: string;
+  dialogue: string;
+  isSecret?: boolean;
+  dayNumber: number;
+  choices: DynamicCareerEventChoice[];
+  resolvedChoiceId?: string;
+  resolvedOutcomeText?: string;
+  createdAt: string;
+}
+
+export interface DailyActionState {
+  dayNumber: number;
+  turnsUsed: number;
+  maxTurnsPerDay: number;
+  trainingCount: number;
+  maxTrainingsPerDay: number;
+  recreationCount: number;
+  maxRecreationsPerDay: number;
+  infirmaryCount: number;
+  maxInfirmaryPerDay: number;
+  shrineDone: boolean;
+  craneDone: boolean;
+  lotteryDone: boolean;
+  raceDone: boolean;
+  restDone: boolean;
+}
+
+export interface SavedPaddockCall {
+  raceId: string;
+  charId: string;
+  choice: 'calm' | 'hype' | 'tactical';
+  dayNumber: number;
+  locked: boolean;
+  createdAt: string;
+}
+
+export interface CelebratedSeasonalState {
+  valentineYears?: Record<string, string[]>; // year -> charIds celebrated
+  birthdayYears?: Record<string, boolean>; // year -> triggered
 }
 
 export interface TrainerInventory {
   hotSpringTickets: number;
-  plushies: Array<{ id: string; name: string; rarity: 'common' | 'rare' | 'legendary'; wonAt: string; charId?: string }>;
+  plushies: Array<{ id: string; name: string; rarity: 'common' | 'rare' | 'legendary'; size?: 'ordinary' | 'giant'; wonAt: string; charId?: string }>;
   lotteryRewards: Array<{ id: string; name: string; tier: string; wonAt: string; charId?: string }>;
   carrotVouchers: number;
+  items?: TrainerInventoryItem[];
+  plushieCollection?: Record<string, PlushieCollectionEntry>;
+  giftsGiven?: number;
 }
 
 export interface TrainerState {
   onboardingSentAt?: string;
   onboardingUniverseDay?: number;
   reputation: number; // 0..100 trainer standing recognized by other Umas
-  scoutAttempts: Record<string, { attempts: number; lastDay: number; lastOutcome: 'accepted' | 'declined' | 'deferred'; lastReason?: string }>;
+  scoutAttempts: Record<string, { attempts: number; lastDay: number; lastOutcome: 'accepted' | 'declined' | 'deferred'; lastReason?: string; cooldownUntilDay?: number }>;
   trainees: Record<string, TraineeRecord>;
   inventory: TrainerInventory;
   lastLotteryDay?: number;
@@ -631,6 +831,27 @@ export interface TrainerState {
   }>;
   lastScoutPoolIds?: string[];
   scoutRefreshCount?: number;
+  dailyActions?: DailyActionState;
+  careerLog?: CareerLogEntry[];
+  activeCareerEvent?: DynamicCareerEvent | null;
+  completedEventIds?: string[];
+  paddockCallsByRace?: Record<string, SavedPaddockCall>;
+  celebratedEvents?: CelebratedSeasonalState;
+}
+
+export interface RaceFieldEntry {
+  name: string;
+  charId?: string;
+  isMob: boolean;
+  runningStyle: RunningStyle;
+  estimatedScore: number;
+  finishPosition?: number;
+}
+
+export interface RaceConditions {
+  weather: 'Sunny' | 'Cloudy' | 'Rainy' | 'Snowy';
+  trackCondition: 'Firm' | 'Good' | 'Soft' | 'Heavy';
+  paceTempo: 'Slow' | 'Standard' | 'High';
 }
 
 export interface RaceDayOutcome {
@@ -643,11 +864,18 @@ export interface RaceDayOutcome {
   status: 'won' | 'placed' | 'lost';
   score: number;
   staminaSufficient: boolean;
+  staminaRequired?: number;
+  effectiveStamina?: number;
   triggeredSkills: string[];
   rushedPenalty: boolean;
   gutsDuelTriggered: boolean;
   suitabilitySummary: string;
   encouragementChoice: 'calm' | 'hype' | 'tactical';
+  paddockCallLocked?: boolean;
+  conditions?: RaceConditions;
+  fieldPreview?: RaceFieldEntry[];
+  scoreBreakdown?: Array<{ label: string; value: number }>;
+  rivalNote?: string;
   reactionText: string;
   statGain: Partial<TraineeStats>;
   skillPointsGain: number;

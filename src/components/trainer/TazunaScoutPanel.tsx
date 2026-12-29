@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, MessageCircle, RefreshCw, Search, ShieldAlert, Sparkles, UserPlus } from 'lucide-react';
+import {
+  Award,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Sparkles,
+  UserPlus,
+  Wand2,
+} from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
 import {
   TRAINEE_PROFILES_LIST,
@@ -10,18 +20,21 @@ import {
 import type { CharacterRelation, TrainerState } from '../../types/social';
 import {
   buildTazunaInquiryAnswer,
+  previewRecruitmentChance,
   type PitchStyle,
 } from '../../utils/trainerEngine';
 
 interface TazunaScoutPanelProps {
   trainer: TrainerState;
   relations: Record<string, CharacterRelation>;
+  dayNumber: number;
   onAttemptRecruit: (params: {
     charId: string;
     pitchStyle: PitchStyle;
     pitchNote: string;
     tazunaIntro: boolean;
   }) => void;
+  onGenerateAiPitch?: (charId: string, pitchStyle: PitchStyle) => Promise<string>;
   onOpenDm: (charId: string) => void;
   onSendTazunaAnswerToDm: (charId: string, answer: string) => void;
   onScoutPoolRotated?: (poolIds: string[], nextRefreshCount: number) => void;
@@ -47,7 +60,9 @@ const DIFFICULTY_FILTERS: Array<{ id: 'all' | RecruitmentDifficulty; label: stri
 export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
   trainer,
   relations,
+  dayNumber,
   onAttemptRecruit,
+  onGenerateAiPitch,
   onOpenDm,
   onSendTazunaAnswerToDm,
   onScoutPoolRotated,
@@ -59,8 +74,11 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
   const [selectedCharId, setSelectedCharId] = useState<string>('');
   const [pitchStyle, setPitchStyle] = useState<PitchStyle>('sincere');
   const [pitchNote, setPitchNote] = useState('');
+  const [generatingPitch, setGeneratingPitch] = useState(false);
+  const [pitchError, setPitchError] = useState<string | null>(null);
   const [lastInquiry, setLastInquiry] = useState<{ charId: string; answer: string } | null>(null);
   const didRotateOnMountRef = useRef(false);
+  const scoutingCardRef = useRef<HTMLDivElement | null>(null);
 
   const rotateScoutList = (previousIds: string[], currentRefresh: number) => {
     const result = selectRotatingScoutPool({
@@ -78,13 +96,26 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
     onScoutPoolRotated?.(result.poolIds, result.nextRefreshCount);
   };
 
-  // Refresh the rotating Scout pool once each time the user enters the Scout tab
   useEffect(() => {
     if (didRotateOnMountRef.current) return;
     didRotateOnMountRef.current = true;
     rotateScoutList(trainer.lastScoutPoolIds || [], trainer.scoutRefreshCount || 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleSelectCharacter = (charId: string, scrollIntoView = false) => {
+    setSelectedCharId(charId);
+    setPitchError(null);
+    const prof = TRAINEE_PROFILES_LIST.find((p) => p.charId === charId);
+    if (prof) {
+      setPitchStyle(prof.preferredPitchStyle);
+    }
+    if (scrollIntoView) {
+      requestAnimationFrame(() => {
+        scoutingCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  };
 
   const scoutPoolProfiles = useMemo(
     () =>
@@ -113,10 +144,87 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
   const isAlreadyTrainee = selectedProfile ? Boolean(trainer.trainees[selectedProfile.charId]) : false;
   const prevAttempt = selectedProfile ? trainer.scoutAttempts[selectedProfile.charId] : undefined;
 
+  const directPreview = useMemo(() => {
+    if (!selectedChar) return null;
+    return previewRecruitmentChance({
+      char: selectedChar,
+      bond: selectedBond,
+      reputation: trainer.reputation,
+      pitchStyle,
+      pitchNote,
+      tazunaIntro: false,
+      existingTraineeIds: Object.keys(trainer.trainees),
+      alreadyRecruited: isAlreadyTrainee,
+      previousAttempts: prevAttempt?.attempts || 0,
+      lastAttemptDay: prevAttempt?.lastDay,
+      currentDay: dayNumber,
+    });
+  }, [
+    selectedChar,
+    selectedBond,
+    trainer.reputation,
+    pitchStyle,
+    pitchNote,
+    trainer.trainees,
+    isAlreadyTrainee,
+    prevAttempt,
+    dayNumber,
+  ]);
+
+  const introPreview = useMemo(() => {
+    if (!selectedChar) return null;
+    return previewRecruitmentChance({
+      char: selectedChar,
+      bond: selectedBond,
+      reputation: trainer.reputation,
+      pitchStyle,
+      pitchNote,
+      tazunaIntro: true,
+      existingTraineeIds: Object.keys(trainer.trainees),
+      alreadyRecruited: isAlreadyTrainee,
+      previousAttempts: prevAttempt?.attempts || 0,
+      lastAttemptDay: prevAttempt?.lastDay,
+      currentDay: dayNumber,
+    });
+  }, [
+    selectedChar,
+    selectedBond,
+    trainer.reputation,
+    pitchStyle,
+    pitchNote,
+    trainer.trainees,
+    isAlreadyTrainee,
+    prevAttempt,
+    dayNumber,
+  ]);
+
+  const isOnCooldown = Boolean(
+    !isAlreadyTrainee &&
+      prevAttempt &&
+      (prevAttempt.attempts || 0) >= 1 &&
+      dayNumber < (prevAttempt.lastDay || 0) + 1
+  );
+
   const handleAskTazuna = (charId: string) => {
     const bond = Number(relations[charId]?.affinity || 0);
     const res = buildTazunaInquiryAnswer(charId, bond, trainer.reputation);
     setLastInquiry({ charId, answer: res.answer });
+  };
+
+  const handleGeneratePitchClick = async () => {
+    if (!selectedProfile || !onGenerateAiPitch) return;
+    setGeneratingPitch(true);
+    setPitchError(null);
+    try {
+      const draft = await onGenerateAiPitch(selectedProfile.charId, pitchStyle);
+      if (draft) {
+        setPitchNote(draft);
+      }
+    } catch (err) {
+      setPitchError(err instanceof Error ? err.message : 'Could not draft pitch right now.');
+    } finally {
+      setGeneratingPitch(false);
+    }
   };
 
   return (
@@ -124,15 +232,15 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
       {/* Tazuna Welcome / Quick Guidance Card */}
       <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 shrink-0" />
               <span>Tazuna Hayakawa · Academy Secretary</span>
             </div>
             <p className="text-xs text-[var(--x-muted)] mt-1 leading-relaxed">
-              Every Umamusume has her own temperament, aptitudes, and expectations. Following an Uma
-              on UmaX does not automatically make her your trainee — ask me for insights, request an
-              introduction, or pitch directly below!
+              Every Umamusume has her own temperament, aptitudes, and standards. Following an Uma on
+              UmaX does not sign her — ask me for insights, draft a thoughtful pitch, or request a
+              modest introduction (+6% odds).
             </p>
           </div>
           <button
@@ -147,7 +255,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700/90 dark:text-emerald-300/90">
-            Featured Scouting Rotation · Rep {Math.round(trainer.reputation)}
+            Featured Rotation · Day {dayNumber} · Rep {Math.round(trainer.reputation)}
           </span>
           <button
             type="button"
@@ -167,7 +275,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
               <button
                 key={p.charId}
                 type="button"
-                onClick={() => setSelectedCharId(p.charId)}
+                onClick={() => handleSelectCharacter(p.charId, true)}
                 className={`rounded-full px-3 py-1 text-xs font-semibold border transition ${
                   selectedCharId === p.charId
                     ? 'bg-emerald-500 text-white border-emerald-500'
@@ -208,7 +316,10 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
 
       {/* Selected Umamusume Scouting Card */}
       {selectedProfile && selectedChar && (
-        <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-4">
+        <div
+          ref={scoutingCardRef}
+          className="scroll-mt-20 rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-4"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -270,7 +381,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
           </div>
 
           {/* Compact Aptitude Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
             {(
               [
                 ['Turf', selectedProfile.aptitudes.turf],
@@ -307,47 +418,117 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
             <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Last attempt ({prevAttempt.lastOutcome}): {prevAttempt.lastReason || 'Needs more trust.'}
+                Attempts: <strong>{prevAttempt.attempts}</strong> · Last ({prevAttempt.lastOutcome},
+                Day {prevAttempt.lastDay}): {prevAttempt.lastReason || 'Needs more trust.'}
+                {isOnCooldown && ` · Cooldown until Day ${(prevAttempt.lastDay || 0) + 1}.`}
               </span>
             </div>
           )}
 
           {!isAlreadyTrainee && (
             <div className="space-y-3 pt-1">
-              <div>
-                <div className="text-xs font-semibold text-[var(--x-muted)] mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[var(--x-muted)]">
                   Choose Your Recruitment Approach
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {PITCH_STYLES.map((style) => (
-                    <button
-                      key={style.id}
-                      type="button"
-                      onClick={() => setPitchStyle(style.id)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                        pitchStyle === style.id
-                          ? 'bg-[var(--x-accent)] text-white border-[var(--x-accent)]'
-                          : 'border-[var(--x-border)] text-[var(--x-text)] hover:bg-[var(--x-hover)]'
-                      }`}
-                      title={style.hint}
-                    >
-                      {style.label}
-                    </button>
-                  ))}
-                </div>
+                {directPreview && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                      pitchNote.trim().length === 0
+                        ? 'border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-300'
+                        : pitchNote.trim().length < 20
+                          ? 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {directPreview.pitchQualityLabel}
+                  </span>
+                )}
               </div>
 
-              <textarea
-                rows={2}
-                value={pitchNote}
-                onChange={(e) => setPitchNote(e.target.value)}
-                placeholder={`Write a personal pitch to ${selectedChar.name} (optional — thoughtful notes boost your odds)...`}
-                className="w-full rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-3 py-2 text-sm text-[var(--x-text)] placeholder:text-[var(--x-muted)] focus:outline-none focus:border-[var(--x-accent)]"
-              />
+              <div className="flex flex-wrap gap-1.5">
+                {PITCH_STYLES.map((style) => (
+                  <button
+                    key={style.id}
+                    type="button"
+                    onClick={() => setPitchStyle(style.id)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      pitchStyle === style.id
+                        ? 'bg-[var(--x-accent)] text-white border-[var(--x-accent)]'
+                        : 'border-[var(--x-border)] text-[var(--x-text)] hover:bg-[var(--x-hover)]'
+                    }`}
+                    title={style.hint}
+                  >
+                    {style.label}
+                    {selectedProfile.preferredPitchStyle === style.id ? ' ★' : ''}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--x-muted)]">
+                    Personal Pitch ({pitchNote.trim().length} chars)
+                  </span>
+                  {onGenerateAiPitch && (
+                    <button
+                      type="button"
+                      disabled={generatingPitch}
+                      onClick={() => void handleGeneratePitchClick()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--x-accent)]/40 bg-[var(--x-accent)]/10 px-3 py-1 text-[11px] font-bold text-[var(--x-accent)] hover:bg-[var(--x-accent)]/20 disabled:opacity-50"
+                    >
+                      {generatingPitch ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-3 h-3" />
+                      )}
+                      <span>{generatingPitch ? 'Drafting...' : 'Generate AI Pitch'}</span>
+                    </button>
+                  )}
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={pitchNote}
+                  onChange={(e) => setPitchNote(e.target.value)}
+                  placeholder="Empty pitches hurt your odds (-16%). Write a personal note tailored to her standards, or tap Generate AI Pitch."
+                  className="w-full rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-3 py-2 text-sm text-[var(--x-text)] placeholder:text-[var(--x-muted)] focus:outline-none focus:border-[var(--x-accent)]"
+                />
+                {pitchError && (
+                  <div className="text-[11px] text-rose-600 dark:text-rose-400">{pitchError}</div>
+                )}
+              </div>
+
+              {/* Estimated Odds Readout */}
+              {directPreview && introPreview && (
+                <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                  {directPreview.blockedReason ? (
+                    <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                      {directPreview.blockedReason}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-[var(--x-muted)]">
+                        Est. Direct Odds:{' '}
+                        <strong className="text-[var(--x-text)]">
+                          {directPreview.chancePercent}%
+                        </strong>
+                      </span>
+                      <span className="text-[var(--x-muted)]">
+                        Est. w/ Tazuna Intro:{' '}
+                        <strong className="text-emerald-600 dark:text-emerald-400">
+                          {introPreview.chancePercent}%
+                        </strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row gap-2">
                 <button
                   type="button"
+                  disabled={isOnCooldown}
                   onClick={() => {
                     onAttemptRecruit({
                       charId: selectedProfile.charId,
@@ -357,13 +538,16 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                     });
                     setPitchNote('');
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Award className="w-4 h-4" />
-                  <span>Pitch with Tazuna Intro (+Bonus)</span>
+                  <span>
+                    {isOnCooldown ? 'Cooldown Active' : 'Pitch with Tazuna Intro (+6%)'}
+                  </span>
                 </button>
                 <button
                   type="button"
+                  disabled={isOnCooldown}
                   onClick={() => {
                     onAttemptRecruit({
                       charId: selectedProfile.charId,
@@ -373,10 +557,10 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                     });
                     setPitchNote('');
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-4 py-2.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)]"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-4 py-2.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>Direct Recruitment Pitch</span>
+                  <span>{isOnCooldown ? 'Try Next Day' : 'Direct Recruitment Pitch'}</span>
                 </button>
               </div>
             </div>
@@ -399,7 +583,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Umamusume by name (e.g. Gentildonna, Ikuno, Special Week)..."
+            placeholder="Search Umamusume by name (e.g. Gentildonna, Rice Shower, Ikuno)..."
             aria-label="Search Umamusume by name"
             className="w-full rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] pl-9 pr-3 py-2 text-sm text-[var(--x-text)] placeholder:text-[var(--x-muted)] focus:outline-none focus:border-[var(--x-accent)]"
           />
@@ -454,7 +638,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                 <button
                   key={p.charId}
                   type="button"
-                  onClick={() => setSelectedCharId(p.charId)}
+                  onClick={() => handleSelectCharacter(p.charId, true)}
                   className={`text-left rounded-xl border p-2.5 transition ${
                     isActive
                       ? 'border-[var(--x-accent)] bg-[var(--x-accent)]/10'

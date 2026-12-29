@@ -230,11 +230,20 @@ export function ProfileView({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const rawBirthday = (form.birthday || '').trim();
+    let validBirthday: string | undefined;
+    if (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(rawBirthday)) {
+      validBirthday = rawBirthday;
+    } else if (rawBirthday) {
+      setUploadErr('Birthday must use MM-DD format (for example, 05-14).');
+      return;
+    }
     const candidate: UserPersona = {
       ...form,
       displayName: form.displayName.trim() || persona.displayName,
       handle: form.handle.trim().replace(/[^A-Za-z0-9_]/g, '') || persona.handle,
       description: (form.description || '').trim().slice(0, 800),
+      birthday: validBirthday,
     };
     const { persona: checkedPersona } = resetVerificationIfHandleChanged(
       candidate,
@@ -513,15 +522,28 @@ export function ProfileView({
                 />
               </label>
             </div>
-            <label className="block text-xs font-semibold text-[#536471] dark:text-[#8B98A5]">
-              Role
-              <input
-                type="text"
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="mt-1 w-full px-3 py-2 rounded-lg bg-[#EFF3F4] dark:bg-[#202327] text-sm text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
-              />
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block text-xs font-semibold text-[#536471] dark:text-[#8B98A5]">
+                Role
+                <input
+                  type="text"
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-lg bg-[#EFF3F4] dark:bg-[#202327] text-sm text-[#0F1419] dark:text-[#E7E9EA] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[#536471] dark:text-[#8B98A5]">
+                Birthday (optional, MM-DD)
+                <input
+                  type="text"
+                  value={form.birthday || ''}
+                  onChange={(e) => setForm({ ...form, birthday: e.target.value })}
+                  placeholder="e.g. 05-14"
+                  maxLength={5}
+                  className="mt-1 w-full px-3 py-2 rounded-lg bg-[#EFF3F4] dark:bg-[#202327] text-sm text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
+                />
+              </label>
+            </div>
             <label className="block text-xs font-semibold text-[#536471] dark:text-[#8B98A5]">
               Public Bio
               <textarea

@@ -15,8 +15,11 @@ import { MEDIA_ACCOUNT_BY_HANDLE } from './src/data/mediaAccounts.js';
 import { isTracenTrainerRole } from './src/data/personaRoles.js';
 import {
   buildCharacterEventDmFallback,
+  getTraineeProfile,
+  type PitchStyle,
   type TrainerEventKind,
 } from './src/utils/trainerEngine.js';
+import { pickDynamicCareerEvent } from './src/data/trainer/careerEvents.js';
 import {
   findSafeMultiSourceImage,
   isAllowedPostImageUrl,
@@ -116,7 +119,14 @@ import {
   deriveVerifiedCreatorContinuityMemory,
   formatThreadHistoryForPrompt,
 } from './src/utils/memoryRecall.js';
-import type { CharacterRelation, ReconciliationMethod, WorldState } from './src/types/social.js';
+import type {
+  CharacterRelation,
+  DynamicCareerEvent,
+  ReconciliationMethod,
+  TraineeRecord,
+  TrainerState,
+  WorldState,
+} from './src/types/social.js';
 
 function sanitizeEmojiReaction(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -5535,6 +5545,185 @@ ${protectedChar ? `- PROTECTED CHARACTER SAFEGUARD: Keep replies strictly wholes
     });
   } catch {
     return res.json({ reply: safeFallback, usedFallback: true });
+  }
+});
+
+// 8b. Editable AI-assisted recruitment pitch tailored to the target Uma's canon standards
+app.post('/api/trainer/generate-pitch', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: 'Invalid request origin.' });
+  }
+  const body = (req.body || {}) as {
+    charId?: string;
+    pitchStyle?: PitchStyle;
+    bond?: number;
+    reputation?: number;
+    trainerName?: string;
+    existingTraineeNames?: string[];
+  };
+  const charId = String(body.charId || '').trim();
+  const char = CHARACTER_BY_ID[charId];
+  const profile = getTraineeProfile(charId);
+  if (!char || !profile) {
+    return res.status(404).json({ error: 'Recruitable character not found.' });
+  }
+  const validStyles: PitchStyle[] = ['sincere', 'ambitious', 'analytical', 'gentle', 'bold'];
+  const pitchStyle: PitchStyle = validStyles.includes(body.pitchStyle as PitchStyle)
+    ? (body.pitchStyle as PitchStyle)
+    : profile.preferredPitchStyle;
+  const bond = Math.max(0, Math.min(100, Number(body.bond) || 0));
+  const reputation = Math.max(0, Math.min(100, Number(body.reputation) || 0));
+  const trainerName = String(body.trainerName || 'Trainer').trim().slice(0, 48) || 'Trainer';
+  const rosterNames = Array.isArray(body.existingTraineeNames)
+    ? body.existingTraineeNames.map((n) => String(n || '').trim().slice(0, 40)).filter(Boolean).slice(0, 8)
+    : [];
+
+  const styleLines: Record<PitchStyle, string> = {
+    sincere: `I want to build a training plan around who you truly are, ${char.name}, not force you into someone else's mold. I'll show up every single morning, listen to how your legs actually feel, and earn your trust step by step.`,
+    ambitious: `${char.name}, I'm aiming for the very top of the Twinkle Series with you — not just participating, but setting a standard the whole paddock remembers. Let's sharpen every stride toward a G1 crown together.`,
+    analytical: `Looking closely at your stride profile and preferred distance, I've mapped out a balanced pacing and stamina progression tailored specifically to your strengths. With structured split work and smart recovery, we can peak cleanly for your target fixtures.`,
+    gentle: `No rush and no pressure to be perfect on day one, ${char.name}. I'd be honored to walk beside you at your own pace, celebrate the small breakthroughs, and help make every race feel meaningful.`,
+    bold: `You have the kind of presence that turns heads the moment the gate opens, ${char.name}. Trust me with your reins, and let's prove to everyone at Tracen Academy what we can accomplish side by side.`,
+  };
+  const rosterHint = rosterNames.length > 0 ? ` Working alongside ${rosterNames[0]} has shown me how much tailored care matters.` : '';
+  const fallbackPitch = `${styleLines[pitchStyle]}${rosterHint} — ${trainerName}`;
+
+  if (!process.env.GEMINI_API_KEY) {
+    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+  }
+
+  const protectedChar = isProtectedCharacter(char.id);
+  try {
+    const interaction = await callGeminiInteraction({
+      input: `Target Uma: ${char.name}
+Personality: ${char.personality}
+Recruitment expectation: ${profile.recruitmentExpectation}
+Preferred pitch style: ${profile.preferredPitchStyle}
+Requested pitch style: ${pitchStyle}
+Current Bond: ${bond.toFixed(1)}/100 | Trainer Reputation: ${Math.round(reputation)}/100
+Trainer name: ${trainerName}
+Existing roster: ${rosterNames.length > 0 ? rosterNames.join(', ') : 'None yet (first trainee)'}
+Write a thoughtful, natural 2–3 sentence recruitment pitch from the Trainer directly to ${char.name}.`,
+      system_instruction: `You write authentic, respectful Trainer recruitment pitches inside Tracen Academy (Umamusume: Pretty Derby).
+Rules:
+- First-person voice from the Trainer addressing ${char.name} directly.
+- Speak specifically to her canon racing outlook (${profile.trainerShouldDemonstrate}) and requested style (${pitchStyle}).
+- Do NOT sound generic, desperate, or robotic. Do NOT mention numeric stats, percentages, or game mechanics.
+${protectedChar ? '- PROTECTED CHARACTER SAFEGUARD: Keep the tone strictly wholesome, respectful, and focused on mentorship and racing.' : ''}
+- Output JSON with a single "pitch" string (2–3 concise sentences, under 320 characters).`,
+      timeoutMs: 9_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: { pitch: { type: 'string' } },
+          required: ['pitch'],
+        },
+      },
+    });
+    const parsed = extractJson<{ pitch?: string }>(interaction.output_text, 'parse trainer pitch');
+    const aiPitch = String(parsed.pitch || '').trim().slice(0, 420);
+    if (aiPitch && !doesReplyCompromiseBoundary(aiPitch)) {
+      return res.json({ pitch: aiPitch, pitchStyle, usedFallback: false });
+    }
+    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+  } catch {
+    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+  }
+});
+
+// 8c. Dynamic career event generator (optional AI voice polish over authoritative event mechanics)
+app.post('/api/trainer/career-event', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: 'Invalid request origin.' });
+  }
+  const body = (req.body || {}) as {
+    trainer?: TrainerState;
+    trainee?: TraineeRecord;
+    dayNumber?: number;
+  };
+  if (!body.trainer || !body.trainee?.charId) {
+    return res.status(400).json({ error: 'trainer and trainee are required.' });
+  }
+  const char = CHARACTER_BY_ID[body.trainee.charId];
+  if (!char) {
+    return res.status(404).json({ error: 'Character not found.' });
+  }
+  const dayNumber = Math.max(1, Math.floor(Number(body.dayNumber) || 1));
+  const baseEvent: DynamicCareerEvent | null = pickDynamicCareerEvent({
+    trainer: body.trainer,
+    trainee: body.trainee,
+    dayNumber,
+  });
+  if (!baseEvent) {
+    return res.json({ event: null, usedFallback: true });
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    return res.json({ event: baseEvent, usedFallback: true });
+  }
+
+  const protectedChar = isProtectedCharacter(char.id);
+  try {
+    const interaction = await callGeminiInteraction({
+      input: `Character: ${char.name} (${char.personality})
+Voice: ${char.voiceStyle}
+Event kind: ${baseEvent.kind}${baseEvent.isSecret ? ' (Secret conditional milestone)' : ''}
+Base title: ${baseEvent.title}
+Base description: ${baseEvent.description}
+Base dialogue: ${baseEvent.dialogue}
+Polish the title, 1-sentence scene description, and 1–2 sentence in-character dialogue line from ${char.name}. Keep the exact same situation and mood so the existing choice buttons fit seamlessly.`,
+      system_instruction: `You polish short in-menu Tracen Academy career event text for UmaX.
+Rules:
+- Preserve the exact premise and character relationships from the base event.
+- Do NOT invent story-exclusive NPCs from Scenery (Act 1, Ch. 5) or An Inescapable Fear.
+- Keep dialogue strictly in ${char.name}'s authentic voice.
+${protectedChar ? '- PROTECTED CHARACTER SAFEGUARD: Keep strictly wholesome and non-romantic.' : ''}
+- Never mention game mechanics or stat numbers.`,
+      timeoutMs: 9_000,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            description: { type: 'string' },
+            dialogue: { type: 'string' },
+          },
+          required: ['title', 'description', 'dialogue'],
+        },
+      },
+    });
+    const parsed = extractJson<{ title?: string; description?: string; dialogue?: string }>(
+      interaction.output_text,
+      'parse career event'
+    );
+    const nextTitle = String(parsed.title || '').trim().slice(0, 72);
+    const nextDesc = String(parsed.description || '').trim().slice(0, 220);
+    const nextDialogue = String(parsed.dialogue || '').trim().slice(0, 260);
+    const safeOk =
+      nextTitle &&
+      nextDesc &&
+      nextDialogue &&
+      !doesReplyCompromiseBoundary(`${nextTitle} ${nextDesc} ${nextDialogue}`);
+    if (!safeOk) {
+      return res.json({ event: baseEvent, usedFallback: true });
+    }
+    return res.json({
+      event: {
+        ...baseEvent,
+        title: nextTitle,
+        description: nextDesc,
+        dialogue: nextDialogue,
+      },
+      usedFallback: false,
+    });
+  } catch {
+    return res.json({ event: baseEvent, usedFallback: true });
   }
 });
 

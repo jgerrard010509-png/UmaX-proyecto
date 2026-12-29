@@ -9191,6 +9191,7 @@ var SKILLS_CATALOG = [
   {
     id: "corner-adept",
     name: "Corner Adept",
+    jpHint: "\u30B3\u30FC\u30CA\u30FC\u5DE7\u8005\u25CB",
     category: "velocity",
     rarity: "common",
     cost: 90,
@@ -9201,17 +9202,19 @@ var SKILLS_CATALOG = [
   {
     id: "professor-of-curvature",
     name: "Professor of Curvature",
+    jpHint: "\u5F27\u7DDA\u306E\u30D7\u30ED\u30D5\u30A7\u30C3\u30B5\u30FC",
     category: "velocity",
     rarity: "rare",
     cost: 165,
     description: "Mastered corner technique that preserves blistering speed around every bend.",
     effectSummary: "Strong +Velocity on corners (all styles).",
     raceBonus: 62,
-    minStat: { stat: "speed", value: 360 }
+    minStat: { stat: "speed", value: 320 }
   },
   {
     id: "corner-recovery",
     name: "Corner Recovery",
+    jpHint: "\u30B3\u30FC\u30CA\u30FC\u56DE\u5FA9\u25CB",
     category: "recovery",
     rarity: "common",
     cost: 95,
@@ -9223,18 +9226,20 @@ var SKILLS_CATALOG = [
   {
     id: "swinging-maestro",
     name: "Swinging Maestro",
+    jpHint: "\u5186\u5F27\u306E\u30DE\u30A8\u30B9\u30C8\u30ED",
     category: "recovery",
     rarity: "rare",
-    cost: 175,
+    cost: 170,
     description: "Graceful breathing rhythm through corners yielding substantial stamina recovery.",
     effectSummary: "Restores major HP/Stamina on turns.",
     raceBonus: 48,
-    staminaSave: 95,
-    minStat: { stat: "stamina", value: 340 }
+    staminaSave: 105,
+    minStat: { stat: "stamina", value: 300 }
   },
   {
     id: "focus",
     name: "Focus",
+    jpHint: "\u96C6\u4E2D\u529B",
     category: "focus",
     rarity: "common",
     cost: 80,
@@ -9245,17 +9250,19 @@ var SKILLS_CATALOG = [
   {
     id: "concentration",
     name: "Concentration",
+    jpHint: "\u30B3\u30F3\u30BB\u30F3\u30C8\u30EC\u30FC\u30B7\u30E7\u30F3",
     category: "focus",
     rarity: "rare",
     cost: 150,
     description: "Unshakable pre-race focus preventing clumsy breaks and early panic.",
-    effectSummary: "Elite gate break & Rushed resistance.",
+    effectSummary: "Elite gate break & strong Rushed resistance.",
     raceBonus: 54,
-    minStat: { stat: "wit", value: 340 }
+    minStat: { stat: "wit", value: 300 }
   },
   {
     id: "straightaway-adept",
     name: "Straightaway Adept",
+    jpHint: "\u76F4\u7DDA\u5DE7\u8005",
     category: "velocity",
     rarity: "common",
     cost: 90,
@@ -9266,17 +9273,19 @@ var SKILLS_CATALOG = [
   {
     id: "slipstream",
     name: "Slipstream",
+    jpHint: "\u30B9\u30EA\u30C3\u30D7\u30B9\u30C8\u30EA\u30FC\u30E0",
     category: "positioning",
     rarity: "common",
     cost: 85,
     description: "Drafts directly behind a rival to reduce wind resistance mid-race.",
     effectSummary: "+Velocity & slight stamina saving behind rivals.",
     raceBonus: 30,
-    staminaSave: 20
+    staminaSave: 24
   },
   {
     id: "homestretch-haste",
     name: "Homestretch Haste",
+    jpHint: "\u672B\u811A",
     category: "acceleration",
     rarity: "common",
     cost: 100,
@@ -9287,6 +9296,7 @@ var SKILLS_CATALOG = [
   {
     id: "front-runner-savvy",
     name: "Front Runner Savvy",
+    jpHint: "\u9003\u3052\u306E\u30B3\u30C4\u25CB",
     category: "positioning",
     rarity: "common",
     cost: 90,
@@ -9297,8 +9307,22 @@ var SKILLS_CATALOG = [
     minAptitude: { key: "front", rank: "B" }
   },
   {
+    id: "escape-artist",
+    name: "Escape Artist",
+    jpHint: "\u8131\u51FA\u8853",
+    category: "velocity",
+    rarity: "rare",
+    cost: 160,
+    description: "Breaks away cleanly on the middle bend to keep pursuers chasing shadows.",
+    effectSummary: "Strong mid-race surge for Front runners.",
+    raceBonus: 60,
+    preferredStyles: ["Front"],
+    minAptitude: { key: "front", rank: "A" }
+  },
+  {
     id: "pace-chaser-corners",
     name: "Pace Chaser Corners",
+    jpHint: "\u5148\u884C\u30B3\u30FC\u30CA\u30FC\u25CB",
     category: "velocity",
     rarity: "common",
     cost: 95,
@@ -9309,8 +9333,22 @@ var SKILLS_CATALOG = [
     minAptitude: { key: "pace", rank: "B" }
   },
   {
+    id: "speed-star",
+    name: "Speed Star",
+    jpHint: "\u30B9\u30D4\u30FC\u30C9\u30B9\u30BF\u30FC",
+    category: "velocity",
+    rarity: "rare",
+    cost: 165,
+    description: "Surges decisively out of the final corner to seize control from the tracking pack.",
+    effectSummary: "Strong final-corner surge for Pace runners.",
+    raceBonus: 62,
+    preferredStyles: ["Pace"],
+    minAptitude: { key: "pace", rank: "A" }
+  },
+  {
     id: "outer-swell",
     name: "Outer Swell",
+    jpHint: "\u5916\u5DEE\u3057\u6E96\u5099",
     category: "velocity",
     rarity: "common",
     cost: 95,
@@ -9321,8 +9359,22 @@ var SKILLS_CATALOG = [
     minAptitude: { key: "late", rank: "B" }
   },
   {
+    id: "furious-feat",
+    name: "Furious Feat",
+    jpHint: "\u8C6A\u811A",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 165,
+    description: "Ignites late acceleration when breaking out of the midfield pack.",
+    effectSummary: "High acceleration surge for Late surgers.",
+    raceBonus: 64,
+    preferredStyles: ["Late"],
+    minAptitude: { key: "late", rank: "A" }
+  },
+  {
     id: "straightaway-spurt",
     name: "Straightaway Spurt",
+    jpHint: "\u76F4\u7DDA\u4E00\u6C17",
     category: "acceleration",
     rarity: "unique-style",
     cost: 135,
@@ -9333,8 +9385,22 @@ var SKILLS_CATALOG = [
     minAptitude: { key: "end", rank: "B" }
   },
   {
+    id: "encroaching-shadow",
+    name: "Encroaching Shadow",
+    jpHint: "\u8FEB\u308B\u5F71",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 175,
+    description: "Unstoppable closing kick launched seamlessly from the rear entering the stretch.",
+    effectSummary: "Elite Last Spurt accel for End closers.",
+    raceBonus: 72,
+    preferredStyles: ["End"],
+    minAptitude: { key: "end", rank: "A" }
+  },
+  {
     id: "sprint-turbo",
     name: "Sprint Turbo",
+    jpHint: "\u30B9\u30D7\u30EA\u30F3\u30C8\u30BF\u30FC\u30DC",
     category: "acceleration",
     rarity: "rare",
     cost: 155,
@@ -9347,6 +9413,7 @@ var SKILLS_CATALOG = [
   {
     id: "mile-maestro",
     name: "Mile Shifting Gears",
+    jpHint: "\u30AE\u30A2\u30C1\u30A7\u30F3\u30B8",
     category: "velocity",
     rarity: "common",
     cost: 105,
@@ -9359,6 +9426,7 @@ var SKILLS_CATALOG = [
   {
     id: "medium-strategist",
     name: "Medium Straightaways",
+    jpHint: "\u4E2D\u8DDD\u96E2\u76F4\u7DDA\u25CB",
     category: "velocity",
     rarity: "common",
     cost: 105,
@@ -9369,21 +9437,63 @@ var SKILLS_CATALOG = [
     minAptitude: { key: "medium", rank: "B" }
   },
   {
+    id: "killer-tunes",
+    name: "Killer Tunes",
+    jpHint: "\u30AD\u30E9\u30FC\u30C1\u30E5\u30FC\u30F3",
+    category: "velocity",
+    rarity: "rare",
+    cost: 160,
+    description: "High-tempo mid-race rhythm that steals momentum on 2000\u20132400m classics.",
+    effectSummary: "Strong mid-race +Velocity in Medium races.",
+    raceBonus: 62,
+    preferredDistances: ["medium"],
+    minAptitude: { key: "medium", rank: "A" }
+  },
+  {
+    id: "long-stride",
+    name: "Long Straightaways",
+    jpHint: "\u9577\u8DDD\u96E2\u76F4\u7DDA\u25CB",
+    category: "velocity",
+    rarity: "common",
+    cost: 105,
+    description: "Conserves rhythm on lengthy backstretches while steadily pressing rivals.",
+    effectSummary: "+Velocity & composure in Long races.",
+    raceBonus: 46,
+    staminaSave: 30,
+    preferredDistances: ["long"],
+    minAptitude: { key: "long", rank: "B" }
+  },
+  {
     id: "cooldown",
     name: "Cooldown",
+    jpHint: "\u30AF\u30FC\u30EB\u30C0\u30A6\u30F3",
     category: "recovery",
     rarity: "rare",
     cost: 165,
     description: "Disciplined mid-race respiration tailored for grueling Long distance classics.",
     effectSummary: "Major HP/Stamina recovery in Long races.",
-    raceBonus: 50,
-    staminaSave: 110,
+    raceBonus: 54,
+    staminaSave: 120,
     preferredDistances: ["long"],
     minAptitude: { key: "long", rank: "B" }
   },
   {
+    id: "breath-of-fresh-air",
+    name: "Breath of Fresh Air",
+    jpHint: "\u597D\u8EE2\u4E00\u606F",
+    category: "recovery",
+    rarity: "rare",
+    cost: 155,
+    description: "Resets breathing sharply along the straightway to refill stamina reserves.",
+    effectSummary: "Major HP/Stamina recovery on straightaways.",
+    raceBonus: 44,
+    staminaSave: 100,
+    minStat: { stat: "stamina", value: 260 }
+  },
+  {
     id: "turf-poise",
     name: "Turf Poise",
+    jpHint: "\u826F\u30D0\u5834\u25CB",
     category: "positioning",
     rarity: "common",
     cost: 90,
@@ -9394,8 +9504,21 @@ var SKILLS_CATALOG = [
     minAptitude: { key: "turf", rank: "B" }
   },
   {
+    id: "wet-track-savvy",
+    name: "Wet Track Resilience",
+    jpHint: "\u9053\u60AA\u25CB",
+    category: "positioning",
+    rarity: "common",
+    cost: 95,
+    description: "Maintains grip and balance even when Soft or Heavy rain slows the going.",
+    effectSummary: "Mitigates Soft/Heavy track penalties.",
+    raceBonus: 38,
+    staminaSave: 25
+  },
+  {
     id: "sand-stride",
     name: "Dirt Stride",
+    jpHint: "\u30C0\u30FC\u30C8\u76F4\u7DDA\u25CB",
     category: "acceleration",
     rarity: "common",
     cost: 90,
@@ -9408,28 +9531,146 @@ var SKILLS_CATALOG = [
   {
     id: "high-lander",
     name: "Highlander Grit",
+    jpHint: "\u767B\u5C71\u5BB6",
     category: "acceleration",
     rarity: "common",
     cost: 105,
     description: "Drives upward through steep finishes like Nakayama and Hanshin with unrelenting guts.",
     effectSummary: "+Power & uphill final push.",
     raceBonus: 42,
-    minStat: { stat: "power", value: 300 }
+    minStat: { stat: "power", value: 260 }
   },
   {
     id: "in-body-and-mind",
     name: "In Body and Mind",
+    jpHint: "\u5168\u8EAB\u5168\u970A",
     category: "velocity",
     rarity: "rare",
     cost: 180,
     description: "Unites physical conditioning and mental resolve for a surging final stretch.",
     effectSummary: "Huge +Velocity in the Last Spurt.",
     raceBonus: 70,
-    minStat: { stat: "guts", value: 320 }
+    minStat: { stat: "guts", value: 280 }
+  },
+  {
+    id: "iron-resolve",
+    name: "Iron Resolve",
+    jpHint: "\u6839\u5E79\u8DDD\u96E2\u25CB",
+    category: "positioning",
+    rarity: "common",
+    cost: 90,
+    description: "Dependable pacing rhythm over classic championship distances (1600/2000/2400/3200m).",
+    effectSummary: "Consistent stamina & mid-race stability.",
+    raceBonus: 34,
+    staminaSave: 35
+  },
+  {
+    id: "unshakable-stance",
+    name: "Unshakable Stance",
+    jpHint: "\u30CE\u30F3\u30B9\u30C8\u30C3\u30D7\u30AC\u30FC\u30EB",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 170,
+    description: "Refuses to lose stride when traffic opens up on the final bend.",
+    effectSummary: "Explosive final-corner acceleration in traffic.",
+    raceBonus: 66,
+    minStat: { stat: "power", value: 300 }
+  }
+];
+var EVOLVED_SKILLS_CATALOG = [
+  {
+    id: "evo-symphony-of-curves",
+    baseSkillId: "professor-of-curvature",
+    name: "Master of Every Bend",
+    description: "Evolved Professor of Curvature \u2014 effortless speed retention around sweeping corners.",
+    effectSummary: "Evolved: +92 Velocity bonus on bends.",
+    raceBonus: 92,
+    evolutionCostSp: 80,
+    requiredWins: 2,
+    requiredStat: { stat: "speed", value: 420 },
+    conditionText: "Requires Professor of Curvature, 2+ wins, and Speed 420+."
+  },
+  {
+    id: "evo-blue-rose-respiration",
+    baseSkillId: "swinging-maestro",
+    name: "Blue Rose Tempo",
+    description: "Evolved Swinging Maestro \u2014 serene, unflinching stamina recovery suited for grueling Long turf.",
+    effectSummary: "Evolved: +72 Velocity & +160 Stamina recovery.",
+    raceBonus: 72,
+    staminaSave: 160,
+    evolutionCostSp: 80,
+    requiredWins: 1,
+    requiredStat: { stat: "stamina", value: 360 },
+    preferredCharIds: ["rice-shower", "mejiro-bright", "mejiro-mcqueen", "super-creek"],
+    conditionText: "Requires Swinging Maestro, 1+ win, and Stamina 360+."
+  },
+  {
+    id: "evo-absolute-resolve",
+    baseSkillId: "in-body-and-mind",
+    name: "Unbroken Spirit",
+    description: "Evolved In Body and Mind \u2014 overwhelming final-stretch conviction when the finish line beckons.",
+    effectSummary: "Evolved: +105 Last Spurt Velocity bonus.",
+    raceBonus: 105,
+    evolutionCostSp: 90,
+    requiredWins: 3,
+    requiredStat: { stat: "guts", value: 340 },
+    conditionText: "Requires In Body and Mind, 3+ wins, and Guts 340+."
+  },
+  {
+    id: "evo-glacial-calm",
+    baseSkillId: "cooldown",
+    name: "Silent Stayer\u2019s Cadence",
+    description: "Evolved Cooldown \u2014 turns 2500m\u20133600m marathons into a controlled symphony.",
+    effectSummary: "Evolved: +80 Score & +175 Stamina recovery in Long races.",
+    raceBonus: 80,
+    staminaSave: 175,
+    evolutionCostSp: 80,
+    requiredWins: 1,
+    preferredDistances: ["long"],
+    conditionText: "Requires Cooldown and 1+ career win."
+  },
+  {
+    id: "evo-zero-doubt",
+    baseSkillId: "concentration",
+    name: "Diamond Gate Focus",
+    description: "Evolved Concentration \u2014 practically eliminates start delays and early panic.",
+    effectSummary: "Evolved: +82 Race poise & elite Rushed immunity.",
+    raceBonus: 82,
+    evolutionCostSp: 70,
+    requiredWins: 1,
+    requiredStat: { stat: "wit", value: 340 },
+    conditionText: "Requires Concentration, 1+ win, and Wit 340+."
+  },
+  {
+    id: "evo-starlight-breakaway",
+    baseSkillId: "speed-star",
+    name: "Crown Breakaway",
+    description: "Evolved Speed Star \u2014 slices cleanly away from the tracking pack coming off the final turn.",
+    effectSummary: "Evolved: +95 final-corner Velocity for Pace runners.",
+    raceBonus: 95,
+    evolutionCostSp: 80,
+    requiredWins: 2,
+    preferredStyles: ["Pace"],
+    conditionText: "Requires Speed Star and 2+ wins."
+  },
+  {
+    id: "evo-twilight-shadow",
+    baseSkillId: "encroaching-shadow",
+    name: "Eclipse Closing Strike",
+    description: "Evolved Encroaching Shadow \u2014 ferocious straightaway ignition from deep in the pack.",
+    effectSummary: "Evolved: +104 closing acceleration for End closers.",
+    raceBonus: 104,
+    evolutionCostSp: 85,
+    requiredWins: 2,
+    preferredStyles: ["End"],
+    conditionText: "Requires Encroaching Shadow and 2+ wins."
   }
 ];
 var SKILL_BY_ID = Object.fromEntries(
   SKILLS_CATALOG.map((s) => [s.id, s])
+);
+var EVOLVED_SKILL_BY_ID = Object.fromEntries(
+  EVOLVED_SKILLS_CATALOG.map((e) => [e.id, e])
 );
 
 // src/data/relationships/characterRelationshipProfiles.ts
@@ -13163,6 +13404,20 @@ var VERIFIED_PROFILE_OVERRIDES = {
     favoriteRecreation: "restaurant",
     sourceNote: "gametora-verified"
   },
+  "rice-shower": {
+    aptitudes: { turf: "A", dirt: "G", sprint: "G", mile: "C", medium: "A", long: "A", front: "G", pace: "A", late: "B", end: "G" },
+    growthBonus: { speed: 0, stamina: 10, power: 0, guts: 20, wit: 0 },
+    baseStats: { speed: 100, stamina: 126, power: 92, guts: 118, wit: 96 },
+    difficulty: "moderate",
+    minBondRequired: 6,
+    minReputationRequired: 8,
+    recruitmentExpectation: "Offer gentle encouragement and steady belief \u2014 she shines brightest when cheered on sincerely.",
+    tazunaNote: "Rice Shower (+10% Stamina, +20% Guts) is a remarkable Medium/Long Turf stayer with fierce finishing resolve. Kindness and steady pacing bring out her very best.",
+    preferredPitchStyle: "gentle",
+    recommendedForBeginners: true,
+    favoriteRecreation: "crane-game",
+    sourceNote: "gametora-verified"
+  },
   "dream-journey": {
     aptitudes: { turf: "A", dirt: "G", sprint: "G", mile: "B", medium: "A", long: "A", front: "G", pace: "E", late: "B", end: "A" },
     growthBonus: { speed: 10, stamina: 10, power: 0, guts: 0, wit: 10 },
@@ -13424,7 +13679,31 @@ var TRAINEE_PROFILE_BY_ID = Object.fromEntries(
   TRAINEE_PROFILES_LIST.map((p) => [p.charId, p])
 );
 
+// src/data/trainer/mobRunners.ts
+var GENERIC_MOB_RUNNERS = [
+  { id: "mob-aoba-lane", name: "Aoba Lane", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-bitter-glasse", name: "Bitter Glasse", runningStyle: "Pace", tier: "rival", preferredSurface: "Turf" },
+  { id: "mob-coral-breeze", name: "Coral Breeze", runningStyle: "Front", tier: "regional", preferredSurface: "Both" },
+  { id: "mob-crimson-clover", name: "Crimson Clover", runningStyle: "Late", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-dusk-serenade", name: "Dusk Serenade", runningStyle: "End", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-field-jasmine", name: "Field Jasmine", runningStyle: "Pace", tier: "regional", preferredSurface: "Dirt" },
+  { id: "mob-happy-meek", name: "Happy Meek", runningStyle: "Pace", tier: "rival", preferredSurface: "Both" },
+  { id: "mob-harbor-stride", name: "Harbor Stride", runningStyle: "Front", tier: "regional", preferredSurface: "Dirt" },
+  { id: "mob-little-cocon", name: "Little Cocon", runningStyle: "Late", tier: "rival", preferredSurface: "Turf" },
+  { id: "mob-maple-rhythm", name: "Maple Rhythm", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-north-aster", name: "North Aster", runningStyle: "Late", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-pebble-dash", name: "Pebble Dash", runningStyle: "Front", tier: "regional", preferredSurface: "Dirt" },
+  { id: "mob-sand-lantern", name: "Sand Lantern", runningStyle: "Late", tier: "regional", preferredSurface: "Dirt" },
+  { id: "mob-silver-thistle", name: "Silver Thistle", runningStyle: "End", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-sunny-turn", name: "Sunny Turn", runningStyle: "Front", tier: "regional", preferredSurface: "Both" },
+  { id: "mob-velvet-hoof", name: "Velvet Hoof", runningStyle: "End", tier: "regional", preferredSurface: "Turf" },
+  { id: "mob-windward-bell", name: "Windward Bell", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" }
+].sort((a, b) => a.name.localeCompare(b.name));
+
 // src/utils/trainerEngine.ts
+function getTraineeProfile(charId) {
+  return TRAINEE_PROFILE_BY_ID[charId];
+}
 var CHARACTER_SPECIFIC_REACTIONS = {
   "admire-vega": {
     "recruitment-accepted": "\u2026Fine. If you truly understand why I keep running toward those stars, don't make me regret trusting you.",
@@ -13466,6 +13745,14 @@ var CHARACTER_SPECIFIC_REACTIONS = {
     "lottery": "Oh, look at the little wooden drum spin~ Whatever we win, it's lovely doing it together.",
     "hot-spring-ticket": "My goodness, a real hot spring voucher\u2026 How wonderful it will be to soak slowly and unwind together."
   },
+  "rice-shower": {
+    "recruitment-accepted": "R-really? You want Rice on your team\u2026? Okay\u2026 Rice will run with everything she has so we can make everyone smile!",
+    "training": "That felt really steady! I think my stride down the backstretch is getting stronger.",
+    "race-win": "We won\u2026! Everyone is cheering for us, Trainer! I'm so glad I kept running forward!",
+    "race-placed": "Top three! My legs held strong down the hill \u2014 let's build on this for the very next race!",
+    "race-lost": "That was a tough field today, though I felt stronger around the final turn. Let's check the pacing notes and try again!",
+    "crane-game": "W-wah, these plushies are so adorable\u2026 thank you for coming to the arcade with me!"
+  },
   "special-week": {
     "recruitment-accepted": "Thank you so much, Trainer! I'll work twice as hard to become the #1 Umamusume in Japan!",
     "race-win": "We did it!! Both of my moms are going to be so happy! Thank you for believing in me!",
@@ -13492,7 +13779,7 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     case "training":
       return `Good ${context.statLabel || "training"} block today! Feeling sharper already \u2014 let me know what's next on the board.`;
     case "training-failed":
-      return `Oof\u2026 today's ${context.statLabel || "session"} didn't go as planned. Sorry for making you worry \u2014 I'll shake it off after resting.`;
+      return `Oof\u2026 today's ${context.statLabel || "session"} didn't go as planned. Shake it off after a quick breather and we'll nail it next round.`;
     case "injury":
       return `Ugh, I think I pushed a little too hard out there. Thanks for noticing right away \u2014 should we swing by the Infirmary?`;
     case "rest":
@@ -13514,14 +13801,380 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     case "race-win":
       return `1st place in the ${context.raceName || "race"}! We pulled it off together, Trainer \u2014 thank you for calling the shot from the paddock!`;
     case "race-placed":
-      return `Top three finish (${context.finishPosition || 2}nd) in the ${context.raceName || "race"}! So close to the crown \u2014 let's sharpen up and take 1st next time.`;
-    case "race-lost":
-      return `${context.finishPosition ? `#${context.finishPosition}` : "Tough finish"} in the ${context.raceName || "race"} today\u2026 I'm frustrated, sure, but I'm not done. Help me come back stronger.`;
+      return `Top three finish (#${context.finishPosition || 2}) in the ${context.raceName || "race"}! So close to the crown \u2014 let's sharpen up and take 1st next time.`;
+    case "race-lost": {
+      const variants = [
+        `#${context.finishPosition || "\u2014"} in the ${context.raceName || "race"} today. Good benchmark against tough rivals \u2014 let's check our split notes and bounce back sharper.`,
+        `Didn't land the podium in the ${context.raceName || "race"} (#${context.finishPosition || "\u2014"}), though the pace felt faster entering the final curve. Onward to the next block!`,
+        `Solid battle out there in the ${context.raceName || "race"} (#${context.finishPosition || "\u2014"}). A bit more stamina or one clean skill trigger changes that stretch completely!`
+      ];
+      return variants[Math.abs((context.finishPosition || 0) + charId.length) % variants.length];
+    }
     case "plan-completed":
       return `That ${context.planTitle || "plan"} we just wrapped up was genuinely awesome${styleHint ? ` \u2014 definitely glad I spent time with someone who gets my pace` : ""}. Let's do something again soon!`;
     default:
       return `${name} smiles warmly. "Thanks for today, Trainer. Let's keep making great memories at Tracen!"`;
   }
+}
+
+// src/data/relationships/protectedCharacters.ts
+var PROTECTED_CHARACTERS_LIST = [
+  {
+    charId: "almond-eye",
+    name: "Almond Eye",
+    reason: "Listed as an enrolled Junior Division (\u4E2D\u7B49\u90E8 / 2nd-year middle school) student at Tracen Academy.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E82\u5E74)"
+  },
+  {
+    charId: "biko-pegasus",
+    name: "Biko Pegasus",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "atwiki.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "haru-urara",
+    name: "Haru Urara",
+    reason: "Explicitly documented as a Junior Division (\u4E2D\u7B49\u90E8) student and young student archetype.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8) / Main story"
+  },
+  {
+    charId: "hishi-akebono",
+    name: "Hishi Akebono",
+    reason: "Explicitly documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "mayano-top-gun",
+    name: "Mayano Top Gun",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "kamigame.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "nishino-flower",
+    name: "Nishino Flower",
+    reason: "Explicitly documented as a young prodigy who skipped grades into Junior Division (\u4E2D\u7B49\u90E8).",
+    source: "umamusume.wikiru.jp (\u98DB\u3073\u7D1A / \u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "sweep-tosho",
+    name: "Sweep Tosho",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "twin-turbo",
+    name: "Twin Turbo",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "game8.jp (\u4E2D\u7B49\u90E8)"
+  }
+];
+var PROTECTED_CHARACTER_IDS = new Set(
+  PROTECTED_CHARACTERS_LIST.map((p) => p.charId)
+);
+var PROTECTED_CHARACTER_BY_ID = Object.fromEntries(PROTECTED_CHARACTERS_LIST.map((p) => [p.charId, p]));
+function isProtectedCharacter(charId) {
+  return PROTECTED_CHARACTER_IDS.has(charId);
+}
+
+// src/data/trainer/careerEvents.ts
+function makeEventId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+var CAREER_EVENT_TEMPLATES = [
+  {
+    id: "extra-lap-teammate",
+    kind: "teammate",
+    build: (name, rival) => ({
+      templateId: "extra-lap-teammate",
+      kind: "teammate",
+      title: "After-Hours Pace Work",
+      description: `${rival} notices ${name} staying late on the dirt bank and offers to run side-by-side splits.`,
+      dialogue: `"Hey Trainer, ${rival} challenged me to a 400m finish drill! Should we join in or keep to our cool-down?"`,
+      choices: [
+        {
+          id: "join-splits",
+          label: "Run the sharp 400m splits",
+          hint: "+Speed, +Power, -12 Energy, +16 SP",
+          statDelta: { speed: 12, power: 8 },
+          energyDelta: -12,
+          skillPointsDelta: 16,
+          bondDelta: 1,
+          interactionType: "training_guidance",
+          outcomeText: `They traded blistering surges down the lamp-lit stretch \u2014 a sharp stride breakthrough!`
+        },
+        {
+          id: "pace-study",
+          label: "Watch tape & trade pacing notes",
+          hint: "+Wit, +12 SP, +8 Energy",
+          statDelta: { wit: 10 },
+          energyDelta: 8,
+          skillPointsDelta: 12,
+          bondDelta: 0.9,
+          interactionType: "casual_chat",
+          outcomeText: `Both runners left smiling with sharper pacing notes and lighter legs.`
+        }
+      ]
+    })
+  },
+  {
+    id: "rival-staredown",
+    kind: "rival",
+    build: (name, rival) => ({
+      templateId: "rival-staredown",
+      kind: "rival",
+      title: "Unexpected Tunnel Crossing",
+      description: `${rival} stops near the paddock walkway and sizes up ${name} before the next graded fixture.`,
+      dialogue: `"${rival} just told me she won't yield the rail next time. I'm fired up \u2014 what's our call?"`,
+      choices: [
+        {
+          id: "accept-challenge",
+          label: "Accept the rivalry head-on",
+          hint: "+Guts, +Mood, +18 SP, +Rep",
+          statDelta: { guts: 12 },
+          moodStep: 1,
+          skillPointsDelta: 18,
+          reputationDelta: 1,
+          bondDelta: 1,
+          interactionType: "training_guidance",
+          outcomeText: `${name}'s eyes sharpened with quiet resolve \u2014 the paddock chatter noticed immediately.`
+        },
+        {
+          id: "stay-composed",
+          label: "Keep composure & study her style",
+          hint: "+Wit, +Stamina, +14 SP",
+          statDelta: { wit: 8, stamina: 6 },
+          skillPointsDelta: 14,
+          bondDelta: 0.8,
+          interactionType: "training_guidance",
+          outcomeText: `Staying cool kept nerves steady while filing away valuable notes on ${rival}'s closing kick.`
+        }
+      ]
+    })
+  },
+  {
+    id: "quiet-slump-check",
+    kind: "struggle",
+    condition: (_t, tr) => tr.mood === "Bad" || tr.mood === "Awful" || tr.energy < 45,
+    build: (name) => ({
+      templateId: "quiet-slump-check",
+      kind: "struggle",
+      title: "A Heavy Stride in the Breeze",
+      description: `${name} looks unusually quiet after tying her racing flats, pausing longer than usual on the bench.`,
+      dialogue: `"Sorry, Trainer\u2026 my legs feel a step behind my own expectations today."`,
+      choices: [
+        {
+          id: "warm-walk",
+          label: "Take a slow walk & listen without pushing",
+          hint: "+22 Energy, +1 Mood, clears mild condition, +1.5 Bond",
+          energyDelta: 22,
+          moodStep: 1,
+          clearsMinorCondition: true,
+          bondDelta: 1.5,
+          interactionType: "race_defeat_support",
+          outcomeText: `The pressure lifted off ${name}'s shoulders. She nodded softly and smiled \u2014 ready to reset cleanly.`
+        },
+        {
+          id: "tea-break",
+          label: "Share warm chamomile tea by the courtyard",
+          hint: "+15 Energy, +1 Recovery Tea item, +1.2 Bond",
+          energyDelta: 15,
+          grantsItemId: "vitality-tea",
+          bondDelta: 1.2,
+          interactionType: "shared_recreation",
+          outcomeText: `A quiet mug of tea warmed both hands and tucked a fresh spare pouch into your Trainer bag.`
+        }
+      ]
+    })
+  },
+  {
+    id: "cafe-break-find",
+    kind: "recreation",
+    build: (name) => ({
+      templateId: "cafe-break-find",
+      kind: "recreation",
+      title: "Secret Menu at the Cafeteria",
+      description: `The Tracen head chef unveiled an unannounced carrot-curry recovery plate just before closing.`,
+      dialogue: `"Look at that portion! Trainer, should we grab the last two plates or split the herbal tonic set?"`,
+      choices: [
+        {
+          id: "curry-plate",
+          label: "Split the hearty recovery platter",
+          hint: "+28 Energy, +1 Mood, +6 Power",
+          energyDelta: 28,
+          moodStep: 1,
+          statDelta: { power: 6 },
+          bondDelta: 1,
+          interactionType: "shared_recreation",
+          outcomeText: `${name} cleared the bowl beaming \u2014 pure Tracen recovery fuel!`
+        },
+        {
+          id: "tonic-pack",
+          label: "Pack Sports Tonic for busy race weeks",
+          hint: "+14 Energy, +1 Tracen Sports Tonic item",
+          energyDelta: 14,
+          grantsItemId: "stamina-drink",
+          bondDelta: 0.8,
+          interactionType: "shared_recreation",
+          outcomeText: `Smart prep! Stored a chilled Tracen Sports Tonic in your Inventory.`
+        }
+      ]
+    })
+  },
+  {
+    id: "fans-cheering-letter",
+    kind: "celebration",
+    condition: (_t, tr) => tr.totalWins >= 1,
+    build: (name) => ({
+      templateId: "fans-cheering-letter",
+      kind: "celebration",
+      title: "Fan Letters at the Mailroom",
+      description: `A small bundle of handwritten letters arrived addressed to ${name} after her recent outing.`,
+      dialogue: `"People were actually watching our stride\u2026 I want to answer every single one neatly!"`,
+      choices: [
+        {
+          id: "write-together",
+          label: "Help draft warm thank-you notes",
+          hint: "+Mood, +20 SP, +2.0 Rep, +1.3 Bond",
+          moodStep: 1,
+          skillPointsDelta: 20,
+          reputationDelta: 2,
+          bondDelta: 1.3,
+          interactionType: "casual_chat",
+          outcomeText: `Writing side by side turned a quiet afternoon into a genuine career milestone.`
+        },
+        {
+          id: "ribbon-gift",
+          label: "Pick up a keepsake charm for next race",
+          hint: "+1 Victory Ribbon Charm item, +12 SP",
+          grantsItemId: "ribbon-charm",
+          skillPointsDelta: 12,
+          bondDelta: 1,
+          interactionType: "gift_or_prize",
+          outcomeText: `Added a Victory Ribbon Charm to your Trainer Inventory for her next big gate!`
+        }
+      ]
+    })
+  },
+  // --- SECRET / CONDITIONAL EVENTS (inspired by GameTora secret events) ---
+  {
+    id: "secret-iron-consistency",
+    kind: "secret",
+    isSecret: true,
+    condition: (_t, tr) => tr.totalTrainings >= 6 && tr.activeConditions.length === 0,
+    build: (name) => ({
+      templateId: "secret-iron-consistency",
+      kind: "secret",
+      isSecret: true,
+      title: "Secret Event: Unblemished Routine",
+      description: `Veterans along the turf fence stop to admire ${name}'s spotless injury-free training block.`,
+      dialogue: `"Trainer, did you hear? The senior coaches called our conditioning textbook work!"`,
+      choices: [
+        {
+          id: "claim-edge",
+          label: "Lock in the breakthrough rhythm",
+          hint: "Secret reward: +14 all core gains (SPD/STA/GTS), +35 SP, +3 Rep",
+          statDelta: { speed: 14, stamina: 14, guts: 12 },
+          skillPointsDelta: 35,
+          reputationDelta: 3,
+          moodStep: 1,
+          bondDelta: 1.8,
+          interactionType: "training_guidance",
+          outcomeText: `A rare hidden milestone unlocked \u2014 ${name}'s durability shines across the campus!`
+        }
+      ]
+    })
+  },
+  {
+    id: "secret-undefeated-spark",
+    kind: "secret",
+    isSecret: true,
+    condition: (_t, tr) => tr.totalWins >= 3 && tr.totalWins === tr.totalRaces,
+    build: (name) => ({
+      templateId: "secret-undefeated-spark",
+      kind: "secret",
+      isSecret: true,
+      title: "Secret Event: Undefeated Momentum",
+      description: `Reporters whisper in the press room as ${name} keeps a flawless winning streak intact.`,
+      dialogue: `"Everyone's watching our next gate now. I'm glad it's us walking out there together!"`,
+      choices: [
+        {
+          id: "press-legend",
+          label: "Embrace the undefeated banner",
+          hint: "Secret reward: +15 Speed, +15 Wit, +45 SP, +4.5 Rep",
+          statDelta: { speed: 15, wit: 15 },
+          skillPointsDelta: 45,
+          reputationDelta: 4.5,
+          moodStep: 1,
+          bondDelta: 2.2,
+          interactionType: "race_victory",
+          outcomeText: `An extraordinary hidden honor \u2014 Tracen buzzes with talk of a breakout prodigy!`
+        }
+      ]
+    })
+  },
+  {
+    id: "secret-plushie-fanclub",
+    kind: "secret",
+    isSecret: true,
+    condition: (trainer) => (trainer.inventory.plushies?.length || 0) >= 5,
+    build: (name) => ({
+      templateId: "secret-plushie-fanclub",
+      kind: "secret",
+      isSecret: true,
+      title: "Secret Event: Dorm Plushie Parade",
+      description: `Your arcade claw-machine hauls have lined an entire window sill with adorable mascots.`,
+      dialogue: `"Ehehe\u2026 my roommates thought we opened a souvenir shop! Everyone came by cheering for us."`,
+      choices: [
+        {
+          id: "display-pride",
+          label: "Organize the lucky shelf together",
+          hint: "Secret reward: +25 Energy, +2 Mood, +30 SP, +1 Victory Ribbon Charm",
+          energyDelta: 25,
+          moodStep: 2,
+          skillPointsDelta: 30,
+          grantsItemId: "ribbon-charm",
+          bondDelta: 2,
+          interactionType: "gift_or_prize",
+          outcomeText: `Good vibes filled the entire dorm hallway \u2014 plus a lucky charm tucked in your bag!`
+        }
+      ]
+    })
+  }
+];
+function pickDynamicCareerEvent(params) {
+  const { trainer, trainee, dayNumber } = params;
+  const rng = params.rng || Math.random;
+  const nowIso = params.nowIso || (/* @__PURE__ */ new Date()).toISOString();
+  const char = getCharacterById(trainee.charId);
+  const charName = char?.name || trainee.charId;
+  const rivalId = char?.closeFriends?.[0];
+  const rivalName = rivalId && getCharacterById(rivalId)?.name || "Happy Meek";
+  const completed = new Set(trainer.completedEventIds || []);
+  const readySecrets = CAREER_EVENT_TEMPLATES.filter(
+    (t) => t.isSecret && !completed.has(t.id) && (!t.condition || t.condition(trainer, trainee))
+  );
+  if (readySecrets.length > 0 && rng() < 0.65) {
+    const picked2 = readySecrets[0];
+    return {
+      id: makeEventId("ev-sec"),
+      charId: trainee.charId,
+      dayNumber,
+      createdAt: nowIso,
+      ...picked2.build(charName, rivalName, dayNumber)
+    };
+  }
+  const pool = CAREER_EVENT_TEMPLATES.filter(
+    (t) => !t.isSecret && (!t.condition || t.condition(trainer, trainee))
+  );
+  if (pool.length === 0) return null;
+  const picked = pool[Math.floor(rng() * pool.length)];
+  return {
+    id: makeEventId("ev-dyn"),
+    charId: trainee.charId,
+    dayNumber,
+    createdAt: nowIso,
+    ...picked.build(charName, rivalName, dayNumber)
+  };
 }
 
 // server/imageFetcher.ts
@@ -23208,65 +23861,6 @@ function applyDimensionInteraction(params) {
   };
 }
 
-// src/data/relationships/protectedCharacters.ts
-var PROTECTED_CHARACTERS_LIST = [
-  {
-    charId: "almond-eye",
-    name: "Almond Eye",
-    reason: "Listed as an enrolled Junior Division (\u4E2D\u7B49\u90E8 / 2nd-year middle school) student at Tracen Academy.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E82\u5E74)"
-  },
-  {
-    charId: "biko-pegasus",
-    name: "Biko Pegasus",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "atwiki.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "haru-urara",
-    name: "Haru Urara",
-    reason: "Explicitly documented as a Junior Division (\u4E2D\u7B49\u90E8) student and young student archetype.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8) / Main story"
-  },
-  {
-    charId: "hishi-akebono",
-    name: "Hishi Akebono",
-    reason: "Explicitly documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "mayano-top-gun",
-    name: "Mayano Top Gun",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "kamigame.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "nishino-flower",
-    name: "Nishino Flower",
-    reason: "Explicitly documented as a young prodigy who skipped grades into Junior Division (\u4E2D\u7B49\u90E8).",
-    source: "umamusume.wikiru.jp (\u98DB\u3073\u7D1A / \u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "sweep-tosho",
-    name: "Sweep Tosho",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "twin-turbo",
-    name: "Twin Turbo",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "game8.jp (\u4E2D\u7B49\u90E8)"
-  }
-];
-var PROTECTED_CHARACTER_IDS = new Set(
-  PROTECTED_CHARACTERS_LIST.map((p) => p.charId)
-);
-var PROTECTED_CHARACTER_BY_ID = Object.fromEntries(PROTECTED_CHARACTERS_LIST.map((p) => [p.charId, p]));
-function isProtectedCharacter(charId) {
-  return PROTECTED_CHARACTER_IDS.has(charId);
-}
-
 // src/data/relationships/blockingReconciliationProfiles.ts
 var CANON_RECONCILIATION_OVERRIDES = {
   "agnes-tachyon": {
@@ -29123,6 +29717,157 @@ Send your natural, personal follow-up DM right now.`,
     });
   } catch {
     return res.json({ reply: safeFallback, usedFallback: true });
+  }
+});
+app.post("/api/trainer/generate-pitch", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: "Invalid request origin." });
+  }
+  const body = req.body || {};
+  const charId = String(body.charId || "").trim();
+  const char = CHARACTER_BY_ID[charId];
+  const profile = getTraineeProfile(charId);
+  if (!char || !profile) {
+    return res.status(404).json({ error: "Recruitable character not found." });
+  }
+  const validStyles = ["sincere", "ambitious", "analytical", "gentle", "bold"];
+  const pitchStyle = validStyles.includes(body.pitchStyle) ? body.pitchStyle : profile.preferredPitchStyle;
+  const bond = Math.max(0, Math.min(100, Number(body.bond) || 0));
+  const reputation = Math.max(0, Math.min(100, Number(body.reputation) || 0));
+  const trainerName = String(body.trainerName || "Trainer").trim().slice(0, 48) || "Trainer";
+  const rosterNames = Array.isArray(body.existingTraineeNames) ? body.existingTraineeNames.map((n) => String(n || "").trim().slice(0, 40)).filter(Boolean).slice(0, 8) : [];
+  const styleLines = {
+    sincere: `I want to build a training plan around who you truly are, ${char.name}, not force you into someone else's mold. I'll show up every single morning, listen to how your legs actually feel, and earn your trust step by step.`,
+    ambitious: `${char.name}, I'm aiming for the very top of the Twinkle Series with you \u2014 not just participating, but setting a standard the whole paddock remembers. Let's sharpen every stride toward a G1 crown together.`,
+    analytical: `Looking closely at your stride profile and preferred distance, I've mapped out a balanced pacing and stamina progression tailored specifically to your strengths. With structured split work and smart recovery, we can peak cleanly for your target fixtures.`,
+    gentle: `No rush and no pressure to be perfect on day one, ${char.name}. I'd be honored to walk beside you at your own pace, celebrate the small breakthroughs, and help make every race feel meaningful.`,
+    bold: `You have the kind of presence that turns heads the moment the gate opens, ${char.name}. Trust me with your reins, and let's prove to everyone at Tracen Academy what we can accomplish side by side.`
+  };
+  const rosterHint = rosterNames.length > 0 ? ` Working alongside ${rosterNames[0]} has shown me how much tailored care matters.` : "";
+  const fallbackPitch = `${styleLines[pitchStyle]}${rosterHint} \u2014 ${trainerName}`;
+  if (!process.env.GEMINI_API_KEY) {
+    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+  }
+  const protectedChar = isProtectedCharacter(char.id);
+  try {
+    const interaction = await callGeminiInteraction({
+      input: `Target Uma: ${char.name}
+Personality: ${char.personality}
+Recruitment expectation: ${profile.recruitmentExpectation}
+Preferred pitch style: ${profile.preferredPitchStyle}
+Requested pitch style: ${pitchStyle}
+Current Bond: ${bond.toFixed(1)}/100 | Trainer Reputation: ${Math.round(reputation)}/100
+Trainer name: ${trainerName}
+Existing roster: ${rosterNames.length > 0 ? rosterNames.join(", ") : "None yet (first trainee)"}
+Write a thoughtful, natural 2\u20133 sentence recruitment pitch from the Trainer directly to ${char.name}.`,
+      system_instruction: `You write authentic, respectful Trainer recruitment pitches inside Tracen Academy (Umamusume: Pretty Derby).
+Rules:
+- First-person voice from the Trainer addressing ${char.name} directly.
+- Speak specifically to her canon racing outlook (${profile.trainerShouldDemonstrate}) and requested style (${pitchStyle}).
+- Do NOT sound generic, desperate, or robotic. Do NOT mention numeric stats, percentages, or game mechanics.
+${protectedChar ? "- PROTECTED CHARACTER SAFEGUARD: Keep the tone strictly wholesome, respectful, and focused on mentorship and racing." : ""}
+- Output JSON with a single "pitch" string (2\u20133 concise sentences, under 320 characters).`,
+      timeoutMs: 9e3,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: { pitch: { type: "string" } },
+          required: ["pitch"]
+        }
+      }
+    });
+    const parsed = extractJson(interaction.output_text, "parse trainer pitch");
+    const aiPitch = String(parsed.pitch || "").trim().slice(0, 420);
+    if (aiPitch && !doesReplyCompromiseBoundary(aiPitch)) {
+      return res.json({ pitch: aiPitch, pitchStyle, usedFallback: false });
+    }
+    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+  } catch {
+    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+  }
+});
+app.post("/api/trainer/career-event", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: "Invalid request origin." });
+  }
+  const body = req.body || {};
+  if (!body.trainer || !body.trainee?.charId) {
+    return res.status(400).json({ error: "trainer and trainee are required." });
+  }
+  const char = CHARACTER_BY_ID[body.trainee.charId];
+  if (!char) {
+    return res.status(404).json({ error: "Character not found." });
+  }
+  const dayNumber = Math.max(1, Math.floor(Number(body.dayNumber) || 1));
+  const baseEvent = pickDynamicCareerEvent({
+    trainer: body.trainer,
+    trainee: body.trainee,
+    dayNumber
+  });
+  if (!baseEvent) {
+    return res.json({ event: null, usedFallback: true });
+  }
+  if (!process.env.GEMINI_API_KEY) {
+    return res.json({ event: baseEvent, usedFallback: true });
+  }
+  const protectedChar = isProtectedCharacter(char.id);
+  try {
+    const interaction = await callGeminiInteraction({
+      input: `Character: ${char.name} (${char.personality})
+Voice: ${char.voiceStyle}
+Event kind: ${baseEvent.kind}${baseEvent.isSecret ? " (Secret conditional milestone)" : ""}
+Base title: ${baseEvent.title}
+Base description: ${baseEvent.description}
+Base dialogue: ${baseEvent.dialogue}
+Polish the title, 1-sentence scene description, and 1\u20132 sentence in-character dialogue line from ${char.name}. Keep the exact same situation and mood so the existing choice buttons fit seamlessly.`,
+      system_instruction: `You polish short in-menu Tracen Academy career event text for UmaX.
+Rules:
+- Preserve the exact premise and character relationships from the base event.
+- Do NOT invent story-exclusive NPCs from Scenery (Act 1, Ch. 5) or An Inescapable Fear.
+- Keep dialogue strictly in ${char.name}'s authentic voice.
+${protectedChar ? "- PROTECTED CHARACTER SAFEGUARD: Keep strictly wholesome and non-romantic." : ""}
+- Never mention game mechanics or stat numbers.`,
+      timeoutMs: 9e3,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            description: { type: "string" },
+            dialogue: { type: "string" }
+          },
+          required: ["title", "description", "dialogue"]
+        }
+      }
+    });
+    const parsed = extractJson(
+      interaction.output_text,
+      "parse career event"
+    );
+    const nextTitle = String(parsed.title || "").trim().slice(0, 72);
+    const nextDesc = String(parsed.description || "").trim().slice(0, 220);
+    const nextDialogue = String(parsed.dialogue || "").trim().slice(0, 260);
+    const safeOk = nextTitle && nextDesc && nextDialogue && !doesReplyCompromiseBoundary(`${nextTitle} ${nextDesc} ${nextDialogue}`);
+    if (!safeOk) {
+      return res.json({ event: baseEvent, usedFallback: true });
+    }
+    return res.json({
+      event: {
+        ...baseEvent,
+        title: nextTitle,
+        description: nextDesc,
+        dialogue: nextDialogue
+      },
+      usedFallback: false
+    });
+  } catch {
+    return res.json({ event: baseEvent, usedFallback: true });
   }
 });
 app.post("/api/social/reconcile", async (req, res) => {

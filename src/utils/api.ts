@@ -1151,3 +1151,29 @@ export async function apiReconcileCharacter(params: {
     persona: params.persona,
   });
 }
+
+export async function apiGenerateTrainerPitch(params: {
+  charId: string;
+  pitchStyle?: import('./trainerEngine').PitchStyle;
+  bond?: number;
+  reputation?: number;
+  trainerName?: string;
+  existingTraineeNames?: string[];
+}) {
+  return postJson<{
+    pitch: string;
+    pitchStyle: import('./trainerEngine').PitchStyle;
+    usedFallback: boolean;
+  }>('/api/trainer/generate-pitch', params);
+}
+
+export async function apiGenerateCareerEvent(params: {
+  trainer: import('../types/social').TrainerState;
+  trainee: import('../types/social').TraineeRecord;
+  dayNumber: number;
+}) {
+  return postJson<{
+    event: import('../types/social').DynamicCareerEvent | null;
+    usedFallback: boolean;
+  }>('/api/trainer/career-event', params);
+}
