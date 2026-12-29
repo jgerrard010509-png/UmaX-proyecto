@@ -1214,15 +1214,23 @@ export interface RegisterError {
     | 'DUPLICATE_ACCOUNT'
     | 'USERNAME_TAKEN'
     | 'HANDLE_TAKEN'
-    | 'RESERVED_HANDLE';
+    | 'RESERVED_HANDLE'
+    | 'CREATOR_CLAIM_REQUIRED';
   requiresConfirm?: boolean;
   error: string;
+}
+
+function verifyCreatorClaimPasscode(provided: string | undefined, expected: string): boolean {
+  const actualHash = crypto.createHash('sha256').update(String(provided || ''), 'utf8').digest();
+  const expectedHash = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  return crypto.timingSafeEqual(actualHash, expectedHash);
 }
 
 export function registerAccount(params: {
   username: string;
   publicHandle: string;
   password: string;
+  creatorClaimCode?: string;
 }): RegisterResult | RegisterError {
   const db = loadDb();
   const cleanUsername = sanitizeUsernameInput(params.username);
@@ -1258,7 +1266,9 @@ export function registerAccount(params: {
     };
   }
 
-  // First legitimate account registered with username 'sahnenmann' becomes the exclusive creator!
+  // First legitimate account registered with username 'sahnenmann' becomes the exclusive creator.
+  // When CREATOR_CLAIM_PASSCODE is configured on the server, require it so nobody else can claim
+  // the creator account after a fresh deployment or container reset.
   const isClaimingCreatorAccount =
     !db.creatorAccountId && usernameNorm === CREATOR_CANONICAL_USERNAME;
   if (db.creatorAccountId && usernameNorm === CREATOR_CANONICAL_USERNAME) {
@@ -1268,6 +1278,18 @@ export function registerAccount(params: {
       code: 'DUPLICATE_ACCOUNT',
       error: 'The reserved creator account is already registered.',
     };
+  }
+  const configuredClaimPasscode = (process.env.CREATOR_CLAIM_PASSCODE || '').trim();
+  if (isClaimingCreatorAccount && configuredClaimPasscode) {
+    if (!verifyCreatorClaimPasscode(params.creatorClaimCode, configuredClaimPasscode)) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'CREATOR_CLAIM_REQUIRED',
+        error:
+          'A valid creator claim passcode is required to register the reserved creator account.',
+      };
+    }
   }
   if (!isClaimingCreatorAccount && isReservedCreatorHandle(cleanUsername)) {
     return {
@@ -1698,6 +1720,52 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         it?.totalActionsCompleted ?? 0
       ),
     };
+  }
+
+  // Never drop existing plan/activity conversation turns across saves or syncs
+  if (Array.isArray(base.activities) || Array.isArray(inc.activities)) {
+    const rankStatus = (st?: string) => (st === 'completed' ? 3 : st === 'active' ? 2 : 1);
+    const actMap = new Map<string, WorldState['activities'][number]>();
+    const order: string[] = [];
+    for (const a of Array.isArray(inc.activities) ? inc.activities : []) {
+      if (!a?.id) continue;
+      if (!actMap.has(a.id)) order.push(a.id);
+      actMap.set(a.id, a);
+    }
+    for (const b of Array.isArray(base.activities) ? base.activities : []) {
+      if (!b?.id) continue;
+      const incAct = actMap.get(b.id);
+      if (!incAct) {
+        order.push(b.id);
+        actMap.set(b.id, b);
+        continue;
+      }
+      const bTurns = Array.isArray(b.turns) ? b.turns : [];
+      const iTurns = Array.isArray(incAct.turns) ? incAct.turns : [];
+      const keepBaseTurns = bTurns.length > iTurns.length;
+      const nextStatus =
+        rankStatus(b.status) > rankStatus(incAct.status) ? b.status : incAct.status;
+      actMap.set(b.id, {
+        ...(keepBaseTurns ? { ...incAct, ...b } : { ...b, ...incAct }),
+        status: nextStatus,
+        turns: keepBaseTurns ? bTurns : iTurns,
+        suggestedChoices:
+          nextStatus === 'completed'
+            ? []
+            : keepBaseTurns
+              ? b.suggestedChoices ?? incAct.suggestedChoices
+              : incAct.suggestedChoices ?? b.suggestedChoices,
+        startedAt: b.startedAt || incAct.startedAt,
+        completedAt: nextStatus === 'completed' ? incAct.completedAt || b.completedAt : undefined,
+        pendingBondDelta:
+          nextStatus === 'completed'
+            ? 0
+            : keepBaseTurns
+              ? b.pendingBondDelta ?? incAct.pendingBondDelta
+              : incAct.pendingBondDelta ?? b.pendingBondDelta,
+      });
+    }
+    merged.activities = order.map((id) => actMap.get(id)!).filter(Boolean).slice(0, 40);
   }
 
   // Never drop existing DMs or truncate historical DM threads

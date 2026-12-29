@@ -47,6 +47,8 @@ interface ActivitiesViewProps {
   relations: Record<string, CharacterRelation>;
   userPersona: UserPersona;
   initialCharId: string | null;
+  resumeActivityId?: string | null;
+  onClearResumeActivityId?: () => void;
   currentDay?: number;
   currentHour?: number;
   simulationStartDate?: string;
@@ -106,6 +108,8 @@ export function ActivitiesView({
   relations,
   userPersona,
   initialCharId,
+  resumeActivityId = null,
+  onClearResumeActivityId,
   currentDay = 1,
   currentHour = 9,
   simulationStartDate = DEFAULT_SIMULATION_START_DATE,
@@ -121,9 +125,9 @@ export function ActivitiesView({
   upcomingRaces,
   onOpenRaceDay,
 }: ActivitiesViewProps) {
-  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
-  const [browsingList, setBrowsingList] = useState<boolean>(Boolean(initialCharId));
-  const [showCreator, setShowCreator] = useState<boolean>(Boolean(initialCharId));
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(resumeActivityId || null);
+  const [browsingList, setBrowsingList] = useState<boolean>(resumeActivityId ? false : Boolean(initialCharId));
+  const [showCreator, setShowCreator] = useState<boolean>(resumeActivityId ? false : Boolean(initialCharId));
   const [charQuery, setCharQuery] = useState('');
   const [chosenCharId, setChosenCharId] = useState<string>(initialCharId || 'admire-vega');
   const [title, setTitle] = useState('');
@@ -157,12 +161,21 @@ export function ActivitiesView({
   );
 
   useEffect(() => {
-    if (initialCharId) {
+    if (resumeActivityId) {
+      setSelectedActivityId(resumeActivityId);
+      setBrowsingList(false);
+      setShowCreator(false);
+      onClearResumeActivityId?.();
+    }
+  }, [resumeActivityId, onClearResumeActivityId]);
+
+  useEffect(() => {
+    if (initialCharId && !resumeActivityId) {
       setChosenCharId(initialCharId);
       setShowCreator(true);
       setBrowsingList(true);
     }
-  }, [initialCharId]);
+  }, [initialCharId, resumeActivityId]);
 
   // Keep scheduled date inside valid simulation range if universe switched
   useEffect(() => {
@@ -1010,6 +1023,11 @@ export function ActivitiesView({
                       <div className="text-[12px] text-[#536471] dark:text-[#71767B] truncate">
                         with {char?.name ?? 'Trainee'} · {act.location} ·{' '}
                         <span className="capitalize">{act.vibe}</span>
+                        {act.status === 'active' && (act.turns?.length ?? 0) > 0 && (
+                          <span className="ml-1.5 font-semibold text-amber-600 dark:text-amber-400">
+                            · {act.turns.length} {act.turns.length === 1 ? 'message' : 'messages'} saved
+                          </span>
+                        )}
                       </div>
                       {act.status !== 'completed' && (act.scheduledDay || act.scheduledPeriod) && (
                         <div className="mt-1">

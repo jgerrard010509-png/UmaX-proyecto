@@ -112,6 +112,7 @@ import {
 } from './src/utils/blockingReconciliation.js';
 import { classifyNicknameTone } from './src/utils/nicknames.js';
 import {
+  buildTemporalContinuityDirective,
   deriveVerifiedCreatorContinuityMemory,
   formatThreadHistoryForPrompt,
 } from './src/utils/memoryRecall.js';
@@ -568,7 +569,12 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) out[key] = decodeURIComponent(val);
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
   }
   return out;
 }
@@ -583,9 +589,24 @@ function extractSessionToken(req: Request): string | null {
   return cookies[SESSION_COOKIE_NAME] || null;
 }
 
+function isLocalPlainHttpHost(req: Request): boolean {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return host.startsWith('localhost') || host.startsWith('127.0.0.1') || host.startsWith('[::1]');
+}
+
 function isHttpsRequest(req: Request): boolean {
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  return req.secure || proto === 'https';
+  if (req.secure || proto === 'https' || req.protocol === 'https') return true;
+  const origin = String(req.headers.origin || '').toLowerCase();
+  if (origin.startsWith('https://')) return true;
+  const referer = String(req.headers.referer || '').toLowerCase();
+  if (referer.startsWith('https://')) return true;
+  const appUrl = String(process.env.APP_URL || '').trim().toLowerCase();
+  if (appUrl.startsWith('https://') && !isLocalPlainHttpHost(req)) return true;
+  return false;
 }
 
 function setSessionCookie(req: Request, res: Response, token: string): void {
@@ -631,7 +652,10 @@ function verifyMutationOrigin(req: Request): boolean {
   if (!origin) return true;
   try {
     const originHost = new URL(origin).host.toLowerCase();
-    const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+    const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
     return Boolean(expectedHost && originHost === expectedHost);
   } catch {
     return false;
@@ -721,14 +745,17 @@ app.get('/api/calendar/status', (req: Request, res: Response) => {
 // ============================================================
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Vary', 'Cookie, Origin');
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
   }
-  const { username, publicHandle, password } = (req.body || {}) as {
+  const { username, publicHandle, password, creatorClaimCode } = (req.body || {}) as {
     username?: string;
     publicHandle?: string;
     password?: string;
+    creatorClaimCode?: string;
   };
   try {
     const out = await withDbLock(() => {
@@ -736,6 +763,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         username: String(username || ''),
         publicHandle: String(publicHandle || ''),
         password: String(password || ''),
+        creatorClaimCode: typeof creatorClaimCode === 'string' ? creatorClaimCode : undefined,
       });
       if (!result.ok) {
         return { ok: false as const, result };
@@ -769,6 +797,8 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/login', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Vary', 'Cookie, Origin');
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -800,6 +830,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/logout', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Vary', 'Cookie, Origin');
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -817,6 +849,8 @@ app.post('/api/auth/logout', async (req: Request, res: Response) => {
 });
 
 app.get('/api/auth/me', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Vary', 'Cookie, Origin');
   try {
     const user = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
@@ -830,6 +864,8 @@ app.get('/api/auth/me', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/recover', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Vary', 'Cookie, Origin');
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -1119,7 +1155,12 @@ app.get('/api/account/backup/export', async (req: Request, res: Response) => {
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
-        return { ok: false as const, status: 401, error: 'Authentication required.' };
+        return {
+          ok: false as const,
+          status: 401,
+          code: 'UNAUTHENTICATED',
+          error: 'Authentication required.',
+        };
       }
       return {
         ok: true as const,
@@ -1128,7 +1169,7 @@ app.get('/api/account/backup/export', async (req: Request, res: Response) => {
       };
     });
     if (!out.ok) {
-      res.status(out.status).json({ error: out.error });
+      res.status(out.status).json({ code: out.code, error: out.error });
       return;
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -1146,6 +1187,7 @@ app.get('/api/account/backup/export', async (req: Request, res: Response) => {
 });
 
 app.post('/api/account/backup/preview', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -1154,12 +1196,20 @@ app.post('/api/account/backup/preview', async (req: Request, res: Response) => {
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
-        return { ok: false as const, status: 401, error: 'Authentication required.' };
+        return {
+          ok: false as const,
+          status: 401,
+          code: 'UNAUTHENTICATED',
+          error: 'Your session expired or the server restarted. Sign in again to preview and import this backup.',
+        };
       }
       return previewAccountBackupBundle(account, req.body);
     });
     if (!out.ok) {
-      res.status(out.status).json({ error: out.error });
+      res.status(out.status).json({
+        ...('code' in out && out.code ? { code: out.code } : {}),
+        error: out.error,
+      });
       return;
     }
     res.json(out);
@@ -1170,6 +1220,7 @@ app.post('/api/account/backup/preview', async (req: Request, res: Response) => {
 });
 
 app.post('/api/account/backup/restore', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: 'Invalid request origin.' });
     return;
@@ -1178,12 +1229,20 @@ app.post('/api/account/backup/restore', async (req: Request, res: Response) => {
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
-        return { ok: false as const, status: 401, error: 'Authentication required.' };
+        return {
+          ok: false as const,
+          status: 401,
+          code: 'UNAUTHENTICATED',
+          error: 'Your session expired or the server restarted. Sign in again to finish restoring this backup.',
+        };
       }
       return restoreAccountBackupBundle(account, req.body);
     });
     if (!out.ok) {
-      res.status(out.status).json({ error: out.error });
+      res.status(out.status).json({
+        ...('code' in out && out.code ? { code: out.code } : {}),
+        error: out.error,
+      });
       return;
     }
     res.json(out);
@@ -3167,7 +3226,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
       world: { name: string; premise: string; tone: string; activeEvent?: string };
       persona: { displayName: string; handle: string; role: string; bio: string; description?: string; followers?: number };
       character: CharacterBrief;
-      messages: Array<{ sender: 'user' | 'character'; text: string }>;
+      messages: Array<{ sender: 'user' | 'character'; text: string; createdAt?: string }>;
       recentTimeline: Array<{ authorName: string; content: string }>;
       userMessage: string;
       imageUrl?: string;
@@ -3308,10 +3367,18 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
         (trainerContext.recentNote ? ` Recent training note: ${trainerContext.recentNote}` : '')
       : '';
 
+    const dmUserTz = getRequestUserTimezone(req);
+    const dmNow = new Date();
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
-      userTimezone: getRequestUserTimezone(req),
+      userTimezone: dmUserTz,
+      now: dmNow,
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
+    const dmTemporalGapDirective = buildTemporalContinuityDirective({
+      messages: messages || [],
+      now: dmNow,
+      userTimezone: dmUserTz,
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
     const dmImageParts = buildGeminiImageParts({
@@ -3325,7 +3392,7 @@ app.post('/api/social/dm', async (req: Request, res: Response) => {
     const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat (Status AI style).
 ${loreContext}
 
-${clockContext}
+${clockContext}${dmTemporalGapDirective ? `\n\n${dmTemporalGapDirective}` : ''}
 ${upcomingPlansContext}${trainerContextLine}
 Character Sheet:
 - Dorm & Era: ${character.dorm} · ${character.era}
@@ -3367,6 +3434,8 @@ Rules:
       speakerLabel: (m) => (m.sender === 'user' ? persona.displayName : character.name),
       recentLimit: 26,
       recallLimit: 8,
+      now: dmNow,
+      userTimezone: dmUserTz,
     });
 
     const prompt = `World: ${world.name} (${world.tone})
@@ -4496,10 +4565,19 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
       topicText: `${groupName} ${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(' ')}`,
     });
 
+    const gcUserTz = getRequestUserTimezone(req);
+    const gcNow = new Date();
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
-      userTimezone: getRequestUserTimezone(req),
+      userTimezone: gcUserTz,
+      now: gcNow,
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
+    const gcTemporalGapDirective = buildTemporalContinuityDirective({
+      messages: messages || [],
+      now: gcNow,
+      userTimezone: gcUserTz,
+      isUserSender: (m) => m.sender === persona.displayName || m.sender === 'user',
     });
 
     const memberRules = members
@@ -4550,7 +4628,7 @@ app.post('/api/social/group-chat', async (req: Request, res: Response) => {
     const systemInstruction = `You run a lively private UmaX GROUP CHAT called "${groupName}" (Status AI style) with ${members.map((m) => m.name).join(', ')} and ${persona.displayName} (@${persona.handle}).
 ${loreContext}
 
-${clockContext}${groupDirective}
+${clockContext}${gcTemporalGapDirective ? `\n\n${gcTemporalGapDirective}` : ''}${groupDirective}
 
 Roster & Bond Status:
 ${formatCharacterRoster(members)}
@@ -4578,6 +4656,8 @@ Rules:
       speakerLabel: (m) => m.sender,
       recentLimit: 22,
       recallLimit: 6,
+      now: gcNow,
+      userTimezone: gcUserTz,
     });
 
     const prompt = `World: ${world.name} (${world.tone})
@@ -5146,7 +5226,7 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
       world: { name: string; tone: string };
       persona: { displayName: string; handle: string; role: string; bio?: string; description?: string };
       character: CharacterBrief;
-      messages: Array<{ sender: string; text: string }>;
+      messages: Array<{ sender: string; text: string; createdAt?: string }>;
       recentTimeline?: Array<{ authorName: string; content: string }>;
       reason?: string;
       allowPlanInvite?: boolean;
@@ -5173,10 +5253,18 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
       mood: character.mood,
     });
 
+    const proUserTz = getRequestUserTimezone(req);
+    const proNow = new Date();
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
-      userTimezone: getRequestUserTimezone(req),
+      userTimezone: proUserTz,
+      now: proNow,
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req),
+    });
+    const proTemporalGapDirective = buildTemporalContinuityDirective({
+      messages: messages || [],
+      now: proNow,
+      userTimezone: proUserTz,
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
 
@@ -5197,11 +5285,13 @@ app.post('/api/social/proactive-dm', async (req: Request, res: Response) => {
       speakerLabel: (m) => (m.sender === 'user' ? persona.displayName : character.name),
       recentLimit: 20,
       recallLimit: 6,
+      now: proNow,
+      userTimezone: proUserTz,
     });
     const hasOngoingConversation = (messages || []).length > 0;
 
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
-${clockContext}
+${clockContext}${proTemporalGapDirective ? `\n\n${proTemporalGapDirective}` : ''}
 ${upcomingPlansContext}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ''}
 Personality: ${character.personality}. Voice: ${character.voiceStyle}.

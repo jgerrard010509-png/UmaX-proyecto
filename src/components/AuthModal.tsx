@@ -26,6 +26,8 @@ import {
 
 interface AuthModalProps {
   hasLegacyLocalSave: boolean;
+  initialUsername?: string;
+  sessionNotice?: string | null;
   onAuthenticated: (
     user: AuthUser,
     options?: { isNewAccount?: boolean; importLegacyLocal?: boolean }
@@ -34,13 +36,20 @@ interface AuthModalProps {
 
 type AuthTab = 'login' | 'register' | 'recover';
 
-export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProps) {
+export function AuthModal({
+  hasLegacyLocalSave,
+  initialUsername = '',
+  sessionNotice = null,
+  onAuthenticated,
+}: AuthModalProps) {
   const [tab, setTab] = useState<AuthTab>('login');
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(initialUsername);
   const [publicHandle, setPublicHandle] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
+  const [creatorClaimCode, setCreatorClaimCode] = useState('');
+  const [needsCreatorClaimCode, setNeedsCreatorClaimCode] = useState(false);
   const [importLegacy, setImportLegacy] = useState(hasLegacyLocalSave);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +151,7 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
         username: cleanUser,
         publicHandle: cleanHandle,
         password,
+        creatorClaimCode: creatorClaimCode.trim() || undefined,
       });
       setAuthToken(res.token);
       setIssuedRecovery({
@@ -151,7 +161,13 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
       });
     } catch (err) {
       const typed = err as Error & { code?: string; requiresConfirm?: boolean };
-      if (typed.code === 'RESERVED_HANDLE' || typed.requiresConfirm) {
+      if (typed.code === 'CREATOR_CLAIM_REQUIRED') {
+        setNeedsCreatorClaimCode(true);
+        setError(
+          typed.message ||
+            'Enter the creator claim passcode configured on the server to claim this reserved account.'
+        );
+      } else if (typed.code === 'RESERVED_HANDLE' || typed.requiresConfirm) {
         setReservedDialog({
           requestedHandle: cleanHandle,
           message:
@@ -187,6 +203,9 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
         recoveryCode: recoveryCode.trim(),
         newPassword: password,
       });
+      if (res.token) {
+        setAuthToken(res.token);
+      }
       setIssuedRecovery({
         user: res.user,
         code: res.nextRecoveryCode,
@@ -319,6 +338,12 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
           ))}
         </div>
 
+        {sessionNotice && (
+          <div className="rounded-xl border border-[#1D9BF0]/30 bg-[#1D9BF0]/10 px-3.5 py-2.5 text-[12.5px] text-[#0F1419] dark:text-[#E7E9EA] leading-snug">
+            {sessionNotice}
+          </div>
+        )}
+
         {error && (
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] text-rose-600 dark:text-rose-400 space-y-2">
             <div>{error}</div>
@@ -448,6 +473,22 @@ export function AuthModal({ hasLegacyLocalSave, onAuthenticated }: AuthModalProp
                 />
               </div>
             </div>
+
+            {needsCreatorClaimCode && (
+              <div>
+                <label className="block text-[12px] font-bold text-[#536471] dark:text-[#8B98A5] mb-1">
+                  Creator Claim Passcode
+                </label>
+                <input
+                  type="password"
+                  value={creatorClaimCode}
+                  onChange={(e) => setCreatorClaimCode(e.target.value)}
+                  autoComplete="off"
+                  placeholder="Required to claim reserved creator account"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#EFF3F4] dark:bg-[#16181C] border border-amber-500/50 focus:border-[#1D9BF0] text-[14px] text-[#0F1419] dark:text-white focus:outline-none"
+                />
+              </div>
+            )}
 
             {hasLegacyLocalSave && (
               <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#1D9BF0]/10 border border-[#1D9BF0]/25 text-[12.5px] text-[#0F1419] dark:text-[#E7E9EA] cursor-pointer">

@@ -1,5 +1,6 @@
 import { evaluateNewUnlockedTitles } from '../data/specialTitles';
 import type {
+  ActivityPlan,
   CharacterRelation,
   CharacterTitleProgress,
   DirectMessage,
@@ -187,12 +188,78 @@ export function extractTouchedRelations(
   return touched;
 }
 
+function statusRank(status: ActivityPlan['status'] | undefined): number {
+  if (status === 'completed') return 3;
+  if (status === 'active') return 2;
+  return 1;
+}
+
+export function mergeActivitiesList(
+  baseList: ActivityPlan[] = [],
+  extraList: ActivityPlan[] = []
+): { activities: ActivityPlan[]; recoveredTurns: number } {
+  const map = new Map<string, ActivityPlan>();
+  const order: string[] = [];
+  let recoveredTurns = 0;
+
+  for (const act of baseList) {
+    if (!act?.id) continue;
+    if (!map.has(act.id)) order.push(act.id);
+    map.set(act.id, act);
+  }
+
+  for (const inc of extraList) {
+    if (!inc?.id) continue;
+    const prev = map.get(inc.id);
+    if (!prev) {
+      order.unshift(inc.id);
+      map.set(inc.id, inc);
+      recoveredTurns += inc.turns?.length || 1;
+      continue;
+    }
+    const prevTurns = Array.isArray(prev.turns) ? prev.turns : [];
+    const incTurns = Array.isArray(inc.turns) ? inc.turns : [];
+    const useIncTurns = incTurns.length > prevTurns.length;
+    const nextStatus: ActivityPlan['status'] =
+      statusRank(inc.status) >= statusRank(prev.status) ? inc.status : prev.status;
+    if (useIncTurns) {
+      recoveredTurns += incTurns.length - prevTurns.length;
+    }
+    const merged: ActivityPlan = {
+      ...(useIncTurns ? { ...prev, ...inc } : { ...inc, ...prev }),
+      status: nextStatus,
+      turns: useIncTurns ? incTurns : prevTurns,
+      suggestedChoices:
+        nextStatus === 'completed'
+          ? []
+          : useIncTurns
+            ? inc.suggestedChoices ?? prev.suggestedChoices
+            : prev.suggestedChoices ?? inc.suggestedChoices,
+      startedAt: prev.startedAt || inc.startedAt,
+      completedAt: nextStatus === 'completed' ? inc.completedAt || prev.completedAt : undefined,
+      pendingBondDelta:
+        nextStatus === 'completed'
+          ? 0
+          : useIncTurns
+            ? inc.pendingBondDelta ?? prev.pendingBondDelta
+            : prev.pendingBondDelta ?? inc.pendingBondDelta,
+    };
+    map.set(inc.id, merged);
+  }
+
+  return {
+    activities: order.map((id) => map.get(id)!).filter(Boolean).slice(0, 40),
+    recoveredTurns,
+  };
+}
+
 export interface UnsavedDraftPayload {
   universeId: string;
   universeName?: string;
   updatedAt: string;
   dms: Record<string, DirectMessage[]>;
   groupChats: GroupChat[];
+  activities?: ActivityPlan[];
   relations?: Record<string, CharacterRelation>;
 }
 
@@ -206,7 +273,8 @@ function defaultStorage(): StorageLike | null {
 
 /**
  * Saves an emergency local backup of critical universe progress (DMs, group chats,
- * Bond/relationship/title state, universe name) when saving or navigating away.
+ * active/planned activities with turns, Bond/relationship/title state, universe name)
+ * when saving or navigating away.
  * NEVER stores authentication tokens, passwords, or recovery codes.
  */
 export function saveUnsavedDraftToStorage(
@@ -231,6 +299,7 @@ export function saveUnsavedDraftToStorage(
         lastMoodSummary: g.lastMoodSummary,
         lastDeltas: g.lastDeltas,
       })),
+      activities: Array.isArray(snap.activities) ? snap.activities.slice(0, 40) : [],
       relations: extractTouchedRelations(snap.relations),
     };
     storage.setItem(getUnsavedDraftStorageKey(userId, universeId), JSON.stringify(payload));
@@ -363,6 +432,13 @@ export function mergeUnsavedDraftIntoState(
       }
     }
 
+    const mergedActs = Array.isArray(draft.activities) && draft.activities.length > 0
+      ? mergeActivitiesList(hydrated.activities || [], draft.activities)
+      : { activities: hydrated.activities || [], recoveredTurns: 0 };
+    if (mergedActs.recoveredTurns > 0) {
+      recoveredCount += mergedActs.recoveredTurns;
+    }
+
     const mergedRelations: WorldState['relations'] = { ...(hydrated.relations || {}) };
     for (const [cid, draftRel] of Object.entries(draft.relations || {})) {
       if (!draftRel) continue;
@@ -383,6 +459,7 @@ export function mergeUnsavedDraftIntoState(
         ...hydrated,
         dms: mergedDms,
         groupChats: Array.from(groupById.values()),
+        activities: mergedActs.activities,
         relations: mergedRelations,
       },
       recoveredCount,
@@ -447,6 +524,8 @@ export function reconcileConflictWorldState(
     mergedRelations[cid] = merged;
   }
 
+  const mergedActs = mergeActivitiesList(serverState.activities || [], localState.activities || []);
+
   return {
     ...serverState,
     ...localState,
@@ -456,6 +535,7 @@ export function reconcileConflictWorldState(
     },
     dms: mergedDms,
     groupChats: Array.from(groupById.values()),
+    activities: mergedActs.activities,
     relations: mergedRelations,
   };
 }
@@ -463,7 +543,7 @@ export function reconcileConflictWorldState(
 /**
  * Selects a keepalive-safe payload when a page is unloading (`pagehide`/`beforeunload`).
  * - If full serialized patch fits under 56 KiB -> keepalive with full state.
- * - Otherwise builds a compact delta (`dms`, `groupChats`, touched `relations`) and checks 56 KiB.
+ * - Otherwise builds a compact delta (`dms`, `groupChats`, `activities`, touched `relations`) and checks 56 KiB.
  * - If even the compact delta exceeds 56 KiB -> returns `{ patch, useKeepalive: false }` so the
  *   browser does not reject with `TypeError: Failed to fetch` (local draft already safeguards recovery).
  */
@@ -488,6 +568,7 @@ export function prepareKeepaliveSafeSavePatch(
   const compactState: Partial<WorldState> = {
     dms: snapshot.dms || {},
     groupChats: snapshot.groupChats || [],
+    activities: Array.isArray(snapshot.activities) ? snapshot.activities.slice(0, 40) : [],
     relations: extractTouchedRelations(snapshot.relations),
     totalActions: snapshot.totalActions,
   };

@@ -586,6 +586,14 @@ export function applyRelationUpdatesToMap(
         : Boolean(cur.blockedByCharacter);
 
     const hasDimensionEvent = Boolean(resolvedInteractionType || effectiveExplicitDeltas);
+    const positiveIntensity =
+      !reasonIndicatesBoundary &&
+      !boundaryIncreased &&
+      resolvedInteractionType &&
+      !NEGATIVE_INTERACTION_TYPES.has(resolvedInteractionType) &&
+      delta > 0
+        ? Math.min(1.65, 1.0 + Math.max(0, delta - 0.25) * 0.55)
+        : 1.0;
     const dimResult =
       hasDimensionEvent && resolvedInteractionType
         ? applyDimensionInteraction({
@@ -595,6 +603,7 @@ export function applyRelationUpdatesToMap(
             explicitDeltaOverrides: effectiveExplicitDeltas,
             interactionLog: cur.dimensionInteractionLog,
             currentDay: u.currentDay,
+            intensityMultiplier: positiveIntensity,
             isProtected: protectedChar,
             nowIso,
           })

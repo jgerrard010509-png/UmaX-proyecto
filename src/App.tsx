@@ -108,6 +108,7 @@ import {
   apiUpdatePersona,
   apiUploadImage,
   setAuthToken,
+  setUnauthorizedHandler,
   type AccountBackupSummary,
   type StorageStatusPayload,
 } from './utils/api';
@@ -415,6 +416,7 @@ export default function App() {
   const [sendingGroupId, setSendingGroupId] = useState<string | null>(null);
   const [eventPrefillCast, setEventPrefillCast] = useState<string[] | null>(null);
   const [activityDraftCharId, setActivityDraftCharId] = useState<string | null>(null);
+  const [resumeActivityId, setResumeActivityId] = useState<string | null>(null);
   const needsStarterPicker = Boolean(
     state.personaConfigured &&
       !state.starterCharId &&
@@ -559,6 +561,12 @@ export default function App() {
   const [showUniverseModal, setShowUniverseModal] = useState(false);
   const [backupModalState, setBackupModalState] = useState<BackupModalState | null>(null);
   const [backupImporting, setBackupImporting] = useState(false);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
+  const pendingBackupRef = useRef<{
+    filename: string;
+    bundle: import('./types/social').PortableBackupBundle;
+  } | null>(null);
+  const lastAuthUsernameRef = useRef<string>('');
   const [globalPersonas, setGlobalPersonas] = useState<GlobalPersonaTemplate[]>([]);
   const [showPersonaLibraryModal, setShowPersonaLibraryModal] = useState(false);
   const saveTimerRef = useRef<number | null>(null);
@@ -1081,6 +1089,29 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  // Track last active username and catch unexpected 401 responses (e.g., server restart while tab is open)
+  useEffect(() => {
+    if (authUser?.username) {
+      lastAuthUsernameRef.current = authUser.username;
+    }
+  }, [authUser?.username]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(({ url }) => {
+      if (authUser && activeUniverseId) {
+        saveUnsavedDraft(authUser.id, activeUniverseId, stateRef.current);
+      }
+      if (!url.startsWith('/api/account/backup/')) {
+        setSessionExpiredNotice(
+          'Your session expired or the server restarted. Sign in again to keep syncing — your unsaved progress in this tab is kept locally.'
+        );
+      }
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, [authUser, activeUniverseId]);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -3839,6 +3870,7 @@ export default function App() {
             ? state.persona.displayName
             : CHARACTER_BY_ID[m.senderId]?.name ?? m.senderId,
         text: m.text,
+        createdAt: m.createdAt,
       }));
 
       const res = await apiSendGroupChatMessage({
@@ -4065,6 +4097,7 @@ export default function App() {
     const startedStamp = activity.startedAt || new Date().toISOString();
 
     if (userInput || !activity.startedAt) {
+      immediateSaveNeededRef.current = true;
       setState((prev) => ({
         ...prev,
         activities: prev.activities.map((a) =>
@@ -4141,6 +4174,7 @@ export default function App() {
       let activityDimChanges: ActivityLogItem['dimensionChanges'] = [];
       let activityTitleToasts: string[] = [];
       let activityRelTransition: { fromLabel: string; toLabel: string } | undefined;
+      immediateSaveNeededRef.current = true;
       setState((prev) => {
         const currentPlan = prev.activities.find((a) => a.id === activity.id);
         const startAff =
@@ -4613,11 +4647,13 @@ export default function App() {
       scheduledDateKey: resolvedDateKey,
       scheduledPeriod: resolvedPeriod,
     };
+    immediateSaveNeededRef.current = true;
     setState((prev) => ({
       ...prev,
       activities: dedupeActivities([newPlan, ...prev.activities]).slice(0, 40),
     }));
     if (shouldStart) {
+      setResumeActivityId(newPlan.id);
       await runActivityTurnInternal(newPlan);
     } else {
       const simLabel = dayNumberToSimDate(resolvedDay, epoch).formattedMonthDay;
@@ -4831,6 +4867,20 @@ export default function App() {
     setSelectedCharId(null);
     setActiveTab('activities');
     if (ref) {
+      const normalizedTitle = ref.title.trim().toLowerCase();
+      const existingPlan = state.activities.find(
+        (a) =>
+          a.charId === charId &&
+          a.status !== 'completed' &&
+          a.title.trim().toLowerCase() === normalizedTitle
+      );
+      if (existingPlan) {
+        setResumeActivityId(existingPlan.id);
+        if (existingPlan.status === 'planned' && (existingPlan.turns?.length ?? 0) === 0) {
+          await runActivityTurnInternal(existingPlan);
+        }
+        return;
+      }
       await handleCreateActivity({
         charId,
         title: ref.title,
@@ -5827,9 +5877,9 @@ export default function App() {
 
   const handleRestoreBackup = async (file: File) => {
     if (!authUser) return;
+    let parsed: Record<string, unknown> | null = null;
     try {
       const text = await file.text();
-      let parsed: Record<string, unknown>;
       try {
         parsed = JSON.parse(text) as Record<string, unknown>;
       } catch {
@@ -5848,6 +5898,7 @@ export default function App() {
       }
 
       const preview = await apiPreviewAccountBackup(parsed);
+      pendingBackupRef.current = null;
       setBackupModalState({
         mode: 'import-preview',
         filename: file.name,
@@ -5855,6 +5906,21 @@ export default function App() {
         bundle: parsed as unknown as import('./types/social').PortableBackupBundle,
       });
     } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status === 401 && parsed) {
+        pendingBackupRef.current = {
+          filename: file.name,
+          bundle: parsed as unknown as import('./types/social').PortableBackupBundle,
+        };
+        setBackupModalState({
+          mode: 'import-error',
+          filename: file.name,
+          requiresReauth: true,
+          error:
+            'Your session expired or the server restarted. Sign in again to preview and import this backup — your file is ready to resume automatically.',
+        });
+        return;
+      }
       setBackupModalState({
         mode: 'import-error',
         filename: file.name,
@@ -5865,9 +5931,12 @@ export default function App() {
 
   const handleConfirmRestoreBackup = async () => {
     if (!authUser || !backupModalState || backupModalState.mode !== 'import-preview') return;
+    const targetFilename = backupModalState.filename;
+    const targetBundle = backupModalState.bundle;
     setBackupImporting(true);
     try {
-      const res = await apiRestoreAccountBackup(backupModalState.bundle);
+      const res = await apiRestoreAccountBackup(targetBundle);
+      pendingBackupRef.current = null;
       if (res.restoredActiveUniverseId) {
         rememberActiveUniverse(authUser.id, res.restoredActiveUniverseId);
       }
@@ -5877,14 +5946,46 @@ export default function App() {
         `Restored backup: ${res.universesCreated} new, ${res.universesMerged} merged, ${res.dmsPreservedOrRestored} DMs intact`
       );
     } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status === 401) {
+        pendingBackupRef.current = {
+          filename: targetFilename,
+          bundle: targetBundle,
+        };
+        setBackupModalState({
+          mode: 'import-error',
+          filename: targetFilename,
+          requiresReauth: true,
+          error:
+            'Your session expired or the server restarted. Sign in again to finish importing this backup — your file is ready to resume automatically.',
+        });
+        return;
+      }
       setBackupModalState({
         mode: 'import-error',
-        filename: backupModalState.filename,
+        filename: targetFilename,
         error: err instanceof Error ? err.message : 'Failed to restore portable backup.',
       });
     } finally {
       setBackupImporting(false);
     }
+  };
+
+  const handleSignInAndRetryBackup = () => {
+    if (authUser && activeUniverseId) {
+      saveUnsavedDraft(authUser.id, activeUniverseId, stateRef.current);
+      lastAuthUsernameRef.current = authUser.username;
+    }
+    const pendingName = pendingBackupRef.current?.filename;
+    setSessionExpiredNotice(
+      pendingName
+        ? `Your session expired or the server restarted. Sign in again to continue importing "${pendingName}".`
+        : 'Your session expired or the server restarted. Please sign in again.'
+    );
+    setAuthToken(null);
+    setBackupModalState(null);
+    setAuthUser(null);
+    setUniverseReady(false);
   };
 
   const handleDeleteUniverse = async (id: string) => {
@@ -5924,6 +6025,8 @@ export default function App() {
       // clear local state regardless
     }
     resetTransientUiState();
+    pendingBackupRef.current = null;
+    setSessionExpiredNotice(null);
     setAuthToken(null);
     setAuthUser(null);
     setAuthConnectionError(null);
@@ -7285,12 +7388,36 @@ export default function App() {
     return (
       <AuthModal
         hasLegacyLocalSave={hasLegacyLocalSave}
+        initialUsername={lastAuthUsernameRef.current}
+        sessionNotice={sessionExpiredNotice}
         onAuthenticated={async (user, options) => {
           setAuthConnectionError(null);
+          setSessionExpiredNotice(null);
+          lastAuthUsernameRef.current = user.username;
           setAuthUser(user);
           await loadAccountUniverses(user, {
             importLegacyLocal: options?.importLegacyLocal,
           });
+          if (pendingBackupRef.current) {
+            const pending = pendingBackupRef.current;
+            try {
+              const preview = await apiPreviewAccountBackup(pending.bundle);
+              pendingBackupRef.current = null;
+              setBackupModalState({
+                mode: 'import-preview',
+                filename: pending.filename,
+                preview,
+                bundle: pending.bundle,
+              });
+            } catch (err) {
+              setBackupModalState({
+                mode: 'import-error',
+                filename: pending.filename,
+                requiresReauth: (err as { status?: number })?.status === 401,
+                error: err instanceof Error ? err.message : 'Backup validation failed.',
+              });
+            }
+          }
         }}
       />
     );
@@ -7363,6 +7490,7 @@ export default function App() {
           saveErrorMessage={pendingSaveError}
           onSaveNow={() => void handleManualSaveNow()}
           savingManual={isManualSaving}
+          activePlans={state.activities}
         />
       ) : (
       <div className="max-w-[1265px] w-full mx-auto flex min-h-[100dvh]">
@@ -7844,7 +7972,10 @@ export default function App() {
                 return (
                   <button
                     type="button"
-                    onClick={() => setActiveTab('activities')}
+                    onClick={() => {
+                      setResumeActivityId(ongoing.id);
+                      setActiveTab('activities');
+                    }}
                     className="w-full px-4 py-3 border-b border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/15 transition-colors flex items-center justify-between gap-3 text-left"
                   >
                     <div className="min-w-0 border-l-2 border-amber-500 pl-3">
@@ -8247,6 +8378,8 @@ export default function App() {
               relations={state.relations}
               userPersona={state.persona}
               initialCharId={activityDraftCharId}
+              resumeActivityId={resumeActivityId}
+              onClearResumeActivityId={() => setResumeActivityId(null)}
               currentDay={state.dayNumber}
               currentHour={state.timeOfDayHour ?? 9}
               simulationStartDate={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
@@ -8257,7 +8390,16 @@ export default function App() {
               onSendActivityTurn={handleSendActivityTurn}
               onSuggestIdea={handleSuggestActivityIdea}
               onSelectCharacter={setSelectedCharId}
-              onExitToMain={() => setActiveTab('feed')}
+              onExitToMain={() => {
+                if (authUser && activeUniverseId) {
+                  saveUnsavedDraft(authUser.id, activeUniverseId, stateRef.current);
+                  immediateSaveNeededRef.current = true;
+                  void persistUniverseStateNow(activeUniverseId, stateRef.current, {
+                    userId: authUser.id,
+                  });
+                }
+                setActiveTab('feed');
+              }}
               busyActivityId={busyActivityId}
               upcomingRaces={isTracenTrainer ? upcomingTrainerRaces : undefined}
               onOpenRaceDay={
@@ -8878,10 +9020,43 @@ export default function App() {
           modalState={backupModalState}
           importing={backupImporting}
           onConfirmImport={handleConfirmRestoreBackup}
+          onSignInAndRetry={handleSignInAndRetryBackup}
           onClose={() => {
-            if (!backupImporting) setBackupModalState(null);
+            if (!backupImporting) {
+              if (backupModalState.mode === 'import-error' && backupModalState.requiresReauth) {
+                pendingBackupRef.current = null;
+              }
+              setBackupModalState(null);
+            }
           }}
         />
+      )}
+
+      {/* Session Expired Recovery Banner (e.g., after server restart while tab stayed open) */}
+      {sessionExpiredNotice && !backupModalState && (
+        <div
+          role="alert"
+          className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[105] w-[calc(100vw-24px)] max-w-[460px] rounded-2xl border border-amber-500/40 bg-[#1F1A10]/95 backdrop-blur-md shadow-2xl px-4 py-3 text-white flex items-center justify-between gap-3"
+        >
+          <p className="text-[12.5px] leading-snug text-amber-100">{sessionExpiredNotice}</p>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleSignInAndRetryBackup}
+              className="px-3 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-[12px] font-bold whitespace-nowrap transition-colors"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => setSessionExpiredNotice(null)}
+              aria-label="Dismiss session notice"
+              className="p-1 rounded-full text-amber-200/80 hover:text-white hover:bg-white/10"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Subtle Toast */}

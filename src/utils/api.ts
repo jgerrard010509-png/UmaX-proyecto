@@ -26,9 +26,26 @@ export interface UpcomingPlanSummary {
 
 // Session token held ONLY in React/JS memory (never stored in localStorage/sessionStorage!)
 let inMemoryAuthToken: string | null = null;
+let unauthorizedHandler: ((info: { url: string; status: number; code?: string }) => void) | null = null;
 
 export function setAuthToken(token: string | null): void {
   inMemoryAuthToken = token;
+}
+
+export function setUnauthorizedHandler(
+  handler: ((info: { url: string; status: number; code?: string }) => void) | null
+): void {
+  unauthorizedHandler = handler;
+}
+
+function isAuthBootstrapOrCredentialRoute(url: string): boolean {
+  return (
+    url.startsWith('/api/auth/login') ||
+    url.startsWith('/api/auth/register') ||
+    url.startsWith('/api/auth/recover') ||
+    url.startsWith('/api/auth/logout') ||
+    url.startsWith('/api/auth/me')
+  );
 }
 
 function buildApiHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -68,6 +85,9 @@ async function requestJson<T>(
     err.requiresConfirm = Boolean(data.requiresConfirm);
     if (data.universe) err.latestUniverse = data.universe;
     if (data.state) err.latestState = data.state;
+    if (res.status === 401 && unauthorizedHandler && !isAuthBootstrapOrCredentialRoute(url)) {
+      unauthorizedHandler({ url, status: res.status, code: data.code });
+    }
     throw err;
   }
   return data as T;
@@ -86,6 +106,7 @@ export async function apiRegister(params: {
   username: string;
   publicHandle: string;
   password: string;
+  creatorClaimCode?: string;
 }) {
   return postJson<{
     user: AuthUser;
@@ -152,6 +173,7 @@ export async function apiRecoverAccount(params: {
   return postJson<{
     ok: boolean;
     user: AuthUser;
+    token: string;
     nextRecoveryCode: string;
   }>('/api/auth/recover', params);
 }
@@ -681,6 +703,7 @@ export async function apiSendDirectMessage(params: {
       sender: m.senderId === 'user' ? 'user' : 'character',
       text: m.text,
       mood: m.mood,
+      createdAt: m.createdAt,
     })),
     recentTimeline: params.recentTimeline,
     userMessage: params.userMessage,
@@ -854,7 +877,7 @@ export async function apiSendGroupChatMessage(params: {
   groupName: string;
   members: UmamusumeCharacter[];
   relations: Record<string, CharacterRelation>;
-  messages: Array<{ sender: string; text: string }>;
+  messages: Array<{ sender: string; text: string; createdAt?: string }>;
   userMessage: string;
   imageUrl?: string;
   imageUrls?: string[];

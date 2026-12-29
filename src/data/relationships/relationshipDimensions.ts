@@ -213,6 +213,7 @@ export interface DimensionInteractionLog {
   recentTypes?: RelationshipInteractionType[];
   lastDecayDay?: number;
   lastInteractionDay?: number;
+  lastInteractionAt?: string;
 }
 
 /**
@@ -223,27 +224,27 @@ export const INTERACTION_BASE_DELTAS: Record<
   RelationshipInteractionType,
   Partial<Record<RelationshipDimensionKey, number>>
 > = {
-  casual_chat: { comfort: 1.0, playfulness: 0.7, affection: 0.4, longing: -3.0 },
-  deep_talk: { emotionalCloseness: 2.2, trust: 1.2, attachment: 1.0, comfort: 0.9, longing: -4.0 },
-  intellectual_discussion: { intellectualConnection: 2.8, respect: 1.4, admiration: 0.7 },
-  playful_teasing: { playfulness: 2.4, comfort: 0.8, affection: 0.5 },
-  support_and_comfort: { trust: 2.0, comfort: 2.1, emotionalCloseness: 1.5, affection: 1.0, longing: -2.0 },
-  training_guidance: { respect: 1.9, admiration: 1.6, trust: 1.1, intellectualConnection: 0.8 },
-  race_victory: { admiration: 2.8, devotion: 1.8, passion: 2.0, respect: 1.6, attachment: 1.1 },
-  race_defeat_support: { trust: 2.5, emotionalCloseness: 2.0, devotion: 1.5, comfort: 1.4 },
-  shared_recreation: { affection: 1.8, playfulness: 1.6, comfort: 1.8, attachment: 1.1, longing: -5.0 },
-  gift_or_prize: { affection: 1.6, attachment: 0.9, playfulness: 0.6 },
-  compliment_ability: { admiration: 2.4, respect: 1.7, comfort: 0.4 },
-  romantic_moment: { romanticInterest: 2.1, passion: 1.8, affection: 1.4, emotionalCloseness: 0.9 },
+  casual_chat: { comfort: 1.5, playfulness: 1.1, affection: 0.9, emotionalCloseness: 0.4, longing: -3.0 },
+  deep_talk: { emotionalCloseness: 3.0, trust: 2.0, attachment: 1.6, comfort: 1.3, longing: -4.0 },
+  intellectual_discussion: { intellectualConnection: 3.4, respect: 1.9, admiration: 1.1 },
+  playful_teasing: { playfulness: 3.0, comfort: 1.2, affection: 0.9 },
+  support_and_comfort: { trust: 2.8, comfort: 2.8, emotionalCloseness: 2.0, affection: 1.5, longing: -2.0 },
+  training_guidance: { respect: 2.5, admiration: 2.1, trust: 1.6, intellectualConnection: 1.2 },
+  race_victory: { admiration: 3.2, devotion: 2.2, passion: 2.5, respect: 2.0, attachment: 1.4 },
+  race_defeat_support: { trust: 3.0, emotionalCloseness: 2.5, devotion: 2.0, comfort: 1.8 },
+  shared_recreation: { affection: 2.6, playfulness: 2.2, comfort: 2.4, attachment: 1.6, longing: -5.0 },
+  gift_or_prize: { affection: 2.4, attachment: 1.4, playfulness: 1.0 },
+  compliment_ability: { admiration: 3.0, respect: 2.2, comfort: 0.7 },
+  romantic_moment: { romanticInterest: 2.8, passion: 2.4, affection: 1.9, emotionalCloseness: 1.3 },
   divided_attention: { jealousy: 4.5, attachment: 0.5, comfort: -0.9 },
-  kept_promise: { trust: 2.8, respect: 1.8, devotion: 1.1 },
+  kept_promise: { trust: 3.2, respect: 2.2, devotion: 1.5 },
   broken_promise: { trust: -6.5, respect: -4.5, comfort: -4.0, affection: -2.0, devotion: -3.0 },
   time_apart: { longing: 3.5, comfort: -0.5, passion: -0.6 },
-  sincere_apology: { trust: 1.8, comfort: 1.4, respect: 1.5, emotionalCloseness: 0.7 },
-  public_apology: { respect: 2.3, trust: 1.6, admiration: 0.8 },
-  reconciliation_mediation: { comfort: 2.0, trust: 1.5, emotionalCloseness: 0.8 },
-  reconciliation_activity: { comfort: 2.2, trust: 2.1, affection: 1.2, playfulness: 0.9 },
-  consistent_improvement: { trust: 2.8, respect: 2.2, comfort: 1.5, devotion: 0.6 },
+  sincere_apology: { trust: 2.2, comfort: 1.8, respect: 1.9, emotionalCloseness: 1.0 },
+  public_apology: { respect: 2.8, trust: 2.0, admiration: 1.1 },
+  reconciliation_mediation: { comfort: 2.4, trust: 1.9, emotionalCloseness: 1.1 },
+  reconciliation_activity: { comfort: 2.7, trust: 2.5, affection: 1.6, playfulness: 1.2 },
+  consistent_improvement: { trust: 3.2, respect: 2.6, comfort: 1.9, devotion: 0.9 },
   boundary_violation_mild: { trust: -5.5, comfort: -6.5, respect: -4.5, affection: -3.0, romanticInterest: -3.5 },
   boundary_violation_moderate: { trust: -11.0, comfort: -12.5, respect: -10.0, affection: -7.5, romanticInterest: -8.0, attachment: -3.0 },
   boundary_violation_severe: { trust: -18.0, comfort: -20.0, respect: -16.5, affection: -12.0, romanticInterest: -14.0, attachment: -7.5, devotion: -8.0 },
@@ -297,9 +298,19 @@ export function normalizeAdvancedDimensions(
  * Diminishing-returns factor for repeated identical interactions so users cannot
  * farm relationship points by spamming the same message/activity type.
  */
+const EVERYDAY_CONVERSATION_TYPES = new Set<RelationshipInteractionType>([
+  'casual_chat',
+  'playful_teasing',
+  'support_and_comfort',
+  'deep_talk',
+  'shared_recreation',
+  'training_guidance',
+]);
+
 export function computeDiminishingFactor(
   interactionType: RelationshipInteractionType,
-  log?: DimensionInteractionLog
+  log?: DimensionInteractionLog,
+  options?: { nowIso?: string; currentDay?: number }
 ): number {
   if (
     interactionType.startsWith('boundary_violation_') ||
@@ -310,14 +321,41 @@ export function computeDiminishingFactor(
     // Negative consequences and absence do NOT soften with repetition.
     return 1;
   }
+
+  // Reset repeat fatigue after a new simulation day or a meaningful real-time pause (45+ min).
+  if (
+    typeof options?.currentDay === 'number' &&
+    typeof log?.lastInteractionDay === 'number' &&
+    options.currentDay > log.lastInteractionDay
+  ) {
+    return 1.0;
+  }
+  if (options?.nowIso && log?.lastInteractionAt) {
+    const prevMs = Date.parse(log.lastInteractionAt);
+    const nowMs = Date.parse(options.nowIso);
+    if (Number.isFinite(prevMs) && Number.isFinite(nowMs) && nowMs - prevMs >= 45 * 60 * 1000) {
+      return 1.0;
+    }
+  }
+
   const consecutive = log?.lastType === interactionType ? log.repeatCount || 0 : 0;
   const recentHits = (log?.recentTypes || []).slice(-8).filter((t) => t === interactionType).length;
   const effectiveRepeats = Math.max(consecutive, Math.max(0, recentHits - 1));
   if (effectiveRepeats <= 0) return 1.0;
-  if (effectiveRepeats === 1) return 0.72;
-  if (effectiveRepeats === 2) return 0.45;
-  if (effectiveRepeats === 3) return 0.25;
-  return 0.1;
+
+  if (EVERYDAY_CONVERSATION_TYPES.has(interactionType)) {
+    if (effectiveRepeats === 1) return 0.85;
+    if (effectiveRepeats === 2) return 0.7;
+    if (effectiveRepeats === 3) return 0.58;
+    if (effectiveRepeats === 4) return 0.5;
+    return 0.45;
+  }
+
+  if (effectiveRepeats === 1) return 0.8;
+  if (effectiveRepeats === 2) return 0.62;
+  if (effectiveRepeats === 3) return 0.48;
+  if (effectiveRepeats === 4) return 0.4;
+  return 0.35;
 }
 
 /**
@@ -350,7 +388,10 @@ export function applyDimensionInteraction(params: {
     params.explicitDeltaOverrides || INTERACTION_BASE_DELTAS[effectiveInteractionType] || {};
   const diminishingFactor = params.explicitDeltaOverrides
     ? 1
-    : computeDiminishingFactor(effectiveInteractionType, params.interactionLog);
+    : computeDiminishingFactor(effectiveInteractionType, params.interactionLog, {
+        nowIso,
+        currentDay: params.currentDay,
+      });
   const intensity = Number.isFinite(params.intensityMultiplier) ? params.intensityMultiplier! : 1;
 
   const appliedDeltas: Partial<Record<RelationshipDimensionKey, number>> = {};
@@ -421,9 +462,24 @@ export function applyDimensionInteraction(params: {
   dims.updatedAt = nowIso;
 
   const prevLog = params.interactionLog || {};
+  const isNewDayBreak =
+    typeof params.currentDay === 'number' &&
+    typeof prevLog.lastInteractionDay === 'number' &&
+    params.currentDay > prevLog.lastInteractionDay;
+  const isRealTimeBreak = (() => {
+    if (!prevLog.lastInteractionAt) return false;
+    const prevMs = Date.parse(prevLog.lastInteractionAt);
+    const nowMs = Date.parse(nowIso);
+    return Number.isFinite(prevMs) && Number.isFinite(nowMs) && nowMs - prevMs >= 45 * 60 * 1000;
+  })();
+  const resetWindow = isNewDayBreak || isRealTimeBreak;
   const repeatCount =
-    prevLog.lastType === params.interactionType ? (prevLog.repeatCount || 0) + 1 : 1;
-  const recentTypes = [...(prevLog.recentTypes || []), params.interactionType].slice(-12);
+    !resetWindow && prevLog.lastType === params.interactionType
+      ? (prevLog.repeatCount || 0) + 1
+      : 1;
+  const recentTypes = resetWindow
+    ? [params.interactionType]
+    : [...(prevLog.recentTypes || []), params.interactionType].slice(-12);
 
   return {
     dimensions: dims,
@@ -435,6 +491,7 @@ export function applyDimensionInteraction(params: {
       recentTypes,
       lastDecayDay: prevLog.lastDecayDay ?? params.currentDay,
       lastInteractionDay: params.currentDay ?? prevLog.lastInteractionDay,
+      lastInteractionAt: nowIso,
     },
   };
 }

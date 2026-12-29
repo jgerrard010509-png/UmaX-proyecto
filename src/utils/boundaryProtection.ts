@@ -626,31 +626,31 @@ export function classifySafeDmInteraction(
   const t = String(userMessage || '').toLowerCase();
   const isProtected = charId ? isProtectedCharacter(charId) : false;
 
-  if (!isProtected && /\b(romantic|date with me|go on a date|i like you|really like you|have a crush|hold your hand|miss you so much|special to me|my heart)\b/.test(t)) {
+  if (!isProtected && /\b(romantic|date with me|go on a date|i like you|really like you|have a crush|hold your hand|miss you so much|special to me|my heart|love talking to you|love spending time|adore you|blush|sweetheart|darling|future wife|future gf|be my gf|be my girlfriend)\b/.test(t)) {
     return 'romantic_moment';
   }
   if (mentionsOtherCharacterInDm(userMessage, charId)) {
     return 'divided_attention';
   }
-  if (/\b(proud of|amazing race|great win|won the|fastest|incredible form|talented|impressive|admire|respect your)\b/.test(t)) {
+  if (/\b(proud of|amazing race|great win|won the|fastest|incredible form|talented|impressive|admire|respect your|you did great|you're amazing|you are amazing|so cool|so strong|awesome job|worked so hard|best uma|inspiring|look up to)\b/.test(t)) {
     return 'compliment_ability';
   }
-  if (/\b(strategy|tactics|pacing|theory|history|study|book|analyze|split time|plan our|science|philosophy|homework)\b/.test(t)) {
+  if (/\b(strategy|tactics|pacing|theory|history|study|book|analyze|split time|plan our|science|philosophy|homework|readme|github|code|project|update|feature|idea|design|build|logic|memory|bug)\b/.test(t)) {
     return 'intellectual_discussion';
   }
-  if (/\b(sorry you lost|tough race|it's okay|here for you|don't worry|you tried your best|cry|rough day|stressed|scared|tired|exhausted|lonely|hurt|comfort)\b/.test(t)) {
+  if (/\b(sorry you lost|tough race|it's okay|its okay|here for you|don't worry|dont worry|you tried your best|cry|rough day|stressed|scared|tired|exhausted|lonely|hurt|comfort|take care of yourself|get some rest|good night|goodnight|sleep well|have you eaten|did you eat|eat well|take a break|feel better|i care about you|you matter)\b/.test(t)) {
     return 'support_and_comfort';
   }
-  if (/\b(training|drill|lap|stamina|speed|power|practice|workout|form|stretch|track)\b/.test(t)) {
+  if (/\b(training|drill|lap|stamina|speed|power|practice|workout|form|stretch|track|warm up|cooldown|run together|sprint|pace|conditioning)\b/.test(t)) {
     return 'training_guidance';
   }
-  if (/\b(promise|i'll be there|count on me|honest with you|secret|how do you really feel|open up|mean a lot to me|trust you)\b/.test(t)) {
+  if (/\b(promise|i'll be there|count on me|honest with you|secret|how do you really feel|open up|mean a lot to me|trust you|thank you so much|thanks for always|grateful|appreciate you|always there|dream|goal|future|remember when|first message|creator)\b/.test(t)) {
     return 'deep_talk';
   }
-  if (/\b(haha|lol|lmao|tease|bet you|dork|goof|joke|prank|meme|silly)\b/.test(t)) {
+  if (/\b(haha|hehe|lol|lmao|tease|bet you|dork|goof|joke|prank|meme|silly|lmao|bruh|xd|pfft|no way|messing with|funny|laugh|smug)\b/.test(t)) {
     return 'playful_teasing';
   }
-  if (/\b(gift|bought you|present|snack|treat|parfait|ramen|dessert|cake|plush)\b/.test(t)) {
+  if (/\b(gift|bought you|present|snack|treat|parfait|ramen|dessert|cake|plush|bak(?:e|ing|ery)|pastry|pastries|bread|chanko|cookie|sweet|bento|lunch|dinner|breakfast|coffee|tea|drink|share food)\b/.test(t)) {
     return 'gift_or_prize';
   }
   return 'casual_chat';

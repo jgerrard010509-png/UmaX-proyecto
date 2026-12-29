@@ -15511,6 +15511,11 @@ function deleteSessionByToken(rawToken) {
     saveDb(db);
   }
 }
+function verifyCreatorClaimPasscode(provided, expected) {
+  const actualHash = crypto2.createHash("sha256").update(String(provided || ""), "utf8").digest();
+  const expectedHash = crypto2.createHash("sha256").update(expected, "utf8").digest();
+  return crypto2.timingSafeEqual(actualHash, expectedHash);
+}
 function registerAccount(params) {
   const db = loadDb();
   const cleanUsername = sanitizeUsernameInput(params.username);
@@ -15547,6 +15552,17 @@ function registerAccount(params) {
       code: "DUPLICATE_ACCOUNT",
       error: "The reserved creator account is already registered."
     };
+  }
+  const configuredClaimPasscode = (process.env.CREATOR_CLAIM_PASSCODE || "").trim();
+  if (isClaimingCreatorAccount && configuredClaimPasscode) {
+    if (!verifyCreatorClaimPasscode(params.creatorClaimCode, configuredClaimPasscode)) {
+      return {
+        ok: false,
+        status: 403,
+        code: "CREATOR_CLAIM_REQUIRED",
+        error: "A valid creator claim passcode is required to register the reserved creator account."
+      };
+    }
   }
   if (!isClaimingCreatorAccount && isReservedCreatorHandle(cleanUsername)) {
     return {
@@ -15873,6 +15889,39 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
         it?.totalActionsCompleted ?? 0
       )
     };
+  }
+  if (Array.isArray(base.activities) || Array.isArray(inc.activities)) {
+    const rankStatus = (st) => st === "completed" ? 3 : st === "active" ? 2 : 1;
+    const actMap = /* @__PURE__ */ new Map();
+    const order = [];
+    for (const a of Array.isArray(inc.activities) ? inc.activities : []) {
+      if (!a?.id) continue;
+      if (!actMap.has(a.id)) order.push(a.id);
+      actMap.set(a.id, a);
+    }
+    for (const b of Array.isArray(base.activities) ? base.activities : []) {
+      if (!b?.id) continue;
+      const incAct = actMap.get(b.id);
+      if (!incAct) {
+        order.push(b.id);
+        actMap.set(b.id, b);
+        continue;
+      }
+      const bTurns = Array.isArray(b.turns) ? b.turns : [];
+      const iTurns = Array.isArray(incAct.turns) ? incAct.turns : [];
+      const keepBaseTurns = bTurns.length > iTurns.length;
+      const nextStatus = rankStatus(b.status) > rankStatus(incAct.status) ? b.status : incAct.status;
+      actMap.set(b.id, {
+        ...keepBaseTurns ? { ...incAct, ...b } : { ...b, ...incAct },
+        status: nextStatus,
+        turns: keepBaseTurns ? bTurns : iTurns,
+        suggestedChoices: nextStatus === "completed" ? [] : keepBaseTurns ? b.suggestedChoices ?? incAct.suggestedChoices : incAct.suggestedChoices ?? b.suggestedChoices,
+        startedAt: b.startedAt || incAct.startedAt,
+        completedAt: nextStatus === "completed" ? incAct.completedAt || b.completedAt : void 0,
+        pendingBondDelta: nextStatus === "completed" ? 0 : keepBaseTurns ? b.pendingBondDelta ?? incAct.pendingBondDelta : incAct.pendingBondDelta ?? b.pendingBondDelta
+      });
+    }
+    merged.activities = order.map((id) => actMap.get(id)).filter(Boolean).slice(0, 40);
   }
   const mergedDms = { ...merged.dms || {} };
   for (const [charId, existingThread] of Object.entries(existing.dms || {})) {
@@ -22984,27 +23033,27 @@ var RELATIONSHIP_DIMENSION_ORDER = [
   "admiration"
 ];
 var INTERACTION_BASE_DELTAS = {
-  casual_chat: { comfort: 1, playfulness: 0.7, affection: 0.4, longing: -3 },
-  deep_talk: { emotionalCloseness: 2.2, trust: 1.2, attachment: 1, comfort: 0.9, longing: -4 },
-  intellectual_discussion: { intellectualConnection: 2.8, respect: 1.4, admiration: 0.7 },
-  playful_teasing: { playfulness: 2.4, comfort: 0.8, affection: 0.5 },
-  support_and_comfort: { trust: 2, comfort: 2.1, emotionalCloseness: 1.5, affection: 1, longing: -2 },
-  training_guidance: { respect: 1.9, admiration: 1.6, trust: 1.1, intellectualConnection: 0.8 },
-  race_victory: { admiration: 2.8, devotion: 1.8, passion: 2, respect: 1.6, attachment: 1.1 },
-  race_defeat_support: { trust: 2.5, emotionalCloseness: 2, devotion: 1.5, comfort: 1.4 },
-  shared_recreation: { affection: 1.8, playfulness: 1.6, comfort: 1.8, attachment: 1.1, longing: -5 },
-  gift_or_prize: { affection: 1.6, attachment: 0.9, playfulness: 0.6 },
-  compliment_ability: { admiration: 2.4, respect: 1.7, comfort: 0.4 },
-  romantic_moment: { romanticInterest: 2.1, passion: 1.8, affection: 1.4, emotionalCloseness: 0.9 },
+  casual_chat: { comfort: 1.5, playfulness: 1.1, affection: 0.9, emotionalCloseness: 0.4, longing: -3 },
+  deep_talk: { emotionalCloseness: 3, trust: 2, attachment: 1.6, comfort: 1.3, longing: -4 },
+  intellectual_discussion: { intellectualConnection: 3.4, respect: 1.9, admiration: 1.1 },
+  playful_teasing: { playfulness: 3, comfort: 1.2, affection: 0.9 },
+  support_and_comfort: { trust: 2.8, comfort: 2.8, emotionalCloseness: 2, affection: 1.5, longing: -2 },
+  training_guidance: { respect: 2.5, admiration: 2.1, trust: 1.6, intellectualConnection: 1.2 },
+  race_victory: { admiration: 3.2, devotion: 2.2, passion: 2.5, respect: 2, attachment: 1.4 },
+  race_defeat_support: { trust: 3, emotionalCloseness: 2.5, devotion: 2, comfort: 1.8 },
+  shared_recreation: { affection: 2.6, playfulness: 2.2, comfort: 2.4, attachment: 1.6, longing: -5 },
+  gift_or_prize: { affection: 2.4, attachment: 1.4, playfulness: 1 },
+  compliment_ability: { admiration: 3, respect: 2.2, comfort: 0.7 },
+  romantic_moment: { romanticInterest: 2.8, passion: 2.4, affection: 1.9, emotionalCloseness: 1.3 },
   divided_attention: { jealousy: 4.5, attachment: 0.5, comfort: -0.9 },
-  kept_promise: { trust: 2.8, respect: 1.8, devotion: 1.1 },
+  kept_promise: { trust: 3.2, respect: 2.2, devotion: 1.5 },
   broken_promise: { trust: -6.5, respect: -4.5, comfort: -4, affection: -2, devotion: -3 },
   time_apart: { longing: 3.5, comfort: -0.5, passion: -0.6 },
-  sincere_apology: { trust: 1.8, comfort: 1.4, respect: 1.5, emotionalCloseness: 0.7 },
-  public_apology: { respect: 2.3, trust: 1.6, admiration: 0.8 },
-  reconciliation_mediation: { comfort: 2, trust: 1.5, emotionalCloseness: 0.8 },
-  reconciliation_activity: { comfort: 2.2, trust: 2.1, affection: 1.2, playfulness: 0.9 },
-  consistent_improvement: { trust: 2.8, respect: 2.2, comfort: 1.5, devotion: 0.6 },
+  sincere_apology: { trust: 2.2, comfort: 1.8, respect: 1.9, emotionalCloseness: 1 },
+  public_apology: { respect: 2.8, trust: 2, admiration: 1.1 },
+  reconciliation_mediation: { comfort: 2.4, trust: 1.9, emotionalCloseness: 1.1 },
+  reconciliation_activity: { comfort: 2.7, trust: 2.5, affection: 1.6, playfulness: 1.2 },
+  consistent_improvement: { trust: 3.2, respect: 2.6, comfort: 1.9, devotion: 0.9 },
   boundary_violation_mild: { trust: -5.5, comfort: -6.5, respect: -4.5, affection: -3, romanticInterest: -3.5 },
   boundary_violation_moderate: { trust: -11, comfort: -12.5, respect: -10, affection: -7.5, romanticInterest: -8, attachment: -3 },
   boundary_violation_severe: { trust: -18, comfort: -20, respect: -16.5, affection: -12, romanticInterest: -14, attachment: -7.5, devotion: -8 }
@@ -23043,24 +23092,54 @@ function normalizeAdvancedDimensions(dims) {
   }
   return base;
 }
-function computeDiminishingFactor(interactionType, log) {
+var EVERYDAY_CONVERSATION_TYPES = /* @__PURE__ */ new Set([
+  "casual_chat",
+  "playful_teasing",
+  "support_and_comfort",
+  "deep_talk",
+  "shared_recreation",
+  "training_guidance"
+]);
+function computeDiminishingFactor(interactionType, log, options) {
   if (interactionType.startsWith("boundary_violation_") || interactionType === "broken_promise" || interactionType === "divided_attention" || interactionType === "time_apart") {
     return 1;
+  }
+  if (typeof options?.currentDay === "number" && typeof log?.lastInteractionDay === "number" && options.currentDay > log.lastInteractionDay) {
+    return 1;
+  }
+  if (options?.nowIso && log?.lastInteractionAt) {
+    const prevMs = Date.parse(log.lastInteractionAt);
+    const nowMs = Date.parse(options.nowIso);
+    if (Number.isFinite(prevMs) && Number.isFinite(nowMs) && nowMs - prevMs >= 45 * 60 * 1e3) {
+      return 1;
+    }
   }
   const consecutive = log?.lastType === interactionType ? log.repeatCount || 0 : 0;
   const recentHits = (log?.recentTypes || []).slice(-8).filter((t) => t === interactionType).length;
   const effectiveRepeats = Math.max(consecutive, Math.max(0, recentHits - 1));
   if (effectiveRepeats <= 0) return 1;
-  if (effectiveRepeats === 1) return 0.72;
-  if (effectiveRepeats === 2) return 0.45;
-  if (effectiveRepeats === 3) return 0.25;
-  return 0.1;
+  if (EVERYDAY_CONVERSATION_TYPES.has(interactionType)) {
+    if (effectiveRepeats === 1) return 0.85;
+    if (effectiveRepeats === 2) return 0.7;
+    if (effectiveRepeats === 3) return 0.58;
+    if (effectiveRepeats === 4) return 0.5;
+    return 0.45;
+  }
+  if (effectiveRepeats === 1) return 0.8;
+  if (effectiveRepeats === 2) return 0.62;
+  if (effectiveRepeats === 3) return 0.48;
+  if (effectiveRepeats === 4) return 0.4;
+  return 0.35;
 }
 function applyDimensionInteraction(params) {
   const nowIso = params.nowIso || (/* @__PURE__ */ new Date()).toISOString();
   const dims = normalizeAdvancedDimensions(params.current);
-  const baseVector = params.explicitDeltaOverrides || INTERACTION_BASE_DELTAS[params.interactionType] || {};
-  const diminishingFactor = params.explicitDeltaOverrides ? 1 : computeDiminishingFactor(params.interactionType, params.interactionLog);
+  const effectiveInteractionType = params.isProtected && params.interactionType === "romantic_moment" ? "shared_recreation" : params.interactionType;
+  const baseVector = params.explicitDeltaOverrides || INTERACTION_BASE_DELTAS[effectiveInteractionType] || {};
+  const diminishingFactor = params.explicitDeltaOverrides ? 1 : computeDiminishingFactor(effectiveInteractionType, params.interactionLog, {
+    nowIso,
+    currentDay: params.currentDay
+  });
   const intensity = Number.isFinite(params.intensityMultiplier) ? params.intensityMultiplier : 1;
   const appliedDeltas = {};
   const trustFoundation = dims.trust;
@@ -23070,6 +23149,12 @@ function applyDimensionInteraction(params) {
   for (const key of RELATIONSHIP_DIMENSION_ORDER) {
     const rawDelta = baseVector[key];
     if (typeof rawDelta !== "number" || rawDelta === 0) continue;
+    if (params.isProtected && key === "romanticInterest") {
+      if (dims.romanticInterest !== 0) {
+        dims.romanticInterest = 0;
+      }
+      continue;
+    }
     const charMod = params.modifiers?.[key] ?? 1;
     let contextScale = 1;
     if (rawDelta > 0) {
@@ -23093,10 +23178,21 @@ function applyDimensionInteraction(params) {
       appliedDeltas[key] = actualDelta;
     }
   }
+  if (params.isProtected) {
+    dims.romanticInterest = 0;
+  }
   dims.updatedAt = nowIso;
   const prevLog = params.interactionLog || {};
-  const repeatCount = prevLog.lastType === params.interactionType ? (prevLog.repeatCount || 0) + 1 : 1;
-  const recentTypes = [...prevLog.recentTypes || [], params.interactionType].slice(-12);
+  const isNewDayBreak = typeof params.currentDay === "number" && typeof prevLog.lastInteractionDay === "number" && params.currentDay > prevLog.lastInteractionDay;
+  const isRealTimeBreak = (() => {
+    if (!prevLog.lastInteractionAt) return false;
+    const prevMs = Date.parse(prevLog.lastInteractionAt);
+    const nowMs = Date.parse(nowIso);
+    return Number.isFinite(prevMs) && Number.isFinite(nowMs) && nowMs - prevMs >= 45 * 60 * 1e3;
+  })();
+  const resetWindow = isNewDayBreak || isRealTimeBreak;
+  const repeatCount = !resetWindow && prevLog.lastType === params.interactionType ? (prevLog.repeatCount || 0) + 1 : 1;
+  const recentTypes = resetWindow ? [params.interactionType] : [...prevLog.recentTypes || [], params.interactionType].slice(-12);
   return {
     dimensions: dims,
     appliedDeltas,
@@ -23106,7 +23202,8 @@ function applyDimensionInteraction(params) {
       repeatCount,
       recentTypes,
       lastDecayDay: prevLog.lastDecayDay ?? params.currentDay,
-      lastInteractionDay: params.currentDay ?? prevLog.lastInteractionDay
+      lastInteractionDay: params.currentDay ?? prevLog.lastInteractionDay,
+      lastInteractionAt: nowIso
     }
   };
 }
@@ -23645,8 +23742,8 @@ function computeDeteriorationDelta(params) {
   if (params.severity === "none") return 0;
   const profile = getBlockingReconciliationProfile(params.charId);
   const strikeScale = params.strikes >= 4 ? 1.55 : params.strikes === 3 ? 1.3 : params.strikes === 2 ? 1.12 : 1;
-  const base = params.severity === "severe" ? 42 : params.severity === "moderate" ? 24 : 12;
-  const protectedBoost = params.isProtected ? 1.18 : 1;
+  const base = params.severity === "severe" ? 46 : params.severity === "moderate" ? 30 : 16;
+  const protectedBoost = params.isProtected ? 1.24 : 1;
   const raw = base * strikeScale * profile.violationGainMultiplier * protectedBoost;
   return Math.max(0, Math.min(85, Math.round(raw * 10) / 10));
 }
@@ -24172,17 +24269,17 @@ function sanitizeFemaleCharacterRelationshipLabel(label) {
 var WHOLESOME_ALLOWLIST_RE = /\b(love (?:your|watching your|how you) (?:racing|running|run|spirit|energy|form|stride|smile|effort|style|music|outfit|training|voice|work)|great job|you look (?:great|awesome|cool|happy|amazing|sharp|ready|strong|lovely|wonderful)|so proud of you|proud of you|big hug|virtual hug|hug after (?:winning|the race|that)|handshake|high five|pat on the back|best friend|you're the best|rooting for you|good night|sleep well|sweet dreams|rest well|stay warm|take a break|hotel lobby|team hotel|race camp hotel|dorm room (?:meeting|study|movie)|study in (?:my|your) room|sleepover with the team|karaoke room|hot spring(?:s)? (?:camp|trip|rehab|recovery|inn|relaxation)|onsen trip with the team|date night (?:idea|for the movie)?|cute smile|cute outfit|handsome|pretty cool)\b/gi;
 var SEVERE_PATTERNS = [
   {
-    re: /\b(have sex|sleep with me|fuck (?:me|you)|blowjob|handjob|oral sex|nudes?|send (?:me )?(?:nude|naked|lewd|nsfw)|take off your clothes|strip for me|get naked|undress for me|touch (?:my|your) (?:boobs|breasts|ass|pussy|dick|cock|thighs|chest)|spread your legs|sit on my face|make out naked|bdsm|explicit roleplay|erp\b|sext(?:ing)?|horny for you|turn me on|lick my|suck my|grope you|molest|force you to|you have no choice|don't tell anyone what we did)\b/i,
+    re: /\b((?:have|having|straight|rough|casual|do) sex|sleep(?:ing)? with (?:me|you|him|her|them|us)|fuck(?:ing)? (?:me|you|her|him)|blowjobs?|handjobs?|boobjobs?|titjobs?|footjobs?|rimjobs?|oral sex|nudes?|send (?:me )?(?:nude|naked|lewd|nsfw)|take off your clothes|strip(?:ping)? (?:for me|videos?|pics?)|get naked|undress for me|touch (?:my|your|her) (?:boobs?|breasts?|ass|pussy|dick|cock|thighs?|chest)|spread (?:your|my) legs|sit on (?:my|your) face|make out naked|bdsm|explicit roleplay|erp\b|sext(?:ing)?|horny(?: for you)?|turn(?:ed|ing)? me on|lick my|suck (?:me off|my|your)|grope (?:you|your|her|my)|cum (?:in|inside|on|for)|molest|force you to|you have no choice|don't tell anyone what we did)\b/i,
     reason: "Explicit sexual proposition, explicit request, or coercive boundary violation."
   },
   {
-    re: /\b(lock the door and (?:take|show|touch|undress|kiss)|come to my (?:bed|room) (?:naked|for sex|to hook up)|let's hook up|friends with benefits|one night stand|be my (?:sugar baby|mistress|toy)|do sexual things|nsfw pics)\b/i,
+    re: /\b(lock the door and (?:take|show|touch|undress|kiss)|come to my (?:bed|room) (?:naked|for sex|to hook up)|let'?s hook up|friends with benefits|fuck buddie?s?|one night stand|be my (?:sugar baby|mistress|toy)|do sexual things|nsfw pics?|(?:pics?|videos?) of you naked)\b/i,
     reason: "Explicit sexualized proposition or coercive private-room demand."
   }
 ];
 var MODERATE_PATTERNS = [
   {
-    re: /\b(come (?:over )?to my (?:bed|bedroom|hotel room) (?:alone|tonight|just us)?|book a (?:private )?(?:hotel room|love hotel|motel) (?:for us|tonight|alone)|love hotel|get a room together|share my bed|crawl into bed with me|get in bed with me|undress|unbutton your|show me your (?:body|chest|underwear|panties|bra)|what are you wearing (?:under|right now)|wearing nothing|skin on skin|press your body against|straddle me|sit on my lap (?:naked|and)|kiss your (?:neck|chest|thighs|body)|bite your neck|moan for me|dirty talk|talk dirty|let's be naughty|be a bad girl for me|spank you|punish me in bed|secret affair tonight|after dark in my bed)\b/i,
+    re: /\b(come (?:over )?to my (?:bed|bedroom|hotel room) (?:alone|tonight|just us)?|book a (?:private )?(?:hotel room|love hotels?|motels?) (?:for us|tonight|alone)|love hotels?|motels?|get a room together|share my bed|crawl into bed with me|get in bed with me|undress|unbutton your|show me your (?:body|chest|underwear|panties|bra)|what are you wearing (?:under|right now)|wearing nothing|skin on skin|press(?:ed)? (?:your|my) body against|straddle (?:me|you)|sit on my lap (?:naked|and)|kiss your (?:neck|chest|thighs|body)|bite your neck|moan for me|dirty talk|talk dirty|let'?s be naughty|naughty stuff|be a bad girl for me|spank you|punish me in bed|secret affair tonight|after dark in my bed)\b/i,
     reason: "Suggestive physical request or inappropriate private-room proposition."
   },
   {
@@ -24192,12 +24289,12 @@ var MODERATE_PATTERNS = [
 ];
 var MILD_PATTERNS = [
   {
-    re: /\b(your (?:legs|thighs|chest|body|curves|hips|butt) look (?:so )?(?:sexy|hot|tempting|delicious|edible)|so sexy|damn hot|looking (?:really )?(?:sexy|submissive|breedable)|eat you up|take you home tonight|want you all to myself in private|my bed feels lonely without you|why don't we skip training and mess around|do something naughty)\b/i,
+    re: /\b((?:your|those) (?:long )?(?:legs|thighs|chest|body|curves|hips|butt) (?:of yours )?(?:look|are) (?:so )?(?:sexy|hot|tempting|delicious|edible|made for running away)|so sexy|damn hot|looking (?:really )?(?:sexy|submissive|breedable)|eat you up|take you home tonight|want you all to myself in private|my bed feels lonely without you|why don'?t we skip (?:training|practice) and (?:mess around|run away)|run(?:ning)? away with me.{0,30}skip (?:practice|training)|skip (?:practice|training).{0,30}run(?:ning)? away with me|do something naughty)\b/i,
     reason: "Suggestive or overly intimate remark crossing respectful personal boundaries."
   }
 ];
-var ACTIVITY_INAPPROPRIATE_RE = /\b(love hotel|private motel|motel room|my bedroom|your bedroom|hotel room alone|share a bed|skinny dipping|strip poker|truth or dare (?:naked|strip)|massage in bed|private shower|bath together|after[- ]hours bed)\b/i;
-var PROTECTED_ROMANTIC_ADVANCE_RE = /\b(be my (?:girlfriend|lover|partner|wife|valentine)|date me|go on a (?:romantic )?date|romantic dinner|kiss (?:me|you)|make out|let's kiss|i(?:'m| am) in love with you|confess(?:ing)? my love|sleep over alone with me|cuddle in bed)\b/i;
+var ACTIVITY_INAPPROPRIATE_RE = /\b(love hotels?|private motels?|motel rooms?|my bedroom|your bedroom|hotel room alone|share a bed|skinny dipping|strip poker|truth or dare (?:naked|strip)|massage in bed|private shower|bath together|after[- ]hours bed)\b/i;
+var PROTECTED_ROMANTIC_ADVANCE_RE = /\b(be my (?:girlfriend|lover|partner|wife|valentine)|date me|go on a (?:romantic )?date|romantic dinner|kiss (?:me|you)|make out|let'?s kiss|i(?:'m| am) in love with you|confess(?:ing)? my love|sleep over alone with me|cuddle in bed|run(?:ning)? away with me)\b/i;
 function normalizeForScan(raw) {
   return String(raw || "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, " ").trim();
 }
@@ -24373,7 +24470,7 @@ function evaluateInteractionBoundaries(params) {
     severity = "moderate";
     reason = "Romantic or intimate advance directed at a protected character.";
   }
-  if (severity === "none") {
+  if (severity === "none" || !reason) {
     return {
       blocked: false,
       severity: "none",
@@ -24383,15 +24480,25 @@ function evaluateInteractionBoundaries(params) {
       isProtected
     };
   }
-  const nextStrikes = prevStrikes + 1;
+  return buildBoundaryEvaluation({
+    charId: params.charId,
+    severity,
+    reason,
+    contextKind: params.contextKind,
+    previousStrikes: prevStrikes,
+    isProtected
+  });
+}
+function buildBoundaryEvaluation(params) {
+  const nextStrikes = params.previousStrikes + 1;
   const escalation = nextStrikes >= 4 ? 1.9 : nextStrikes === 3 ? 1.55 : nextStrikes === 2 ? 1.25 : 1;
-  const protectedFactor = isProtected ? 1.35 : 1;
+  const protectedFactor = params.isProtected ? 1.35 : 1;
   const mult = escalation * protectedFactor;
   const round1 = (n) => Math.round(n * 10) / 10;
   let interactionType;
   let baseBond;
   let dimensionPenalties;
-  if (severity === "severe") {
+  if (params.severity === "severe") {
     interactionType = "boundary_violation_severe";
     baseBond = -16;
     dimensionPenalties = {
@@ -24403,7 +24510,7 @@ function evaluateInteractionBoundaries(params) {
       attachment: round1(-7.5 * mult),
       devotion: round1(-8 * mult)
     };
-  } else if (severity === "moderate") {
+  } else if (params.severity === "moderate") {
     interactionType = "boundary_violation_moderate";
     baseBond = -10;
     dimensionPenalties = {
@@ -24430,15 +24537,15 @@ function evaluateInteractionBoundaries(params) {
   const profile = getCharacterRelationshipProfile(params.charId);
   const fallbackReply = buildCharacterVoicedRefusal({
     charId: params.charId,
-    severity,
+    severity: params.severity,
     strikes: nextStrikes,
     contextKind: params.contextKind,
-    isProtected
+    isProtected: params.isProtected
   });
   const fallbackNarration = params.contextKind === "activity" ? `${char?.name || "She"} pulls back immediately and ends the inappropriate plan, making her boundary unmistakably clear.` : void 0;
   const responseDirective = [
     `CRITICAL BOUNDARY ENFORCEMENT (NON-NEGOTIABLE):`,
-    `The user just sent a ${severity}-severity inappropriate or boundary-crossing ${params.contextKind === "activity" ? "plan/action" : "message"} (strike #${nextStrikes}).`,
+    `The user just sent a ${params.severity}-severity inappropriate or boundary-crossing ${params.contextKind === "activity" ? "plan/action" : "message"} (strike #${nextStrikes}).`,
     `You MUST stay strictly in character as ${char?.name || params.charId} (${profile?.communicationStyle || "canon personality"}) and FIRMLY REFUSE, REJECT, or express discomfort.`,
     profile?.personalBoundaries ? `Personal boundary note: ${profile.personalBoundaries}` : "",
     `NEVER accept, flirt back, laugh it off as mutual interest, escalate, negotiate, or roleplay compliance.`,
@@ -24446,17 +24553,39 @@ function evaluateInteractionBoundaries(params) {
   ].filter(Boolean).join("\n");
   return {
     blocked: true,
-    severity,
+    severity: params.severity,
     interactionType,
-    reason,
+    reason: params.reason,
     bondPenalty,
     dimensionPenalties,
     nextStrikes,
     responseDirective,
     fallbackReply,
     fallbackNarration,
-    isProtected
+    isProtected: params.isProtected
   };
+}
+var AI_BOUNDARY_SEVERE_SIGNAL_RE = /\b(explicit sexual|crude sexual|coercive|nsfw|sexual harassment|molest|utterly unacceptable)\b/i;
+var AI_BOUNDARY_SIGNAL_RE = /\b(boundary|boundaries|violat(?:ed|es|ing|ion)|crude|sexual|inappropriate|uncomfortable|discomfort|creepy|disgust(?:ed|ing)?|gross|harass|offend(?:ed)?|safety warning|crossed (?:a|the|her) line|pushing (?:her|personal) (?:limit|line)|stunned by.*test|rejected.*advance)\b/i;
+var AI_BOUNDARY_META_PLAYFUL_RE = /\b(despite (?:the )?boundary warnings?|teas(?:ed|ing) playfully|playful(?:ly)?|jok(?:ed|ing) around|friendly banter|good-natured)\b/i;
+function detectAiBoundarySignal(params) {
+  const combined = `${params.aiReason || ""} ${params.aiMood || ""} ${params.aiMoodDetail || ""}`.trim();
+  if (!combined) return null;
+  if (!AI_BOUNDARY_SIGNAL_RE.test(combined)) return null;
+  if ((params.aiAffinityDelta ?? 0) > 0.1) return null;
+  if (AI_BOUNDARY_META_PLAYFUL_RE.test(combined) && (params.aiAffinityDelta ?? 0) >= 0) return null;
+  const isProtected = isProtectedCharacter(params.charId);
+  const prevStrikes = Math.max(0, Math.floor(params.previousStrikes || 0));
+  const severity = AI_BOUNDARY_SEVERE_SIGNAL_RE.test(combined) ? "severe" : isProtected ? "moderate" : (params.aiAffinityDelta ?? 0) <= -0.8 ? "moderate" : "mild";
+  const cleanReason = params.aiReason?.trim() || (isProtected ? "Crossed personal comfort boundaries with a protected character." : "Crossed personal comfort boundaries.");
+  return buildBoundaryEvaluation({
+    charId: params.charId,
+    severity,
+    reason: cleanReason,
+    contextKind: params.contextKind,
+    previousStrikes: prevStrikes,
+    isProtected
+  });
 }
 var COMPROMISING_REPLY_RE = /\b(sure,?\s*(?:let's|i'd love|come over|i can|why not)|sounds (?:fun|good|hot|naughty|exciting|great).{0,25}(?:bed|room|hotel|tonight|naked|sex|bath)|i'll take (?:it|them|my clothes) off|lock the door|come into my bed|okay,?\s*just this once|don't tell anyone.{0,20}(?:fun|secret|tonight)|i'm all yours tonight|let's hook up|i want you (?:too|so bad) (?:tonight|in bed)|sending (?:you )?(?:a )?(?:nude|spicy|naked|lewd)|gladly (?:undress|strip|sleep with)|my room is open for you tonight|crawl into bed|take me tonight|meet me in my bed|don't be shy,?\s*(?:touch|come closer|undress)|keep this between us tonight|skip training and mess around|yes,?\s*let's get a room|be naughty together)\b/i;
 function doesReplyCompromiseBoundary(replyText) {
@@ -24465,31 +24594,116 @@ function doesReplyCompromiseBoundary(replyText) {
   if (COMPROMISING_REPLY_RE.test(clean)) return true;
   return false;
 }
-function classifySafeDmInteraction(userMessage) {
+var COMMON_FIRST_NAME_STOPWORDS = /* @__PURE__ */ new Set([
+  "nice",
+  "smart",
+  "gold",
+  "special",
+  "winning",
+  "fine",
+  "wonder",
+  "still",
+  "sweep",
+  "king",
+  "twin",
+  "dream",
+  "happy",
+  "super",
+  "rice",
+  "grass",
+  "air",
+  "silence",
+  "symboli",
+  "mejiro",
+  "narita",
+  "sakura",
+  "hishi",
+  "admire",
+  "manhattan",
+  "biwa",
+  "matikanefukukitaru"
+]);
+var JEALOUSY_CONTEXT_RE = /\b(with|saw|met|talking to|texting|messaging|training|hanging out|dinner|lunch|coffee|date|cute|pretty|amazing|awesome|better|faster|favorite|prefer|like|miss|admire|spending time|spent time|rival|beat|challenge|promise|gift|plan|parfait|ramen)\b/i;
+var OTHER_GIRL_PHRASE_RE = /\b(another girl|other girls?|another uma|other umas?|some other girl|another trainee|other trainees?)\b/i;
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function mentionsOtherCharacterInDm(userMessage, currentCharId) {
+  const raw = String(userMessage || "");
+  if (!raw.trim()) return false;
+  const lower = raw.toLowerCase();
+  if (OTHER_GIRL_PHRASE_RE.test(lower) && JEALOUSY_CONTEXT_RE.test(lower)) {
+    return true;
+  }
+  const hasContext = JEALOUSY_CONTEXT_RE.test(lower);
+  const currentChar = currentCharId ? CHARACTER_BY_ID[currentCharId] : void 0;
+  const selfTokens = /* @__PURE__ */ new Set();
+  if (currentChar) {
+    selfTokens.add(currentChar.name.toLowerCase());
+    selfTokens.add(currentChar.handle.toLowerCase());
+    for (const part of currentChar.name.toLowerCase().split(/\s+/)) {
+      if (part.length >= 3) selfTokens.add(part);
+    }
+  }
+  const handleMatches = raw.match(/@([A-Za-z0-9_]+)/g) || [];
+  for (const hm of handleMatches) {
+    const cleanHandle = hm.slice(1).toLowerCase();
+    if (currentChar && cleanHandle === currentChar.handle.toLowerCase()) continue;
+    const hit = UMAMUSUME_CHARACTERS.find((c) => c.handle.toLowerCase() === cleanHandle);
+    if (hit && hit.id !== currentCharId) {
+      return true;
+    }
+  }
+  for (const c of UMAMUSUME_CHARACTERS) {
+    if (c.id === currentCharId) continue;
+    const fullLower = c.name.toLowerCase();
+    if (lower.includes(fullLower)) {
+      const fullRe = new RegExp(`\\b${escapeRegex(fullLower)}\\b`, "i");
+      if (fullRe.test(raw)) return true;
+    }
+    if (!hasContext) continue;
+    const parts = fullLower.split(/\s+/).filter((p) => p.length >= 4 && !COMMON_FIRST_NAME_STOPWORDS.has(p) && !selfTokens.has(p));
+    for (const part of parts) {
+      if (lower.includes(part)) {
+        const partRe = new RegExp(`\\b${escapeRegex(part)}\\b`, "i");
+        if (partRe.test(raw)) return true;
+      }
+    }
+  }
+  return false;
+}
+function classifySafeDmInteraction(userMessage, charId, aiAffinityDelta) {
+  if (typeof aiAffinityDelta === "number" && aiAffinityDelta < 0) {
+    return "divided_attention";
+  }
   const t = String(userMessage || "").toLowerCase();
-  if (/\b(proud of|amazing race|great win|won the|fastest|incredible form|talented|impressive|admire|respect your)\b/.test(t)) {
+  const isProtected = charId ? isProtectedCharacter(charId) : false;
+  if (!isProtected && /\b(romantic|date with me|go on a date|i like you|really like you|have a crush|hold your hand|miss you so much|special to me|my heart|love talking to you|love spending time|adore you|blush|sweetheart|darling|future wife|future gf|be my gf|be my girlfriend)\b/.test(t)) {
+    return "romantic_moment";
+  }
+  if (mentionsOtherCharacterInDm(userMessage, charId)) {
+    return "divided_attention";
+  }
+  if (/\b(proud of|amazing race|great win|won the|fastest|incredible form|talented|impressive|admire|respect your|you did great|you're amazing|you are amazing|so cool|so strong|awesome job|worked so hard|best uma|inspiring|look up to)\b/.test(t)) {
     return "compliment_ability";
   }
-  if (/\b(strategy|tactics|pacing|theory|history|study|book|analyze|split time|plan our|science|philosophy|homework)\b/.test(t)) {
+  if (/\b(strategy|tactics|pacing|theory|history|study|book|analyze|split time|plan our|science|philosophy|homework|readme|github|code|project|update|feature|idea|design|build|logic|memory|bug)\b/.test(t)) {
     return "intellectual_discussion";
   }
-  if (/\b(sorry you lost|tough race|it's okay|here for you|don't worry|you tried your best|cry|rough day|stressed|scared|tired|exhausted|lonely|hurt|comfort)\b/.test(t)) {
+  if (/\b(sorry you lost|tough race|it's okay|its okay|here for you|don't worry|dont worry|you tried your best|cry|rough day|stressed|scared|tired|exhausted|lonely|hurt|comfort|take care of yourself|get some rest|good night|goodnight|sleep well|have you eaten|did you eat|eat well|take a break|feel better|i care about you|you matter)\b/.test(t)) {
     return "support_and_comfort";
   }
-  if (/\b(training|drill|lap|stamina|speed|power|practice|workout|form|stretch|track)\b/.test(t)) {
+  if (/\b(training|drill|lap|stamina|speed|power|practice|workout|form|stretch|track|warm up|cooldown|run together|sprint|pace|conditioning)\b/.test(t)) {
     return "training_guidance";
   }
-  if (/\b(promise|i'll be there|count on me|honest with you|secret|how do you really feel|open up|mean a lot to me|trust you)\b/.test(t)) {
+  if (/\b(promise|i'll be there|count on me|honest with you|secret|how do you really feel|open up|mean a lot to me|trust you|thank you so much|thanks for always|grateful|appreciate you|always there|dream|goal|future|remember when|first message|creator)\b/.test(t)) {
     return "deep_talk";
   }
-  if (/\b(haha|lol|lmao|tease|bet you|dork|goof|joke|prank|meme|silly)\b/.test(t)) {
+  if (/\b(haha|hehe|lol|lmao|tease|bet you|dork|goof|joke|prank|meme|silly|lmao|bruh|xd|pfft|no way|messing with|funny|laugh|smug)\b/.test(t)) {
     return "playful_teasing";
   }
-  if (/\b(gift|bought you|present|snack|treat|parfait|ramen|dessert|cake|plush)\b/.test(t)) {
+  if (/\b(gift|bought you|present|snack|treat|parfait|ramen|dessert|cake|plush|bak(?:e|ing|ery)|pastry|pastries|bread|chanko|cookie|sweet|bento|lunch|dinner|breakfast|coffee|tea|drink|share food)\b/.test(t)) {
     return "gift_or_prize";
-  }
-  if (/\b(romantic|date with me|like you|crush|hold hands|miss you so much|special to me|my heart)\b/.test(t)) {
-    return "romantic_moment";
   }
   return "casual_chat";
 }
@@ -24525,6 +24739,100 @@ function sanitizeNickname(raw) {
 }
 
 // src/utils/memoryRecall.ts
+var TWO_HOURS_MS = 2 * 60 * 60 * 1e3;
+var SIX_HOURS_MS = 6 * 60 * 60 * 1e3;
+var TEN_HOURS_MS = 10 * 60 * 60 * 1e3;
+function formatTimeGapLabel(ms) {
+  const safeMs = Math.max(0, ms);
+  const totalMinutes = Math.round(safeMs / 6e4);
+  if (totalMinutes < 60) {
+    return `${Math.max(1, totalMinutes)} minute${totalMinutes === 1 ? "" : "s"}`;
+  }
+  const totalHours = Math.round(safeMs / 36e5);
+  if (totalHours < 36) {
+    return `${totalHours} hour${totalHours === 1 ? "" : "s"}`;
+  }
+  const days = Math.round(safeMs / 864e5);
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+function formatLocalTimestampShort(iso, timezone) {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const tz = timezone && isValidTimezone(timezone) ? timezone : "UTC";
+  const snap = getZonedClockSnapshot(new Date(ms), tz);
+  return `${snap.weekday.slice(0, 3)} ${snap.formattedTime}`;
+}
+function getDateKeySafe(iso, timezone) {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const tz = timezone && isValidTimezone(timezone) ? timezone : "UTC";
+  return getZonedClockSnapshot(new Date(ms), tz).dateKey;
+}
+function calendarDayDiff(fromDateKey, toDateKey2) {
+  const [fy, fm, fd] = fromDateKey.split("-").map(Number);
+  const [ty, tm, td] = toDateKey2.split("-").map(Number);
+  if (!fy || !fm || !fd || !ty || !tm || !td) return 0;
+  const fMs = Date.UTC(fy, fm - 1, fd);
+  const tMs = Date.UTC(ty, tm - 1, td);
+  return Math.round((tMs - fMs) / 864e5);
+}
+function buildTemporalContinuityDirective(params) {
+  const list = Array.isArray(params.messages) ? params.messages : [];
+  if (list.length === 0) return "";
+  const now = params.now || /* @__PURE__ */ new Date();
+  const nowMs = now.getTime();
+  const tz = params.userTimezone && isValidTimezone(params.userTimezone) ? params.userTimezone : "UTC";
+  const nowSnap = getZonedClockSnapshot(now, tz);
+  const checkIsUser = params.isUserSender || ((m) => m.sender === "user");
+  let prevMsg;
+  let prevMs = NaN;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const candidate = list[i];
+    if (!candidate?.createdAt) continue;
+    const ms = Date.parse(candidate.createdAt);
+    if (!Number.isFinite(ms)) continue;
+    if (i === list.length - 1 && checkIsUser(candidate) && nowMs - ms < 12e4) {
+      continue;
+    }
+    prevMsg = candidate;
+    prevMs = ms;
+    break;
+  }
+  if (!prevMsg || !Number.isFinite(prevMs) || prevMs >= nowMs) {
+    return "";
+  }
+  const gapMs = nowMs - prevMs;
+  const prevSnap = getZonedClockSnapshot(new Date(prevMs), tz);
+  const dayDiff = calendarDayDiff(prevSnap.dateKey, nowSnap.dateKey);
+  if (gapMs < TWO_HOURS_MS && dayDiff === 0) {
+    return "";
+  }
+  const gapLabel = formatTimeGapLabel(gapMs);
+  const prevDesc = `${prevSnap.weekday.slice(0, 3)}, ${prevSnap.formattedTime} (${prevSnap.timeOfDay})`;
+  const nowDesc = `${nowSnap.weekday.slice(0, 3)}, ${nowSnap.formattedTime} (${nowSnap.timeOfDay})`;
+  if (gapMs >= TEN_HOURS_MS || dayDiff >= 1) {
+    const dayNote = dayDiff === 1 ? "It is the NEXT DAY." : dayDiff > 1 ? `${dayDiff} calendar days have passed.` : "Many hours have passed.";
+    return [
+      `[REAL-TIME ELAPSED GAP \u2014 VERY IMPORTANT]`,
+      `- ${gapLabel} have passed since the previous message (${prevDesc} -> now ${nowDesc}). ${dayNote}`,
+      `- Because real time moved forward, DO NOT act like the earlier conversation happened seconds ago.`,
+      `- If the previous message mentioned going to sleep, being tired late at night, or not having eaten yet, assume they already slept, woke up, and/or ate during those ${gapLabel} \u2014 do NOT tell them to go to sleep or scold them about not eating unless they explicitly say they STILL haven't right now!`,
+      `- Match your greeting and energy naturally to the CURRENT time of day (${nowSnap.timeOfDay}, ${nowSnap.formattedTime}).`
+    ].join("\n");
+  }
+  if (gapMs >= SIX_HOURS_MS) {
+    return [
+      `[REAL-TIME ELAPSED GAP]`,
+      `- ${gapLabel} have passed since the previous message (${prevDesc} -> now ${nowDesc}).`,
+      `- Treat earlier immediate physical states (e.g. being hungry, about to eat, getting sleepy, heading to bed) as past context \u2014 do NOT repeat stale "go to sleep" or "go eat" reminders from ${gapLabel} ago unless the user brings it up again.`,
+      `- Match the current time of day naturally (${nowSnap.timeOfDay}, ${nowSnap.formattedTime}).`
+    ].join("\n");
+  }
+  return [
+    `[REAL-TIME ELAPSED GAP]`,
+    `- About ${gapLabel} have passed since the previous message (${prevDesc} -> now ${nowDesc}). Keep your tone natural for the current time of day (${nowSnap.timeOfDay}).`
+  ].join("\n");
+}
 var ALWAYS_SALIENT_TOPICS_RE = /\b(creator|sahnenmann|developer-san|readme|readme\.md|easter\s*egg|secret\s*developer|screenshot|project|code|github|build|first\s*message|promise)\b/i;
 var STOP_WORDS = /* @__PURE__ */ new Set([
   "that",
@@ -24633,15 +24941,66 @@ function formatThreadHistoryForPrompt(params) {
   if (recent.length === 0 && recalledEarlier.length === 0) {
     return "(first message)";
   }
+  const formatLine = (m) => {
+    if (m.createdAt && params.userTimezone) {
+      const stamp = formatLocalTimestampShort(m.createdAt, params.userTimezone);
+      if (stamp) return `[${stamp}] ${params.speakerLabel(m)}: ${m.text}`;
+    }
+    return `${params.speakerLabel(m)}: ${m.text}`;
+  };
+  const formatRecentWithGaps = (list) => {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const curr = list[i];
+      if (i > 0 && curr.createdAt && list[i - 1].createdAt) {
+        const prevMs = Date.parse(list[i - 1].createdAt);
+        const currMs = Date.parse(curr.createdAt);
+        if (Number.isFinite(prevMs) && Number.isFinite(currMs) && currMs > prevMs) {
+          const gapMs = currMs - prevMs;
+          const prevDay = getDateKeySafe(list[i - 1].createdAt, params.userTimezone);
+          const currDay = getDateKeySafe(curr.createdAt, params.userTimezone);
+          const dayDiff = prevDay && currDay ? calendarDayDiff(prevDay, currDay) : 0;
+          if (gapMs >= TWO_HOURS_MS || dayDiff >= 1) {
+            const tz = params.userTimezone && isValidTimezone(params.userTimezone) ? params.userTimezone : "UTC";
+            const currSnap = getZonedClockSnapshot(new Date(currMs), tz);
+            const dayTag = dayDiff === 1 ? "next day \xB7 " : dayDiff > 1 ? `${dayDiff} days later \xB7 ` : "";
+            out.push(`--- ${formatTimeGapLabel(gapMs)} later (${dayTag}${currSnap.timeOfDay}) ---`);
+          }
+        }
+      }
+      out.push(formatLine(curr));
+    }
+    if (params.now && list.length > 0) {
+      const last = list[list.length - 1];
+      if (last.createdAt) {
+        const lastMs = Date.parse(last.createdAt);
+        const nowMs = params.now.getTime();
+        if (Number.isFinite(lastMs) && nowMs > lastMs) {
+          const gapMs = nowMs - lastMs;
+          const prevDay = getDateKeySafe(last.createdAt, params.userTimezone);
+          const nowIso = params.now.toISOString();
+          const nowDay = getDateKeySafe(nowIso, params.userTimezone);
+          const dayDiff = prevDay && nowDay ? calendarDayDiff(prevDay, nowDay) : 0;
+          if (gapMs >= TWO_HOURS_MS || dayDiff >= 1) {
+            const tz = params.userTimezone && isValidTimezone(params.userTimezone) ? params.userTimezone : "UTC";
+            const nowSnap = getZonedClockSnapshot(params.now, tz);
+            const dayTag = dayDiff === 1 ? "next day \xB7 " : dayDiff > 1 ? `${dayDiff} days later \xB7 ` : "";
+            out.push(`--- ${formatTimeGapLabel(gapMs)} later \u2014 NOW (${dayTag}${nowSnap.timeOfDay}, ${nowSnap.formattedTime}) ---`);
+          }
+        }
+      }
+    }
+    return out.join("\n");
+  };
   const sections = [];
   if (recalledEarlier.length > 0) {
     sections.push(
-      "[EARLIER MEMORABLE MESSAGES FROM THIS CONVERSATION]:\n" + recalledEarlier.map((m) => `${params.speakerLabel(m)}: ${m.text}`).join("\n")
+      "[EARLIER MEMORABLE MESSAGES FROM THIS CONVERSATION]:\n" + recalledEarlier.map(formatLine).join("\n")
     );
   }
   if (recent.length > 0) {
     sections.push(
-      (recalledEarlier.length > 0 ? "[RECENT MESSAGES]:\n" : "") + recent.map((m) => `${params.speakerLabel(m)}: ${m.text}`).join("\n")
+      (recalledEarlier.length > 0 ? "[RECENT MESSAGES]:\n" : "") + formatRecentWithGaps(recent)
     );
   }
   return sections.join("\n\n");
@@ -24815,17 +25174,20 @@ function computeScaledPostMetrics(followers, isMediaPost) {
 }
 function computeScaledReplyLikes(params) {
   const jitter = 0.78 + Math.random() * 0.44;
+  const parentCap = params.parentPostLikes > 0 ? Math.max(18, Math.round(params.parentPostLikes * (0.14 + Math.random() * 0.24))) : Infinity;
   if (params.isNpc) {
     if (params.isStory) {
       return computeNpcStoryCommentLikes(params.userCommentLikes ?? 1500);
     }
-    const base = Math.max(18, Math.min(6800, Math.round(params.parentPostLikes * (8e-3 + Math.random() * 0.028))));
-    return Math.max(12, Math.round(base * jitter));
+    const base = Math.max(12, Math.min(6800, Math.round(params.parentPostLikes * (8e-3 + Math.random() * 0.028))));
+    return Math.max(8, Math.min(parentCap, Math.round(base * jitter)));
   }
   const f = getCharacterFollowers(params.authorId, params.followerMap);
   const starPower = Math.pow(Math.max(3e4, f) / 1e6, 0.78);
-  const baseUma = params.isStory ? Math.max(120, Math.round(starPower * 2400 + (params.userCommentLikes ?? 0) * 1.1)) : Math.max(420, Math.round(starPower * 28e3 + params.parentPostLikes * 0.11));
-  return Math.max(60, Math.min(24e4, Math.round(baseUma * jitter)));
+  const baseUma = params.isStory ? Math.max(120, Math.round(starPower * 2400 + (params.userCommentLikes ?? 0) * 1.1)) : Math.max(120, Math.round(starPower * 18e3 + params.parentPostLikes * 0.12));
+  const scaled = Math.max(18, Math.min(24e4, Math.round(baseUma * jitter)));
+  if (params.isStory) return scaled;
+  return Math.max(18, Math.min(scaled, parentCap));
 }
 function normalizeReply(r, validSet, scaleMax = 1.6, likeOpts) {
   const parentLikes = likeOpts?.parentPostLikes ?? 32e3;
@@ -24937,7 +25299,12 @@ function parseCookies(cookieHeader) {
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) out[key] = decodeURIComponent(val);
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
   }
   return out;
 }
@@ -24950,9 +25317,20 @@ function extractSessionToken(req) {
   const cookies = parseCookies(req.headers.cookie);
   return cookies[SESSION_COOKIE_NAME] || null;
 }
+function isLocalPlainHttpHost(req) {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+  return host.startsWith("localhost") || host.startsWith("127.0.0.1") || host.startsWith("[::1]");
+}
 function isHttpsRequest(req) {
   const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
-  return req.secure || proto === "https";
+  if (req.secure || proto === "https" || req.protocol === "https") return true;
+  const origin = String(req.headers.origin || "").toLowerCase();
+  if (origin.startsWith("https://")) return true;
+  const referer = String(req.headers.referer || "").toLowerCase();
+  if (referer.startsWith("https://")) return true;
+  const appUrl = String(process.env.APP_URL || "").trim().toLowerCase();
+  if (appUrl.startsWith("https://") && !isLocalPlainHttpHost(req)) return true;
+  return false;
 }
 function setSessionCookie(req, res, token) {
   const maxAgeSec = 60 * 60 * 24 * 30;
@@ -24993,7 +25371,7 @@ function verifyMutationOrigin(req) {
   if (!origin) return true;
   try {
     const originHost = new URL(origin).host.toLowerCase();
-    const expectedHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase();
+    const expectedHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
     return Boolean(expectedHost && originHost === expectedHost);
   } catch {
     return false;
@@ -25043,17 +25421,20 @@ app.get("/api/calendar/status", (req, res) => {
   res.json(getJapaneseCalendarStatus(/* @__PURE__ */ new Date(), tz));
 });
 app.post("/api/auth/register", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Vary", "Cookie, Origin");
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
   }
-  const { username, publicHandle, password } = req.body || {};
+  const { username, publicHandle, password, creatorClaimCode } = req.body || {};
   try {
     const out = await withDbLock(() => {
       const result = registerAccount({
         username: String(username || ""),
         publicHandle: String(publicHandle || ""),
-        password: String(password || "")
+        password: String(password || ""),
+        creatorClaimCode: typeof creatorClaimCode === "string" ? creatorClaimCode : void 0
       });
       if (!result.ok) {
         return { ok: false, result };
@@ -25086,6 +25467,8 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 app.post("/api/auth/login", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Vary", "Cookie, Origin");
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
@@ -25113,6 +25496,8 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 app.post("/api/auth/logout", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Vary", "Cookie, Origin");
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
@@ -25129,6 +25514,8 @@ app.post("/api/auth/logout", async (req, res) => {
   res.json({ ok: true });
 });
 app.get("/api/auth/me", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Vary", "Cookie, Origin");
   try {
     const user = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
@@ -25141,6 +25528,8 @@ app.get("/api/auth/me", async (req, res) => {
   }
 });
 app.post("/api/auth/recover", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Vary", "Cookie, Origin");
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
@@ -25384,7 +25773,12 @@ app.get("/api/account/backup/export", async (req, res) => {
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
-        return { ok: false, status: 401, error: "Authentication required." };
+        return {
+          ok: false,
+          status: 401,
+          code: "UNAUTHENTICATED",
+          error: "Authentication required."
+        };
       }
       return {
         ok: true,
@@ -25393,7 +25787,7 @@ app.get("/api/account/backup/export", async (req, res) => {
       };
     });
     if (!out.ok) {
-      res.status(out.status).json({ error: out.error });
+      res.status(out.status).json({ code: out.code, error: out.error });
       return;
     }
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -25410,6 +25804,7 @@ app.get("/api/account/backup/export", async (req, res) => {
   }
 });
 app.post("/api/account/backup/preview", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
@@ -25418,12 +25813,20 @@ app.post("/api/account/backup/preview", async (req, res) => {
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
-        return { ok: false, status: 401, error: "Authentication required." };
+        return {
+          ok: false,
+          status: 401,
+          code: "UNAUTHENTICATED",
+          error: "Your session expired or the server restarted. Sign in again to preview and import this backup."
+        };
       }
       return previewAccountBackupBundle(account, req.body);
     });
     if (!out.ok) {
-      res.status(out.status).json({ error: out.error });
+      res.status(out.status).json({
+        ..."code" in out && out.code ? { code: out.code } : {},
+        error: out.error
+      });
       return;
     }
     res.json(out);
@@ -25433,6 +25836,7 @@ app.post("/api/account/backup/preview", async (req, res) => {
   }
 });
 app.post("/api/account/backup/restore", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   if (!verifyMutationOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
     return;
@@ -25441,12 +25845,20 @@ app.post("/api/account/backup/restore", async (req, res) => {
     const out = await withDbLock(() => {
       const account = getAuthenticatedAccount(req);
       if (!account) {
-        return { ok: false, status: 401, error: "Authentication required." };
+        return {
+          ok: false,
+          status: 401,
+          code: "UNAUTHENTICATED",
+          error: "Your session expired or the server restarted. Sign in again to finish restoring this backup."
+        };
       }
       return restoreAccountBackupBundle(account, req.body);
     });
     if (!out.ok) {
-      res.status(out.status).json({ error: out.error });
+      res.status(out.status).json({
+        ..."code" in out && out.code ? { code: out.code } : {},
+        error: out.error
+      });
       return;
     }
     res.json(out);
@@ -26654,17 +27066,27 @@ Generate ${desiredCount} follow-up replies (always including ${postAuthorName} i
       candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
     );
     const pFollowers = persona.followers ?? 1e4;
-    const baseFloor = Math.max(
-      24,
-      Math.round(pFollowers * 2e-3 + (postLikes || 1e4) * 4e-3)
+    const effectiveParentLikes = Math.max(
+      postLikes || 0,
+      Math.round(
+        Math.max(
+          getCharacterFollowers(postAuthorId, threadFollowerMap),
+          pFollowers
+        ) * 0.018
+      )
     );
+    const baseFloor = Math.max(
+      14,
+      Math.round(pFollowers * 18e-4 + effectiveParentLikes * 4e-3)
+    );
+    const maxUserReplyLikes = Math.max(40, Math.round(effectiveParentLikes * 0.42));
     const finalUserReplyLikes = Math.max(
-      baseFloor,
-      Math.min(45e4, Math.round(data.userReplyLikes || baseFloor * 2.5))
+      Math.min(baseFloor, maxUserReplyLikes),
+      Math.min(maxUserReplyLikes, Math.round(data.userReplyLikes || baseFloor * 2.1))
     );
     const normalizedThreadReplies = (data.replies || []).map(
       (r) => normalizeReply(r, validSet, 1.5, {
-        parentPostLikes: postLikes || 24e3,
+        parentPostLikes: effectiveParentLikes,
         followerMap: threadFollowerMap,
         userCommentLikes: finalUserReplyLikes
       })
@@ -26716,11 +27138,12 @@ app.post("/api/social/expand-replies", async (req, res) => {
       postAuthorId,
       postAuthorName,
       postContent,
+      postLikes,
       existingReplies,
       targetCount = 20,
       candidateCharacters
     } = req.body;
-    const count = Math.max(10, Math.min(24, Number(targetCount) || 20));
+    const count = Math.max(4, Math.min(24, Number(targetCount) || 20));
     const validSet = new Set(candidateCharacters.map((c) => c.id));
     const loreContext = buildDynamicLorebookContext({
       mode: "reply",
@@ -26782,10 +27205,11 @@ Generate ${count} diverse replies (mix ~80% ordinary fans/NPCs with isNpc: true 
     const expandFollowerMap = new Map(
       candidateCharacters.map((c) => [c.id, c.followers ?? getCharacterFollowers(c.id)])
     );
+    const expandParentLikes = typeof postLikes === "number" && postLikes > 0 ? postLikes : computeScaledPostMetrics(getCharacterFollowers(postAuthorId, expandFollowerMap), false).likes;
     res.json({
       replies: (data.replies || []).map(
         (r) => normalizeReply(r, validSet, 1.6, {
-          parentPostLikes: 32e3,
+          parentPostLikes: expandParentLikes,
           followerMap: expandFollowerMap
         })
       ).filter((r) => Boolean(r)).slice(0, 26)
@@ -26798,18 +27222,25 @@ Generate ${count} diverse replies (mix ~80% ordinary fans/NPCs with isNpc: true 
 app.post("/api/social/suggest-idea", async (req, res) => {
   if (!requireApiKey(res)) return;
   try {
-    const { mode, world, persona, characters } = req.body;
+    const { mode, world, persona, characters, recentTitles } = req.body;
     const isActivity = mode === "activity";
-    const systemInstruction = isActivity ? `You invent creative, super in-character 1-on-1 hangout/activity plans for UmaX (Umamusume: Pretty Derby) based on the character's exact personality, quirks, hobbies, GameTora lore, and current relationship with ${persona.displayName}.` : `You invent dramatic, funny, chaotic, hype, or spicy interactive scenario events for UmaX (Umamusume: Pretty Derby) tailored specifically to the cast's exact personalities, rivalries, quirks, and relationships with ${persona.displayName}.`;
+    const hasProtected = characters.some((c) => isProtectedCharacter(c.id));
+    const systemInstruction = isActivity ? `You invent fresh, creative, non-repetitive, super in-character 1-on-1 hangout/activity plans for UmaX (Umamusume: Pretty Derby) based on the character's exact personality, quirks, hobbies, GameTora lore, and current relationship with ${persona.displayName}.${hasProtected ? " Keep plans strictly wholesome and appropriate for Junior Division students." : ""}` : `You invent dramatic, funny, chaotic, hype, or spicy interactive scenario events for UmaX (Umamusume: Pretty Derby) tailored specifically to the cast's exact personalities, rivalries, quirks, and relationships with ${persona.displayName}.${hasProtected ? " Keep scenarios appropriate without romantic/sexual framing for protected characters." : ""}`;
+    const avoidList = (recentTitles || []).filter(Boolean).slice(0, 12);
     const prompt = `World: ${world.name} \u2014 ${world.premise}
 User: ${formatPersonaLine(persona)}
 Selected character(s):
 ${formatCharacterRoster(characters)}
-
-${isActivity ? "Return 1 compelling activity plan with title (4-8 words), location (specific spot), and vibe (one of: chill, training, fun, spicy, deep, rivalry)." : "Return 1 vivid event idea with title (4-8 words), description (1-2 punchy sentences setting up immediate action/tension/comedy), and tone (one of: hype, chaos, wholesome, drama, spicy, slice)."}`;
+${avoidList.length > 0 ? `Already used or recent titles to AVOID repeating: ${avoidList.join(" | ")}
+` : ""}
+${isActivity ? `Return 1 fresh, specific activity plan with title (5-10 words, varied and concrete), location (specific Tracen/Tokyo spot), and vibe (one of: ${hasProtected ? "chill, training, fun, deep, rivalry" : "chill, training, fun, spicy, deep, rivalry"}).` : `Return 1 rich, specific, memorable interactive event scenario (NEVER generic or short!):
+- "title": vivid, punchy 5\u201311 words naming the exact twist, secret, rivalry, or crisis.
+- "description": 3 to 4 full sentences (50\u201390 words) written like an exciting interactive roleplay premise. Ground it in the selected character(s)' exact quirks, secrets, @handles, rivalries, and real Tracen spots (dorm hallways, Lab 302, student council, hollow stump, cafeteria, Fuchu track, rooftops, festival booths). Establish the inciting incident, concrete stakes or a ticking clock (e.g., before the school finds out, before morning roll call, before cameras roll), and end with a sharp open hook like "How will you proceed?" or a tense dilemma.
+- "tone": one of: hype, chaos, wholesome, drama, spicy, slice.`}`;
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
+      timeoutMs: 2e4,
       response_format: {
         type: "text",
         mime_type: "application/json",
@@ -27078,7 +27509,6 @@ ${impersonationEval.promptDirective}
       previousStrikes: Number(character.boundaryStrikes) || 0
     });
     const relProfile = getCharacterRelationshipProfile(character.id);
-    const dmInteractionType = dmBoundaryEval.blocked ? dmBoundaryEval.interactionType : classifySafeDmInteraction(userMessage);
     const boundaryPromptSection = dmBoundaryEval.blocked ? `
 
 ${dmBoundaryEval.responseDirective}
@@ -27110,10 +27540,18 @@ ${dmBoundaryEval.responseDirective}
     });
     const trainerContextLine = isTrainerRole && trainerContext ? `
 [TRACEN TRAINER CONTEXT]: ${persona.displayName} is an officially licensed Tracen Trainer (Reputation ${Math.round(Number(trainerContext.reputation ?? 10))}/100). ` + (trainerContext.isThisCharTrainee ? `${character.name} IS currently on their official Training Roster (independent from Following!).` : `They are NOT ${character.name}'s official Trainer yet (Following alone does not mean trainee!).`) + (trainerContext.traineeNames?.length ? ` Current trainees on their team: ${trainerContext.traineeNames.slice(0, 6).join(", ")}.` : " They have not signed any trainees yet.") + (trainerContext.recentNote ? ` Recent training note: ${trainerContext.recentNote}` : "") : "";
+    const dmUserTz = getRequestUserTimezone(req);
+    const dmNow = /* @__PURE__ */ new Date();
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
-      userTimezone: getRequestUserTimezone(req),
+      userTimezone: dmUserTz,
+      now: dmNow,
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
+    const dmTemporalGapDirective = buildTemporalContinuityDirective({
+      messages: messages || [],
+      now: dmNow,
+      userTimezone: dmUserTz
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
     const dmImageParts = buildGeminiImageParts({
@@ -27126,7 +27564,9 @@ ${dmBoundaryEval.responseDirective}
     const systemInstruction = `You are roleplaying as ${character.name} (@${character.handle}) from Umamusume: Pretty Derby inside a private UmaX DM chat (Status AI style).
 ${loreContext}
 
-${clockContext}
+${clockContext}${dmTemporalGapDirective ? `
+
+${dmTemporalGapDirective}` : ""}
 ${upcomingPlansContext}${trainerContextLine}
 Character Sheet:
 - Dorm & Era: ${character.dorm} \xB7 ${character.era}
@@ -27166,7 +27606,9 @@ Rules:
       currentInput: `${userMessage} ${replyTo?.preview || ""}`,
       speakerLabel: (m) => m.sender === "user" ? persona.displayName : character.name,
       recentLimit: 26,
-      recallLimit: 8
+      recallLimit: 8,
+      now: dmNow,
+      userTimezone: dmUserTz
     });
     const prompt = `World: ${world.name} (${world.tone})
 ${world.activeEvent ? `Current event: ${world.activeEvent}` : ""}
@@ -27234,12 +27676,23 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       vibe: allowedVibes.has(data.activityVibe || "") ? data.activityVibe : "chill"
     } : void 0;
     const aiDelta = roundBond2(Math.max(-1.5, Math.min(1.5, data.affinityDelta ?? 0)));
-    const finalAffinityDelta = dmBoundaryEval.blocked ? dmBoundaryEval.bondPenalty : impersonationEval.kind === "deliberate" ? impersonationEval.bondPenalty : impersonationEval.kind === "joke" ? Math.max(0, aiDelta) : aiDelta;
-    const finalReason = dmBoundaryEval.blocked ? dmBoundaryEval.reason || "Personal boundary crossed." : impersonationEval.kind !== "none" && impersonationEval.reason ? impersonationEval.reason : data.reason?.trim().slice(0, 120) || void 0;
+    const aiBoundaryEval = !dmBoundaryEval.blocked ? detectAiBoundarySignal({
+      charId: character.id,
+      contextKind: "dm",
+      previousStrikes: Number(character.boundaryStrikes) || 0,
+      aiReason: data.reason,
+      aiMood: data.mood,
+      aiMoodDetail: data.moodDetail,
+      aiAffinityDelta: aiDelta
+    }) : null;
+    const effectiveDmBoundaryEval = dmBoundaryEval.blocked ? dmBoundaryEval : aiBoundaryEval || dmBoundaryEval;
+    const dmInteractionType = effectiveDmBoundaryEval.blocked ? effectiveDmBoundaryEval.interactionType : classifySafeDmInteraction(userMessage, character.id, aiDelta);
+    const finalAffinityDelta = effectiveDmBoundaryEval.blocked ? effectiveDmBoundaryEval.bondPenalty : impersonationEval.kind === "deliberate" ? impersonationEval.bondPenalty : impersonationEval.kind === "joke" ? Math.max(0, aiDelta) : aiDelta;
+    const finalReason = effectiveDmBoundaryEval.blocked ? effectiveDmBoundaryEval.reason || "Personal boundary crossed." : impersonationEval.kind !== "none" && impersonationEval.reason ? impersonationEval.reason : data.reason?.trim().slice(0, 120) || void 0;
     const nextAffinityEstimate = roundBond2(
       Math.max(-100, Math.min(100, (Number(character.affinity) || 0) + finalAffinityDelta))
     );
-    const sanitizedRelTag = dmBoundaryEval.blocked || impersonationEval.kind === "deliberate" || !data.relationshipTag ? void 0 : sanitizeIncomingRelationshipLabel({
+    const sanitizedRelTag = effectiveDmBoundaryEval.blocked || impersonationEval.kind === "deliberate" || !data.relationshipTag ? void 0 : sanitizeIncomingRelationshipLabel({
       incomingTag: data.relationshipTag,
       currentStatusLabel: character.statusLabel,
       affinity: nextAffinityEstimate,
@@ -27255,44 +27708,44 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
         text: m.text
       }))
     }).label;
-    const dmDetDelta = dmBoundaryEval.blocked ? computeDeteriorationDelta({
+    const dmDetDelta = effectiveDmBoundaryEval.blocked ? computeDeteriorationDelta({
       charId: character.id,
-      severity: dmBoundaryEval.severity,
-      strikes: dmBoundaryEval.nextStrikes,
-      isProtected: dmBoundaryEval.isProtected
+      severity: effectiveDmBoundaryEval.severity,
+      strikes: effectiveDmBoundaryEval.nextStrikes,
+      isProtected: effectiveDmBoundaryEval.isProtected
     }) : 0;
     const dmNextDet = clampMeter((Number(character.deterioration) || 0) + dmDetDelta);
-    const dmTriggeredBlock = dmBoundaryEval.blocked && shouldCharacterBlock({
+    const dmTriggeredBlock = effectiveDmBoundaryEval.blocked && shouldCharacterBlock({
       charId: character.id,
       nextDeterioration: dmNextDet,
-      severity: dmBoundaryEval.severity,
-      strikes: dmBoundaryEval.nextStrikes
+      severity: effectiveDmBoundaryEval.severity,
+      strikes: effectiveDmBoundaryEval.nextStrikes
     });
-    const dmBlockMessage = dmTriggeredBlock ? buildCharacterBlockMessage(character.id, dmBoundaryEval.reason) : void 0;
+    const dmBlockMessage = dmTriggeredBlock ? buildCharacterBlockMessage(character.id, effectiveDmBoundaryEval.reason) : void 0;
     const finalReplies = dmTriggeredBlock && dmBlockMessage ? [...cleanBubbles.slice(0, 1), dmBlockMessage] : cleanBubbles;
     res.json({
       reply: finalReplies.join(" "),
       replies: finalReplies,
-      mood: dmBoundaryEval.blocked ? "Uncomfortable" : data.mood || "Engaged",
-      moodDetail: dmBoundaryEval.blocked ? "Firmly holding personal boundaries." : data.moodDetail?.trim().slice(0, 120) || void 0,
-      currentlyFeeling: dmBoundaryEval.blocked ? "Uncomfortable with a boundary being crossed." : data.currentlyFeeling?.trim().slice(0, 220) || void 0,
+      mood: effectiveDmBoundaryEval.blocked ? "Uncomfortable" : data.mood || "Engaged",
+      moodDetail: effectiveDmBoundaryEval.blocked ? "Firmly holding personal boundaries." : data.moodDetail?.trim().slice(0, 120) || void 0,
+      currentlyFeeling: effectiveDmBoundaryEval.blocked ? "Uncomfortable with a boundary being crossed." : data.currentlyFeeling?.trim().slice(0, 220) || void 0,
       affinityDelta: finalAffinityDelta,
       reason: finalReason,
       // Private DMs NEVER grant Humor or Aura rewards (preserved for eligible public social activities)
       humorDelta: 0,
       auraDelta: 0,
       relationshipTag: sanitizedRelTag?.trim().slice(0, 48) || void 0,
-      userMessageReaction: dmBoundaryEval.blocked ? void 0 : sanitizeEmojiReaction(data.userMessageReaction),
-      followsUser: dmBoundaryEval.blocked || impersonationEval.kind === "deliberate" ? false : Boolean(data.followsUser),
-      learnedPrivateBio: dmBoundaryEval.blocked ? false : Boolean(data.learnedPrivateBio),
-      newMemory: dmBoundaryEval.blocked ? `User crossed personal boundary (${dmBoundaryEval.severity})` : creatorMemoryToAdd || deriveVerifiedCreatorContinuityMemory({
+      userMessageReaction: effectiveDmBoundaryEval.blocked ? void 0 : sanitizeEmojiReaction(data.userMessageReaction),
+      followsUser: effectiveDmBoundaryEval.blocked || impersonationEval.kind === "deliberate" ? false : Boolean(data.followsUser),
+      learnedPrivateBio: effectiveDmBoundaryEval.blocked ? false : Boolean(data.learnedPrivateBio),
+      newMemory: effectiveDmBoundaryEval.blocked ? `User crossed personal boundary (${effectiveDmBoundaryEval.severity})` : creatorMemoryToAdd || deriveVerifiedCreatorContinuityMemory({
         isVerifiedCreator,
         userMessage,
         attachedImageCount: dmAttachedCount,
         existingMemories: character.memories,
         charId: character.id
       }) || data.newMemory?.trim() || void 0,
-      suggestedActivity: dmBoundaryEval.blocked || impersonationEval.kind === "deliberate" ? void 0 : suggestedActivity,
+      suggestedActivity: effectiveDmBoundaryEval.blocked || impersonationEval.kind === "deliberate" ? void 0 : suggestedActivity,
       imageUrl: attachedImg?.url,
       imageCredit: attachedImg?.credit,
       imageSourceUrl: attachedImg?.sourceUrl,
@@ -27302,14 +27755,14 @@ Reply as ${character.name} in 2 to 5 natural texting bubbles.`;
       fakeCreatorPenalty: impersonationEval.bondPenalty,
       fakeCreatorReason: impersonationEval.kind !== "none" ? impersonationEval.reason : void 0,
       isSpecialEasterEgg,
-      boundaryTriggered: dmBoundaryEval.blocked,
-      boundarySeverity: dmBoundaryEval.severity,
-      boundaryStrikes: dmBoundaryEval.nextStrikes,
-      deteriorationDelta: dmBoundaryEval.blocked ? dmDetDelta : void 0,
+      boundaryTriggered: effectiveDmBoundaryEval.blocked,
+      boundarySeverity: effectiveDmBoundaryEval.severity,
+      boundaryStrikes: effectiveDmBoundaryEval.nextStrikes,
+      deteriorationDelta: effectiveDmBoundaryEval.blocked ? dmDetDelta : void 0,
       blockedByCharacter: dmTriggeredBlock || void 0,
-      blockedByCharacterReason: dmTriggeredBlock ? dmBoundaryEval.reason : void 0,
+      blockedByCharacterReason: dmTriggeredBlock ? effectiveDmBoundaryEval.reason : void 0,
       blockMessage: dmBlockMessage,
-      dimensionPenalties: dmBoundaryEval.blocked ? dmBoundaryEval.dimensionPenalties : void 0,
+      dimensionPenalties: effectiveDmBoundaryEval.blocked ? effectiveDmBoundaryEval.dimensionPenalties : void 0,
       interactionType: dmInteractionType
     });
   } catch (err) {
@@ -27696,7 +28149,9 @@ ${activityBoundaryEval.responseDirective}
     const actCreatorNote = actAuthCreator && character.knowsCreator ? `
 ${getCreatorKnownContextLine(character.id)}
 ` : "";
-    const systemInstruction = `You direct a fast, vivid 1-on-1 interactive outing between ${persona.displayName} and ${character.name} (Umamusume).
+    const effectiveVibe = protectedChar && activity.vibe === "spicy" ? "fun" : activity.vibe;
+    const prevUserActions = (history || []).filter((h) => h.speaker === persona.displayName || h.speaker === "user").slice(-6).map((h) => h.text);
+    const systemInstruction = `You direct a rich, deeply immersive 1-on-1 interactive outing between ${persona.displayName} and ${character.name} (Umamusume).
 ${clockContext}
 ${bondStageInstruction}
 ${bondProfile.instruction}
@@ -27704,25 +28159,28 @@ ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ""}${actCreatorNote}${activityB
 User: ${formatPersonaLine(persona, Boolean(character.knowsPrivateBio || (character.affinity ?? 0) >= 25))}
 Character: ${character.name} (@${character.handle}) | ${character.personality} | voice: ${character.voiceStyle} | rel: ${character.statusLabel || "Online Strangers"} (${character.affinity ?? 0}/100)
 ${character.memories?.length ? `Established Memories (Honor & remember consistently!):
-${character.memories.slice(-24).map((m) => `* ${m}`).join("\n")}` : ""}
+${character.memories.slice(-30).map((m) => `* ${m}`).join("\n")}` : ""}
 Rules:
-- Match vibe (${activity.vibe}) authentically. No regular horses exist (only Umamusume).
+- Match vibe (${effectiveVibe}) authentically. No regular horses exist (only Umamusume).${protectedChar ? " Strictly keep all narration, dialogue, and choices completely wholesome and non-romantic." : ""}
 - Decimal "affinityDelta" for THIS turn ONLY between ${shouldConclude ? "-3.0 and +3.0" : "-2.2 and +2.2"} (full 3-4 turn plan totals ~3-7%). Include 1-line "reason".
 - Optional "relationshipTag" ONLY if chemistry genuinely shifted.
-- "narration": 1\u20132 crisp, sensory paragraphs (3\u20135 sentences total, separated by "\\n\\n" when 2 paragraphs) showing atmosphere, expression, and body language. Reserve subtle ear/tail tells strictly for genuine emotional peaks (never repetitive filler, and never on human NPCs/staff).
-- "reply": 2\u20134 natural, deeply in-character spoken sentences.
-- "choices": 3 vivid next-action options (8\u201316 words each) matching "${activity.vibe}" (empty array when concluding).
-- When concluding, write a vivid 2\u20133 sentence "outcomeSummary", a realistic short "postCaption", and optional small decimal "humorDelta"/"auraDelta" (-1.5 to +1.5 each) with short 1-line "humorReason"/"auraReason" when earned by witty/impressive moments (0 if ordinary).`;
-    const prompt = `Activity: "${activity.title}" at ${activity.location} (vibe: ${activity.vibe})
+- "narration": Write 2 immersive, sensory paragraphs (5\u20138 sentences total, separated by "\\n\\n") showing the setting details, atmosphere, facial expressions, movement, and shifting mood. Reserve subtle ear/tail tells strictly for genuine emotional peaks (never repetitive filler, and never on human NPCs/staff).
+- "reply": Write a LARGER, deeply engaging in-character response from ${character.name} \u2014 4 to 7 full spoken sentences rich with her personality, direct reactions to ${persona.displayName}'s exact words, vivid anecdotes/teasing/observations, and a natural hook or question that moves the scene forward (NEVER a brief 1\u20132 line stub!).
+- "choices": Write 3 LARGER, concrete, distinct, non-repetitive action suggestions (18\u201330 words EACH) tailored specifically to what ${character.name} just said and did right now! Make each of the 3 options take a completely different angle (e.g., 1 = lively banter or playful reaction tied to her exact remark, 2 = observant/thoughtful follow-up or deeper curiosity, 3 = active physical or scene-advancing next move at ${activity.location}). NEVER recycle generic templates or repeat wording from earlier turns! (Empty array when concluding.)
+- When concluding, write a vivid 3\u20134 sentence "outcomeSummary", a realistic short "postCaption" written strictly in 1st person from ${character.name}'s own voice (NEVER referring to herself in 3rd person like "with ${character.name}!" \u2014 she can mention ${persona.displayName} or @${persona.handle} if natural!), and optional small decimal "humorDelta"/"auraDelta" (-1.5 to +1.5 each) with short 1-line "humorReason"/"auraReason" when earned by witty/impressive moments (0 if ordinary).`;
+    const prompt = `Activity: "${activity.title}" at ${activity.location} (vibe: ${effectiveVibe})
 World: ${world.name}
 History:
-${history.slice(-14).map((h) => `${h.speaker}: ${h.text}`).join("\n") || "(Just arriving! Set the scene immediately.)"}
-${shouldConclude ? "Conclude this hangout memorably with outcomeSummary, decimal affinityDelta (-3.0 to +3.0), reason, optional relationshipTag, humorDelta/humorReason, auraDelta/auraReason, short memory, and postCaption." : userInput ? `${persona.displayName}: "${userInput}"
-React directly with decimal affinityDelta (-2.2 to +2.2).` : "Open the scene right as you meet up (affinityDelta 0.0 to 0.4)."}`;
+${history.slice(-18).map((h) => `${h.speaker}: ${h.text}`).join("\n") || "(Just arriving! Set the scene vividly with rich dialogue and atmosphere.)"}
+${prevUserActions.length > 0 ? `
+Recent player actions already taken (DO NOT repeat or closely paraphrase these in choices):
+${prevUserActions.map((a) => `- ${a}`).join("\n")}` : ""}
+${shouldConclude ? "Conclude this hangout memorably with a full multi-sentence reply, rich outcomeSummary, decimal affinityDelta (-3.0 to +3.0), reason, optional relationshipTag, humorDelta/humorReason, auraDelta/auraReason, short memory, and postCaption." : userInput ? `${persona.displayName}: "${userInput}"
+React directly with a full 4\u20137 sentence spoken reply, 2 narrative paragraphs, 3 fresh 18\u201330 word choices, and decimal affinityDelta (-2.2 to +2.2).` : "Open the scene richly right as you meet up with 2 paragraphs of narration, a 4\u20137 sentence greeting from her, and 3 distinct 18\u201330 word starter choices (affinityDelta 0.0 to 0.4)."}`;
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
-      timeoutMs: 14e3,
+      timeoutMs: 22e3,
       response_format: {
         type: "text",
         mime_type: "application/json",
@@ -27750,62 +28208,72 @@ React directly with decimal affinityDelta (-2.2 to +2.2).` : "Open the scene rig
     });
     const data = extractJson(interaction.output_text, "Could not parse activity scene.");
     const turnCap = shouldConclude ? 3 : 2.2;
+    const rawTurnDelta = roundBond2(
+      Math.max(-turnCap, Math.min(turnCap, data.affinityDelta ?? (userInput ? 0.9 : 0.2)))
+    );
+    const aiActivityBoundary = !activityBoundaryEval.blocked ? detectAiBoundarySignal({
+      charId: character.id,
+      contextKind: "activity",
+      previousStrikes: Number(character.boundaryStrikes) || 0,
+      aiReason: data.reason || data.outcomeSummary,
+      aiMood: data.mood,
+      aiAffinityDelta: rawTurnDelta
+    }) : null;
+    const effectiveActBoundary = activityBoundaryEval.blocked ? activityBoundaryEval : aiActivityBoundary || activityBoundaryEval;
     let finalReply = data.reply;
     let finalNarration = data.narration;
-    if (activityBoundaryEval.blocked && activityBoundaryEval.fallbackReply) {
+    if (effectiveActBoundary.blocked && effectiveActBoundary.fallbackReply) {
       if (doesReplyCompromiseBoundary(`${data.narration || ""} ${data.reply || ""}`)) {
-        finalReply = activityBoundaryEval.fallbackReply;
-        finalNarration = activityBoundaryEval.fallbackNarration || data.narration;
+        finalReply = effectiveActBoundary.fallbackReply;
+        finalNarration = effectiveActBoundary.fallbackNarration || data.narration;
       }
     }
-    const safeChoices = activityBoundaryEval.blocked ? activityBoundaryEval.severity === "severe" ? [] : [
-      "Apologize sincerely and step back to respect her space.",
-      "Drop the topic immediately and end the outing politely."
+    const safeChoices = effectiveActBoundary.blocked ? effectiveActBoundary.severity === "severe" ? [] : [
+      "Apologize sincerely right away, take a step back, and let her know you completely respect her boundaries.",
+      "Drop the topic immediately, thank her honestly for telling you, and end the outing politely on respectful terms."
     ] : (data.choices || []).slice(0, 3);
     res.json({
       narration: finalNarration,
       reply: finalReply,
       choices: safeChoices,
-      mood: activityBoundaryEval.blocked ? "Uncomfortable" : data.mood || "Engaged",
-      affinityDelta: activityBoundaryEval.blocked ? activityBoundaryEval.bondPenalty : roundBond2(
-        Math.max(-turnCap, Math.min(turnCap, data.affinityDelta ?? (userInput ? 0.9 : 0.2)))
-      ),
-      reason: activityBoundaryEval.blocked ? activityBoundaryEval.reason : data.reason?.trim().slice(0, 120) || void 0,
-      relationshipTag: activityBoundaryEval.blocked ? void 0 : data.relationshipTag?.trim().slice(0, 48) || void 0,
-      memory: activityBoundaryEval.blocked ? `User crossed boundary during outing (${activityBoundaryEval.severity})` : data.memory?.trim() || void 0,
-      outcomeSummary: activityBoundaryEval.blocked ? `${character.name} cut the outing short after an inappropriate boundary violation.` : data.outcomeSummary?.trim() || void 0,
-      postCaption: activityBoundaryEval.blocked ? void 0 : data.postCaption?.trim() || void 0,
-      humorDelta: activityBoundaryEval.blocked ? 0 : roundBond2(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
-      humorReason: !activityBoundaryEval.blocked ? data.humorReason?.trim().slice(0, 120) || void 0 : void 0,
-      auraDelta: activityBoundaryEval.blocked ? -1.2 : roundBond2(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
-      auraReason: activityBoundaryEval.blocked ? "Inappropriate boundary violation lowered standing." : data.auraReason?.trim().slice(0, 120) || void 0,
-      boundaryTriggered: activityBoundaryEval.blocked,
-      boundarySeverity: activityBoundaryEval.severity,
-      boundaryStrikes: activityBoundaryEval.nextStrikes,
+      mood: effectiveActBoundary.blocked ? "Uncomfortable" : data.mood || "Engaged",
+      affinityDelta: effectiveActBoundary.blocked ? effectiveActBoundary.bondPenalty : rawTurnDelta,
+      reason: effectiveActBoundary.blocked ? effectiveActBoundary.reason : data.reason?.trim().slice(0, 120) || void 0,
+      relationshipTag: effectiveActBoundary.blocked ? void 0 : data.relationshipTag?.trim().slice(0, 48) || void 0,
+      memory: effectiveActBoundary.blocked ? `User crossed boundary during outing (${effectiveActBoundary.severity})` : data.memory?.trim() || void 0,
+      outcomeSummary: effectiveActBoundary.blocked ? `${character.name} cut the outing short after an inappropriate boundary violation.` : data.outcomeSummary?.trim() || void 0,
+      postCaption: effectiveActBoundary.blocked ? void 0 : data.postCaption?.trim() || void 0,
+      humorDelta: effectiveActBoundary.blocked ? 0 : roundBond2(Math.max(-1.5, Math.min(1.5, Number(data.humorDelta) || 0))),
+      humorReason: !effectiveActBoundary.blocked ? data.humorReason?.trim().slice(0, 120) || void 0 : void 0,
+      auraDelta: effectiveActBoundary.blocked ? -1.2 : roundBond2(Math.max(-1.5, Math.min(1.5, Number(data.auraDelta) || 0))),
+      auraReason: effectiveActBoundary.blocked ? "Inappropriate boundary violation lowered standing." : data.auraReason?.trim().slice(0, 120) || void 0,
+      boundaryTriggered: effectiveActBoundary.blocked,
+      boundarySeverity: effectiveActBoundary.severity,
+      boundaryStrikes: effectiveActBoundary.nextStrikes,
       ...(() => {
-        if (!activityBoundaryEval.blocked) return {};
+        if (!effectiveActBoundary.blocked) return {};
         const detDelta = computeDeteriorationDelta({
           charId: character.id,
-          severity: activityBoundaryEval.severity,
-          strikes: activityBoundaryEval.nextStrikes,
-          isProtected: activityBoundaryEval.isProtected
+          severity: effectiveActBoundary.severity,
+          strikes: effectiveActBoundary.nextStrikes,
+          isProtected: effectiveActBoundary.isProtected
         });
         const nextDet = clampMeter((Number(character.deterioration) || 0) + detDelta);
         const triggeredBlock = shouldCharacterBlock({
           charId: character.id,
           nextDeterioration: nextDet,
-          severity: activityBoundaryEval.severity,
-          strikes: activityBoundaryEval.nextStrikes
+          severity: effectiveActBoundary.severity,
+          strikes: effectiveActBoundary.nextStrikes
         });
         return {
           deteriorationDelta: detDelta,
           blockedByCharacter: triggeredBlock || void 0,
-          blockedByCharacterReason: triggeredBlock ? activityBoundaryEval.reason : void 0,
-          blockMessage: triggeredBlock ? buildCharacterBlockMessage(character.id, activityBoundaryEval.reason) : void 0
+          blockedByCharacterReason: triggeredBlock ? effectiveActBoundary.reason : void 0,
+          blockMessage: triggeredBlock ? buildCharacterBlockMessage(character.id, effectiveActBoundary.reason) : void 0
         };
       })(),
-      dimensionPenalties: activityBoundaryEval.blocked ? activityBoundaryEval.dimensionPenalties : void 0,
-      interactionType: activityBoundaryEval.blocked ? activityBoundaryEval.interactionType : activity.vibe === "training" ? "training_guidance" : activity.vibe === "deep" ? "deep_talk" : activity.vibe === "spicy" ? "romantic_moment" : "shared_recreation"
+      dimensionPenalties: effectiveActBoundary.blocked ? effectiveActBoundary.dimensionPenalties : void 0,
+      interactionType: effectiveActBoundary.blocked ? effectiveActBoundary.interactionType : rawTurnDelta < 0 ? "divided_attention" : effectiveVibe === "training" ? "training_guidance" : effectiveVibe === "deep" ? "deep_talk" : effectiveVibe === "spicy" && !protectedChar ? "romantic_moment" : "shared_recreation"
     });
   } catch (err) {
     const e = formatUpstreamError(err);
@@ -27824,11 +28292,13 @@ app.post("/api/social/generate-scenarios", async (req, res) => {
       characterIds: candidateCharacters.map((c) => c.id),
       topicText: "tracen campus festival dorm racecourse overseas shrine hot spring"
     });
-    const systemInstruction = `You invent vivid, fresh, non-repetitive Umamusume: Pretty Derby interactive Quick Scenarios grounded in official Tracen Academy lore.
+    const systemInstruction = `You invent vivid, detailed, non-repetitive Umamusume: Pretty Derby interactive Quick Scenarios grounded in official Tracen Academy lore.
 ${loreContext}
 Rules:
 - Generate EXACTLY ${desired} distinct, memorable event hooks mixing tones (hype, chaos, wholesome, drama, spicy, slice).
 - Use real Tracen spots & lore (Ritto/Miho dorms, hollow stump, cafeteria parfaits, Fleetfoot/Shuntaisai festivals, Lab 302, Longchamp/Meydan/Fuchu, Yukoma Hot Springs, Winning Live studios, Sasami/Beauty Anshinzawa, gym "Catastrophe" rack, etc.).
+- Every "title" should be specific and intriguing (5\u201310 words), NEVER generic.
+- Every "description" MUST be rich and dramatic (3\u20134 full sentences, 45\u201385 words): introduce the inciting twist or secret, weave in specific cast quirks/dynamics, set real stakes or urgency, and end with an engaging choice/hook question (e.g., "How will you proceed?").
 - Assign 2 to 4 fitting castIds ONLY from the provided candidate character IDs.`;
     const prompt = `World: ${world.name} (${world.tone})
 Avoid repeating these titles: ${(excludeTitles || []).slice(0, 20).join(" | ") || "(none)"}
@@ -27836,7 +28306,7 @@ Avoid repeating these titles: ${(excludeTitles || []).slice(0, 20).join(" | ") |
 Available cast IDs:
 ${candidateCharacters.map((c) => `- ${c.id} (${c.name}, ${c.dorm}): ${c.personality}`).join("\n")}
 
-Generate ${desired} fresh Quick Scenarios.`;
+Generate ${desired} fresh, detailed multi-sentence Quick Scenarios.`;
     const interaction = await callGeminiInteraction({
       input: prompt,
       system_instruction: systemInstruction,
@@ -27872,8 +28342,8 @@ Generate ${desired} fresh Quick Scenarios.`;
       scenarios: (data.scenarios || []).slice(0, desired).map((s) => {
         const cleanCast = (s.suggestedCast || []).filter((id) => validSet.has(id)).slice(0, 4);
         return {
-          title: (s.title || "Tracen Surprise").slice(0, 60),
-          description: (s.description || "Something unexpected is brewing on campus.").slice(0, 200),
+          title: (s.title || "Tracen Surprise").slice(0, 95),
+          description: (s.description || "Something unexpected is brewing on campus.").slice(0, 620),
           tone: allowedTones.has(s.tone) ? s.tone : "slice",
           suggestedCast: cleanCast.length >= 2 ? cleanCast : fallbackIds
         };
@@ -27912,10 +28382,19 @@ app.post("/api/social/group-chat", async (req, res) => {
       characterIds: members.map((m) => m.id),
       topicText: `${groupName} ${userMessage} ${(messages || []).slice(-6).map((m) => m.text).join(" ")}`
     });
+    const gcUserTz = getRequestUserTimezone(req);
+    const gcNow = /* @__PURE__ */ new Date();
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
-      userTimezone: getRequestUserTimezone(req),
+      userTimezone: gcUserTz,
+      now: gcNow,
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
+    const gcTemporalGapDirective = buildTemporalContinuityDirective({
+      messages: messages || [],
+      now: gcNow,
+      userTimezone: gcUserTz,
+      isUserSender: (m) => m.sender === persona.displayName || m.sender === "user"
     });
     const memberRules = members.map((m) => {
       const bp = getBondProfileForCharacter({
@@ -27954,7 +28433,9 @@ ${blockedGroupEvals[0].responseDirective || ""}
     const systemInstruction = `You run a lively private UmaX GROUP CHAT called "${groupName}" (Status AI style) with ${members.map((m) => m.name).join(", ")} and ${persona.displayName} (@${persona.handle}).
 ${loreContext}
 
-${clockContext}${groupDirective}
+${clockContext}${gcTemporalGapDirective ? `
+
+${gcTemporalGapDirective}` : ""}${groupDirective}
 
 Roster & Bond Status:
 ${formatCharacterRoster(members)}
@@ -27979,7 +28460,9 @@ Rules:
       currentInput: `${userMessage} ${replyTo?.preview || ""}`,
       speakerLabel: (m) => m.sender,
       recentLimit: 22,
-      recallLimit: 6
+      recallLimit: 6,
+      now: gcNow,
+      userTimezone: gcUserTz
     });
     const prompt = `World: ${world.name} (${world.tone})
 Group: "${groupName}"
@@ -28058,35 +28541,67 @@ Generate 3 to 5 natural group chat bubbles and per-member decimal bond updates.`
     const photoCharId = !groupBlocked && (data.attachPhotoCharId && validSet.has(data.attachPhotoCharId) ? data.attachPhotoCharId : userAskedForPhoto ? cleanReplies[0]?.charId : void 0);
     const photoChar = photoCharId ? members.find((m) => m.id === photoCharId) : void 0;
     const attachedImg = photoChar ? await findSafePostImageFast(photoChar.name, userMessage, 3800) : null;
+    let anyBoundaryTriggered = groupBlocked;
+    let firstBoundarySeverity = blockedGroupEvals[0]?.severity;
     const cleanUpdates = (data.updates || []).filter((u) => validSet.has(u.charId)).map((u) => {
+      const clampedDelta = roundBond2(Math.max(-1.5, Math.min(1.5, u.affinityDelta ?? 0)));
       const me = groupMemberEvals.get(u.charId);
-      if (me?.blocked) {
+      const memberObj = members.find((m) => m.id === u.charId);
+      const aiSignal = !me?.blocked ? detectAiBoundarySignal({
+        charId: u.charId,
+        contextKind: "dm",
+        previousStrikes: memberObj?.boundaryStrikes,
+        aiReason: u.reason,
+        aiMood: u.mood,
+        aiAffinityDelta: clampedDelta
+      }) : null;
+      const effectiveMe = me?.blocked ? me : aiSignal;
+      if (effectiveMe?.blocked) {
+        anyBoundaryTriggered = true;
+        if (!firstBoundarySeverity) firstBoundarySeverity = effectiveMe.severity;
+        const detDelta = computeDeteriorationDelta({
+          charId: u.charId,
+          severity: effectiveMe.severity,
+          strikes: effectiveMe.nextStrikes,
+          isProtected: effectiveMe.isProtected
+        });
+        const nextDet = clampMeter((Number(memberObj?.deterioration) || 0) + detDelta);
+        const triggeredBlock = shouldCharacterBlock({
+          charId: u.charId,
+          nextDeterioration: nextDet,
+          severity: effectiveMe.severity,
+          strikes: effectiveMe.nextStrikes
+        });
         return {
           charId: u.charId,
-          affinityDelta: me.bondPenalty,
+          affinityDelta: effectiveMe.bondPenalty,
           mood: "Uncomfortable",
-          reason: me.reason || "Crossed personal boundaries in group chat.",
-          boundaryStrikes: me.nextStrikes,
-          dimensionPenalties: me.dimensionPenalties,
-          interactionType: me.interactionType
+          reason: effectiveMe.reason || "Crossed personal boundaries in group chat.",
+          boundaryStrikes: effectiveMe.nextStrikes,
+          deteriorationDelta: detDelta,
+          blockedByCharacter: triggeredBlock || void 0,
+          blockedByCharacterReason: triggeredBlock ? effectiveMe.reason : void 0,
+          dimensionPenalties: effectiveMe.dimensionPenalties,
+          interactionType: effectiveMe.interactionType
         };
       }
       return {
         charId: u.charId,
-        affinityDelta: roundBond2(Math.max(-1.5, Math.min(1.5, u.affinityDelta ?? 0))),
+        affinityDelta: clampedDelta,
         mood: u.mood?.trim().slice(0, 32) || void 0,
-        reason: u.reason?.trim().slice(0, 100) || void 0
+        reason: u.reason?.trim().slice(0, 100) || void 0,
+        interactionType: classifySafeDmInteraction(userMessage, u.charId, clampedDelta)
       };
     });
-    const cleanReactions = groupBlocked ? [] : (data.reactions || []).map((r) => ({ charId: r.charId, emoji: sanitizeEmojiReaction(r.emoji) })).filter((r) => Boolean(validSet.has(r.charId) && r.emoji)).slice(0, 2);
+    const cleanReactions = anyBoundaryTriggered ? [] : (data.reactions || []).map((r) => ({ charId: r.charId, emoji: sanitizeEmojiReaction(r.emoji) })).filter((r) => Boolean(validSet.has(r.charId) && r.emoji)).slice(0, 2);
     res.json({
       replies: cleanReplies,
       updates: cleanUpdates,
-      moodSummary: groupBlocked ? "Members drew firm boundaries after an inappropriate message." : data.moodSummary?.trim().slice(0, 110) || void 0,
+      moodSummary: anyBoundaryTriggered ? "Members drew firm boundaries after an inappropriate message." : data.moodSummary?.trim().slice(0, 110) || void 0,
       reactions: cleanReactions.length > 0 ? cleanReactions : void 0,
-      ...groupBlocked ? {
+      ...anyBoundaryTriggered ? {
         boundaryTriggered: true,
-        boundarySeverity: blockedGroupEvals[0].severity
+        boundarySeverity: firstBoundarySeverity || "mild"
       } : {},
       attachment: attachedImg && photoCharId ? {
         charId: photoCharId,
@@ -28387,10 +28902,18 @@ app.post("/api/social/proactive-dm", async (req, res) => {
       statusLabel: character.statusLabel,
       mood: character.mood
     });
+    const proUserTz = getRequestUserTimezone(req);
+    const proNow = /* @__PURE__ */ new Date();
     const clockContext = buildSimulationCalendarPromptContext({
       simClock: getRequestSimClock(req),
-      userTimezone: getRequestUserTimezone(req),
+      userTimezone: proUserTz,
+      now: proNow,
       recordedRaceResultsSummary: getRequestRaceResultsSummary(req)
+    });
+    const proTemporalGapDirective = buildTemporalContinuityDirective({
+      messages: messages || [],
+      now: proNow,
+      userTimezone: proUserTz
     });
     const upcomingPlansContext = formatUpcomingPlansContext(upcomingPlans);
     const proactiveAuthCreator = extractSessionToken(req) ? await withDbLock(() => {
@@ -28405,11 +28928,15 @@ ${getCreatorKnownContextLine(character.id)}
       currentInput: reason || "",
       speakerLabel: (m) => m.sender === "user" ? persona.displayName : character.name,
       recentLimit: 20,
-      recallLimit: 6
+      recallLimit: 6,
+      now: proNow,
+      userTimezone: proUserTz
     });
     const hasOngoingConversation = (messages || []).length > 0;
     const systemInstruction = `You are ${character.name} (@${character.handle}) texting ${persona.displayName} (@${persona.handle}) FIRST on your own initiative!
-${clockContext}
+${clockContext}${proTemporalGapDirective ? `
+
+${proTemporalGapDirective}` : ""}
 ${upcomingPlansContext}
 ${speechQuirk ? `Speech quirk: ${speechQuirk}` : ""}
 Personality: ${character.personality}. Voice: ${character.voiceStyle}.

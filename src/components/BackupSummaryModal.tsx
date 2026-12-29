@@ -41,12 +41,14 @@ export type BackupModalState =
       mode: 'import-error';
       filename: string;
       error: string;
+      requiresReauth?: boolean;
     };
 
 interface BackupSummaryModalProps {
   modalState: BackupModalState;
   importing?: boolean;
   onConfirmImport?: () => Promise<void>;
+  onSignInAndRetry?: () => void;
   onClose: () => void;
 }
 
@@ -90,6 +92,7 @@ export function BackupSummaryModal({
   modalState,
   importing = false,
   onConfirmImport,
+  onSignInAndRetry,
   onClose,
 }: BackupSummaryModalProps) {
   return (
@@ -159,7 +162,16 @@ export function BackupSummaryModal({
               <p className="text-[12px] text-[#536471] dark:text-[#71767B]">
                 No existing universes, personas, conversations, or relationship progress were modified.
               </p>
-              <div className="flex justify-end pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                {modalState.requiresReauth && onSignInAndRetry && (
+                  <button
+                    type="button"
+                    onClick={onSignInAndRetry}
+                    className="px-4 py-2 rounded-full bg-[#1D9BF0] hover:bg-[#1A8CD8] text-white text-xs font-bold transition-colors"
+                  >
+                    Sign in &amp; resume import
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onClose}

@@ -282,9 +282,10 @@ export function mergeAutoTextPersistedStates(
 export function buildAutoTextHistoryPayload(
   messages: DirectMessage[] = [],
   windowSize: number = AUTO_TEXT_CONFIG.contextMessageWindow
-): Array<{ sender: 'user' | 'character'; text: string }> {
+): Array<{ sender: 'user' | 'character'; text: string; createdAt?: string }> {
   return messages.slice(-windowSize).map((m) => ({
     sender: m.senderId === 'user' ? 'user' : 'character',
     text: m.text,
+    createdAt: m.createdAt,
   }));
 }

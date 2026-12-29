@@ -30,6 +30,7 @@ import { formatBondDelta, getRelationshipBadgeClass } from '../data/initialWorld
 import { insertTextAtCursor } from '../data/emojiCatalog';
 import { CANON_GROUP_PRESETS } from '../data/starterFeedPool';
 import type {
+  ActivityPlan,
   CharacterRelation,
   DirectMessage,
   GroupChat,
@@ -122,6 +123,7 @@ interface MessagesViewProps {
   saveErrorMessage?: string | null;
   onSaveNow?: () => void;
   savingManual?: boolean;
+  activePlans?: ActivityPlan[];
 }
 
 interface MessageGroup {
@@ -204,6 +206,7 @@ export function MessagesView({
   saveErrorMessage = null,
   onSaveNow,
   savingManual = false,
+  activePlans = [],
 }: MessagesViewProps) {
   const [search, setSearch] = useState('');
   const [threadFilter, setThreadFilter] = useState('');
@@ -2233,24 +2236,45 @@ export function MessagesView({
                             </div>
                           </div>
 
-                          {activityRef && (
-                            <button
-                              type="button"
-                              onClick={() => onPlanActivityFromDm(activeChar.id, activityRef)}
-                              className="mt-2 ml-9 max-w-[min(82%,460px)] p-3 rounded-2xl border border-[#1D9BF0]/30 bg-[#1D9BF0]/5 hover:bg-[#1D9BF0]/10 text-left transition-colors"
-                            >
-                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1D9BF0] uppercase tracking-wider">
-                                <CalendarHeart className="w-3.5 h-3.5" />
-                                Suggested plan
-                              </div>
-                              <div className="mt-0.5 text-[13.5px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
-                                {activityRef.title}
-                              </div>
-                              <div className="text-[12px] text-[#536471] dark:text-[#8B98A5]">
-                                {activityRef.location} · {activityRef.vibe}
-                              </div>
-                            </button>
-                          )}
+                          {activityRef && (() => {
+                            const matchingPlan = activePlans.find(
+                              (a) =>
+                                a.status === 'active' &&
+                                a.charId === activeChar.id &&
+                                a.title.trim().toLowerCase() === activityRef.title.trim().toLowerCase()
+                            );
+                            const savedTurns = matchingPlan?.turns?.length ?? 0;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => onPlanActivityFromDm(activeChar.id, activityRef)}
+                                className={`mt-2 ml-9 max-w-[min(82%,460px)] p-3 rounded-2xl border text-left transition-colors ${
+                                  matchingPlan
+                                    ? 'border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15'
+                                    : 'border-[#1D9BF0]/30 bg-[#1D9BF0]/5 hover:bg-[#1D9BF0]/10'
+                                }`}
+                              >
+                                <div
+                                  className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${
+                                    matchingPlan ? 'text-amber-600 dark:text-amber-400' : 'text-[#1D9BF0]'
+                                  }`}
+                                >
+                                  <CalendarHeart className="w-3.5 h-3.5" />
+                                  {matchingPlan
+                                    ? savedTurns > 0
+                                      ? `Resume plan · ${savedTurns} saved`
+                                      : 'Resume active plan'
+                                    : 'Suggested plan'}
+                                </div>
+                                <div className="mt-0.5 text-[13.5px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                                  {activityRef.title}
+                                </div>
+                                <div className="text-[12px] text-[#536471] dark:text-[#8B98A5]">
+                                  {activityRef.location} · {activityRef.vibe}
+                                </div>
+                              </button>
+                            );
+                          })()}
 
                           <span
                             className={`mt-1 text-[11px] text-[#536471] dark:text-[#71767B] inline-flex items-center gap-1 ${
