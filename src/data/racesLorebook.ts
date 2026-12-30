@@ -36,7 +36,7 @@ export {
   getHistoricalWinnersForRace,
 };
 
-export type RaceGrade = 'G1' | 'G2' | 'G3' | 'OP';
+export type RaceGrade = 'G1' | 'G2' | 'G3' | 'OP' | 'Pre-OP' | 'Debut';
 export type RaceSurface = 'Turf' | 'Dirt';
 export type RaceDatePrecision = 'exact' | 'approximate';
 
@@ -50,11 +50,57 @@ export interface RaceEvent {
   racetrack: string;
   surface: RaceSurface;
   distance: string;
-  purseYen: string; // First-place prize money in JPY
+  purseYen: string; // First-place prize money in JPY (or local display string for overseas races)
   loreContext: string; // Concise one-sentence lore/prestige summary
   scheduleNotes?: string;
   hashtag?: string;
   sourceRef?: string;
+  // Update A — International & Grade metadata (optional for full backward compatibility)
+  country?: string; // Defaults to 'Japan'
+  region?: 'domestic' | 'international';
+  purseDisplay?: string;
+  courseNotes?: string;
+  isFestival?: boolean;
+  prestigeTier?: 'standard' | 'major' | 'flagship';
+}
+
+/**
+ * GameTora-inspired race grade badge classes:
+ *   OP     -> Yellow
+ *   G3     -> Green
+ *   G2     -> Pink / Red
+ *   G1     -> Blue
+ *   Pre-OP -> Slate (non-graded)
+ *   Debut  -> Indigo (non-graded)
+ */
+export function getRaceGradeBadgeClass(grade: string): string {
+  switch (grade) {
+    case 'G1':
+      return 'border-sky-500/60 bg-sky-500/20 text-sky-800 dark:text-sky-200';
+    case 'G2':
+      return 'border-rose-500/60 bg-rose-500/20 text-rose-800 dark:text-rose-200';
+    case 'G3':
+      return 'border-emerald-500/60 bg-emerald-500/20 text-emerald-800 dark:text-emerald-200';
+    case 'OP':
+      return 'border-amber-500/60 bg-amber-400/25 text-amber-900 dark:text-amber-200';
+    case 'Pre-OP':
+      return 'border-slate-500/50 bg-slate-500/15 text-slate-700 dark:text-slate-300';
+    case 'Debut':
+      return 'border-indigo-500/50 bg-indigo-500/15 text-indigo-800 dark:text-indigo-200';
+    default:
+      return 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]';
+  }
+}
+
+export function getRaceGradeLabel(grade: string): string {
+  switch (grade) {
+    case 'Debut':
+      return 'DEBUT';
+    case 'Pre-OP':
+      return 'PRE-OP';
+    default:
+      return grade;
+  }
 }
 
 /**
@@ -1114,6 +1160,95 @@ export const JRA_RACE_CALENDAR: RaceEvent[] = [
     scheduleNotes: 'Final Sunday of December (December 27 in 2026).',
     hashtag: 'ArimaKinen',
     sourceRef: 'JRA (2026) / GameTora',
+    country: 'Japan',
+    region: 'domestic',
+    prestigeTier: 'flagship',
+  },
+  // --- Ungraded Debut & Pre-OP Domestic Entry Fixtures (distinct from OP/G3/G2/G1) ---
+  {
+    id: 'nakayama-make-debut-jan',
+    name: 'Nakayama Make Debut (Turf)',
+    grade: 'Debut',
+    month: 1,
+    day: 1,
+    datePrecision: 'approximate',
+    racetrack: 'Nakayama',
+    surface: 'Turf',
+    distance: '1600m',
+    purseYen: 'Unavailable (varies by year)',
+    loreContext: 'First-step ungraded debut race giving newly signed Tracen trainees an authentic opening test under competition lights.',
+    scheduleNotes: 'Year-opening domestic Debut card (non-graded).',
+    country: 'Japan',
+    region: 'domestic',
+    prestigeTier: 'standard',
+  },
+  {
+    id: 'tokyo-pre-op-mile',
+    name: 'Tokyo New Year Pre-OP Trial',
+    grade: 'Pre-OP',
+    month: 1,
+    day: 10,
+    datePrecision: 'approximate',
+    racetrack: 'Tokyo',
+    surface: 'Turf',
+    distance: '1800m',
+    purseYen: 'Unavailable (varies by year)',
+    loreContext: 'Non-graded 2-win/Pre-OP stepping stone bridging debut graduates toward Open and graded JRA competition.',
+    scheduleNotes: 'Early-January Pre-OP conditional fixture (non-graded).',
+    country: 'Japan',
+    region: 'domestic',
+    prestigeTier: 'standard',
+  },
+  {
+    id: 'hanshin-make-debut-dirt',
+    name: 'Hanshin Make Debut (Dirt)',
+    grade: 'Debut',
+    month: 1,
+    day: 18,
+    datePrecision: 'approximate',
+    racetrack: 'Hanshin',
+    surface: 'Dirt',
+    distance: '1400m',
+    purseYen: 'Unavailable (varies by year)',
+    loreContext: 'Entry-level ungraded dirt debut giving sand specialists their first official racing experience.',
+    scheduleNotes: 'Mid-January domestic dirt Debut card (non-graded).',
+    country: 'Japan',
+    region: 'domestic',
+    prestigeTier: 'standard',
+  },
+  {
+    id: 'kyoto-pre-op-turf',
+    name: 'Kyoto Spring Pre-OP Allowance',
+    grade: 'Pre-OP',
+    month: 2,
+    day: 14,
+    datePrecision: 'approximate',
+    racetrack: 'Kyoto',
+    surface: 'Turf',
+    distance: '2000m',
+    purseYen: 'Unavailable (varies by year)',
+    loreContext: 'Non-graded Pre-OP allowance test sharpening tactical speed before spring Open and G3 trials.',
+    scheduleNotes: 'Mid-February Pre-OP conditional fixture (non-graded).',
+    country: 'Japan',
+    region: 'domestic',
+    prestigeTier: 'standard',
+  },
+  {
+    id: 'tokyo-pre-op-autumn',
+    name: 'Tokyo Autumn Pre-OP Allowance',
+    grade: 'Pre-OP',
+    month: 10,
+    day: 10,
+    datePrecision: 'approximate',
+    racetrack: 'Tokyo',
+    surface: 'Turf',
+    distance: '2000m',
+    purseYen: 'Unavailable (varies by year)',
+    loreContext: 'Non-graded autumn allowance fixture preparing developing runners for late-season graded starts.',
+    scheduleNotes: 'Mid-October Pre-OP conditional fixture (non-graded).',
+    country: 'Japan',
+    region: 'domestic',
+    prestigeTier: 'standard',
   },
 ];
 

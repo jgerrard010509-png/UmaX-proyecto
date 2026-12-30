@@ -3,6 +3,7 @@ import {
   Activity,
   BatteryCharging,
   HeartPulse,
+  History,
   Sparkles,
   Stethoscope,
   Zap,
@@ -49,6 +50,7 @@ interface TraineeManagementPanelProps {
   onRetireTrainee?: (charId: string, reason?: string) => void;
   onCompleteScenario?: (charId: string, scenarioId: ScenarioId) => void;
   onAdvanceRomanticScene?: (charId: string, sceneId: string, choiceId: string) => void;
+  onOpenRaceHistory?: () => void;
 }
 
 const STATS: TrainingStatKey[] = ['speed', 'stamina', 'power', 'guts', 'wit'];
@@ -76,6 +78,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   onRetireTrainee,
   onCompleteScenario,
   onAdvanceRomanticScene,
+  onOpenRaceHistory,
 }) => {
   const [showSkills, setShowSkills] = useState(false);
   const [skillTab, setSkillTab] = useState<'standard' | 'evolved'>('standard');
@@ -119,14 +122,25 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
             <h3 className="text-base font-bold text-[var(--x-text)]">
               {char?.name || trainee.charId}
             </h3>
-            <p className="text-xs text-[var(--x-muted)]">
+            <p className="text-xs text-[var(--x-muted)] tabular-nums">
               Mood: <strong className="text-[var(--x-text)]">{MOOD_LABELS[trainee.mood]}</strong> ·
               Skill Pts: <strong className="text-[var(--x-text)]">{trainee.skillPoints} SP</strong> ·
               Record:{' '}
               <strong className="text-[var(--x-text)]">
                 {trainee.totalWins}W / {trainee.totalRaces}R
               </strong>
+              {trainee.overseasTrip?.active ? ` · In ${trainee.overseasTrip.country}` : ''}
             </p>
+            {onOpenRaceHistory && (
+              <button
+                type="button"
+                onClick={onOpenRaceHistory}
+                className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
+              >
+                <History className="w-3 h-3" />
+                <span>Career Race History ({trainee.raceHistory?.length || 0})</span>
+              </button>
+            )}
           </div>
           <div className="text-right">
             <div className="text-xs font-bold text-[var(--x-text)]">
@@ -364,8 +378,16 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[var(--x-muted)] mt-1">
-                    <span>{stat === 'wit' ? '+8 Energy' : '-20 Energy'}</span>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--x-muted)] mt-1 tabular-nums">
+                    <span>
+                      {stat === 'wit'
+                        ? '+6 Energy'
+                        : stat === 'stamina'
+                          ? '-23 Energy'
+                          : stat === 'guts'
+                            ? '-25 Energy'
+                            : '-24 Energy'}
+                    </span>
                     <span
                       className={
                         failRate >= 35
@@ -392,7 +414,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                 <span>Rest Day → Day {dayNumber + 1}</span>
               </div>
               <div className="text-[11px] text-[var(--x-muted)] mt-1">
-                Recover Energy, reset daily caps & advance day
+                Recover +28–58 Energy (capped at 100), reset 3 daily turns & advance day
               </div>
             </button>
           </div>

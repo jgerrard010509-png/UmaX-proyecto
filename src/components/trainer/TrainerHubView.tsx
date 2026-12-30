@@ -5,7 +5,9 @@ import {
   Backpack,
   BatteryCharging,
   Flag,
+  Globe,
   HeartHandshake,
+  History,
   Loader2,
   MessageCircle,
   ScrollText,
@@ -43,6 +45,7 @@ import { RecreationPanel } from './RecreationPanel';
 import { RaceDayPanel } from './RaceDayPanel';
 import { CareerLogPanel } from './CareerLogPanel';
 import { ItemConfirmModal } from './ItemConfirmModal';
+import { RaceHistoryModal } from './RaceHistoryModal';
 
 export type TrainerSubTab =
   | 'trainees'
@@ -104,6 +107,11 @@ interface TrainerHubViewProps {
     raceId: string;
     encouragement: 'calm' | 'hype' | 'tactical';
   }) => void;
+  onCheckInvitations?: (charId: string) => void;
+  onDiscussInvitation?: (charId: string, invitationId: string) => void;
+  onAcceptInvitation?: (charId: string, invitationId: string) => void;
+  onDeclineInvitation?: (charId: string, invitationId: string) => void;
+  onReturnToJapan?: (charId: string) => void;
   onScoutPoolRotated?: (poolIds: string[], nextRefreshCount: number) => void;
 }
 
@@ -169,12 +177,18 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   onResolveCareerEvent,
   onLockPaddockCall,
   onRunRace,
+  onCheckInvitations,
+  onDiscussInvitation,
+  onAcceptInvitation,
+  onDeclineInvitation,
+  onReturnToJapan,
   onScoutPoolRotated,
 }) => {
   const [subTab, setSubTab] = useState<TrainerSubTab>(initialSubTab);
   const [invFilter, setInvFilter] = useState<'all' | InventoryItemCategory>('all');
   const [showMobileLog, setShowMobileLog] = useState(false);
   const [pendingConfirmItem, setPendingConfirmItem] = useState<TrainerInventoryItem | null>(null);
+  const [historyModalCharId, setHistoryModalCharId] = useState<string | null>(null);
   const [checkingEvent, setCheckingEvent] = useState(false);
 
   const traineeList = useMemo(
@@ -233,8 +247,19 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
               {trainer.inventory.hotSpringTickets}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-xl border border-emerald-500/35 bg-[var(--x-bg)] px-3 py-1.5 text-center">
+            <div className="flex flex-wrap items-center gap-2">
+            {activeTrainee && (
+              <button
+                type="button"
+                onClick={() => setHistoryModalCharId(activeTrainee.charId)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
+                title="View complete career race history (before or after retirement)"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Race History</span>
+              </button>
+            )}
+            <div className="rounded-xl border border-emerald-500/35 bg-[var(--x-bg)] px-3 py-1.5 text-center tabular-nums">
               <div className="text-[10px] font-bold uppercase text-[var(--x-muted)]">
                 Trainer Rep
               </div>
@@ -481,15 +506,23 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                         <span className="text-base font-bold text-[var(--x-text)]">
                           {c?.name || tr.charId}
                         </span>
+                        {tr.overseasTrip?.active && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                            <Globe className="w-2.5 h-2.5" />
+                            {tr.overseasTrip.country}
+                          </span>
+                        )}
                         {isTraineeRetired(tr) && (
                           <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
                             {tr.careerStatus === 'retired-injury' ? 'Med Retired' : 'Retired'}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-[var(--x-muted)]">
+                      <div className="text-[11px] text-[var(--x-muted)] tabular-nums">
                         Mood: {MOOD_LABELS[tr.mood]} · Energy: {tr.energy}/100 · {tr.totalWins}W/
                         {tr.totalRaces}R
+                        {tr.g1Wins ? ` · ${tr.g1Wins} G1` : ''}
+                        {tr.internationalWins ? ` · ${tr.internationalWins} Intl` : ''}
                       </div>
                     </div>
                     <button
@@ -559,6 +592,13 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                       className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
                     >
                       Race Day
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryModalCharId(tr.charId)}
+                      className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+                    >
+                      History
                     </button>
                   </div>
                 </div>
@@ -691,6 +731,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onRetireTrainee={onRetireTrainee}
           onCompleteScenario={onCompleteScenario}
           onAdvanceRomanticScene={onAdvanceRomanticScene}
+          onOpenRaceHistory={() => setHistoryModalCharId(activeTrainee.charId)}
         />
       ) : subTab === 'recreation' ? (
         <RecreationPanel
@@ -712,8 +753,14 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           dailyActions={dailyActions}
           epochDateKey={epochDateKey}
           lastOutcome={lastOutcome}
+          onOpenRaceHistory={() => setHistoryModalCharId(activeTrainee.charId)}
           onLockPaddockCall={onLockPaddockCall}
           onRunRace={onRunRace}
+          onCheckInvitations={onCheckInvitations}
+          onDiscussInvitation={onDiscussInvitation}
+          onAcceptInvitation={onAcceptInvitation}
+          onDeclineInvitation={onDeclineInvitation}
+          onReturnToJapan={onReturnToJapan}
         />
       )}
         </div>
@@ -738,6 +785,12 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           }}
         />
       )}
+
+      {/* Career Race History Modal (accessible BEFORE & AFTER retirement) */}
+      <RaceHistoryModal
+        trainee={historyModalCharId ? trainer.trainees[historyModalCharId] || null : null}
+        onClose={() => setHistoryModalCharId(null)}
+      />
     </div>
   );
 };

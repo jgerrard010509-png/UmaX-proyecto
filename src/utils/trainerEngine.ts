@@ -17,6 +17,13 @@
 import { UMAMUSUME_CHARACTERS, getCharacterById } from '../data/characters.js';
 import { JRA_RACE_CALENDAR, getCyclicDayDelta, type RaceEvent } from '../data/racesLorebook.js';
 import {
+  ALL_RACES_CALENDAR,
+  COUNTRY_RACING_PROFILES,
+  INTERNATIONAL_INVITATION_TEMPLATES,
+  getAnyRaceById,
+  getCharacterInternationalDialogue,
+} from '../data/trainer/internationalRaces.js';
+import {
   CRANE_GAME_ROUNDS,
   INVENTORY_ITEM_CATALOG,
   LOTTERY_PRIZES,
@@ -68,11 +75,14 @@ import type {
   DynamicCareerEvent,
   DynamicCareerEventChoice,
   InjurySeverity,
+  InternationalInvitation,
   ItemRarity,
   NegativeConditionId,
+  OverseasTripState,
   PlushieCollectionEntry,
   RaceConditions,
   RaceDayOutcome,
+  RaceHistoryRecord,
   RomanticRouteProgress,
   SavedPaddockCall,
   ScenarioId,
@@ -265,7 +275,7 @@ function appendHistory(trainee: TraineeRecord, entry: TrainingHistoryEntry): Tra
 }
 
 export const DAILY_LIMITS = {
-  maxTurnsPerDay: 6,
+  maxTurnsPerDay: 3,
   maxTrainingsPerDay: 2,
   maxRecreationsPerDay: 1,
   maxSpecialRecreationsPerDay: 1,
@@ -537,7 +547,11 @@ export function recordTrainerAction(
 ): DailyActionState {
   const daily = getDailyActionState(trainer, dayNumber);
   if (action === 'rest') {
-    return { ...daily, restDone: true };
+    return {
+      ...daily,
+      turnsUsed: Math.min(daily.maxTurnsPerDay, daily.turnsUsed + 1),
+      restDone: true,
+    };
   }
   const isSpecial = action === 'shrine' || action === 'crane-game' || action === 'lottery';
   return {
@@ -597,6 +611,37 @@ export function advanceTrainerDay(
           : c
       )
       .filter((c) => !(c.inInfirmary && !c.isCareerEnding && c.recoveryDaysRemaining <= 0));
+
+    // Tick active overseas trip acclimation & automatic return when trip window ends
+    let nextTrip: OverseasTripState | null | undefined = tr.overseasTrip;
+    let nextLocation = tr.currentLocationCountry || 'Japan';
+    let nextHistory = tr.history;
+    if (nextTrip && nextTrip.active) {
+      if (nextDay >= nextTrip.returnDay) {
+        const returnedCountry = nextTrip.country;
+        const returnLine = getCharacterInternationalDialogue(tr.charId, 'return', {
+          country: returnedCountry,
+        });
+        nextTrip = null;
+        nextLocation = 'Japan';
+        nextHistory = appendHistory(tr, {
+          id: makeId('tr-ret-jp'),
+          dayNumber: nextDay,
+          period: 'morning',
+          kind: 'travel',
+          title: `Returned from ${returnedCountry}`,
+          summary: `Completed the overseas campaign in ${returnedCountry} and returned safely to Tracen Academy. "${returnLine}"`,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        const nextAcclimation = Math.min(100, (nextTrip.acclimationLevel || 0) + 25);
+        nextTrip = {
+          ...nextTrip,
+          acclimationLevel: nextAcclimation,
+        };
+      }
+    }
+
     nextTrainees[id] = {
       ...tr,
       tempEffects: nextTempEffects,
@@ -607,6 +652,9 @@ export function advanceTrainerDay(
           : nextConditions.some((c) => c.blocksTraining || c.blocksRacing)
             ? 'injured-sidelined'
             : 'active',
+      overseasTrip: nextTrip,
+      currentLocationCountry: nextLocation,
+      history: nextHistory,
       dailyResetDay: nextDay,
       dailyTrainingCount: 0,
       dailyRecreationCount: 0,
@@ -725,6 +773,16 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
     completedSceneIds: [],
     chosenOptionIds: {},
   };
+  const raceHistory = Array.isArray(tr.raceHistory) ? tr.raceHistory : [];
+  const completedKeys = Array.isArray(tr.completedRaceOccurrenceKeys)
+    ? tr.completedRaceOccurrenceKeys
+    : [];
+  const g1WinsFromHistory = raceHistory.filter((r) => r.status === 'won' && r.grade === 'G1').length;
+  const intlWinsFromHistory = raceHistory.filter((r) => r.status === 'won' && r.isInternational).length;
+  const secondsFromHistory = raceHistory.filter((r) => r.finishPosition === 2).length;
+  const thirdsFromHistory = raceHistory.filter((r) => r.finishPosition === 3).length;
+  const othersFromHistory = raceHistory.filter((r) => r.finishPosition > 3).length;
+
   return {
     ...tr,
     careerId: tr.careerId || `career-${tr.charId}-${tr.recruitedDay || 1}`,
@@ -741,6 +799,20 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
       : [],
     postCareerMilestones: Array.isArray(tr.postCareerMilestones)
       ? tr.postCareerMilestones
+      : [],
+    raceHistory,
+    completedRaceOccurrenceKeys: completedKeys,
+    g1Wins: Math.max(tr.g1Wins ?? 0, g1WinsFromHistory),
+    internationalWins: Math.max(tr.internationalWins ?? 0, intlWinsFromHistory),
+    secondPlaces: Math.max(tr.secondPlaces ?? 0, secondsFromHistory),
+    thirdPlaces: Math.max(tr.thirdPlaces ?? 0, thirdsFromHistory),
+    otherPlacements: Math.max(tr.otherPlacements ?? 0, othersFromHistory),
+    currentLocationCountry: tr.overseasTrip?.active
+      ? tr.overseasTrip.country
+      : tr.currentLocationCountry || 'Japan',
+    overseasTrip: tr.overseasTrip ?? null,
+    internationalInvitations: Array.isArray(tr.internationalInvitations)
+      ? tr.internationalInvitations
       : [],
   };
 }
@@ -1497,16 +1569,30 @@ export function evaluateTraineeObjectives(
 ): { trainee: TraineeRecord; newlyCompleted: TraineeObjective[] } {
   const base = initializeTraineeExtras(trainee);
   const newlyCompleted: TraineeObjective[] = [];
+  const raceHistory = base.raceHistory || [];
   const nextObjectives = (base.objectives || []).map((obj) => {
     if (obj.completed) return obj;
     const next = { ...obj };
     if (obj.category === 'career') {
       const target = obj.progressTarget || 1;
-      next.progressCurrent = Math.min(target, base.totalWins);
-      if (base.totalWins >= target) {
-        next.completed = true;
-        next.completedDay = dayNumber;
-        newlyCompleted.push(next);
+      if (obj.targetRaceId) {
+        const wonTarget = raceHistory.some(
+          (r) => r.raceId === obj.targetRaceId && r.status === 'won'
+        );
+        const ranTarget = raceHistory.some((r) => r.raceId === obj.targetRaceId);
+        next.progressCurrent = wonTarget ? target : ranTarget ? Math.max(0, target - 1) : 0;
+        if (wonTarget) {
+          next.completed = true;
+          next.completedDay = dayNumber;
+          newlyCompleted.push(next);
+        }
+      } else {
+        next.progressCurrent = Math.min(target, base.totalWins);
+        if (base.totalWins >= target) {
+          next.completed = true;
+          next.completedDay = dayNumber;
+          newlyCompleted.push(next);
+        }
       }
     } else if (obj.category === 'personal') {
       const outings = context?.outingsCount ?? base.history.filter((h) => h.kind === 'recreation' || h.kind === 'shrine' || h.kind === 'crane-game' || h.kind === 'lottery').length;
@@ -1520,7 +1606,8 @@ export function evaluateTraineeObjectives(
     } else if (obj.category === 'hidden') {
       const healthyBlock = base.totalTrainings >= 6 && base.activeConditions.length === 0;
       const ownPlush = Boolean(context?.hasOwnPlushie || (base.ownPlushieReactionsSeen?.length || 0) > 0);
-      if (healthyBlock || ownPlush || (context?.affinity ?? 0) >= 45) {
+      const intlWin = (base.internationalWins ?? 0) > 0;
+      if (healthyBlock || ownPlush || intlWin || (context?.affinity ?? 0) >= 45) {
         next.revealed = true;
         next.completed = true;
         next.completedDay = dayNumber;
@@ -1726,13 +1813,13 @@ export function performTrainingSession(
   const hasSlacker = trainee.activeConditions.some((c) => c.id === 'slacker');
   const hasSlowMetabolism = trainee.activeConditions.some((c) => c.id === 'slow-metabolism');
 
-  // Base energy delta (Wit slightly restores energy!)
+  // Base energy delta (rebalanced 3-turn economy; Wit slightly restores energy)
   const baseEnergyCost: Record<TrainingStatKey, number> = {
-    speed: -20,
-    stamina: -19,
-    power: -20,
-    guts: -21,
-    wit: 8,
+    speed: -24,
+    stamina: -23,
+    power: -24,
+    guts: -25,
+    wit: 6,
   };
 
   let energyDelta = baseEnergyCost[stat];
@@ -1998,7 +2085,7 @@ export function performRestDay(
   nowIso = new Date().toISOString()
 ): { trainee: TraineeRecord; energyDelta: number; newCondition?: TraineeActiveCondition; summary: string } {
   const roll = rng();
-  const baseGain = roll < 0.2 ? 32 : roll < 0.78 ? 50 : 68;
+  const baseGain = roll < 0.2 ? 28 : roll < 0.78 ? 44 : 58;
   const nextEnergy = clamp(trainee.energy + baseGain, 0, trainee.maxEnergy);
   const nextConditions = [...trainee.activeConditions];
   let newCondition: TraineeActiveCondition | undefined;
@@ -3059,25 +3146,364 @@ export function evaluateRaceSuitability(
   };
 }
 
+export function getRaceOccurrenceKey(raceId: string, year: number): string {
+  return `${raceId}::${year}`;
+}
+
+export type RaceEligibilityBlockCode =
+  | 'ok'
+  | 'retired'
+  | 'injured'
+  | 'already-completed'
+  | 'future-race'
+  | 'past-race'
+  | 'wrong-country'
+  | 'race-done-today'
+  | 'day-full'
+  | 'energy-depleted';
+
+export interface RaceEligibilityResult {
+  canEnter: boolean;
+  code: RaceEligibilityBlockCode;
+  label: string;
+  reason?: string;
+  daysAway: number;
+  signedDayOffset: number;
+  occurrenceKey: string;
+  year: number;
+}
+
+/**
+ * Signed day difference inside the current simulation year or cyclic upcoming window:
+ *   0  -> Today! (Only runnable day)
+ *  >0  -> Upcoming in X days (Locked)
+ *  <0  -> Already passed this season (unless near year wrap where it counts as next year's race)
+ */
+function getRaceDayStatus(simMonth: number, simDay: number, raceMonth: number, raceDay: number): {
+  daysAway: number;
+  signedDayOffset: number;
+  isPastThisSeason: boolean;
+} {
+  const daysAway = getCyclicDayDelta(simMonth, simDay, raceMonth, raceDay);
+  if (daysAway === 0) return { daysAway: 0, signedDayOffset: 0, isPastThisSeason: false };
+  // If cyclic daysAway is > 275, the race date occurred earlier within the past ~90 days
+  if (daysAway > 275) {
+    return { daysAway, signedDayOffset: daysAway - 365, isPastThisSeason: true };
+  }
+  return { daysAway, signedDayOffset: daysAway, isPastThisSeason: false };
+}
+
+export function getRaceEligibility(params: {
+  trainee: TraineeRecord;
+  race: RaceEvent;
+  dayNumber: number;
+  epochDateKey?: string;
+  trainer?: TrainerState;
+}): RaceEligibilityResult {
+  const { trainee, race, dayNumber, epochDateKey, trainer } = params;
+  const sim = dayNumberToSimDate(dayNumber, epochDateKey);
+  const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
+  const { daysAway, signedDayOffset, isPastThisSeason } = getRaceDayStatus(
+    sim.month,
+    sim.day,
+    race.month,
+    race.day
+  );
+  const raceCountry = race.country || 'Japan';
+  const traineeCountry = trainee.overseasTrip?.active
+    ? trainee.overseasTrip.country
+    : trainee.currentLocationCountry || 'Japan';
+
+  if (isTraineeRetired(trainee)) {
+    return {
+      canEnter: false,
+      code: 'retired',
+      label: 'Retired',
+      reason: 'This trainee has completed her active racing career.',
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  if ((trainee.completedRaceOccurrenceKeys || []).includes(occurrenceKey)) {
+    return {
+      canEnter: false,
+      code: 'already-completed',
+      label: 'Completed',
+      reason: `Already competed in ${race.name} (${sim.year}). Each race occurrence can only be run once per trainee.`,
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  if (raceCountry !== traineeCountry) {
+    return {
+      canEnter: false,
+      code: 'wrong-country',
+      label: `Overseas (${raceCountry})`,
+      reason:
+        raceCountry === 'Japan'
+          ? `Currently campaigning in ${traineeCountry}. Return to Japan to enter domestic races.`
+          : `Requires traveling to ${raceCountry} (currently in ${traineeCountry}). Accept an international invitation to travel.`,
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  if (isPastThisSeason) {
+    return {
+      canEnter: false,
+      code: 'past-race',
+      label: 'Past',
+      reason: `${race.name} has already passed this season (${Math.abs(signedDayOffset)}d ago).`,
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  if (daysAway > 0) {
+    return {
+      canEnter: false,
+      code: 'future-race',
+      label: `Locked (in ${daysAway}d)`,
+      reason: `${race.name} is scheduled in ${daysAway} day${daysAway === 1 ? '' : 's'}. You can only enter a race on race day.`,
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  if (trainee.activeConditions.some((c) => c.blocksRacing)) {
+    return {
+      canEnter: false,
+      code: 'injured',
+      label: 'Medical Hold',
+      reason: 'Active injury blocks racing until cleared at the Infirmary.',
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  if (trainer) {
+    const daily = getDailyActionState(trainer, dayNumber);
+    if (daily.raceDone) {
+      return {
+        canEnter: false,
+        code: 'race-done-today',
+        label: 'Race Done Today',
+        reason: 'Already ran a race today (1 race per day).',
+        daysAway,
+        signedDayOffset,
+        occurrenceKey,
+        year: sim.year,
+      };
+    }
+    if (daily.turnsUsed >= daily.maxTurnsPerDay) {
+      return {
+        canEnter: false,
+        code: 'day-full',
+        label: 'Day Full',
+        reason: `Daily turns exhausted (${daily.turnsUsed}/${daily.maxTurnsPerDay}). Rest Day advances to Day ${dayNumber + 1}.`,
+        daysAway,
+        signedDayOffset,
+        occurrenceKey,
+        year: sim.year,
+      };
+    }
+  }
+  if (trainee.energy < 15) {
+    return {
+      canEnter: false,
+      code: 'energy-depleted',
+      label: 'Low Energy (<15)',
+      reason: 'Energy is too low (< 15) to safely enter a race. Take a Rest Day or use an energy item first.',
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
+  return {
+    canEnter: true,
+    code: 'ok',
+    label: 'Today!',
+    daysAway: 0,
+    signedDayOffset: 0,
+    occurrenceKey,
+    year: sim.year,
+  };
+}
+
+export interface CareerRaceStats {
+  totalRaces: number;
+  wins: number;
+  secondPlaces: number;
+  thirdPlaces: number;
+  otherPlacements: number;
+  winRate: number;
+  podiumRate: number;
+  g1Wins: number;
+  internationalWins: number;
+  domesticWins: number;
+  bestGradeWon: string | null;
+  personalRecords: {
+    highestScore: number;
+    shortestDistanceWon: string | null;
+    longestDistanceWon: string | null;
+    countriesRaced: string[];
+  };
+}
+
+export function computeCareerRaceStats(trainee: TraineeRecord): CareerRaceStats {
+  const history = Array.isArray(trainee.raceHistory) ? trainee.raceHistory : [];
+  const totalRaces = Math.max(trainee.totalRaces || 0, history.length);
+  const winsFromHist = history.filter((r) => r.finishPosition === 1).length;
+  const wins = Math.max(trainee.totalWins || 0, winsFromHist);
+  const secondPlaces = Math.max(
+    trainee.secondPlaces || 0,
+    history.filter((r) => r.finishPosition === 2).length
+  );
+  const thirdPlaces = Math.max(
+    trainee.thirdPlaces || 0,
+    history.filter((r) => r.finishPosition === 3).length
+  );
+  const otherPlacements = Math.max(
+    trainee.otherPlacements || 0,
+    history.filter((r) => r.finishPosition > 3).length
+  );
+  const g1Wins = Math.max(
+    trainee.g1Wins || 0,
+    history.filter((r) => r.finishPosition === 1 && r.grade === 'G1').length
+  );
+  const internationalWins = Math.max(
+    trainee.internationalWins || 0,
+    history.filter((r) => r.finishPosition === 1 && r.isInternational).length
+  );
+  const domesticWins = Math.max(0, wins - internationalWins);
+
+  const gradeRank: Record<string, number> = {
+    G1: 6,
+    G2: 5,
+    G3: 4,
+    OP: 3,
+    'Pre-OP': 2,
+    Debut: 1,
+  };
+  let bestGradeWon: string | null = null;
+  let bestRank = 0;
+  let highestScore = 0;
+  let shortestMeters = Infinity;
+  let shortestDistanceWon: string | null = null;
+  let longestMeters = 0;
+  let longestDistanceWon: string | null = null;
+  const countrySet = new Set<string>();
+
+  for (const r of history) {
+    countrySet.add(r.country || 'Japan');
+    if (r.score > highestScore) highestScore = r.score;
+    if (r.finishPosition === 1) {
+      const rank = gradeRank[r.grade] || 0;
+      if (rank > bestRank) {
+        bestRank = rank;
+        bestGradeWon = r.grade;
+      }
+      const m = parseRaceDistanceMeters(r.distance);
+      if (m < shortestMeters) {
+        shortestMeters = m;
+        shortestDistanceWon = r.distance;
+      }
+      if (m > longestMeters) {
+        longestMeters = m;
+        longestDistanceWon = r.distance;
+      }
+    }
+  }
+
+  return {
+    totalRaces,
+    wins,
+    secondPlaces,
+    thirdPlaces,
+    otherPlacements,
+    winRate: totalRaces > 0 ? Math.round((wins / totalRaces) * 1000) / 10 : 0,
+    podiumRate:
+      totalRaces > 0
+        ? Math.round(((wins + secondPlaces + thirdPlaces) / totalRaces) * 1000) / 10
+        : 0,
+    g1Wins,
+    internationalWins,
+    domesticWins,
+    bestGradeWon,
+    personalRecords: {
+      highestScore,
+      shortestDistanceWon,
+      longestDistanceWon,
+      countriesRaced: Array.from(countrySet),
+    },
+  };
+}
+
 export function getUpcomingMatchingRaces(
   dayNumber: number,
   epochDateKey: string | undefined,
   trainee?: TraineeRecord,
-  windowDays = 45
-): Array<{ race: RaceEvent; daysAway: number; suitability?: RaceSuitabilityReport }> {
+  windowDays = 45,
+  options?: { country?: string | 'all'; trainer?: TrainerState; maxResults?: number }
+): Array<{
+  race: RaceEvent;
+  daysAway: number;
+  occurrenceKey: string;
+  alreadyCompleted: boolean;
+  suitability?: RaceSuitabilityReport;
+  eligibility?: RaceEligibilityResult;
+}> {
   const sim = dayNumberToSimDate(dayNumber, epochDateKey);
-  const list = JRA_RACE_CALENDAR.map((race) => {
-    const delta = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
-    return {
-      race,
-      daysAway: delta,
-      suitability: trainee ? evaluateRaceSuitability(trainee, race) : undefined,
-    };
-  })
+  const countryFilter = options?.country;
+  const maxResults = options?.maxResults ?? 16;
+
+  const sourceCalendar =
+    countryFilter === 'all'
+      ? ALL_RACES_CALENDAR
+      : countryFilter
+        ? ALL_RACES_CALENDAR.filter((r) => (r.country || 'Japan') === countryFilter)
+        : ALL_RACES_CALENDAR.filter((r) => (r.country || 'Japan') === 'Japan');
+
+  const list = sourceCalendar
+    .map((race) => {
+      const delta = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
+      const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
+      const alreadyCompleted = Boolean(
+        trainee && (trainee.completedRaceOccurrenceKeys || []).includes(occurrenceKey)
+      );
+      return {
+        race,
+        daysAway: delta,
+        occurrenceKey,
+        alreadyCompleted,
+        suitability: trainee ? evaluateRaceSuitability(trainee, race) : undefined,
+        eligibility: trainee
+          ? getRaceEligibility({
+              trainee,
+              race,
+              dayNumber,
+              epochDateKey,
+              trainer: options?.trainer,
+            })
+          : undefined,
+      };
+    })
     .filter((entry) => entry.daysAway >= 0 && entry.daysAway <= windowDays)
     .sort((a, b) => a.daysAway - b.daysAway);
-  return list.slice(0, 12);
+  return list.slice(0, maxResults);
 }
+
+// Re-export calendar lookup so callers can resolve domestic & international races uniformly
+export { getAnyRaceById, JRA_RACE_CALENDAR };
 
 export function getPaddockCallKey(charId: string, raceId: string): string {
   return `${charId}::${raceId}`;
@@ -3161,13 +3587,18 @@ export function simulateRaceDay(params: {
   encouragement: 'calm' | 'hype' | 'tactical';
   paddockCallLocked?: boolean;
   dayNumber: number;
+  epochDateKey?: string;
   simDateKey?: string;
   rng?: () => number;
   nowIso?: string;
 }): { trainee: TraineeRecord; outcome: RaceDayOutcome } {
-  const { trainee, race, encouragement, dayNumber, simDateKey } = params;
+  const { trainee, race, encouragement, dayNumber, epochDateKey, simDateKey } = params;
   const rng = params.rng || Math.random;
   const nowIso = params.nowIso || new Date().toISOString();
+  const sim = dayNumberToSimDate(dayNumber, epochDateKey);
+  const raceCountry = race.country || 'Japan';
+  const isInternational = raceCountry !== 'Japan' || race.region === 'international';
+  const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
   const char = getCharacterById(trainee.charId);
   const suitability = evaluateRaceSuitability(trainee, race);
   const distMeters = parseRaceDistanceMeters(race.distance);
@@ -3258,6 +3689,19 @@ export function simulateRaceDay(params: {
     trainee.stats.guts >= 100 && rng() < 0.38 + (encouragement === 'hype' ? 0.22 : 0);
   const gutsBonus = gutsDuelTriggered ? Math.round(trainee.stats.guts * 0.14) : 0;
 
+  // Overseas acclimation adjustment
+  let acclimationMod = 0;
+  if (isInternational) {
+    const accl = trainee.overseasTrip?.active && trainee.overseasTrip.country === raceCountry
+      ? trainee.overseasTrip.acclimationLevel
+      : 50;
+    if (accl < 70) {
+      acclimationMod = -Math.round((70 - accl) * 0.28);
+    } else if (accl >= 90) {
+      acclimationMod = 6;
+    }
+  }
+
   // Effective rating scaled by surface, distance, mood, fatigue & temporary shrine effects
   const baseStatScore = Math.round(
     trainee.stats.speed * 0.35 * distMult +
@@ -3270,7 +3714,17 @@ export function simulateRaceDay(params: {
   const tempRaceMod = (trainee.tempEffects || []).reduce((sum, e) => sum + (e.raceScoreMod || 0), 0);
 
   const gradeTarget =
-    race.grade === 'G1' ? 185 : race.grade === 'G2' ? 152 : race.grade === 'G3' ? 128 : 102;
+    race.grade === 'G1'
+      ? isInternational ? 196 : 185
+      : race.grade === 'G2'
+        ? isInternational ? 162 : 152
+        : race.grade === 'G3'
+          ? 128
+          : race.grade === 'OP'
+            ? 112
+            : race.grade === 'Pre-OP'
+              ? 96
+              : 84;
 
   const encBonus = encouragement === 'hype' ? 14 : encouragement === 'tactical' ? 12 : 10;
   const luckVariance = Math.round((rng() - 0.45) * 44);
@@ -3281,6 +3735,7 @@ export function simulateRaceDay(params: {
     gutsBonus +
     encBonus +
     tempRaceMod +
+    acclimationMod +
     luckVariance -
     staminaShortfallPenalty -
     trackPenalty -
@@ -3288,7 +3743,7 @@ export function simulateRaceDay(params: {
     (rushedPenalty ? 14 : 0);
 
   const finalScore = Math.max(40, Math.round(rawTotal * moodMult));
-  const fieldSize = race.grade === 'G1' ? 18 : race.grade === 'G2' ? 16 : 14;
+  const fieldSize = race.grade === 'G1' ? 18 : race.grade === 'G2' ? 16 : race.grade === 'Debut' ? 12 : 14;
 
   // Generate authentic rival & mob field (excluding prohibited scenario NPCs)
   const { entries: opponents, notableRivalName } = generateRaceField({
@@ -3320,30 +3775,38 @@ export function simulateRaceDay(params: {
 
   const winMult = status === 'won' ? 1.5 : status === 'placed' ? 1.15 : 0.75;
   const statGain: Partial<TraineeStats> = {
-    speed: Math.round(6 * winMult),
-    power: Math.round(5 * winMult),
+    speed: Math.round((isInternational ? 8 : 6) * winMult),
+    power: Math.round((isInternational ? 6 : 5) * winMult),
     guts: Math.round((gutsDuelTriggered ? 7 : 4) * winMult),
   };
-  const skillPointsGain = Math.round((race.grade === 'G1' ? 50 : race.grade === 'G2' ? 38 : 28) * winMult);
-  const energyCost = race.grade === 'G1' ? 24 : 18;
-  const bondDelta = status === 'won' ? 2.8 : status === 'placed' ? 1.5 : 0.6;
+  const skillPointsGain = Math.round(
+    (race.grade === 'G1' ? (isInternational ? 65 : 50) : race.grade === 'G2' ? 38 : race.grade === 'G3' ? 30 : 22) *
+      winMult
+  );
+  const energyCost = race.grade === 'G1' ? (isInternational ? 26 : 24) : race.grade === 'G2' ? 20 : 18;
+  const bondDelta = status === 'won' ? (isInternational ? 3.4 : 2.8) : status === 'placed' ? 1.5 : 0.6;
   const reputationDelta =
     status === 'won'
       ? race.grade === 'G1'
-        ? 8
+        ? isInternational ? 12 : 8
         : race.grade === 'G2'
-          ? 5
+          ? isInternational ? 7 : 5
           : 3
       : status === 'placed'
-        ? 2
+        ? isInternational ? 3.5 : 2
         : 0.4;
 
-  const eventKind: TrainerEventKind =
-    status === 'won' ? 'race-win' : status === 'placed' ? 'race-placed' : 'race-lost';
-  const reactionText = buildCharacterEventDmFallback(trainee.charId, eventKind, {
-    raceName: race.name,
-    finishPosition,
-  });
+  const reactionText = isInternational
+    ? getCharacterInternationalDialogue(
+        trainee.charId,
+        status === 'won' ? 'win' : 'lose',
+        { country: raceCountry, raceName: race.name, finishPosition }
+      )
+    : buildCharacterEventDmFallback(
+        trainee.charId,
+        status === 'won' ? 'race-win' : status === 'placed' ? 'race-placed' : 'race-lost',
+        { raceName: race.name, finishPosition }
+      );
 
   const nextStats: TraineeStats = {
     speed: clamp(trainee.stats.speed + (statGain.speed || 0), 50, 1200),
@@ -3365,6 +3828,9 @@ export function simulateRaceDay(params: {
     ...(gutsBonus > 0 ? [{ label: 'Guts Final Duel', value: gutsBonus }] : []),
     { label: `Paddock Call (${encouragement})`, value: encBonus },
     ...(tempRaceMod !== 0 ? [{ label: 'Shrine / Condition Effect', value: tempRaceMod }] : []),
+    ...(acclimationMod !== 0
+      ? [{ label: `Overseas Acclimation (${raceCountry})`, value: acclimationMod }]
+      : []),
     ...(staminaShortfallPenalty > 0 ? [{ label: 'Late Stamina Fade', value: -staminaShortfallPenalty }] : []),
     ...(trackPenalty > 0 ? [{ label: `${conditions.trackCondition} Track Penalty`, value: -trackPenalty }] : []),
     ...(fatiguePenalty > 0 ? [{ label: 'Low Energy Fatigue', value: -fatiguePenalty }] : []),
@@ -3372,11 +3838,63 @@ export function simulateRaceDay(params: {
     { label: 'Race Variance', value: luckVariance },
   ];
 
+  const milestoneTag =
+    status === 'won' && isInternational && race.grade === 'G1'
+      ? 'International G1 Triumph'
+      : status === 'won' && race.grade === 'G1'
+        ? 'G1 Victory'
+        : status === 'won' && (trainee.totalWins || 0) === 0
+          ? 'Maiden Victory'
+          : isInternational && status === 'placed'
+            ? 'Overseas Podium'
+            : undefined;
+
   const rivalNote = notableRivalName
     ? finishPosition === 1
       ? `Outkicked ${notableRivalName} and the ${fieldSize}-runner field!`
       : `Notable rival in the field: ${notableRivalName}.`
     : undefined;
+
+  const notableRivals = ranked
+    .filter((r) => !r.isMob && r.charId !== trainee.charId)
+    .slice(0, 4)
+    .map((r) => r.name);
+
+  const historyRecord: RaceHistoryRecord = {
+    id: makeId('rh'),
+    occurrenceKey,
+    raceId: race.id,
+    raceName: race.name,
+    grade: race.grade,
+    country: raceCountry,
+    racetrack: race.racetrack,
+    surface: race.surface,
+    distance: race.distance,
+    isInternational,
+    year: sim.year,
+    month: sim.month,
+    day: sim.day,
+    dayNumber,
+    simDateKey: simDateKey || sim.dateKey,
+    finishPosition,
+    fieldSize,
+    status,
+    notableRivals,
+    triggeredSkills,
+    rewards: {
+      skillPointsGain,
+      bondDelta,
+      reputationDelta,
+      statGain,
+      purseDisplay: race.purseDisplay || race.purseYen,
+    },
+    conditions,
+    encouragementChoice: encouragement,
+    score: finalScore,
+    scoreBreakdown,
+    milestoneTag,
+    recordedAt: nowIso,
+  };
 
   const outcome: RaceDayOutcome = {
     raceId: race.id,
@@ -3398,6 +3916,7 @@ export function simulateRaceDay(params: {
     paddockCallLocked: params.paddockCallLocked,
     conditions,
     fieldPreview: ranked.slice(0, 8),
+    fullFieldOrder: ranked,
     scoreBreakdown,
     rivalNote,
     reactionText,
@@ -3406,9 +3925,26 @@ export function simulateRaceDay(params: {
     energyCost,
     bondDelta,
     reputationDelta,
-    simDateKey,
+    simDateKey: simDateKey || sim.dateKey,
     recordedAt: nowIso,
+    country: raceCountry,
+    racetrack: race.racetrack,
+    surface: race.surface,
+    distance: race.distance,
+    isInternational,
+    occurrenceKey,
+    year: sim.year,
+    month: sim.month,
+    day: sim.day,
+    milestoneTag,
+    purseDisplay: race.purseDisplay || race.purseYen,
   };
+
+  const prevRaceHistory = Array.isArray(trainee.raceHistory) ? trainee.raceHistory : [];
+  const prevKeys = Array.isArray(trainee.completedRaceOccurrenceKeys)
+    ? trainee.completedRaceOccurrenceKeys
+    : [];
+  const nextKeys = prevKeys.includes(occurrenceKey) ? prevKeys : [...prevKeys, occurrenceKey];
 
   const nextTrainee: TraineeRecord = {
     ...trainee,
@@ -3418,15 +3954,23 @@ export function simulateRaceDay(params: {
     skillPoints: trainee.skillPoints + skillPointsGain,
     totalRaces: trainee.totalRaces + 1,
     totalWins: trainee.totalWins + (status === 'won' ? 1 : 0),
+    g1Wins: (trainee.g1Wins || 0) + (status === 'won' && race.grade === 'G1' ? 1 : 0),
+    internationalWins:
+      (trainee.internationalWins || 0) + (status === 'won' && isInternational ? 1 : 0),
+    secondPlaces: (trainee.secondPlaces || 0) + (finishPosition === 2 ? 1 : 0),
+    thirdPlaces: (trainee.thirdPlaces || 0) + (finishPosition === 3 ? 1 : 0),
+    otherPlacements: (trainee.otherPlacements || 0) + (finishPosition > 3 ? 1 : 0),
+    raceHistory: [historyRecord, ...prevRaceHistory].slice(0, 200),
+    completedRaceOccurrenceKeys: nextKeys,
     lastRaceDay: dayNumber,
     scheduledRaceId: undefined,
     history: appendHistory(trainee, {
       id: makeId('tr-race'),
       dayNumber,
       period: 'afternoon',
-      kind: 'race',
+      kind: isInternational ? 'international' : 'race',
       title: `${race.name} (${race.grade}) — #${finishPosition}`,
-      summary: `Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}). ${
+      summary: `${raceCountry} · ${race.racetrack} · Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}). ${
         triggeredSkills.length > 0 ? `Skills: ${triggeredSkills.join(', ')}. ` : ''
       }${!staminaSufficient ? 'Low stamina fade late. ' : ''}${rushedPenalty ? 'Rushed early. ' : ''}`,
       statDelta: statGain,
@@ -3436,7 +3980,279 @@ export function simulateRaceDay(params: {
     }),
   };
 
-  return { trainee: nextTrainee, outcome };
+  return { trainee: evaluateTraineeObjectives(nextTrainee, dayNumber).trainee, outcome };
+}
+
+// ── International Invitations & Overseas Travel Lifecycle ────────────────────
+
+export function generateInternationalInvitationsForTrainee(params: {
+  trainee: TraineeRecord;
+  reputation: number;
+  dayNumber: number;
+  epochDateKey?: string;
+}): { trainee: TraineeRecord; newInvitations: InternationalInvitation[] } {
+  const { reputation, dayNumber } = params;
+  const base = initializeTraineeExtras(params.trainee);
+  if (isTraineeRetired(base)) {
+    return { trainee: base, newInvitations: [] };
+  }
+  const existing = base.internationalInvitations || [];
+  const activeTitles = new Set(
+    existing
+      .filter((i) => i.status === 'pending' || i.status === 'discussed' || i.status === 'accepted')
+      .map((i) => i.title)
+  );
+  const newInvitations: InternationalInvitation[] = [];
+
+  for (const tpl of INTERNATIONAL_INVITATION_TEMPLATES) {
+    if (activeTitles.has(tpl.title)) continue;
+    const isPreferred = Boolean(tpl.preferredCharIds?.includes(base.charId));
+    const repReq = isPreferred ? Math.max(0, tpl.minRep - 8) : tpl.minRep;
+    const winReq = isPreferred ? 0 : tpl.minWins;
+    if (reputation < repReq && (base.totalWins || 0) < winReq + 1 && !isPreferred) continue;
+    if ((base.totalWins || 0) < winReq) continue;
+    // Cap active offers so panel remains clean and purposeful
+    if (existing.filter((i) => i.status === 'pending' || i.status === 'discussed').length + newInvitations.length >= 4) {
+      break;
+    }
+
+    const inv: InternationalInvitation = {
+      id: makeId('inv'),
+      charId: base.charId,
+      invitationType: tpl.invitationType,
+      title: tpl.title,
+      country: tpl.country,
+      description: tpl.description,
+      targetRaceIds: [...tpl.targetRaceIds],
+      issuedDay: dayNumber,
+      expiresDay: dayNumber + 30,
+      travelDurationDays: COUNTRY_RACING_PROFILES[tpl.country]?.travelDays || 2,
+      seasonLengthDays: tpl.seasonLengthDays,
+      status: 'pending',
+      prestigeReason: isPreferred
+        ? `Special character invitation inspired by ${getCharacterById(base.charId)?.name || base.charId}’s real-world overseas legacy.`
+        : tpl.prestigeReason,
+      reactionLine: getCharacterInternationalDialogue(base.charId, 'invitation', {
+        country: tpl.country,
+      }),
+    };
+    newInvitations.push(inv);
+  }
+
+  if (newInvitations.length === 0) {
+    return { trainee: base, newInvitations: [] };
+  }
+
+  return {
+    trainee: {
+      ...base,
+      internationalInvitations: [...newInvitations, ...existing].slice(0, 24),
+    },
+    newInvitations,
+  };
+}
+
+export function discussInternationalInvitation(
+  trainee: TraineeRecord,
+  invitationId: string
+): { ok: boolean; trainee: TraineeRecord; dialogue: string; invitation?: InternationalInvitation; reason?: string } {
+  const base = initializeTraineeExtras(trainee);
+  const inv = (base.internationalInvitations || []).find((i) => i.id === invitationId);
+  if (!inv) {
+    return { ok: false, trainee: base, dialogue: '', reason: 'Invitation not found.' };
+  }
+  const firstRace = inv.targetRaceIds[0] ? getAnyRaceById(inv.targetRaceIds[0]) : undefined;
+  const dialogue = getCharacterInternationalDialogue(base.charId, 'discuss', {
+    country: inv.country,
+    raceName: firstRace?.name || inv.title,
+  });
+  const profile = COUNTRY_RACING_PROFILES[inv.country];
+  const note = profile
+    ? `Travel fatigue: -${profile.travelFatigue} Energy · Acclimation: ~${profile.travelDays}d · ${profile.atmosphereNote}`
+    : '';
+  const nextInvs = (base.internationalInvitations || []).map((i) =>
+    i.id === invitationId
+      ? {
+          ...i,
+          status: i.status === 'pending' ? ('discussed' as const) : i.status,
+          discussionNote: note,
+          reactionLine: dialogue,
+        }
+      : i
+  );
+  return {
+    ok: true,
+    trainee: { ...base, internationalInvitations: nextInvs },
+    dialogue,
+    invitation: nextInvs.find((i) => i.id === invitationId),
+  };
+}
+
+export function acceptInternationalInvitation(params: {
+  trainee: TraineeRecord;
+  invitationId: string;
+  dayNumber: number;
+  nowIso?: string;
+}): {
+  ok: boolean;
+  trainee: TraineeRecord;
+  dialogue: string;
+  trip?: OverseasTripState;
+  energyCost: number;
+  reason?: string;
+} {
+  const { invitationId, dayNumber } = params;
+  const nowIso = params.nowIso || new Date().toISOString();
+  const base = initializeTraineeExtras(params.trainee);
+  if (isTraineeRetired(base)) {
+    return {
+      ok: false,
+      trainee: base,
+      dialogue: '',
+      energyCost: 0,
+      reason: 'Retired trainees cannot embark on new racing expeditions.',
+    };
+  }
+  if (base.overseasTrip?.active) {
+    return {
+      ok: false,
+      trainee: base,
+      dialogue: '',
+      energyCost: 0,
+      reason: `Already traveling in ${base.overseasTrip.country}. Return to Japan before accepting another overseas tour.`,
+    };
+  }
+  const inv = (base.internationalInvitations || []).find((i) => i.id === invitationId);
+  if (!inv) {
+    return { ok: false, trainee: base, dialogue: '', energyCost: 0, reason: 'Invitation not found.' };
+  }
+  if (inv.status === 'declined' || inv.status === 'completed') {
+    return {
+      ok: false,
+      trainee: base,
+      dialogue: '',
+      energyCost: 0,
+      reason: `Invitation is already ${inv.status}.`,
+    };
+  }
+
+  const profile = COUNTRY_RACING_PROFILES[inv.country];
+  const energyCost = profile?.travelFatigue ?? 18;
+  const acceptLine = getCharacterInternationalDialogue(base.charId, 'accept', {
+    country: inv.country,
+  });
+  const arriveLine = getCharacterInternationalDialogue(base.charId, 'arrive', {
+    country: inv.country,
+  });
+
+  const trip: OverseasTripState = {
+    active: true,
+    country: inv.country,
+    invitationId: inv.id,
+    seasonLabel: inv.title,
+    departDay: dayNumber,
+    returnDay: dayNumber + inv.seasonLengthDays,
+    targetRaceIds: [...inv.targetRaceIds],
+    acclimationLevel: Math.max(25, 100 - energyCost * 2),
+    travelFatigueApplied: true,
+    culturalNotes: profile
+      ? [profile.traditionSummary, profile.atmosphereNote]
+      : [`Overseas campaign based in ${inv.country}.`],
+    arrivalReaction: arriveLine,
+  };
+
+  const nextInvs = (base.internationalInvitations || []).map((i) =>
+    i.id === invitationId ? { ...i, status: 'accepted' as const, reactionLine: acceptLine } : i
+  );
+  const nextEnergy = clamp(base.energy - energyCost, 0, base.maxEnergy);
+
+  const nextTrainee: TraineeRecord = {
+    ...base,
+    energy: nextEnergy,
+    currentLocationCountry: inv.country,
+    overseasTrip: trip,
+    internationalInvitations: nextInvs,
+    history: appendHistory(base, {
+      id: makeId('tr-ov'),
+      dayNumber,
+      period: 'morning',
+      kind: 'travel',
+      title: `Departed for ${inv.country}`,
+      summary: `${inv.title}: arrived in ${inv.country} (-${base.energy - nextEnergy} Energy travel fatigue, Acclimation ${trip.acclimationLevel}%). "${arriveLine}"`,
+      energyDelta: nextEnergy - base.energy,
+      createdAt: nowIso,
+    }),
+  };
+
+  return {
+    ok: true,
+    trainee: nextTrainee,
+    dialogue: `${acceptLine} — ${arriveLine}`,
+    trip,
+    energyCost: base.energy - nextEnergy,
+  };
+}
+
+export function declineInternationalInvitation(
+  trainee: TraineeRecord,
+  invitationId: string
+): { ok: boolean; trainee: TraineeRecord; dialogue: string; reason?: string } {
+  const base = initializeTraineeExtras(trainee);
+  const inv = (base.internationalInvitations || []).find((i) => i.id === invitationId);
+  if (!inv) {
+    return { ok: false, trainee: base, dialogue: '', reason: 'Invitation not found.' };
+  }
+  const dialogue = getCharacterInternationalDialogue(base.charId, 'decline', {
+    country: inv.country,
+  });
+  const nextInvs = (base.internationalInvitations || []).map((i) =>
+    i.id === invitationId ? { ...i, status: 'declined' as const, reactionLine: dialogue } : i
+  );
+  return {
+    ok: true,
+    trainee: { ...base, internationalInvitations: nextInvs },
+    dialogue,
+  };
+}
+
+export function returnFromOverseasTrip(
+  trainee: TraineeRecord,
+  dayNumber: number,
+  nowIso = new Date().toISOString()
+): { ok: boolean; trainee: TraineeRecord; dialogue: string; previousCountry?: string; reason?: string } {
+  const base = initializeTraineeExtras(trainee);
+  if (!base.overseasTrip?.active) {
+    return {
+      ok: false,
+      trainee: base,
+      dialogue: '',
+      reason: 'Trainee is already in Japan.',
+    };
+  }
+  const previousCountry = base.overseasTrip.country;
+  const invId = base.overseasTrip.invitationId;
+  const dialogue = getCharacterInternationalDialogue(base.charId, 'return', {
+    country: previousCountry,
+  });
+  const nextInvs = (base.internationalInvitations || []).map((i) =>
+    i.id === invId ? { ...i, status: 'completed' as const } : i
+  );
+  const nextTrainee: TraineeRecord = {
+    ...base,
+    currentLocationCountry: 'Japan',
+    overseasTrip: null,
+    internationalInvitations: nextInvs,
+    history: appendHistory(base, {
+      id: makeId('tr-ret-jp'),
+      dayNumber,
+      period: 'morning',
+      kind: 'travel',
+      title: `Returned from ${previousCountry}`,
+      summary: `Returned home to Tracen Academy after campaigning in ${previousCountry}. "${dialogue}"`,
+      createdAt: nowIso,
+    }),
+  };
+  return { ok: true, trainee: nextTrainee, dialogue, previousCountry };
 }
 
 /**

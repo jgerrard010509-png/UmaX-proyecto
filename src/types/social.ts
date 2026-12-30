@@ -585,7 +585,9 @@ export interface TrainingHistoryEntry {
     | 'seasonal'
     | 'objective'
     | 'romance'
-    | 'retirement';
+    | 'retirement'
+    | 'international'
+    | 'travel';
   stat?: TrainingStatKey;
   title: string;
   summary: string;
@@ -728,6 +730,92 @@ export interface TraineeRecord {
   careerEndInjuryName?: string;
   careerEndInjurySummary?: string;
   postCareerMilestones?: string[];
+  // Update A — International Racing & Persistent Career Race Records (optional & backward-compatible)
+  raceHistory?: RaceHistoryRecord[];
+  completedRaceOccurrenceKeys?: string[];
+  g1Wins?: number;
+  internationalWins?: number;
+  secondPlaces?: number;
+  thirdPlaces?: number;
+  otherPlacements?: number;
+  currentLocationCountry?: string;
+  overseasTrip?: OverseasTripState | null;
+  internationalInvitations?: InternationalInvitation[];
+}
+
+export interface RaceHistoryRecord {
+  id: string;
+  occurrenceKey: string;
+  raceId: string;
+  raceName: string;
+  grade: string;
+  country: string;
+  racetrack: string;
+  surface: 'Turf' | 'Dirt';
+  distance: string;
+  isInternational: boolean;
+  year: number;
+  month: number;
+  day: number;
+  dayNumber: number;
+  simDateKey?: string;
+  finishPosition: number;
+  fieldSize: number;
+  status: 'won' | 'placed' | 'lost';
+  notableRivals: string[];
+  triggeredSkills: string[];
+  rewards: {
+    skillPointsGain: number;
+    bondDelta: number;
+    reputationDelta: number;
+    statGain: Partial<TraineeStats>;
+    purseDisplay?: string;
+  };
+  conditions?: RaceConditions;
+  encouragementChoice: 'calm' | 'hype' | 'tactical';
+  score: number;
+  scoreBreakdown?: Array<{ label: string; value: number }>;
+  milestoneTag?: string;
+  recordedAt: string;
+}
+
+export type InternationalInvitationType =
+  | 'single-race'
+  | 'tournament'
+  | 'festival'
+  | 'overseas-training'
+  | 'prestige-invite';
+
+export interface InternationalInvitation {
+  id: string;
+  charId: string;
+  invitationType: InternationalInvitationType;
+  title: string;
+  country: string;
+  description: string;
+  targetRaceIds: string[];
+  issuedDay: number;
+  expiresDay: number;
+  travelDurationDays: number;
+  seasonLengthDays: number;
+  status: 'pending' | 'discussed' | 'accepted' | 'declined' | 'completed';
+  prestigeReason: string;
+  discussionNote?: string;
+  reactionLine?: string;
+}
+
+export interface OverseasTripState {
+  active: boolean;
+  country: string;
+  invitationId: string;
+  seasonLabel: string;
+  departDay: number;
+  returnDay: number;
+  targetRaceIds: string[];
+  acclimationLevel: number; // 0..100
+  travelFatigueApplied: boolean;
+  culturalNotes: string[];
+  arrivalReaction?: string;
 }
 
 export type InventoryItemCategory =
@@ -832,7 +920,9 @@ export interface CareerLogEntry {
     | 'objective'
     | 'romance'
     | 'retirement'
-    | 'milestone';
+    | 'milestone'
+    | 'international'
+    | 'travel';
   title: string;
   text: string;
   detail?: string;
@@ -1039,6 +1129,19 @@ export interface RaceDayOutcome {
   reputationDelta: number;
   simDateKey?: string;
   recordedAt: string;
+  // Update A metadata
+  country?: string;
+  racetrack?: string;
+  surface?: 'Turf' | 'Dirt';
+  distance?: string;
+  isInternational?: boolean;
+  occurrenceKey?: string;
+  year?: number;
+  month?: number;
+  day?: number;
+  fullFieldOrder?: RaceFieldEntry[];
+  milestoneTag?: string;
+  purseDisplay?: string;
 }
 
 export type RaceParticipationStatus =

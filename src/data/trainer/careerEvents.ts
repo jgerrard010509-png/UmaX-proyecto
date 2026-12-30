@@ -7,8 +7,10 @@
  *   - Secret events inspired by GameTora conditional milestones
  */
 
-import { getCharacterById } from '../characters.js';
+import { getCharacterById, UMAMUSUME_CHARACTERS } from '../characters.js';
 import { isProtectedCharacter } from '../relationships/protectedCharacters.js';
+import { CHARACTER_OBJECTIVES_BY_ID } from './characterObjectives.js';
+import { isRecruitableUma } from './traineeProfiles.js';
 import type {
   DynamicCareerEvent,
   DynamicCareerEventChoice,
@@ -308,12 +310,41 @@ export function pickDynamicCareerEvent(params: {
     return null;
   }
 
-  // Diverse cameo selection — avoid repeating recently appeared cameos (e.g., Rice Shower in Bourbon's career)
+  // Canonical rival & teammate cameo selection — ZERO hardcoded 8-character fallback pool!
+  // Priority: (1) keyRivalNames from explicit objectives, (2) closeFriends, (3) compatible recruitable peers
   const recentCameos = new Set(trainer.lastEventAppearedCharIds || []);
-  const candidates = (char?.closeFriends || []).filter((id) => !recentCameos.has(id) && getCharacterById(id));
-  const fallbackPool = ['special-week', 'gold-ship', 'tokai-teio', 'vodka', 'grass-wonder', 'mejiro-mcqueen', 'oguri-cap', 'silence-suzuka']
-    .filter((id) => id !== trainee.charId && !recentCameos.has(id));
-  const rivalId = candidates[0] || fallbackPool[Math.floor(rng() * Math.max(1, fallbackPool.length))] || 'happy-meek';
+  const recruitablePeers = UMAMUSUME_CHARACTERS.filter(
+    (c) => isRecruitableUma(c) && c.id !== trainee.charId
+  );
+  const objectiveRivalNames = CHARACTER_OBJECTIVES_BY_ID[trainee.charId]?.keyRivalNames || [];
+  const canonicalRivalIds = objectiveRivalNames
+    .map((rivalName) => {
+      const lower = rivalName.toLowerCase();
+      return recruitablePeers.find(
+        (c) => c.name.toLowerCase() === lower || c.id.toLowerCase() === lower.replace(/\s+/g, '-')
+      )?.id;
+    })
+    .filter((id): id is string => typeof id === 'string' && !recentCameos.has(id));
+
+  const friendIds = (char?.closeFriends || []).filter(
+    (id) => id !== trainee.charId && !recentCameos.has(id) && getCharacterById(id)
+  );
+  const stylePeerIds = recruitablePeers
+    .filter(
+      (c) =>
+        !recentCameos.has(c.id) &&
+        (c.runningStyle === char?.runningStyle || (c.tags || []).some((t) => (char?.tags || []).includes(t)))
+    )
+    .map((c) => c.id);
+  const anyPeerIds = recruitablePeers.filter((c) => !recentCameos.has(c.id)).map((c) => c.id);
+
+  const orderedCandidates = [...canonicalRivalIds, ...friendIds];
+  const rivalId =
+    orderedCandidates[0] ||
+    (stylePeerIds.length > 0 ? stylePeerIds[Math.floor(rng() * stylePeerIds.length)] : undefined) ||
+    (anyPeerIds.length > 0 ? anyPeerIds[Math.floor(rng() * anyPeerIds.length)] : undefined) ||
+    recruitablePeers[0]?.id ||
+    'happy-meek';
   const rivalName = (rivalId && getCharacterById(rivalId)?.name) || 'Happy Meek';
 
   const completed = new Set(trainer.completedEventIds || []);

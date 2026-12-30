@@ -13,6 +13,8 @@ const CATEGORY_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'all', label: 'All Categories' },
   { value: 'training', label: 'Training' },
   { value: 'race', label: 'Races' },
+  { value: 'international', label: 'International' },
+  { value: 'travel', label: 'Overseas Travel' },
   { value: 'recreation', label: 'Outings' },
   { value: 'shrine', label: 'Shrine' },
   { value: 'crane-game', label: 'Crane Game' },

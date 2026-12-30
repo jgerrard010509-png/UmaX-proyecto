@@ -1,6 +1,28 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, CloudSun, Flag, Lock, Trophy } from 'lucide-react';
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
+  CloudSun,
+  Flag,
+  Globe,
+  History,
+  Lock,
+  Mail,
+  Plane,
+  PlaneLanding,
+  Trophy,
+} from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
+import {
+  getRaceGradeBadgeClass,
+  getRaceGradeLabel,
+  type RaceGrade,
+} from '../../data/racesLorebook';
+import {
+  COUNTRY_RACING_PROFILES,
+  INTERNATIONAL_COUNTRIES,
+} from '../../data/trainer/internationalRaces';
 import type {
   DailyActionState,
   RaceDayOutcome,
@@ -10,7 +32,6 @@ import type {
 import {
   getSavedPaddockCall,
   getUpcomingMatchingRaces,
-  isTraineeRetired,
 } from '../../utils/trainerEngine';
 
 interface RaceDayPanelProps {
@@ -20,6 +41,7 @@ interface RaceDayPanelProps {
   dailyActions?: DailyActionState;
   epochDateKey?: string;
   lastOutcome: RaceDayOutcome | null;
+  onOpenRaceHistory?: () => void;
   onLockPaddockCall?: (
     charId: string,
     raceId: string,
@@ -30,6 +52,11 @@ interface RaceDayPanelProps {
     raceId: string;
     encouragement: 'calm' | 'hype' | 'tactical';
   }) => void;
+  onCheckInvitations?: (charId: string) => void;
+  onDiscussInvitation?: (charId: string, invitationId: string) => void;
+  onAcceptInvitation?: (charId: string, invitationId: string) => void;
+  onDeclineInvitation?: (charId: string, invitationId: string) => void;
+  onReturnToJapan?: (charId: string) => void;
 }
 
 const ENCOURAGEMENTS: Array<{
@@ -49,16 +76,55 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
   dailyActions,
   epochDateKey,
   lastOutcome,
+  onOpenRaceHistory,
   onLockPaddockCall,
   onRunRace,
+  onCheckInvitations,
+  onDiscussInvitation,
+  onAcceptInvitation,
+  onDeclineInvitation,
+  onReturnToJapan,
 }) => {
   const char = getCharacterById(trainee.charId);
-  const upcomingRaces = useMemo(
-    () => getUpcomingMatchingRaces(dayNumber, epochDateKey, trainee, 90),
-    [dayNumber, epochDateKey, trainee]
-  );
+  const currentCountry = trainee.overseasTrip?.active
+    ? trainee.overseasTrip.country
+    : trainee.currentLocationCountry || 'Japan';
 
+  const [regionFilter, setRegionFilter] = useState<'local' | 'japan' | 'international' | string>(
+    'local'
+  );
   const [selectedRaceId, setSelectedRaceId] = useState<string>('');
+  const [showFullField, setShowFullField] = useState(false);
+
+  const upcomingRaces = useMemo(() => {
+    if (regionFilter === 'local') {
+      return getUpcomingMatchingRaces(dayNumber, epochDateKey, trainee, 90, {
+        country: currentCountry,
+        trainer,
+        maxResults: 24,
+      });
+    }
+    if (regionFilter === 'japan') {
+      return getUpcomingMatchingRaces(dayNumber, epochDateKey, trainee, 90, {
+        country: 'Japan',
+        trainer,
+        maxResults: 24,
+      });
+    }
+    if (regionFilter === 'international') {
+      return getUpcomingMatchingRaces(dayNumber, epochDateKey, trainee, 180, {
+        country: 'all',
+        trainer,
+        maxResults: 40,
+      }).filter((item) => (item.race.country || 'Japan') !== 'Japan');
+    }
+    return getUpcomingMatchingRaces(dayNumber, epochDateKey, trainee, 240, {
+      country: regionFilter,
+      trainer,
+      maxResults: 24,
+    });
+  }, [dayNumber, epochDateKey, trainee, trainer, regionFilter, currentCountry]);
+
   const activeRaceId = selectedRaceId || upcomingRaces[0]?.race.id || '';
   const activeRace = upcomingRaces.find((u) => u.race.id === activeRaceId)?.race;
 
@@ -69,26 +135,81 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
 
   const [draftCall, setDraftCall] = useState<'calm' | 'hype' | 'tactical'>('calm');
   const activeEncouragement = savedCall?.choice || draftCall;
-  const isRetired = isTraineeRetired(trainee);
-  const isMedicalHold = trainee.activeConditions.some((c) => c.blocksRacing);
-  const raceDoneToday = Boolean(dailyActions?.raceDone);
-  const dayFull = Boolean(dailyActions && dailyActions.turnsUsed >= dailyActions.maxTurnsPerDay);
-  const lowEnergy = trainee.energy < 15;
-  const raceLocked = isRetired || isMedicalHold || raceDoneToday || dayFull || lowEnergy;
-  const raceButtonLabel = isRetired
-    ? 'Retired'
-    : isMedicalHold
-      ? 'Medical Hold'
-      : raceDoneToday
-        ? 'Race Done Today'
-        : dayFull
-          ? 'Day Full — Rest to Advance'
-          : lowEnergy
-            ? 'Low Energy (< 15)'
-            : 'Run Race Day';
+
+  const activeTrip = trainee.overseasTrip?.active ? trainee.overseasTrip : null;
+  const invitations = (trainee.internationalInvitations || []).filter(
+    (inv) => inv.status === 'pending' || inv.status === 'discussed' || inv.status === 'accepted'
+  );
+  const fullOrder = lastOutcome?.fullFieldOrder || lastOutcome?.fieldPreview || [];
 
   return (
     <div className="space-y-4">
+      {/* Top Location & Race History Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 font-bold text-sky-700 dark:text-sky-300">
+            <Globe className="w-3.5 h-3.5" />
+            Location: {currentCountry}
+          </span>
+          <span className="text-[var(--x-muted)] tabular-nums">
+            Record: <strong className="text-[var(--x-text)]">{trainee.totalWins}W / {trainee.totalRaces}R</strong>
+            {trainee.g1Wins ? ` · ${trainee.g1Wins} G1` : ''}
+            {trainee.internationalWins ? ` · ${trainee.internationalWins} Intl` : ''}
+          </span>
+        </div>
+        {onOpenRaceHistory && (
+          <button
+            type="button"
+            onClick={onOpenRaceHistory}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Career Race History ({trainee.raceHistory?.length || 0})</span>
+          </button>
+        )}
+      </div>
+
+      {/* Active Overseas Trip Banner */}
+      {activeTrip && (
+        <div className="rounded-2xl border border-sky-500/45 bg-sky-500/10 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 text-sm font-black text-[var(--x-text)]">
+                <Plane className="w-4 h-4 text-sky-500" />
+                <span>Overseas Campaign: {activeTrip.country}</span>
+                <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300 tabular-nums">
+                  {activeTrip.seasonLabel}
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--x-muted)] tabular-nums">
+                Acclimation: <strong className="text-[var(--x-text)]">{activeTrip.acclimationLevel}%</strong>
+                {activeTrip.acclimationLevel < 70
+                  ? ' (jet lag penalty applies until rested/acclimated)'
+                  : activeTrip.acclimationLevel >= 90
+                    ? ' (peak overseas bonus active!)'
+                    : ' (settling in well)'}{' '}
+                · Return scheduled Day {activeTrip.returnDay} ({Math.max(0, activeTrip.returnDay - dayNumber)}d remaining)
+              </p>
+            </div>
+            {onReturnToJapan && (
+              <button
+                type="button"
+                onClick={() => onReturnToJapan(trainee.charId)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-3 py-1.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)]"
+              >
+                <PlaneLanding className="w-3.5 h-3.5" />
+                <span>Return to Japan</span>
+              </button>
+            )}
+          </div>
+          {activeTrip.culturalNotes?.length > 0 && (
+            <p className="text-[11px] text-[var(--x-text)]/90 leading-relaxed">
+              {activeTrip.culturalNotes.join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Last Race Outcome Breakdown */}
       {lastOutcome && lastOutcome.charId === trainee.charId && (
         <div
@@ -101,12 +222,28 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-black text-[var(--x-text)]">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-black text-[var(--x-text)]">
               <Trophy className="w-4 h-4 text-amber-500" />
-              <span>
-                {lastOutcome.raceName} ({lastOutcome.grade}) — #{lastOutcome.finishPosition}/
-                {lastOutcome.fieldSize}
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-black border ${getRaceGradeBadgeClass(
+                  lastOutcome.grade as RaceGrade
+                )}`}
+              >
+                {getRaceGradeLabel(lastOutcome.grade as RaceGrade)}
               </span>
+              <span>
+                {lastOutcome.raceName} — #{lastOutcome.finishPosition}/{lastOutcome.fieldSize}
+              </span>
+              {lastOutcome.isInternational && (
+                <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                  {lastOutcome.country}
+                </span>
+              )}
+              {lastOutcome.milestoneTag && (
+                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  {lastOutcome.milestoneTag}
+                </span>
+              )}
             </div>
             <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[var(--x-text)]">
               {lastOutcome.status}
@@ -125,6 +262,11 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
               <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)]/70 px-2.5 py-0.5 text-[var(--x-text)] font-semibold">
                 Pace: {lastOutcome.conditions.paceTempo}
               </span>
+              {lastOutcome.racetrack && (
+                <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)]/70 px-2.5 py-0.5 text-[var(--x-text)] font-semibold">
+                  {lastOutcome.racetrack} · {lastOutcome.surface} {lastOutcome.distance}
+                </span>
+              )}
               <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)]/70 px-2.5 py-0.5 text-[var(--x-muted)] font-semibold">
                 Call: {lastOutcome.encouragementChoice}
               </span>
@@ -158,11 +300,12 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
             <div>
               Rewards: +{lastOutcome.skillPointsGain} SP · +{lastOutcome.bondDelta.toFixed(1)} Bond
               · +{lastOutcome.reputationDelta.toFixed(1)} Trainer Rep
+              {lastOutcome.purseDisplay ? ` · ${lastOutcome.purseDisplay}` : ''}
             </div>
           </div>
 
           {lastOutcome.scoreBreakdown && lastOutcome.scoreBreakdown.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5 pt-1 tabular-nums">
               {lastOutcome.scoreBreakdown.map((item) => (
                 <span
                   key={item.label}
@@ -183,13 +326,34 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
             </div>
           )}
 
-          {lastOutcome.fieldPreview && lastOutcome.fieldPreview.length > 0 && (
+          {fullOrder.length > 0 && (
             <div className="space-y-1.5 pt-1 border-t border-[var(--x-border)]">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[var(--x-muted)]">
-                Top 8 Finishing Order (Uma Rivals & Field Runners)
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-[var(--x-muted)]">
+                  {showFullField
+                    ? `Full Finishing Order (${fullOrder.length} runners)`
+                    : 'Top 8 Finishing Order (Uma Rivals & Field Runners)'}
+                </span>
+                {fullOrder.length > 8 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowFullField((v) => !v)}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--x-accent)] hover:underline"
+                  >
+                    {showFullField ? (
+                      <>
+                        <ChevronUp className="w-3 h-3" /> Top 8
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-3 h-3" /> Show all {fullOrder.length}
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {lastOutcome.fieldPreview.slice(0, 8).map((entry, idx) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 tabular-nums">
+                {(showFullField ? fullOrder : fullOrder.slice(0, 8)).map((entry, idx) => {
                   const isPlayer = entry.charId === lastOutcome.charId;
                   return (
                     <div
@@ -214,6 +378,110 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
           )}
         </div>
       )}
+
+      {/* International Invitations Panel */}
+      <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--x-text)]">
+            <Mail className="w-4 h-4 text-sky-500" />
+            <span>International Invitations</span>
+          </div>
+          {onCheckInvitations && (
+            <button
+              type="button"
+              onClick={() => onCheckInvitations(trainee.charId)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Check Overseas Invites</span>
+            </button>
+          )}
+        </div>
+
+        {invitations.length === 0 ? (
+          <p className="text-xs text-[var(--x-muted)]">
+            No active overseas invitations right now. Win domestic fixtures or build Trainer Reputation,
+            then check for invitations from France, UK, Ireland, USA, Hong Kong, UAE, Germany, Australia, or Saudi Arabia.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {invitations.map((inv) => {
+              const profile = COUNTRY_RACING_PROFILES[inv.country];
+              return (
+                <div
+                  key={inv.id}
+                  className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-3 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                        {inv.country}
+                      </span>
+                      <span className="text-xs font-bold text-[var(--x-text)]">{inv.title}</span>
+                      <span className="rounded-full border border-[var(--x-border)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--x-muted)]">
+                        {inv.invitationType.replace(/-/g, ' ')}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase text-[var(--x-muted)]">
+                      {inv.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--x-muted)] leading-relaxed">
+                    {inv.description}
+                  </p>
+                  <div className="text-[10.5px] text-[var(--x-muted)] tabular-nums">
+                    Stay: {inv.seasonLengthDays}d · Travel fatigue:{' '}
+                    <strong className="text-rose-600 dark:text-rose-400">
+                      -{profile?.travelFatigue ?? 18} Energy
+                    </strong>{' '}
+                    · Acclimation: ~{inv.travelDurationDays}d · {inv.prestigeReason}
+                  </div>
+                  {inv.discussionNote && (
+                    <div className="text-[11px] text-sky-700 dark:text-sky-300 bg-sky-500/10 rounded-lg px-2.5 py-1.5">
+                      {inv.discussionNote}
+                    </div>
+                  )}
+                  {inv.reactionLine && (
+                    <p className="text-[11px] italic text-[var(--x-text)]">“{inv.reactionLine}”</p>
+                  )}
+                  {inv.status !== 'accepted' && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {onDiscussInvitation && (
+                        <button
+                          type="button"
+                          onClick={() => onDiscussInvitation(trainee.charId, inv.id)}
+                          className="rounded-lg border border-[var(--x-border)] bg-[var(--x-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)]"
+                        >
+                          Discuss with {char?.name || 'Trainee'}
+                        </button>
+                      )}
+                      {onAcceptInvitation && (
+                        <button
+                          type="button"
+                          disabled={Boolean(activeTrip)}
+                          onClick={() => onAcceptInvitation(trainee.charId, inv.id)}
+                          className="rounded-lg bg-sky-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-sky-500 disabled:opacity-45 disabled:cursor-not-allowed"
+                        >
+                          Accept & Travel to {inv.country}
+                        </button>
+                      )}
+                      {onDeclineInvitation && (
+                        <button
+                          type="button"
+                          onClick={() => onDeclineInvitation(trainee.charId, inv.id)}
+                          className="rounded-lg border border-rose-500/35 px-2.5 py-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                        >
+                          Decline
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* One-Time Locked Pre-Race Paddock Call */}
       <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-2.5">
@@ -273,92 +541,156 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
         )}
       </div>
 
-      {/* Upcoming JRA Calendar Races */}
+      {/* Upcoming Calendar Races with Strict Date Eligibility */}
       <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--x-text)]">
             <CalendarDays className="w-4 h-4 text-emerald-500" />
-            <span>Upcoming JRA Races</span>
+            <span>Race Calendar</span>
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-[var(--x-muted)]">
+          <div className="flex items-center gap-2 text-[11px] text-[var(--x-muted)] tabular-nums">
             <span>{dailyActions?.raceDone ? 'Race done today' : '1 race/day'}</span>
             <span>· Energy {trainee.energy}/100</span>
+            {dailyActions && (
+              <span>· Turns {dailyActions.turnsUsed}/{dailyActions.maxTurnsPerDay}</span>
+            )}
           </div>
         </div>
 
-        <div className="space-y-2">
-          {upcomingRaces.map(({ race, daysAway, suitability }) => {
-            const isSelected = race.id === activeRaceId;
-            const raceCall = trainer
-              ? getSavedPaddockCall(trainer, trainee.charId, race.id)
-              : null;
-            return (
-              <div
-                key={race.id}
-                onClick={() => setSelectedRaceId(race.id)}
-                className={`cursor-pointer rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                  isSelected
-                    ? 'border-[var(--x-accent)] bg-[var(--x-accent)]/5'
-                    : 'border-[var(--x-border)] bg-[var(--x-bg)]/40 hover:border-[var(--x-accent)]/40'
-                }`}
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded bg-[var(--x-accent)]/15 text-[var(--x-accent)] px-1.5 py-0.5 text-[10px] font-black">
-                      {race.grade}
-                    </span>
-                    <span className="text-sm font-bold text-[var(--x-text)]">{race.name}</span>
-                    {suitability && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          suitability.overallLabel === 'Ideal Match'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : suitability.overallLabel === 'Strong Fit'
-                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        }`}
-                      >
-                        {suitability.overallLabel}
-                      </span>
-                    )}
-                    {raceCall?.locked && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                        <Lock className="w-2.5 h-2.5" />
-                        {raceCall.choice}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-[var(--x-muted)]">
-                    {race.month}/{race.day} ({daysAway === 0 ? 'Today!' : `in ${daysAway}d`}) ·{' '}
-                    {race.racetrack} · {race.surface} {race.distance}
-                  </div>
-                  {suitability && (
-                    <div className="text-[11px] text-[var(--x-muted)]">{suitability.summary}</div>
-                  )}
-                </div>
+        {/* Region Filter Pills */}
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: 'local', label: `Current (${currentCountry})` },
+            { id: 'japan', label: 'Japan (JRA)' },
+            { id: 'international', label: 'All International' },
+            ...INTERNATIONAL_COUNTRIES.slice(0, 6).map((c) => ({ id: c, label: c })),
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setRegionFilter(f.id)}
+              className={`rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
+                regionFilter === f.id
+                  ? 'border-[var(--x-accent)] bg-[var(--x-accent)] text-white'
+                  : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)] hover:text-[var(--x-text)]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
 
-                <button
-                  type="button"
-                  disabled={raceLocked}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRunRace({
-                      charId: trainee.charId,
-                      raceId: race.id,
-                      encouragement: raceCall?.choice || draftCall,
-                    });
-                  }}
-                  className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    !raceLocked
-                      ? 'bg-[var(--x-accent)] text-white hover:opacity-90'
-                      : 'bg-[var(--x-surface)] text-[var(--x-muted)] border border-[var(--x-border)] cursor-not-allowed'
+        <p className="text-[11px] text-[var(--x-muted)]">
+          Strict calendar rules active: only races scheduled for <strong>Today!</strong> in your current country can be entered. Future, past, overseas, and already-completed fixtures stay locked.
+        </p>
+
+        <div className="space-y-2">
+          {upcomingRaces.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--x-border)] p-4 text-center text-xs text-[var(--x-muted)]">
+              No scheduled fixtures within this window for the selected region.
+            </div>
+          ) : (
+            upcomingRaces.map(({ race, daysAway, suitability, eligibility }) => {
+              const isSelected = race.id === activeRaceId;
+              const raceCall = trainer
+                ? getSavedPaddockCall(trainer, trainee.charId, race.id)
+                : null;
+              const canEnter = Boolean(eligibility?.canEnter);
+              const buttonLabel = eligibility?.canEnter
+                ? 'Enter Race'
+                : eligibility?.label || 'Locked';
+              const grade = race.grade as RaceGrade;
+
+              return (
+                <div
+                  key={race.id}
+                  onClick={() => setSelectedRaceId(race.id)}
+                  className={`cursor-pointer rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+                    isSelected
+                      ? 'border-[var(--x-accent)] bg-[var(--x-accent)]/5'
+                      : 'border-[var(--x-border)] bg-[var(--x-bg)]/40 hover:border-[var(--x-accent)]/40'
                   }`}
                 >
-                  {raceButtonLabel}
-                </button>
-              </div>
-            );
-          })}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-black border ${getRaceGradeBadgeClass(
+                          grade
+                        )}`}
+                      >
+                        {getRaceGradeLabel(grade)}
+                      </span>
+                      <span className="text-sm font-bold text-[var(--x-text)]">{race.name}</span>
+                      {(race.country || 'Japan') !== 'Japan' && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                          <Globe className="w-2.5 h-2.5" />
+                          {race.country}
+                        </span>
+                      )}
+                      {suitability && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            suitability.overallLabel === 'Ideal Match'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : suitability.overallLabel === 'Strong Fit'
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {suitability.overallLabel}
+                        </span>
+                      )}
+                      {daysAway === 0 && (
+                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
+                          TODAY
+                        </span>
+                      )}
+                      {raceCall?.locked && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <Lock className="w-2.5 h-2.5" />
+                          {raceCall.choice}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[var(--x-muted)] tabular-nums">
+                      {race.month}/{race.day} ({daysAway === 0 ? 'Today!' : `in ${daysAway}d`}) ·{' '}
+                      {race.racetrack} · {race.surface} {race.distance}
+                      {race.purseDisplay ? ` · ${race.purseDisplay}` : ''}
+                    </div>
+                    {suitability && (
+                      <div className="text-[11px] text-[var(--x-muted)]">{suitability.summary}</div>
+                    )}
+                    {!canEnter && eligibility?.reason && (
+                      <div className="text-[10.5px] text-amber-700 dark:text-amber-300">
+                        {eligibility.reason}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!canEnter}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!canEnter) return;
+                      onRunRace({
+                        charId: trainee.charId,
+                        raceId: race.id,
+                        encouragement: raceCall?.choice || draftCall,
+                      });
+                    }}
+                    className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition tabular-nums ${
+                      canEnter
+                        ? 'bg-[var(--x-accent)] text-white hover:opacity-90'
+                        : 'bg-[var(--x-surface)] text-[var(--x-muted)] border border-[var(--x-border)] cursor-not-allowed'
+                    }`}
+                  >
+                    {buttonLabel}
+                  </button>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

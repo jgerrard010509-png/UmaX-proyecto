@@ -73,11 +73,18 @@ async function main() {
   assert.equal(trBlocked.ok, false);
   assert.equal(trBlocked.code, 'training-limit');
 
-  // Outings limit: 1/1
-  trainer.dailyActions = recordTrainerAction(trainer, 'recreation', 1);
-  const recBlocked = canPerformTrainerAction(trainer, 'recreation', 1, trainee);
+  // Outings limit: 1/1 on a fresh day (so daily 3-turn cap doesn't mask 'recreation-limit')
+  const tOuting = ensureTrainerState({ trainer: undefined });
+  tOuting.dailyActions = recordTrainerAction(tOuting, 'recreation', 1);
+  const recBlocked = canPerformTrainerAction(tOuting, 'recreation', 1, trainee);
   assert.equal(recBlocked.ok, false);
   assert.equal(recBlocked.code, 'recreation-limit');
+
+  // 2 trainings + 1 outing fills the 3-turn daily economy -> 'day-full'
+  trainer.dailyActions = recordTrainerAction(trainer, 'recreation', 1);
+  const dayFullBlocked = canPerformTrainerAction(trainer, 'recreation', 1, trainee);
+  assert.equal(dayFullBlocked.ok, false);
+  assert.equal(dayFullBlocked.code, 'day-full');
 
   // Shared Special Recreation: Shrine locks Crane & Lottery
   {

@@ -1668,14 +1668,103 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
     inc.autoTextState
   );
 
-  // Preserve optional Tracen Trainer state non-destructively (never drop trainees, hot spring tickets, or training logs)
+  // Preserve optional Tracen Trainer state non-destructively (never drop trainees, race histories, hot spring tickets, or training logs)
   if (base.trainer || inc.trainer) {
     const bt = base.trainer;
     const it = inc.trainer;
-    const mergedTrainees: NonNullable<WorldState['trainer']>['trainees'] = {
-      ...(bt?.trainees || {}),
-      ...(it?.trainees || {}),
-    };
+    const allTraineeIds = new Set<string>([
+      ...Object.keys(bt?.trainees || {}),
+      ...Object.keys(it?.trainees || {}),
+    ]);
+    const mergedTrainees: NonNullable<WorldState['trainer']>['trainees'] = {};
+    for (const tid of allTraineeIds) {
+      const bTr = bt?.trainees?.[tid];
+      const iTr = it?.trainees?.[tid];
+      if (!bTr && iTr) {
+        mergedTrainees[tid] = iTr;
+        continue;
+      }
+      if (bTr && !iTr) {
+        mergedTrainees[tid] = bTr;
+        continue;
+      }
+      if (!bTr || !iTr) continue;
+
+      // Union raceHistory by occurrenceKey/id (preserving newest first)
+      const raceHistMap = new Map<string, NonNullable<typeof bTr.raceHistory>[number]>();
+      for (const r of [...(bTr.raceHistory || []), ...(iTr.raceHistory || [])]) {
+        const key = r?.occurrenceKey || r?.id;
+        if (key) raceHistMap.set(key, r);
+      }
+      const mergedRaceHistory = Array.from(raceHistMap.values())
+        .sort((a, b) => Date.parse(b.recordedAt || '') - Date.parse(a.recordedAt || ''))
+        .slice(0, 200);
+
+      // Union completed race occurrence keys
+      const mergedOccurrenceKeys = Array.from(
+        new Set([
+          ...(bTr.completedRaceOccurrenceKeys || []),
+          ...(iTr.completedRaceOccurrenceKeys || []),
+        ])
+      );
+
+      // Union international invitations by id, preferring incoming status updates
+      const invMap = new Map<string, NonNullable<typeof bTr.internationalInvitations>[number]>();
+      for (const inv of bTr.internationalInvitations || []) {
+        if (inv?.id) invMap.set(inv.id, inv);
+      }
+      for (const inv of iTr.internationalInvitations || []) {
+        if (inv?.id) invMap.set(inv.id, inv);
+      }
+      const mergedInvitations = Array.from(invMap.values()).slice(0, 24);
+
+      const mergedOverseasTrip =
+        iTr.overseasTrip !== undefined ? iTr.overseasTrip : bTr.overseasTrip ?? null;
+
+      mergedTrainees[tid] = {
+        ...bTr,
+        ...iTr,
+        totalRaces: Math.max(bTr.totalRaces || 0, iTr.totalRaces || 0, mergedRaceHistory.length),
+        totalWins: Math.max(
+          bTr.totalWins || 0,
+          iTr.totalWins || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 1).length
+        ),
+        g1Wins: Math.max(
+          bTr.g1Wins || 0,
+          iTr.g1Wins || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 1 && r.grade === 'G1').length
+        ),
+        internationalWins: Math.max(
+          bTr.internationalWins || 0,
+          iTr.internationalWins || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 1 && r.isInternational).length
+        ),
+        secondPlaces: Math.max(
+          bTr.secondPlaces || 0,
+          iTr.secondPlaces || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 2).length
+        ),
+        thirdPlaces: Math.max(
+          bTr.thirdPlaces || 0,
+          iTr.thirdPlaces || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 3).length
+        ),
+        otherPlacements: Math.max(
+          bTr.otherPlacements || 0,
+          iTr.otherPlacements || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition > 3).length
+        ),
+        raceHistory: mergedRaceHistory,
+        completedRaceOccurrenceKeys: mergedOccurrenceKeys,
+        internationalInvitations: mergedInvitations,
+        overseasTrip: mergedOverseasTrip,
+        currentLocationCountry: mergedOverseasTrip?.active
+          ? mergedOverseasTrip.country
+          : iTr.currentLocationCountry || bTr.currentLocationCountry || 'Japan',
+      };
+    }
+
     const mergedScoutAttempts: NonNullable<WorldState['trainer']>['scoutAttempts'] = {
       ...(bt?.scoutAttempts || {}),
       ...(it?.scoutAttempts || {}),
@@ -1707,6 +1796,8 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
       scoutAttempts: mergedScoutAttempts,
       trainees: mergedTrainees,
       inventory: {
+        ...(bt?.inventory || {}),
+        ...(it?.inventory || {}),
         hotSpringTickets: Math.max(
           bt?.inventory?.hotSpringTickets ?? 0,
           it?.inventory?.hotSpringTickets ?? 0
@@ -1714,6 +1805,15 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         carrotVouchers: it?.inventory?.carrotVouchers ?? bt?.inventory?.carrotVouchers ?? 0,
         plushies: Array.from(plushieMap.values()),
         lotteryRewards: Array.from(rewardMap.values()),
+        items: it?.inventory?.items ?? bt?.inventory?.items ?? [],
+        plushieCollection: {
+          ...(bt?.inventory?.plushieCollection || {}),
+          ...(it?.inventory?.plushieCollection || {}),
+        },
+        giftsGiven: Math.max(
+          bt?.inventory?.giftsGiven ?? 0,
+          it?.inventory?.giftsGiven ?? 0
+        ),
       },
       totalActionsCompleted: Math.max(
         bt?.totalActionsCompleted ?? 0,
