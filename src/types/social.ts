@@ -549,8 +549,16 @@ export interface TraineeActiveCondition {
   effectSummary: string;
   detectedDay: number;
   severity: 'mild' | 'moderate' | 'serious';
+  injurySeverity?: InjurySeverity;
+  isMedicalCondition?: boolean;
+  isCareerEnding?: boolean;
+  blocksTraining?: boolean;
+  blocksRacing?: boolean;
+  treatmentVisitsCompleted?: number;
+  treatmentVisitsRequired?: number;
   recoveryDaysRemaining: number;
   inInfirmary?: boolean;
+  narrativeNote?: string;
   source: 'canon' | 'gameplay';
 }
 
@@ -562,6 +570,7 @@ export interface TrainingHistoryEntry {
     | 'training'
     | 'rest'
     | 'infirmary'
+    | 'injury'
     | 'recreation'
     | 'shrine'
     | 'crane-game'
@@ -573,7 +582,10 @@ export interface TrainingHistoryEntry {
     | 'event'
     | 'gift'
     | 'item'
-    | 'seasonal';
+    | 'seasonal'
+    | 'objective'
+    | 'romance'
+    | 'retirement';
   stat?: TrainingStatKey;
   title: string;
   summary: string;
@@ -582,6 +594,76 @@ export interface TrainingHistoryEntry {
   skillPointsDelta?: number;
   failed?: boolean;
   createdAt: string;
+}
+
+export type ItemRarity =
+  | 'common'
+  | 'uncommon'
+  | 'rare'
+  | 'super-rare'
+  | 'epic'
+  | 'legendary'
+  | 'mythical'
+  | 'secret';
+
+export type InjurySeverity =
+  | 'none'
+  | 'fatigue'
+  | 'temp-condition'
+  | 'minor-injury'
+  | 'moderate-injury'
+  | 'severe-injury'
+  | 'critical-injury'
+  | 'career-ending';
+
+export type TraineeCareerStatus =
+  | 'active'
+  | 'injured-sidelined'
+  | 'retired-manual'
+  | 'retired-injury'
+  | 'completed-ura'
+  | 'completed-scenario';
+
+export type ScenarioId =
+  | 'ura-finals'
+  | 'unity-cup'
+  | 'make-a-new-track'
+  | 'grand-live'
+  | 'grand-masters';
+
+export interface TraineeObjective {
+  id: string;
+  category: 'career' | 'personal' | 'hidden' | 'legacy';
+  title: string;
+  description: string;
+  targetRaceId?: string;
+  rivalCharId?: string;
+  conditionSummary?: string;
+  revealed: boolean;
+  completed: boolean;
+  completedDay?: number;
+  progressCurrent?: number;
+  progressTarget?: number;
+}
+
+export type RomanticRouteStage =
+  | 'professional-partnership'
+  | 'personal-connection'
+  | 'emotional-trust'
+  | 'post-career-development'
+  | 'romantic-ending';
+
+export interface RomanticRouteProgress {
+  charId: string;
+  eligible: boolean;
+  blockedReason?: string;
+  currentStage: RomanticRouteStage;
+  completedSceneIds: string[];
+  chosenOptionIds: Record<string, string>;
+  endingId?: string;
+  endingTitle?: string;
+  endingKind?: 'romantic' | 'friendship' | 'professional';
+  updatedAt?: string;
 }
 
 export interface TrainerTempEffect {
@@ -631,19 +713,44 @@ export interface TraineeRecord {
   targetGoalRaceId?: string;
   goalRaceIds?: string[];
   notes?: string;
+  // Expanded Phase 4–7 & 14 fields (all optional for full backward compatibility)
+  careerId?: string;
+  scenarioId?: ScenarioId;
+  careerStatus?: TraineeCareerStatus;
+  retirementReason?: string;
+  retiredAt?: string;
+  retiredDay?: number;
+  completedScenarioAt?: string;
+  partnershipLabel?: string;
+  objectives?: TraineeObjective[];
+  romanticRoute?: RomanticRouteProgress;
+  ownPlushieReactionsSeen?: string[];
+  careerEndInjuryName?: string;
+  careerEndInjurySummary?: string;
+  postCareerMilestones?: string[];
 }
 
-export type InventoryItemCategory = 'consumable' | 'collectible' | 'gift' | 'special';
+export type InventoryItemCategory =
+  | 'consumable'
+  | 'training'
+  | 'recovery'
+  | 'gift'
+  | 'plushie'
+  | 'collectible'
+  | 'special'
+  | 'career'
+  | 'character-item'
+  | 'experience';
 
 export interface TrainerInventoryItem {
   id: string;
   name: string;
   category: InventoryItemCategory;
-  rarity: 'common' | 'uncommon' | 'rare' | 'legendary';
+  rarity: ItemRarity;
   description: string;
   quantity: number;
   effectSummary?: string;
-  source?: 'lottery' | 'crane-game' | 'event' | 'seasonal' | 'shrine';
+  source?: 'lottery' | 'crane-game' | 'event' | 'seasonal' | 'shrine' | 'career';
   charId?: string; // Set when item is a specific character plushie / keepsake
   size?: 'ordinary' | 'giant';
   obtainedAt: string;
@@ -651,14 +758,17 @@ export interface TrainerInventoryItem {
   moodStep?: number;
   skillPointsBonus?: number;
   bondBonus?: number;
+  statBonus?: Partial<TraineeStats>;
   clearsMinorCondition?: boolean;
+  triggersSpecialEvent?: string;
+  dimensionHints?: Array<{ dimension: string; delta: number }>;
 }
 
 export interface PlushieCollectionEntry {
   id: string;
   name: string;
   size: 'ordinary' | 'giant';
-  rarity: 'common' | 'rare' | 'legendary';
+  rarity: ItemRarity;
   charId?: string;
   count: number;
   giftedCount?: number;
@@ -673,7 +783,7 @@ export interface CraneGameRoundResult {
     id: string;
     name: string;
     size: 'ordinary' | 'giant';
-    rarity: 'common' | 'rare' | 'legendary';
+    rarity: ItemRarity;
     charId?: string;
     isOwnPlushie?: boolean;
   }>;
@@ -687,6 +797,8 @@ export interface CraneGameSessionResult {
   totalPrizes: number;
   tier: 'miss' | 'small-success' | 'big-win';
   reactionText: string;
+  ownPlushieWon?: boolean;
+  ownPlushieReactionId?: string;
   moodStep: number;
   skillPointsDelta: number;
   bondDelta: number;
@@ -704,6 +816,7 @@ export interface CareerLogEntry {
     | 'training'
     | 'rest'
     | 'infirmary'
+    | 'injury'
     | 'recreation'
     | 'shrine'
     | 'crane-game'
@@ -715,10 +828,15 @@ export interface CareerLogEntry {
     | 'item'
     | 'skill'
     | 'seasonal'
-    | 'scout';
+    | 'scout'
+    | 'objective'
+    | 'romance'
+    | 'retirement'
+    | 'milestone';
   title: string;
   text: string;
   detail?: string;
+  expandedDialogue?: string;
   createdAt: string;
 }
 
@@ -744,30 +862,58 @@ export interface DynamicCareerEventChoice {
   outcomeText: string;
 }
 
+export type CareerEventStatus = 'available' | 'active' | 'resolved' | 'expired';
+
 export interface DynamicCareerEvent {
   id: string;
   templateId: string;
   charId: string;
+  careerId?: string;
+  scenarioId?: ScenarioId;
   kind:
+    | 'training'
+    | 'infirmary'
+    | 'race'
     | 'teammate'
     | 'rival'
+    | 'friendship'
     | 'struggle'
     | 'post-race'
     | 'recovery'
     | 'recreation'
     | 'celebration'
     | 'secret'
+    | 'conditional'
+    | 'milestone'
     | 'valentine'
-    | 'birthday';
+    | 'birthday'
+    | 'injury'
+    | 'retirement';
   title: string;
   description: string;
   dialogue: string;
   isSecret?: boolean;
   dayNumber: number;
+  status?: CareerEventStatus;
+  rewardClaimed?: boolean;
+  cooldownUntilDay?: number;
   choices: DynamicCareerEventChoice[];
   resolvedChoiceId?: string;
   resolvedOutcomeText?: string;
   createdAt: string;
+}
+
+export interface CareerEventHistoryRecord {
+  instanceId: string;
+  templateId: string;
+  charId: string;
+  careerId?: string;
+  scenarioId?: ScenarioId;
+  dayNumber: number;
+  status: CareerEventStatus;
+  selectedChoiceId?: string;
+  rewardClaimed: boolean;
+  resolvedAt?: string;
 }
 
 export interface DailyActionState {
@@ -778,6 +924,9 @@ export interface DailyActionState {
   maxTrainingsPerDay: number;
   recreationCount: number;
   maxRecreationsPerDay: number;
+  specialRecreationDone?: boolean;
+  specialRecreationType?: 'shrine' | 'crane-game' | 'lottery';
+  maxSpecialRecreationsPerDay?: number;
   infirmaryCount: number;
   maxInfirmaryPerDay: number;
   shrineDone: boolean;
@@ -803,8 +952,8 @@ export interface CelebratedSeasonalState {
 
 export interface TrainerInventory {
   hotSpringTickets: number;
-  plushies: Array<{ id: string; name: string; rarity: 'common' | 'rare' | 'legendary'; size?: 'ordinary' | 'giant'; wonAt: string; charId?: string }>;
-  lotteryRewards: Array<{ id: string; name: string; tier: string; wonAt: string; charId?: string }>;
+  plushies: Array<{ id: string; name: string; rarity: ItemRarity; size?: 'ordinary' | 'giant'; wonAt: string; charId?: string }>;
+  lotteryRewards: Array<{ id: string; name: string; tier: string; rarity?: ItemRarity; wonAt: string; charId?: string }>;
   carrotVouchers: number;
   items?: TrainerInventoryItem[];
   plushieCollection?: Record<string, PlushieCollectionEntry>;
@@ -821,6 +970,8 @@ export interface TrainerState {
   lastLotteryDay?: number;
   lastShrineDay?: number;
   lastCraneDay?: number;
+  lastSpecialRecreationDay?: number;
+  lastCareerEventCheckDay?: number;
   totalActionsCompleted: number;
   pendingActivityFollowups?: Array<{
     id: string;
@@ -835,8 +986,12 @@ export interface TrainerState {
   careerLog?: CareerLogEntry[];
   activeCareerEvent?: DynamicCareerEvent | null;
   completedEventIds?: string[];
+  eventHistory?: CareerEventHistoryRecord[];
+  eventCooldowns?: Record<string, number>; // `${charId}:${templateId}` -> cooldownUntilDay
   paddockCallsByRace?: Record<string, SavedPaddockCall>;
   celebratedEvents?: CelebratedSeasonalState;
+  seenOwnPlushieMessages?: Record<string, string[]>; // charId -> reaction IDs already shown
+  lastEventAppearedCharIds?: string[]; // Prevents repetitive cameo appearances (e.g. Rice Shower in Bourbon's career)
 }
 
 export interface RaceFieldEntry {

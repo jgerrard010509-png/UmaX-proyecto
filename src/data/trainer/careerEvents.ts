@@ -302,34 +302,63 @@ export function pickDynamicCareerEvent(params: {
   const nowIso = params.nowIso || new Date().toISOString();
   const char = getCharacterById(trainee.charId);
   const charName = char?.name || trainee.charId;
-  const rivalId = char?.closeFriends?.[0];
+
+  // Anti-farming: at most 1 random Check Career Event per day unless an event is already active
+  if (trainer.lastCareerEventCheckDay === dayNumber) {
+    return null;
+  }
+
+  // Diverse cameo selection — avoid repeating recently appeared cameos (e.g., Rice Shower in Bourbon's career)
+  const recentCameos = new Set(trainer.lastEventAppearedCharIds || []);
+  const candidates = (char?.closeFriends || []).filter((id) => !recentCameos.has(id) && getCharacterById(id));
+  const fallbackPool = ['special-week', 'gold-ship', 'tokai-teio', 'vodka', 'grass-wonder', 'mejiro-mcqueen', 'oguri-cap', 'silence-suzuka']
+    .filter((id) => id !== trainee.charId && !recentCameos.has(id));
+  const rivalId = candidates[0] || fallbackPool[Math.floor(rng() * Math.max(1, fallbackPool.length))] || 'happy-meek';
   const rivalName = (rivalId && getCharacterById(rivalId)?.name) || 'Happy Meek';
 
   const completed = new Set(trainer.completedEventIds || []);
+  const cooldowns = trainer.eventCooldowns || {};
+  const isAvailable = (templateId: string, isSecret?: boolean) => {
+    if (isSecret && completed.has(templateId)) return false;
+    const key = `${trainee.charId}:${templateId}`;
+    if (completed.has(key)) return false;
+    if ((cooldowns[key] || 0) > dayNumber) return false;
+    return true;
+  };
+
   // Check secret events first (never repeated once earned)
   const readySecrets = CAREER_EVENT_TEMPLATES.filter(
-    (t) => t.isSecret && !completed.has(t.id) && (!t.condition || t.condition(trainer, trainee))
+    (t) => t.isSecret && isAvailable(t.id, true) && (!t.condition || t.condition(trainer, trainee))
   );
-  if (readySecrets.length > 0 && rng() < 0.65) {
+  if (readySecrets.length > 0 && rng() < 0.7) {
     const picked = readySecrets[0];
     return {
       id: makeEventId('ev-sec'),
       charId: trainee.charId,
+      careerId: trainee.careerId || `career-${trainee.charId}-${trainee.recruitedDay}`,
+      scenarioId: trainee.scenarioId || 'ura-finals',
+      status: 'active',
+      rewardClaimed: false,
       dayNumber,
       createdAt: nowIso,
       ...picked.build(charName, rivalName, dayNumber),
     };
   }
 
-  // Otherwise pick an eligible non-secret event
+  // Pick eligible non-secret event respecting per-character cooldowns
   const pool = CAREER_EVENT_TEMPLATES.filter(
-    (t) => !t.isSecret && (!t.condition || t.condition(trainer, trainee))
+    (t) => !t.isSecret && isAvailable(t.id, false) && (!t.condition || t.condition(trainer, trainee))
   );
   if (pool.length === 0) return null;
   const picked = pool[Math.floor(rng() * pool.length)];
   return {
     id: makeEventId('ev-dyn'),
     charId: trainee.charId,
+    careerId: trainee.careerId || `career-${trainee.charId}-${trainee.recruitedDay}`,
+    scenarioId: trainee.scenarioId || 'ura-finals',
+    status: 'active',
+    rewardClaimed: false,
+    cooldownUntilDay: dayNumber + 3,
     dayNumber,
     createdAt: nowIso,
     ...picked.build(charName, rivalName, dayNumber),

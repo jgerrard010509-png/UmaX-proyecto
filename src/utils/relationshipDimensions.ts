@@ -540,15 +540,20 @@ export function evolveRelationshipLabelAfterMilestone(params: {
   }
 
   // Promote plain acquaintance/neutral labels when becoming official Trainer-Trainee or hitting Bond thresholds
-  if (isTrainee && /\b(stranger|acquaintance|neutral|casual|polite|follower)\b/i.test(lower)) {
+  if (isTrainee && /\b(stranger|online strangers|acquaintance|neutral|casual|polite|follower)\b/i.test(lower)) {
     return {
       changed: true,
-      nextLabel: affinity >= 40 ? 'Trusted Trainer & Partner' : 'Trainer & Trainee',
+      nextLabel:
+        milestoneKind === 'recruitment'
+          ? 'New Trainer Partnership'
+          : affinity >= 45
+            ? 'Trusted Trainer & Partner'
+            : 'Professional Partners',
       reason: 'Recognized official Tracen Trainer partnership.',
     };
   }
 
-  if (isTrainee && milestoneKind === 'race-win' && /\b(trainer & trainee|synced trainer & trainee)\b/i.test(lower) && affinity >= 30) {
+  if (isTrainee && milestoneKind === 'race-win' && /\b(trainer & trainee|synced trainer & trainee|new trainer partnership|professional partners)\b/i.test(lower) && affinity >= 30) {
     return {
       changed: true,
       nextLabel: 'Winning Duo',

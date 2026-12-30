@@ -44,22 +44,42 @@ import {
   type TraineeProfileData,
 } from '../data/trainer/traineeProfiles.js';
 
+import {
+  GIANT_CHARACTER_PLUSHIES,
+  GIANT_PLUSHIE_BY_CHAR_ID,
+  ORDINARY_CHARACTER_PLUSHIES,
+  ORDINARY_PLUSHIE_BY_CHAR_ID,
+  pickNonRepeatingOwnPlushieReaction,
+} from '../data/trainer/plushieCatalog.js';
+import { buildInitialObjectivesForTrainee } from '../data/trainer/characterObjectives.js';
+import { ROMANTIC_ROUTE_BY_ID, type RouteSceneDefinition } from '../data/trainer/romanticRoutes.js';
+import { TRAINING_DIALOGUE_BY_ID } from '../data/trainer/trainingDialogue.js';
+import { isProtectedCharacter } from '../data/relationships/protectedCharacters.js';
+import type { RelationshipDimensionKey } from '../data/relationships/relationshipDimensions.js';
+
 export { getDynamicTazunaRecommendations, selectRotatingScoutPool };
 import type {
   AptitudeRank,
+  CareerEventHistoryRecord,
   CareerLogEntry,
   CraneGameRoundResult,
   CraneGameSessionResult,
   DailyActionState,
   DynamicCareerEvent,
   DynamicCareerEventChoice,
+  InjurySeverity,
+  ItemRarity,
   NegativeConditionId,
   PlushieCollectionEntry,
   RaceConditions,
   RaceDayOutcome,
+  RomanticRouteProgress,
   SavedPaddockCall,
+  ScenarioId,
   TraineeActiveCondition,
+  TraineeCareerStatus,
   TraineeMood,
+  TraineeObjective,
   TraineeRecord,
   TraineeStats,
   TrainerInventoryItem,
@@ -81,6 +101,9 @@ export type TrainerEventKind =
   | 'training'
   | 'training-failed'
   | 'injury'
+  | 'career-ending-injury'
+  | 'retired'
+  | 'scenario-completed'
   | 'rest'
   | 'infirmary'
   | 'skill'
@@ -137,6 +160,11 @@ export const CONDITION_CATALOG: Record<
     name: 'Practice Poor',
     effectSummary: 'Raises training failure risk (+6% failure penalty).',
     severity: 'mild',
+    injurySeverity: 'temp-condition',
+    isMedicalCondition: true,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsRequired: 1,
     source: 'canon',
   },
   migraine: {
@@ -144,6 +172,11 @@ export const CONDITION_CATALOG: Record<
     name: 'Migraine',
     effectSummary: 'Prevents mood from rising until treated in the Infirmary.',
     severity: 'moderate',
+    injurySeverity: 'temp-condition',
+    isMedicalCondition: true,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsRequired: 1,
     source: 'canon',
   },
   'night-owl': {
@@ -151,6 +184,11 @@ export const CONDITION_CATALOG: Record<
     name: 'Night Owl',
     effectSummary: 'Poor sleep drains -10 energy when pushing consecutive sessions.',
     severity: 'mild',
+    injurySeverity: 'temp-condition',
+    isMedicalCondition: true,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsRequired: 1,
     source: 'canon',
   },
   slacker: {
@@ -158,6 +196,11 @@ export const CONDITION_CATALOG: Record<
     name: 'Slacker',
     effectSummary: 'Risk of zoning out and gaining reduced value from training.',
     severity: 'mild',
+    injurySeverity: 'temp-condition',
+    isMedicalCondition: true,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsRequired: 1,
     source: 'canon',
   },
   'slow-metabolism': {
@@ -165,6 +208,11 @@ export const CONDITION_CATALOG: Record<
     name: 'Slow Metabolism',
     effectSummary: 'Speed training gains are halved until cleared at the Infirmary.',
     severity: 'moderate',
+    injurySeverity: 'temp-condition',
+    isMedicalCondition: true,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsRequired: 1,
     source: 'canon',
   },
   'minor-strain': {
@@ -172,6 +220,11 @@ export const CONDITION_CATALOG: Record<
     name: 'Minor Strain',
     effectSummary: 'Overworked leg tension — extra failure risk and energy fatigue until treated.',
     severity: 'serious',
+    injurySeverity: 'moderate-injury',
+    isMedicalCondition: true,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsRequired: 2,
     source: 'gameplay',
   },
 };
@@ -214,9 +267,18 @@ function appendHistory(trainee: TraineeRecord, entry: TrainingHistoryEntry): Tra
 export const DAILY_LIMITS = {
   maxTurnsPerDay: 6,
   maxTrainingsPerDay: 2,
-  maxRecreationsPerDay: 2,
+  maxRecreationsPerDay: 1,
+  maxSpecialRecreationsPerDay: 1,
   maxInfirmaryPerDay: 1,
 } as const;
+
+export const SCENARIO_LABELS: Record<ScenarioId, string> = {
+  'ura-finals': 'URA Finals',
+  'unity-cup': 'Unity Cup (Aoharu Hai)',
+  'make-a-new-track': 'Make a New Track',
+  'grand-live': 'Grand Live',
+  'grand-masters': 'Grand Masters',
+};
 
 export type TrainerActionKind =
   | 'training'
@@ -228,6 +290,49 @@ export type TrainerActionKind =
   | 'lottery'
   | 'race';
 
+export type TrainerActionBlockCode =
+  | 'ok'
+  | 'retired'
+  | 'injured'
+  | 'day-full'
+  | 'training-limit'
+  | 'recreation-limit'
+  | 'special-recreation-limit'
+  | 'infirmary-limit'
+  | 'infirmary-ineligible'
+  | 'race-done'
+  | 'energy-depleted';
+
+export function isTraineeRetired(trainee: Pick<TraineeRecord, 'careerStatus'> | undefined): boolean {
+  if (!trainee) return false;
+  return (
+    trainee.careerStatus === 'retired-manual' ||
+    trainee.careerStatus === 'retired-injury' ||
+    trainee.careerStatus === 'completed-ura' ||
+    trainee.careerStatus === 'completed-scenario'
+  );
+}
+
+export function canVisitInfirmary(trainee: TraineeRecord | undefined): { ok: boolean; reason?: string } {
+  if (!trainee) return { ok: false, reason: 'Select an active trainee first.' };
+  if (trainee.careerStatus === 'retired-injury') {
+    return { ok: false, reason: 'Career-ending injury is permanent for racing. Ongoing recovery is tracked in her profile.' };
+  }
+  if (isTraineeRetired(trainee)) {
+    return { ok: false, reason: 'This trainee has completed her active racing career.' };
+  }
+  const medicalConditions = (trainee.activeConditions || []).filter(
+    (c) => c.isMedicalCondition !== false && !c.isCareerEnding
+  );
+  if (medicalConditions.length === 0) {
+    return {
+      ok: false,
+      reason: 'No active injury or medical condition — normal fatigue is recovered with a Rest Day or Outing.',
+    };
+  }
+  return { ok: true };
+}
+
 export function createDailyActionState(dayNumber: number): DailyActionState {
   return {
     dayNumber: Math.max(1, dayNumber),
@@ -237,6 +342,9 @@ export function createDailyActionState(dayNumber: number): DailyActionState {
     maxTrainingsPerDay: DAILY_LIMITS.maxTrainingsPerDay,
     recreationCount: 0,
     maxRecreationsPerDay: DAILY_LIMITS.maxRecreationsPerDay,
+    specialRecreationDone: false,
+    specialRecreationType: undefined,
+    maxSpecialRecreationsPerDay: DAILY_LIMITS.maxSpecialRecreationsPerDay,
     infirmaryCount: 0,
     maxInfirmaryPerDay: DAILY_LIMITS.maxInfirmaryPerDay,
     shrineDone: false,
@@ -251,31 +359,136 @@ export function getDailyActionState(trainer: TrainerState, dayNumber: number): D
   const safeDay = Math.max(1, dayNumber);
   if (!trainer.dailyActions || trainer.dailyActions.dayNumber !== safeDay) {
     const fresh = createDailyActionState(safeDay);
-    if (trainer.lastShrineDay === safeDay) fresh.shrineDone = true;
-    if (trainer.lastCraneDay === safeDay) fresh.craneDone = true;
-    if (trainer.lastLotteryDay === safeDay) fresh.lotteryDone = true;
+    if (trainer.lastShrineDay === safeDay) {
+      fresh.shrineDone = true;
+      fresh.specialRecreationDone = true;
+      fresh.specialRecreationType = 'shrine';
+    }
+    if (trainer.lastCraneDay === safeDay) {
+      fresh.craneDone = true;
+      fresh.specialRecreationDone = true;
+      fresh.specialRecreationType = fresh.specialRecreationType || 'crane-game';
+    }
+    if (trainer.lastLotteryDay === safeDay) {
+      fresh.lotteryDone = true;
+      fresh.specialRecreationDone = true;
+      fresh.specialRecreationType = fresh.specialRecreationType || 'lottery';
+    }
+    if (trainer.lastSpecialRecreationDay === safeDay) {
+      fresh.specialRecreationDone = true;
+    }
     return fresh;
   }
+  const shrineDone = Boolean(trainer.dailyActions.shrineDone || trainer.lastShrineDay === safeDay);
+  const craneDone = Boolean(trainer.dailyActions.craneDone || trainer.lastCraneDay === safeDay);
+  const lotteryDone = Boolean(trainer.dailyActions.lotteryDone || trainer.lastLotteryDay === safeDay);
+  const specialDone = Boolean(
+    trainer.dailyActions.specialRecreationDone ||
+      trainer.lastSpecialRecreationDay === safeDay ||
+      shrineDone ||
+      craneDone ||
+      lotteryDone
+  );
+  const inferredType =
+    trainer.dailyActions.specialRecreationType ||
+    (shrineDone ? 'shrine' : craneDone ? 'crane-game' : lotteryDone ? 'lottery' : undefined);
   return {
     ...trainer.dailyActions,
-    shrineDone: Boolean(trainer.dailyActions.shrineDone || trainer.lastShrineDay === safeDay),
-    craneDone: Boolean(trainer.dailyActions.craneDone || trainer.lastCraneDay === safeDay),
-    lotteryDone: Boolean(trainer.dailyActions.lotteryDone || trainer.lastLotteryDay === safeDay),
+    maxTurnsPerDay: DAILY_LIMITS.maxTurnsPerDay,
+    maxTrainingsPerDay: DAILY_LIMITS.maxTrainingsPerDay,
+    maxRecreationsPerDay: DAILY_LIMITS.maxRecreationsPerDay,
+    maxSpecialRecreationsPerDay: DAILY_LIMITS.maxSpecialRecreationsPerDay,
+    maxInfirmaryPerDay: DAILY_LIMITS.maxInfirmaryPerDay,
+    shrineDone,
+    craneDone,
+    lotteryDone,
+    specialRecreationDone: specialDone,
+    specialRecreationType: inferredType,
   };
 }
 
 export function canPerformTrainerAction(
   trainer: TrainerState,
   action: TrainerActionKind,
-  dayNumber: number
-): { ok: boolean; reason?: string; daily: DailyActionState } {
+  dayNumber: number,
+  trainee?: TraineeRecord
+): { ok: boolean; code: TrainerActionBlockCode; reason?: string; daily: DailyActionState } {
   const daily = getDailyActionState(trainer, dayNumber);
   if (action === 'rest') {
-    return { ok: true, daily };
+    return { ok: true, code: 'ok', daily };
+  }
+  if (trainee && isTraineeRetired(trainee) && action !== 'recreation') {
+    return {
+      ok: false,
+      code: 'retired',
+      reason: 'This Umamusume has retired or completed her active racing career.',
+      daily,
+    };
+  }
+  if (action === 'infirmary') {
+    if (daily.infirmaryCount >= daily.maxInfirmaryPerDay) {
+      return {
+        ok: false,
+        code: 'infirmary-limit',
+        reason: `Infirmary visit already used today (1/day). Rest Day advances the calendar for follow-up care.`,
+        daily,
+      };
+    }
+    if (trainee) {
+      const med = canVisitInfirmary(trainee);
+      if (!med.ok) {
+        return { ok: false, code: 'infirmary-ineligible', reason: med.reason, daily };
+      }
+    }
+  }
+  if (action === 'race') {
+    if (daily.raceDone) {
+      return {
+        ok: false,
+        code: 'race-done',
+        reason: 'Already ran a race today (1 race per day). Rest Day advances to the next day.',
+        daily,
+      };
+    }
+    if (trainee && trainee.activeConditions.some((c) => c.blocksRacing)) {
+      return {
+        ok: false,
+        code: 'injured',
+        reason: 'Medical hold: treat her injury in the Infirmary before entering a race.',
+        daily,
+      };
+    }
+    if (trainee && trainee.energy < 15) {
+      return {
+        ok: false,
+        code: 'energy-depleted',
+        reason: 'Low energy (< 15). Take a Rest Day or use an energy item before entering a race.',
+        daily,
+      };
+    }
+  }
+  if (action === 'training' && trainee) {
+    if (trainee.activeConditions.some((c) => c.blocksTraining)) {
+      return {
+        ok: false,
+        code: 'injured',
+        reason: 'Medical hold: active injury blocks training until treated in the Infirmary.',
+        daily,
+      };
+    }
+    if (trainee.energy <= 0) {
+      return {
+        ok: false,
+        code: 'energy-depleted',
+        reason: 'Energy is depleted (0%). Take a Rest Day or Outing before normal training.',
+        daily,
+      };
+    }
   }
   if (daily.turnsUsed >= daily.maxTurnsPerDay) {
     return {
       ok: false,
+      code: 'day-full',
       reason: `Today's schedule is full (${daily.turnsUsed}/${daily.maxTurnsPerDay} turns used). Take a Rest Day to advance to Day ${dayNumber + 1}!`,
       daily,
     };
@@ -283,37 +496,38 @@ export function canPerformTrainerAction(
   if (action === 'training' && daily.trainingCount >= daily.maxTrainingsPerDay) {
     return {
       ok: false,
+      code: 'training-limit',
       reason: `Daily training limit reached (${daily.trainingCount}/${daily.maxTrainingsPerDay}). Rest or enjoy an outing, then advance to Day ${dayNumber + 1}.`,
-      daily,
-    };
-  }
-  if (action === 'infirmary' && daily.infirmaryCount >= daily.maxInfirmaryPerDay) {
-    return {
-      ok: false,
-      reason: `Infirmary visit already used today (1/day). Rest Day advances the calendar for follow-up care.`,
       daily,
     };
   }
   if (action === 'recreation' && daily.recreationCount >= daily.maxRecreationsPerDay) {
     return {
       ok: false,
-      reason: `Everyday recreation limit reached (${daily.recreationCount}/${daily.maxRecreationsPerDay}/day).`,
+      code: 'recreation-limit',
+      reason: `Everyday outing limit reached (${daily.recreationCount}/${daily.maxRecreationsPerDay}/day). Rest to advance to Day ${dayNumber + 1}.`,
       daily,
     };
   }
-  if (action === 'shrine' && daily.shrineDone) {
-    return { ok: false, reason: 'You already drew an Omikuji at the shrine today (once per day).', daily };
+  if (action === 'shrine' || action === 'crane-game' || action === 'lottery') {
+    if (daily.specialRecreationDone) {
+      const usedLabel =
+        daily.specialRecreationType === 'shrine'
+          ? 'Shrine Visit'
+          : daily.specialRecreationType === 'crane-game'
+            ? 'Crane Game'
+            : daily.specialRecreationType === 'lottery'
+              ? 'Town Lottery'
+              : 'Special Outing';
+      return {
+        ok: false,
+        code: 'special-recreation-limit',
+        reason: `Daily special recreation already used (${usedLabel} — 1/1 shared across Shrine, Crane Game & Lottery). Rest to advance to Day ${dayNumber + 1}.`,
+        daily,
+      };
+    }
   }
-  if (action === 'crane-game' && daily.craneDone) {
-    return { ok: false, reason: 'Crane Game session already played today (3 rounds once per day).', daily };
-  }
-  if (action === 'lottery' && daily.lotteryDone) {
-    return { ok: false, reason: 'Town Lottery already spun today (once per day).', daily };
-  }
-  if (action === 'race' && daily.raceDone) {
-    return { ok: false, reason: 'Already ran a race today (1 race per day). Advance to the next day for recovery.', daily };
-  }
-  return { ok: true, daily };
+  return { ok: true, code: 'ok', daily };
 }
 
 export function recordTrainerAction(
@@ -325,12 +539,15 @@ export function recordTrainerAction(
   if (action === 'rest') {
     return { ...daily, restDone: true };
   }
+  const isSpecial = action === 'shrine' || action === 'crane-game' || action === 'lottery';
   return {
     ...daily,
     turnsUsed: daily.turnsUsed + 1,
     trainingCount: daily.trainingCount + (action === 'training' ? 1 : 0),
     recreationCount: daily.recreationCount + (action === 'recreation' ? 1 : 0),
     infirmaryCount: daily.infirmaryCount + (action === 'infirmary' ? 1 : 0),
+    specialRecreationDone: daily.specialRecreationDone || isSpecial,
+    specialRecreationType: isSpecial ? action : daily.specialRecreationType,
     shrineDone: daily.shrineDone || action === 'shrine',
     craneDone: daily.craneDone || action === 'crane-game',
     lotteryDone: daily.lotteryDone || action === 'lottery',
@@ -354,13 +571,15 @@ export function appendCareerLog(
     title: entry.title,
     text: entry.text,
     detail: entry.detail,
+    expandedDialogue: entry.expandedDialogue,
   };
-  return [created, ...(trainer.careerLog || [])].slice(0, 140);
+  return [created, ...(trainer.careerLog || [])].slice(0, 500);
 }
 
 /**
  * Advances every trainee's temporary buffs/debuffs (e.g. Shrine Omikuji) and
  * resets daily action slots when a Rest Day moves the calendar to nextDay.
+ * Ongoing untreated injuries are strictly preserved across day changes.
  */
 export function advanceTrainerDay(
   trainer: TrainerState,
@@ -371,13 +590,23 @@ export function advanceTrainerDay(
     const nextTempEffects = (tr.tempEffects || [])
       .map((eff) => ({ ...eff, daysRemaining: eff.daysRemaining - 1 }))
       .filter((eff) => eff.daysRemaining > 0);
-    const nextConditions = tr.activeConditions
-      .map((c) => ({ ...c, recoveryDaysRemaining: Math.max(0, c.recoveryDaysRemaining - 1) }))
-      .filter((c) => !(c.inInfirmary && c.recoveryDaysRemaining <= 0));
+    const nextConditions = (tr.activeConditions || [])
+      .map((c) =>
+        c.inInfirmary && !c.isCareerEnding
+          ? { ...c, recoveryDaysRemaining: Math.max(0, c.recoveryDaysRemaining - 1) }
+          : c
+      )
+      .filter((c) => !(c.inInfirmary && !c.isCareerEnding && c.recoveryDaysRemaining <= 0));
     nextTrainees[id] = {
       ...tr,
       tempEffects: nextTempEffects,
       activeConditions: nextConditions,
+      careerStatus:
+        isTraineeRetired(tr)
+          ? tr.careerStatus
+          : nextConditions.some((c) => c.blocksTraining || c.blocksRacing)
+            ? 'injured-sidelined'
+            : 'active',
       dailyResetDay: nextDay,
       dailyTrainingCount: 0,
       dailyRecreationCount: 0,
@@ -395,7 +624,17 @@ export function addInventoryItem(
   trainer: TrainerState,
   itemId: string,
   quantity = 1,
-  options?: { charId?: string; size?: 'ordinary' | 'giant'; nameOverride?: string; rarityOverride?: TrainerInventoryItem['rarity']; descriptionOverride?: string; sourceOverride?: TrainerInventoryItem['source']; nowIso?: string }
+  options?: {
+    charId?: string;
+    size?: 'ordinary' | 'giant';
+    nameOverride?: string;
+    rarityOverride?: ItemRarity;
+    categoryOverride?: TrainerInventoryItem['category'];
+    descriptionOverride?: string;
+    effectSummaryOverride?: string;
+    sourceOverride?: TrainerInventoryItem['source'];
+    nowIso?: string;
+  }
 ): TrainerInventoryItem[] {
   const nowIso = options?.nowIso || new Date().toISOString();
   const existingItems = Array.isArray(trainer.inventory.items) ? [...trainer.inventory.items] : [];
@@ -412,11 +651,11 @@ export function addInventoryItem(
     ? {
         id: def.id,
         name: options?.nameOverride || def.name,
-        category: def.category,
+        category: options?.categoryOverride || def.category,
         rarity: options?.rarityOverride || def.rarity,
         description: options?.descriptionOverride || def.description,
         quantity: Math.max(1, quantity),
-        effectSummary: def.effectSummary,
+        effectSummary: options?.effectSummaryOverride || def.effectSummary,
         source: options?.sourceOverride || def.source,
         charId: options?.charId,
         size: options?.size,
@@ -425,14 +664,17 @@ export function addInventoryItem(
         moodStep: def.moodStep,
         skillPointsBonus: def.skillPointsBonus,
         bondBonus: def.bondBonus,
+        statBonus: def.statBonus ? { ...def.statBonus } : undefined,
         clearsMinorCondition: def.clearsMinorCondition,
+        triggersSpecialEvent: def.triggersSpecialEvent,
       }
     : {
         id: itemId,
         name: options?.nameOverride || itemId,
-        category: 'collectible',
+        category: options?.categoryOverride || (options?.sourceOverride === 'crane-game' ? 'plushie' : 'collectible'),
         rarity: options?.rarityOverride || 'common',
         description: options?.descriptionOverride || 'Keepsake collected during your Tracen Academy career.',
+        effectSummary: options?.effectSummaryOverride,
         quantity: Math.max(1, quantity),
         source: options?.sourceOverride || 'crane-game',
         charId: options?.charId,
@@ -464,8 +706,42 @@ export function createInitialTrainerState(): TrainerState {
     careerLog: [],
     activeCareerEvent: null,
     completedEventIds: [],
+    eventHistory: [],
+    eventCooldowns: {},
     paddockCallsByRace: {},
     celebratedEvents: { valentineYears: {}, birthdayYears: {} },
+    seenOwnPlushieMessages: {},
+    lastEventAppearedCharIds: [],
+  };
+}
+
+export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
+  const routeDef = ROMANTIC_ROUTE_BY_ID[tr.charId];
+  const initialRoute: RomanticRouteProgress = tr.romanticRoute || {
+    charId: tr.charId,
+    eligible: routeDef ? routeDef.eligible : !isProtectedCharacter(tr.charId),
+    blockedReason: routeDef?.blockedReason,
+    currentStage: 'professional-partnership',
+    completedSceneIds: [],
+    chosenOptionIds: {},
+  };
+  return {
+    ...tr,
+    careerId: tr.careerId || `career-${tr.charId}-${tr.recruitedDay || 1}`,
+    scenarioId: tr.scenarioId || 'ura-finals',
+    careerStatus: tr.careerStatus || 'active',
+    partnershipLabel: tr.partnershipLabel || 'New Trainer Partnership',
+    objectives:
+      Array.isArray(tr.objectives) && tr.objectives.length > 0
+        ? tr.objectives
+        : buildInitialObjectivesForTrainee(tr.charId),
+    romanticRoute: initialRoute,
+    ownPlushieReactionsSeen: Array.isArray(tr.ownPlushieReactionsSeen)
+      ? tr.ownPlushieReactionsSeen
+      : [],
+    postCareerMilestones: Array.isArray(tr.postCareerMilestones)
+      ? tr.postCareerMilestones
+      : [],
   };
 }
 
@@ -473,12 +749,16 @@ export function ensureTrainerState(state: Pick<WorldState, 'trainer'>): TrainerS
   const base = createInitialTrainerState();
   const existing = state.trainer;
   if (!existing) return base;
+  const hydratedTrainees: Record<string, TraineeRecord> = {};
+  for (const [id, tr] of Object.entries(existing.trainees || {})) {
+    hydratedTrainees[id] = initializeTraineeExtras(tr);
+  }
   return {
     ...base,
     ...existing,
     reputation: Number.isFinite(existing.reputation) ? clamp(existing.reputation, 0, 100) : 0,
     scoutAttempts: { ...(existing.scoutAttempts || {}) },
-    trainees: { ...(existing.trainees || {}) },
+    trainees: hydratedTrainees,
     inventory: {
       hotSpringTickets: Math.max(0, Number(existing.inventory?.hotSpringTickets || 0)),
       plushies: Array.isArray(existing.inventory?.plushies) ? [...existing.inventory.plushies] : [],
@@ -500,10 +780,14 @@ export function ensureTrainerState(state: Pick<WorldState, 'trainer'>): TrainerS
       ? [...existing.lastScoutPoolIds]
       : [],
     scoutRefreshCount: Math.max(0, Number(existing.scoutRefreshCount || 0)),
-    dailyActions: existing.dailyActions ? { ...existing.dailyActions } : createDailyActionState(1),
+    dailyActions: existing.dailyActions
+      ? getDailyActionState({ ...base, ...existing }, existing.dailyActions.dayNumber)
+      : createDailyActionState(1),
     careerLog: Array.isArray(existing.careerLog) ? [...existing.careerLog] : [],
     activeCareerEvent: existing.activeCareerEvent || null,
     completedEventIds: Array.isArray(existing.completedEventIds) ? [...existing.completedEventIds] : [],
+    eventHistory: Array.isArray(existing.eventHistory) ? [...existing.eventHistory] : [],
+    eventCooldowns: existing.eventCooldowns ? { ...existing.eventCooldowns } : {},
     paddockCallsByRace: existing.paddockCallsByRace ? { ...existing.paddockCallsByRace } : {},
     celebratedEvents: existing.celebratedEvents
       ? {
@@ -511,6 +795,12 @@ export function ensureTrainerState(state: Pick<WorldState, 'trainer'>): TrainerS
           birthdayYears: { ...(existing.celebratedEvents.birthdayYears || {}) },
         }
       : { valentineYears: {}, birthdayYears: {} },
+    seenOwnPlushieMessages: existing.seenOwnPlushieMessages
+      ? { ...existing.seenOwnPlushieMessages }
+      : {},
+    lastEventAppearedCharIds: Array.isArray(existing.lastEventAppearedCharIds)
+      ? [...existing.lastEventAppearedCharIds]
+      : [],
   };
 }
 
@@ -522,7 +812,8 @@ export function createTraineeRecord(
   charId: string,
   dayNumber: number,
   recruitmentMethod: TraineeRecord['recruitmentMethod'],
-  nowIso = new Date().toISOString()
+  nowIso = new Date().toISOString(),
+  scenarioId: ScenarioId = 'ura-finals'
 ): TraineeRecord {
   const char = getCharacterById(charId);
   if (!char || !isRecruitableUma(char)) {
@@ -533,7 +824,7 @@ export function createTraineeRecord(
     throw new Error(`No trainee profile registered for "${charId}".`);
   }
 
-  return {
+  return initializeTraineeExtras({
     charId,
     recruitedAt: nowIso,
     recruitedDay: Math.max(1, dayNumber),
@@ -551,6 +842,10 @@ export function createTraineeRecord(
     totalRests: 0,
     totalRaces: 0,
     totalWins: 0,
+    careerId: `career-${charId}-${Math.max(1, dayNumber)}-${Date.now().toString(36).slice(-4)}`,
+    scenarioId,
+    careerStatus: 'active',
+    partnershipLabel: 'New Trainer Partnership',
     history: [
       {
         id: makeId('tr-rec'),
@@ -562,7 +857,7 @@ export function createTraineeRecord(
         createdAt: nowIso,
       },
     ],
-  };
+  });
 }
 
 export function buildTazunaOnboardingMessage(
@@ -804,12 +1099,32 @@ export function buildTazunaInquiryAnswer(
   };
 }
 
+export function validatePitchCharacterMatch(params: {
+  selectedCharId: string;
+  pitchOwnerCharId?: string | null;
+  pitchNote?: string;
+}): { ok: boolean; mismatch: boolean; reason?: string } {
+  const note = (params.pitchNote || '').trim();
+  if (!note) return { ok: true, mismatch: false };
+  if (params.pitchOwnerCharId && params.pitchOwnerCharId !== params.selectedCharId) {
+    const ownerName = getCharacterById(params.pitchOwnerCharId)?.name || params.pitchOwnerCharId;
+    const selectedName = getCharacterById(params.selectedCharId)?.name || params.selectedCharId;
+    return {
+      ok: false,
+      mismatch: true,
+      reason: `This pitch was written for ${ownerName}, not ${selectedName}. Clear or regenerate the pitch before recruiting.`,
+    };
+  }
+  return { ok: true, mismatch: false };
+}
+
 export interface RecruitmentEvaluationInput {
   char: UmamusumeCharacter;
   bond: number;
   reputation: number;
   pitchStyle: PitchStyle;
   pitchNote?: string;
+  pitchOwnerCharId?: string | null;
   tazunaIntro: boolean;
   existingTraineeIds: string[];
   alreadyRecruited: boolean;
@@ -944,6 +1259,23 @@ export function evaluateRecruitmentAttempt(
     };
   }
 
+  const pitchCheck = validatePitchCharacterMatch({
+    selectedCharId: char.id,
+    pitchOwnerCharId: input.pitchOwnerCharId,
+    pitchNote,
+  });
+  if (!pitchCheck.ok) {
+    return {
+      accepted: false,
+      outcome: 'deferred',
+      chancePercent: 0,
+      reason: pitchCheck.reason || 'Pitch character mismatch.',
+      bondDelta: 0,
+      reputationDelta: 0,
+      dmReaction: `${char.name} blinks in confusion. "Wait… it sounds like that pitch was written for someone else, Trainer. Want to rewrite it for me?"`,
+    };
+  }
+
   // Prevent spam-pitching the same Uma multiple times on the same day
   if (input.lastAttemptDay && currentDay < input.lastAttemptDay + 1 && (input.previousAttempts || 0) >= 1) {
     return {
@@ -1062,7 +1394,315 @@ export interface TrainingSessionResult {
   bondDelta: number;
   reputationDelta: number;
   newCondition?: TraineeActiveCondition;
+  injurySeverity?: InjurySeverity;
+  careerEnding?: boolean;
   summary: string;
+}
+
+/**
+ * Transitions a trainee to a retired / post-career state (manual or injury).
+ * STRICT RULE: Never fatal. Preserves all career history, relationships, and DMs.
+ */
+export function retireTrainee(
+  trainee: TraineeRecord,
+  mode: 'manual' | 'injury',
+  dayNumber: number,
+  period: 'morning' | 'afternoon' | 'night',
+  reason?: string,
+  nowIso = new Date().toISOString()
+): { trainee: TraineeRecord; dmMessage: string; summary: string } {
+  const char = getCharacterById(trainee.charId);
+  const name = char?.name || trainee.charId;
+  const pool = TRAINING_DIALOGUE_BY_ID[trainee.charId];
+  const nextStatus: TraineeCareerStatus = mode === 'injury' ? 'retired-injury' : 'retired-manual';
+  const defaultReason =
+    mode === 'injury'
+      ? `Medical evaluation advised stepping away from competitive racing permanently to protect ${name}’s long-term health.`
+      : `${name} concluded her active competitive racing career on her own terms with gratitude.`;
+  const finalReason = (reason || defaultReason).trim();
+  const dmMessage =
+    mode === 'injury'
+      ? pool?.onCareerEnding?.[0] ||
+        `The doctor said I have to step away from racing for good… Thank you for protecting my future, Trainer. I'm okay, and I'm still here with you.`
+      : pool?.onRetired?.[0] ||
+        `Thank you for every morning lap and race call, Trainer. Stepping off the entry sheet feels bittersweet — let's keep making memories together!`;
+  const summary =
+    mode === 'injury'
+      ? `${name} retired from competitive racing due to a non-fatal career-ending injury. Her health and history remain protected.`
+      : `${name} retired from active racing. Career history, DMs, and relationships remain preserved.`;
+
+  const updated: TraineeRecord = {
+    ...initializeTraineeExtras(trainee),
+    careerStatus: nextStatus,
+    retirementReason: finalReason,
+    retiredAt: nowIso,
+    retiredDay: Math.max(1, dayNumber),
+    careerEndInjuryName: mode === 'injury' ? trainee.careerEndInjuryName || 'Severe Tendon / Structural Strain' : trainee.careerEndInjuryName,
+    careerEndInjurySummary: mode === 'injury' ? finalReason : trainee.careerEndInjurySummary,
+    scheduledRaceId: undefined,
+    history: appendHistory(trainee, {
+      id: makeId('tr-ret'),
+      dayNumber,
+      period,
+      kind: 'retirement',
+      title: mode === 'injury' ? 'Medical Retirement (Non-Fatal)' : 'Career Retirement',
+      summary,
+      createdAt: nowIso,
+    }),
+  };
+
+  return { trainee: evaluateTraineeObjectives(updated, dayNumber).trainee, dmMessage, summary };
+}
+
+export function completeScenario(
+  trainee: TraineeRecord,
+  scenarioId: ScenarioId,
+  dayNumber: number,
+  period: 'morning' | 'afternoon' | 'night',
+  nowIso = new Date().toISOString()
+): { trainee: TraineeRecord; dmMessage: string; summary: string } {
+  const char = getCharacterById(trainee.charId);
+  const name = char?.name || trainee.charId;
+  const label = SCENARIO_LABELS[scenarioId] || scenarioId;
+  const status: TraineeCareerStatus = scenarioId === 'ura-finals' ? 'completed-ura' : 'completed-scenario';
+  const summary = `${name} completed the ${label} career scenario! Post-career story chapters and memories are now unlocked.`;
+  const dmMessage = `We finished the ${label} together, Trainer! Every race, setback, and laugh brought us here — thank you for believing in me!`;
+
+  const updated: TraineeRecord = {
+    ...initializeTraineeExtras(trainee),
+    scenarioId,
+    careerStatus: status,
+    completedScenarioAt: nowIso,
+    retiredDay: trainee.retiredDay || Math.max(1, dayNumber),
+    postCareerMilestones: Array.from(new Set([...(trainee.postCareerMilestones || []), `completed-${scenarioId}`])),
+    scheduledRaceId: undefined,
+    history: appendHistory(trainee, {
+      id: makeId('tr-scn'),
+      dayNumber,
+      period,
+      kind: 'objective',
+      title: `Scenario Completed: ${label}`,
+      summary,
+      createdAt: nowIso,
+    }),
+  };
+
+  return { trainee: evaluateTraineeObjectives(updated, dayNumber).trainee, dmMessage, summary };
+}
+
+export function evaluateTraineeObjectives(
+  trainee: TraineeRecord,
+  dayNumber: number,
+  context?: { outingsCount?: number; hasOwnPlushie?: boolean; affinity?: number }
+): { trainee: TraineeRecord; newlyCompleted: TraineeObjective[] } {
+  const base = initializeTraineeExtras(trainee);
+  const newlyCompleted: TraineeObjective[] = [];
+  const nextObjectives = (base.objectives || []).map((obj) => {
+    if (obj.completed) return obj;
+    const next = { ...obj };
+    if (obj.category === 'career') {
+      const target = obj.progressTarget || 1;
+      next.progressCurrent = Math.min(target, base.totalWins);
+      if (base.totalWins >= target) {
+        next.completed = true;
+        next.completedDay = dayNumber;
+        newlyCompleted.push(next);
+      }
+    } else if (obj.category === 'personal') {
+      const outings = context?.outingsCount ?? base.history.filter((h) => h.kind === 'recreation' || h.kind === 'shrine' || h.kind === 'crane-game' || h.kind === 'lottery').length;
+      const target = obj.progressTarget || 2;
+      next.progressCurrent = Math.min(target, outings);
+      if (outings >= target || (context?.affinity ?? 0) >= 30) {
+        next.completed = true;
+        next.completedDay = dayNumber;
+        newlyCompleted.push(next);
+      }
+    } else if (obj.category === 'hidden') {
+      const healthyBlock = base.totalTrainings >= 6 && base.activeConditions.length === 0;
+      const ownPlush = Boolean(context?.hasOwnPlushie || (base.ownPlushieReactionsSeen?.length || 0) > 0);
+      if (healthyBlock || ownPlush || (context?.affinity ?? 0) >= 45) {
+        next.revealed = true;
+        next.completed = true;
+        next.completedDay = dayNumber;
+        newlyCompleted.push(next);
+      }
+    } else if (obj.category === 'legacy') {
+      if (isTraineeRetired(base)) {
+        next.completed = true;
+        next.completedDay = dayNumber;
+        newlyCompleted.push(next);
+      }
+    }
+    return next;
+  });
+
+  return {
+    trainee: { ...base, objectives: nextObjectives },
+    newlyCompleted,
+  };
+}
+
+export interface RomanticRouteEvaluation {
+  eligible: boolean;
+  blockedReason?: string;
+  routeTitle: string;
+  routeTheme: string;
+  currentStage: RomanticRouteProgress['currentStage'];
+  nextScene?: RouteSceneDefinition;
+  canAdvanceNextScene: boolean;
+  lockReasons: string[];
+  progress: RomanticRouteProgress;
+}
+
+export function getRomanticRouteStatus(params: {
+  trainee: TraineeRecord;
+  bond: number;
+  dimensions?: Partial<Record<RelationshipDimensionKey, number>>;
+}): RomanticRouteEvaluation {
+  const tr = initializeTraineeExtras(params.trainee);
+  const def = ROMANTIC_ROUTE_BY_ID[tr.charId];
+  const progress = tr.romanticRoute!;
+  if (!def || !def.eligible || isProtectedCharacter(tr.charId)) {
+    return {
+      eligible: false,
+      blockedReason:
+        def?.blockedReason ||
+        'Protected Junior Division character — strictly platonic mentorship and friendship only.',
+      routeTitle: def?.routeTitle || 'Mentorship & Friendship',
+      routeTheme: def?.routeTheme || 'Wholesome growth and mutual encouragement.',
+      currentStage: 'professional-partnership',
+      canAdvanceNextScene: false,
+      lockReasons: ['Romantic routes are disabled for protected characters.'],
+      progress: { ...progress, eligible: false },
+    };
+  }
+
+  const nextScene = def.scenes.find((s) => !progress.completedSceneIds.includes(s.id));
+  const lockReasons: string[] = [];
+  if (nextScene) {
+    if (params.bond < nextScene.requiredBond) {
+      lockReasons.push(`Requires Bond ${nextScene.requiredBond}+ (currently ${Math.round(params.bond)}).`);
+    }
+    if (nextScene.requiresPostCareer && !isTraineeRetired(tr)) {
+      lockReasons.push('Unlocks after completing a career scenario or retiring.');
+    }
+    for (const [dim, needed] of Object.entries(nextScene.requiredDimensions) as Array<[RelationshipDimensionKey, number]>) {
+      const currentVal = params.dimensions?.[dim] ?? 0;
+      if (currentVal < needed) {
+        lockReasons.push(`Requires ${dim} ${needed}+ (currently ${Math.round(currentVal)}).`);
+      }
+    }
+  }
+
+  return {
+    eligible: true,
+    routeTitle: def.routeTitle,
+    routeTheme: def.routeTheme,
+    currentStage: progress.currentStage,
+    nextScene,
+    canAdvanceNextScene: Boolean(nextScene && lockReasons.length === 0),
+    lockReasons,
+    progress,
+  };
+}
+
+export function advanceRomanticRouteScene(params: {
+  trainee: TraineeRecord;
+  sceneId: string;
+  choiceId: string;
+  bond: number;
+  dimensions?: Partial<Record<RelationshipDimensionKey, number>>;
+  dayNumber: number;
+  period: 'morning' | 'afternoon' | 'night';
+  nowIso?: string;
+}): {
+  ok: boolean;
+  reason?: string;
+  trainee: TraineeRecord;
+  dimensionShifts: Partial<Record<RelationshipDimensionKey, number>>;
+  outcomeText: string;
+  endingKind?: 'romantic' | 'friendship' | 'professional';
+} {
+  const nowIso = params.nowIso || new Date().toISOString();
+  const status = getRomanticRouteStatus({
+    trainee: params.trainee,
+    bond: params.bond,
+    dimensions: params.dimensions,
+  });
+  if (!status.eligible) {
+    return {
+      ok: false,
+      reason: status.blockedReason,
+      trainee: params.trainee,
+      dimensionShifts: {},
+      outcomeText: status.blockedReason || 'Romantic route unavailable.',
+    };
+  }
+  const scene = status.nextScene;
+  if (!scene || scene.id !== params.sceneId) {
+    return {
+      ok: false,
+      reason: 'That chapter is not currently active.',
+      trainee: params.trainee,
+      dimensionShifts: {},
+      outcomeText: 'Chapter unavailable.',
+    };
+  }
+  if (!status.canAdvanceNextScene) {
+    return {
+      ok: false,
+      reason: status.lockReasons[0] || 'Requirements not yet met.',
+      trainee: params.trainee,
+      dimensionShifts: {},
+      outcomeText: status.lockReasons.join(' '),
+    };
+  }
+  const choice = scene.choices.find((c) => c.id === params.choiceId) || scene.choices[0];
+  const def = ROMANTIC_ROUTE_BY_ID[params.trainee.charId];
+  const completedSceneIds = [...status.progress.completedSceneIds, scene.id];
+  const nextPending = def.scenes.find((s) => !completedSceneIds.includes(s.id));
+  const nextStage = nextPending ? nextPending.stage : 'romantic-ending';
+  const endingTitle = choice.setsEndingKind
+    ? choice.setsEndingKind === 'romantic'
+      ? `${status.routeTitle} (Romantic Ending)`
+      : choice.setsEndingKind === 'friendship'
+        ? `Lifelong Confidants (Friendship Ending)`
+        : `Legend & Trainer (Professional Ending)`
+    : status.progress.endingTitle;
+
+  const updated: TraineeRecord = {
+    ...params.trainee,
+    romanticRoute: {
+      ...status.progress,
+      currentStage: nextStage,
+      completedSceneIds,
+      chosenOptionIds: {
+        ...status.progress.chosenOptionIds,
+        [scene.id]: choice.id,
+      },
+      endingId: choice.setsEndingKind ? `${params.trainee.charId}-${choice.setsEndingKind}` : status.progress.endingId,
+      endingTitle,
+      endingKind: choice.setsEndingKind || status.progress.endingKind,
+      updatedAt: nowIso,
+    },
+    history: appendHistory(params.trainee, {
+      id: makeId('tr-rom'),
+      dayNumber: params.dayNumber,
+      period: params.period,
+      kind: 'romance',
+      title: `Story Chapter: ${scene.title}`,
+      summary: choice.outcomeText,
+      createdAt: nowIso,
+    }),
+  };
+
+  return {
+    ok: true,
+    trainee: updated,
+    dimensionShifts: choice.dimensionShifts,
+    outcomeText: choice.outcomeText,
+    endingKind: choice.setsEndingKind,
+  };
 }
 
 export function performTrainingSession(
@@ -1112,8 +1752,61 @@ export function performTrainingSession(
     const nextConditions = [...trainee.activeConditions];
     let newCondition: TraineeActiveCondition | undefined;
 
-    // Overwork / failure risk can inflict a realistic condition
+    // Overwork / failure risk classifies fatigue vs temp condition vs injury severity
     const condRoll = rng();
+    const prevSeriousCount = nextConditions.filter((c) => c.severity === 'serious').length;
+    const isCareerEndingRoll =
+      trainee.energy <= 10 && prevSeriousCount >= 1 && trainee.consecutiveTrainings >= 4 && condRoll < 0.04;
+
+    if (isCareerEndingRoll) {
+      const charName = char?.name || trainee.charId;
+      const injuryName = 'Severe Ligament Structural Injury';
+      const injuryNote = `Repeated high-risk training at critically low energy caused a non-fatal career-ending injury. Doctors advised ${charName} to retire safely from competitive racing.`;
+      const ceTrainee: TraineeRecord = {
+        ...trainee,
+        stats: nextStats,
+        energy: clamp(trainee.energy + Math.round(energyDelta * 0.5), 0, trainee.maxEnergy),
+        mood: shiftMood(trainee.mood, -2, nextConditions),
+        careerEndInjuryName: injuryName,
+        careerEndInjurySummary: injuryNote,
+        activeConditions: [
+          ...nextConditions,
+          {
+            id: 'minor-strain',
+            name: injuryName,
+            effectSummary: 'Non-fatal career-ending injury. Competitive racing ended permanently; recovery & social life continue safely.',
+            detectedDay: dayNumber,
+            severity: 'serious',
+            injurySeverity: 'career-ending',
+            isMedicalCondition: true,
+            isCareerEnding: true,
+            blocksTraining: true,
+            blocksRacing: true,
+            treatmentVisitsCompleted: 0,
+            treatmentVisitsRequired: 0,
+            recoveryDaysRemaining: 0,
+            narrativeNote: injuryNote,
+            source: 'gameplay',
+          },
+        ],
+      };
+      const retired = retireTrainee(ceTrainee, 'injury', dayNumber, period, injuryNote, nowIso);
+      return {
+        trainee: retired.trainee,
+        failed: true,
+        failureRate,
+        statDelta,
+        energyDelta: retired.trainee.energy - trainee.energy,
+        skillPointsDelta: 0,
+        bondDelta: 0,
+        reputationDelta: 0,
+        injurySeverity: 'career-ending',
+        careerEnding: true,
+        summary: retired.summary,
+      };
+    }
+
+    let injurySeverity: InjurySeverity = 'temp-condition';
     const condId: NegativeConditionId | null =
       trainee.energy < 22 && condRoll < 0.5
         ? 'minor-strain'
@@ -1127,10 +1820,22 @@ export function performTrainingSession(
 
     if (condId && !nextConditions.some((c) => c.id === condId)) {
       const def = CONDITION_CATALOG[condId];
+      const blocks = condId === 'minor-strain' && trainee.energy < 16;
+      injurySeverity = blocks
+        ? 'severe-injury'
+        : condId === 'minor-strain'
+          ? 'moderate-injury'
+          : 'temp-condition';
       newCondition = {
         ...def,
         detectedDay: dayNumber,
-        recoveryDaysRemaining: condId === 'minor-strain' ? 2 : 1,
+        injurySeverity,
+        isMedicalCondition: true,
+        blocksTraining: blocks,
+        blocksRacing: blocks,
+        treatmentVisitsCompleted: 0,
+        treatmentVisitsRequired: blocks ? 2 : def.treatmentVisitsRequired || 1,
+        recoveryDaysRemaining: blocks ? 3 : condId === 'minor-strain' ? 2 : 1,
       };
       nextConditions.push(newCondition);
     }
@@ -1138,7 +1843,7 @@ export function performTrainingSession(
     const nextMood = shiftMood(trainee.mood, -1, nextConditions);
     const nextEnergy = clamp(trainee.energy + Math.round(energyDelta * 0.5), 0, trainee.maxEnergy);
     const summary = newCondition
-      ? `${STAT_LABELS[stat]} session stumbled (${statLoss}) and triggered ${newCondition.name}. Consider Rest or Infirmary.`
+      ? `${STAT_LABELS[stat]} session stumbled (${statLoss}) and triggered ${newCondition.name}${newCondition.blocksTraining ? ' (medical hold — Infirmary required)' : ''}.`
       : `${STAT_LABELS[stat]} session went awry (${statLoss}) due to fatigue. Mood dipped to ${MOOD_LABELS[nextMood]}.`;
 
     const nextTrainee: TraineeRecord = {
@@ -1146,6 +1851,7 @@ export function performTrainingSession(
       stats: nextStats,
       energy: nextEnergy,
       mood: nextMood,
+      careerStatus: nextConditions.some((c) => c.blocksTraining || c.blocksRacing) ? 'injured-sidelined' : trainee.careerStatus || 'active',
       activeConditions: nextConditions,
       consecutiveTrainings: trainee.consecutiveTrainings + 1,
       totalTrainings: trainee.totalTrainings + 1,
@@ -1155,9 +1861,9 @@ export function performTrainingSession(
         id: makeId('tr-fail'),
         dayNumber,
         period,
-        kind: 'training',
+        kind: newCondition?.blocksTraining ? 'injury' : 'training',
         stat,
-        title: `${STAT_LABELS[stat]} Training Failed`,
+        title: newCondition?.blocksTraining ? `Injury: ${newCondition.name}` : `${STAT_LABELS[stat]} Training Failed`,
         summary,
         statDelta,
         energyDelta: nextEnergy - trainee.energy,
@@ -1176,6 +1882,8 @@ export function performTrainingSession(
       bondDelta: -0.2,
       reputationDelta: 0,
       newCondition,
+      injurySeverity: newCondition ? injurySeverity : 'fatigue',
+      careerEnding: false,
       summary,
     };
   }
@@ -1346,38 +2054,68 @@ export function visitInfirmary(
   period: 'morning' | 'afternoon' | 'night',
   rng: () => number = Math.random,
   nowIso = new Date().toISOString()
-): { trainee: TraineeRecord; curedNames: string[]; energyDelta: number; summary: string } {
+): { ok: boolean; reason?: string; trainee: TraineeRecord; curedNames: string[]; energyDelta: number; summary: string } {
+  const eligibility = canVisitInfirmary(trainee);
+  if (!eligibility.ok) {
+    return {
+      ok: false,
+      reason: eligibility.reason,
+      trainee,
+      curedNames: [],
+      energyDelta: 0,
+      summary: eligibility.reason || 'Infirmary visit is not needed right now.',
+    };
+  }
+
   const prevConditions = trainee.activeConditions;
   const curedNames: string[] = [];
   const remaining: TraineeActiveCondition[] = [];
 
   for (const cond of prevConditions) {
-    // Infirmary almost always clears mild/moderate conditions and reduces serious strain
-    if (cond.severity !== 'serious' || rng() < 0.72 || cond.recoveryDaysRemaining <= 1) {
+    if (cond.isCareerEnding) {
+      remaining.push(cond);
+      continue;
+    }
+    const visitsDone = (cond.treatmentVisitsCompleted || 0) + 1;
+    const visitsReq = cond.treatmentVisitsRequired || (cond.severity === 'serious' ? 2 : 1);
+    const cleared = visitsDone >= visitsReq || (cond.severity !== 'serious' && rng() < 0.92);
+    if (cleared) {
       curedNames.push(cond.name);
     } else {
-      remaining.push({ ...cond, recoveryDaysRemaining: Math.max(0, cond.recoveryDaysRemaining - 1), inInfirmary: true });
+      remaining.push({
+        ...cond,
+        treatmentVisitsCompleted: visitsDone,
+        treatmentVisitsRequired: visitsReq,
+        recoveryDaysRemaining: Math.max(0, cond.recoveryDaysRemaining - 1),
+        inInfirmary: true,
+      });
     }
   }
 
-  const nextEnergy = clamp(trainee.energy + 22, 0, trainee.maxEnergy);
+  const nextEnergy = clamp(trainee.energy + 18, 0, trainee.maxEnergy);
   const nextMood = curedNames.length > 0 ? shiftMood(trainee.mood, 1, remaining) : trainee.mood;
   const energyDelta = nextEnergy - trainee.energy;
+  const stillBlocked = remaining.some((c) => c.blocksTraining || c.blocksRacing);
 
   const summary =
     curedNames.length > 0
-      ? `Infirmary checkup cleared ${curedNames.join(', ')} and restored +${energyDelta} Energy.`
-      : remaining.length > 0
-        ? `Condition stabilized (+${energyDelta} Energy). One more rest/infirmary visit recommended.`
-        : `Preventive medical checkup completed (+${energyDelta} Energy, clear bill of health).`;
+      ? `Infirmary treatment cleared ${curedNames.join(', ')} and restored +${energyDelta} Energy.`
+      : `Treatment progressed (+${energyDelta} Energy). Follow-up care recommended on the next day.`;
 
   return {
+    ok: true,
     trainee: {
       ...trainee,
       energy: nextEnergy,
       mood: nextMood,
+      careerStatus: isTraineeRetired(trainee)
+        ? trainee.careerStatus
+        : stillBlocked
+          ? 'injured-sidelined'
+          : 'active',
       activeConditions: remaining,
       consecutiveTrainings: 0,
+      lastInfirmaryDay: dayNumber,
       history: appendHistory(trainee, {
         id: makeId('tr-inf'),
         dayNumber,
@@ -1590,45 +2328,49 @@ function pickPlushieForRound(traineeCharId: string, size: 'ordinary' | 'giant', 
   id: string;
   name: string;
   size: 'ordinary' | 'giant';
-  rarity: 'common' | 'rare' | 'legendary';
-  charId?: string;
+  rarity: ItemRarity;
+  charId: string;
   isOwnPlushie?: boolean;
 } {
   const char = getCharacterById(traineeCharId);
-  const ownChance = size === 'giant' ? 0.25 : 0.2;
+  const ownChance = size === 'giant' ? 0.22 : 0.2;
   if (char && rng() < ownChance) {
-    return {
-      id: `${size}-plush-${char.id}`,
-      name: size === 'giant' ? `Giant ${char.name} Plushie` : `${char.name} Mini Cutie`,
-      size,
-      rarity: size === 'giant' ? 'legendary' : 'rare',
-      charId: char.id,
-      isOwnPlushie: true,
-    };
+    const entry = size === 'giant' ? GIANT_PLUSHIE_BY_CHAR_ID[char.id] : ORDINARY_PLUSHIE_BY_CHAR_ID[char.id];
+    if (entry) {
+      return {
+        id: entry.id,
+        name: entry.name,
+        size: entry.size,
+        rarity: entry.rarity,
+        charId: entry.charId,
+        isOwnPlushie: true,
+      };
+    }
   }
-  const friendPool = (char?.closeFriends || [])
-    .map((id) => getCharacterById(id))
-    .filter((c): c is UmamusumeCharacter => Boolean(c));
+  const friendPool = (char?.closeFriends || []).filter((id) => Boolean(ORDINARY_PLUSHIE_BY_CHAR_ID[id]));
   if (friendPool.length > 0 && rng() < 0.35) {
-    const f = friendPool[Math.floor(rng() * friendPool.length)];
-    return {
-      id: `${size}-plush-${f.id}`,
-      name: size === 'giant' ? `Giant ${f.name} Plushie` : `${f.name} Mini Cutie`,
-      size,
-      rarity: size === 'giant' ? 'rare' : 'common',
-      charId: f.id,
-      isOwnPlushie: false,
-    };
+    const fid = friendPool[Math.floor(rng() * friendPool.length)];
+    const entry = size === 'giant' ? GIANT_PLUSHIE_BY_CHAR_ID[fid] : ORDINARY_PLUSHIE_BY_CHAR_ID[fid];
+    if (entry) {
+      return {
+        id: entry.id,
+        name: entry.name,
+        size: entry.size,
+        rarity: entry.rarity,
+        charId: entry.charId,
+        isOwnPlushie: false,
+      };
+    }
   }
-  const filtered = PLUSHIE_PRIZES.filter((p) => p.size === size);
-  const pick = pickWeighted(filtered.length > 0 ? filtered : PLUSHIE_PRIZES, rng);
+  const pool = size === 'giant' ? GIANT_CHARACTER_PLUSHIES : ORDINARY_CHARACTER_PLUSHIES;
+  const pick = pickWeighted(pool, rng);
   return {
     id: pick.id,
     name: pick.name,
     size: pick.size,
     rarity: pick.rarity,
     charId: pick.charId,
-    isOwnPlushie: false,
+    isOwnPlushie: pick.charId === traineeCharId,
   };
 }
 
@@ -1722,27 +2464,20 @@ export function playCraneGameSession(
 
   const char = getCharacterById(trainee.charId);
   const gotOwn = allCaught.some((c) => c.isOwnPlushie);
+  const seenGlobal = trainer.seenOwnPlushieMessages?.[trainee.charId] || [];
+  const seenLocal = trainee.ownPlushieReactionsSeen || [];
+  const mergedSeen = Array.from(new Set([...seenGlobal, ...seenLocal]));
+  let ownPlushieReactionId: string | undefined;
   let reactionText: string;
-  if (trainee.charId === 'rice-shower') {
-    reactionText =
-      tier === 'big-win'
-        ? `W-wah! Look at my arms, Trainer—${totalPrizes} plushies!! This is the happiest arcade trip ever…!`
-        : tier === 'small-success'
-          ? `Ehehe… thank you for winning ${allCaught[0]?.name} for me! I'll treasure it forever.`
-          : `Aw, it slipped right at the chute… still, cheering together with you was really fun!`;
-  } else if (trainee.charId === 'daiwa-scarlet') {
-    reactionText =
-      tier === 'big-win'
-        ? `Hmph, obviously a #1 duo takes a BIG WIN! ${totalPrizes} plushies—let's get a photo right now!`
-        : tier === 'small-success'
-          ? `Not bad at all, Trainer! Though next time we're sweeping the whole rack!`
-          : `Tch, that claw arm is definitely rigged! We're coming back for a rematch!`;
-  } else if (gotOwn) {
-    reactionText = `Wait—you actually caught a mini version of ME?! I'm blushing so hard… can I keep it?`;
+
+  if (gotOwn) {
+    const picked = pickNonRepeatingOwnPlushieReaction(trainee.charId, char?.name || trainee.charId, mergedSeen);
+    ownPlushieReactionId = picked.id;
+    reactionText = picked.text;
   } else if (tier === 'big-win') {
-    reactionText = `BIG WIN!! ${ordinaryCount} Ordinary, ${giantCount} Giant — ${totalPrizes} prizes total! ${char?.name || 'Your trainee'} can barely hold them all!`;
+    reactionText = `BIG WIN! ${ordinaryCount} Ordinary, ${giantCount} Giant — ${totalPrizes} character plushies total! ${char?.name || 'Your trainee'} can barely hold them all!`;
   } else if (tier === 'small-success') {
-    reactionText = `Nice catch! Won ${totalPrizes} plushie${totalPrizes === 1 ? '' : 's'} across 3 rounds.`;
+    reactionText = `Nice catch! Won ${totalPrizes} plushie${totalPrizes === 1 ? '' : 's'} (${allCaught.map((c) => c.name).slice(0, 2).join(', ')}).`;
   } else {
     reactionText = `Three swings and three close drops — still a fun breather by the arcade!`;
   }
@@ -1750,12 +2485,17 @@ export function playCraneGameSession(
   const summary =
     tier === 'miss'
       ? `Crane Game (3 rounds): 0 prizes — shared a laugh at the arcade.`
-      : `Crane Game ${tier === 'big-win' ? 'BIG WIN!' : 'Success'}: ${ordinaryCount} Ordinary Cuties, ${giantCount} Giant Cuties (${totalPrizes} total).`;
+      : `Crane Game ${tier === 'big-win' ? 'BIG WIN!' : 'Success'}: ${ordinaryCount} Ordinary, ${giantCount} Giant (${totalPrizes} total).`;
+
+  const nextOwnSeen = ownPlushieReactionId
+    ? Array.from(new Set([...seenLocal, ownPlushieReactionId]))
+    : seenLocal;
 
   const nextTrainee: TraineeRecord = {
     ...trainee,
     mood: nextMood,
     skillPoints: trainee.skillPoints + skillPointsDelta,
+    ownPlushieReactionsSeen: nextOwnSeen,
     history: appendHistory(trainee, {
       id: makeId('tr-crn'),
       dayNumber,
@@ -1793,8 +2533,16 @@ export function playCraneGameSession(
       charId: p.charId,
       size: p.size,
       nameOverride: p.name,
-      rarityOverride: p.rarity === 'legendary' ? 'legendary' : p.rarity === 'rare' ? 'rare' : 'common',
-      descriptionOverride: p.size === 'giant' ? 'Rare oversized Crane Game plushie!' : 'Cute collectible Crane Game plushie — can be kept or gifted!',
+      categoryOverride: 'plushie',
+      rarityOverride: p.rarity,
+      descriptionOverride:
+        p.size === 'giant'
+          ? `Rare oversized Crane Game plushie of ${(p.charId && getCharacterById(p.charId)?.name) || p.charId || p.name}!`
+          : `Collectible Crane Game plushie of ${(p.charId && getCharacterById(p.charId)?.name) || p.charId || p.name} — keep or gift it!`,
+      effectSummaryOverride:
+        p.charId === trainee.charId
+          ? 'Gift to matching Uma for huge Mood, +20 SP & +2.4 Bond boost.'
+          : 'Gift to any trainee for Mood boost, +8 SP & +1.0 Bond (+20 SP / +2.4 Bond for matching Uma!).',
       sourceOverride: 'crane-game',
       nowIso,
     });
@@ -1804,17 +2552,24 @@ export function playCraneGameSession(
       rarity: p.rarity,
       size: p.size,
       wonAt: nowIso,
-      charId: p.charId || trainee.charId,
+      charId: p.charId,
     };
   });
+
+  const nextSeenMap = { ...(trainer.seenOwnPlushieMessages || {}) };
+  if (ownPlushieReactionId) {
+    nextSeenMap[trainee.charId] = Array.from(new Set([...seenGlobal, ownPlushieReactionId]));
+  }
 
   const nextTrainer: TrainerState = {
     ...trainer,
     lastCraneDay: dayNumber,
+    lastSpecialRecreationDay: dayNumber,
+    seenOwnPlushieMessages: nextSeenMap,
     trainees: { ...trainer.trainees, [trainee.charId]: nextTrainee },
     inventory: {
       ...trainer.inventory,
-      plushies: [...newPlushieRecords, ...trainer.inventory.plushies].slice(0, 120),
+      plushies: [...newPlushieRecords, ...trainer.inventory.plushies].slice(0, 200),
       plushieCollection: nextCollection,
       items: nextItems,
     },
@@ -1831,6 +2586,8 @@ export function playCraneGameSession(
       totalPrizes,
       tier,
       reactionText,
+      ownPlushieWon: gotOwn,
+      ownPlushieReactionId,
       moodStep,
       skillPointsDelta,
       bondDelta,
@@ -1863,7 +2620,7 @@ export function playCraneGame(
           moodStep: session.moodStep,
           skillPointsDelta: session.skillPointsDelta,
           bondDelta: session.bondDelta,
-          charId: firstCaught.charId,
+          charId: firstCaught.charId || trainee.charId,
         }
       : undefined,
     bondDelta: session.bondDelta,
@@ -1924,9 +2681,9 @@ export function drawLottery(
     carrotVouchers: trainer.inventory.carrotVouchers + (prize.grantsCarrotVouchers || 0),
     items: nextItems,
     lotteryRewards: [
-      { id: prize.id, name: prize.name, tier: prize.tier, wonAt: nowIso, charId: trainee.charId },
+      { id: prize.id, name: prize.name, tier: prize.tier, rarity: prize.rarity, wonAt: nowIso, charId: trainee.charId },
       ...trainer.inventory.lotteryRewards,
-    ].slice(0, 60),
+    ].slice(0, 80),
   };
 
   return {
@@ -1939,6 +2696,7 @@ export function drawLottery(
       ...trainer,
       inventory: nextInventory,
       lastLotteryDay: dayNumber,
+      lastSpecialRecreationDay: dayNumber,
       trainees: { ...trainer.trainees, [trainee.charId]: nextTrainee },
       totalActionsCompleted: trainer.totalActionsCompleted + 1,
     },
@@ -1979,6 +2737,15 @@ export function useInventoryItemOnTrainee(
     }
   }
 
+  const nextStats: TraineeStats = { ...trainee.stats };
+  if (item.statBonus) {
+    for (const key of ['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[]) {
+      if (item.statBonus[key]) {
+        nextStats[key] = clamp(nextStats[key] + (item.statBonus[key] || 0), 50, 1200);
+      }
+    }
+  }
+
   const nextEnergy = clamp(trainee.energy + energyDelta, 0, trainee.maxEnergy);
   const nextMood = shiftMood(trainee.mood, moodStep, nextConditions);
 
@@ -1995,18 +2762,31 @@ export function useInventoryItemOnTrainee(
     };
   }
 
+  let ownReactionText = '';
+  const nextSeenGlobal = { ...(trainer.seenOwnPlushieMessages || {}) };
+  let nextOwnSeenLocal = trainee.ownPlushieReactionsSeen || [];
+  if (isMatchingCharacter) {
+    const mergedSeen = Array.from(new Set([...(nextSeenGlobal[trainee.charId] || []), ...nextOwnSeenLocal]));
+    const picked = pickNonRepeatingOwnPlushieReaction(trainee.charId, char?.name || trainee.charId, mergedSeen);
+    ownReactionText = ` "${picked.text}"`;
+    nextOwnSeenLocal = Array.from(new Set([...nextOwnSeenLocal, picked.id]));
+    nextSeenGlobal[trainee.charId] = Array.from(new Set([...(nextSeenGlobal[trainee.charId] || []), picked.id]));
+  }
+
   const summary = isMatchingCharacter
-    ? `Gifted "${item.name}" to ${char?.name || trainee.charId} — her own plushie!! Huge smile! (+${spGain} SP, Mood → ${MOOD_LABELS[nextMood]}, +${bondDelta.toFixed(1)} Bond)`
+    ? `Gifted "${item.name}" to ${char?.name || trainee.charId}!${ownReactionText} (+${spGain} SP, Mood → ${MOOD_LABELS[nextMood]}, +${bondDelta.toFixed(1)} Bond)`
     : isPlushieGift
       ? `Gifted "${item.name}" to ${char?.name || trainee.charId}! (+${spGain} SP, Mood → ${MOOD_LABELS[nextMood]}, +${bondDelta.toFixed(1)} Bond)`
       : `Used "${item.name}" on ${char?.name || trainee.charId}: +${nextEnergy - trainee.energy} Energy, Mood → ${MOOD_LABELS[nextMood]}${spGain ? `, +${spGain} SP` : ''}.${clearedNote}`;
 
   const nextTrainee: TraineeRecord = {
     ...trainee,
+    stats: nextStats,
     energy: nextEnergy,
     mood: nextMood,
     skillPoints: trainee.skillPoints + spGain,
     activeConditions: nextConditions,
+    ownPlushieReactionsSeen: nextOwnSeenLocal,
     history: appendHistory(trainee, {
       id: makeId('tr-itm'),
       dayNumber,
@@ -2014,6 +2794,7 @@ export function useInventoryItemOnTrainee(
       kind: isPlushieGift || item.category === 'gift' ? 'gift' : 'item',
       title: `${isPlushieGift ? 'Gifted' : 'Used'}: ${item.name}`,
       summary,
+      statDelta: item.statBonus,
       energyDelta: nextEnergy - trainee.energy,
       skillPointsDelta: spGain,
       createdAt: nowIso,
@@ -2027,6 +2808,7 @@ export function useInventoryItemOnTrainee(
     trainee: nextTrainee,
     trainer: {
       ...trainer,
+      seenOwnPlushieMessages: nextSeenGlobal,
       trainees: { ...trainer.trainees, [trainee.charId]: nextTrainee },
       inventory: {
         ...trainer.inventory,
@@ -2065,6 +2847,20 @@ export function resolveCareerEventChoice(params: {
 } {
   const { trainer, trainee, event, choiceId, dayNumber, period } = params;
   const nowIso = params.nowIso || new Date().toISOString();
+  // Anti-farming guard: never resolve or pay out the same event instance twice
+  const alreadyClaimed =
+    event.rewardClaimed ||
+    (trainer.eventHistory || []).some((h) => h.instanceId === event.id && h.rewardClaimed);
+  if (alreadyClaimed) {
+    return {
+      ok: false,
+      trainer: { ...trainer, activeCareerEvent: null },
+      trainee,
+      bondDelta: 0,
+      reputationDelta: 0,
+      summary: 'This event reward was already claimed.',
+    };
+  }
   const choice = event.choices.find((c) => c.id === choiceId) || event.choices[0];
   if (!choice) {
     return { ok: false, trainer, trainee, bondDelta: 0, reputationDelta: 0, summary: 'Invalid choice.' };
@@ -2118,6 +2914,25 @@ export function resolveCareerEventChoice(params: {
     ? [...(trainer.completedEventIds || []), event.templateId]
     : trainer.completedEventIds || [];
 
+  const historyRecord: CareerEventHistoryRecord = {
+    instanceId: event.id,
+    templateId: event.templateId,
+    charId: trainee.charId,
+    careerId: event.careerId || trainee.careerId,
+    scenarioId: event.scenarioId || trainee.scenarioId,
+    dayNumber,
+    status: 'resolved',
+    selectedChoiceId: choice.id,
+    rewardClaimed: true,
+    resolvedAt: nowIso,
+  };
+
+  const cooldownKey = `${trainee.charId}:${event.templateId}`;
+  const nextCooldowns = {
+    ...(trainer.eventCooldowns || {}),
+    [cooldownKey]: event.cooldownUntilDay || dayNumber + 3,
+  };
+
   const nextTrainer: TrainerState = {
     ...trainer,
     reputation: clamp(trainer.reputation + repDelta, 0, 100),
@@ -2125,6 +2940,10 @@ export function resolveCareerEventChoice(params: {
     inventory: { ...trainer.inventory, items: nextItems },
     activeCareerEvent: null,
     completedEventIds: completedIds,
+    eventHistory: [historyRecord, ...(trainer.eventHistory || [])].slice(0, 200),
+    eventCooldowns: nextCooldowns,
+    lastCareerEventCheckDay: dayNumber,
+    lastEventAppearedCharIds: [trainee.charId, ...(trainer.lastEventAppearedCharIds || []).filter((id) => id !== trainee.charId)].slice(0, 4),
     careerLog: appendCareerLog(trainer, {
       dayNumber,
       period,
@@ -2718,7 +3537,13 @@ export function buildCharacterEventDmFallback(
     case 'training-failed':
       return `Oof… today's ${context.statLabel || 'session'} didn't go as planned. Shake it off after a quick breather and we'll nail it next round.`;
     case 'injury':
-      return `Ugh, I think I pushed a little too hard out there. Thanks for noticing right away — should we swing by the Infirmary?`;
+      return TRAINING_DIALOGUE_BY_ID[charId]?.onInjury?.[0] || `Ugh, I think I pushed a little too hard out there. Thanks for noticing right away — should we swing by the Infirmary?`;
+    case 'career-ending-injury':
+      return TRAINING_DIALOGUE_BY_ID[charId]?.onCareerEnding?.[0] || `The doctor said I need to step away from competitive racing for good… Thank you for staying beside me. I'm safe, and we can figure out what comes next together.`;
+    case 'retired':
+      return TRAINING_DIALOGUE_BY_ID[charId]?.onRetired?.[0] || `Even off the entry sheet, I still love visiting the track with you, Trainer. Let's keep writing our next chapter together!`;
+    case 'scenario-completed':
+      return `We finished the whole scenario together, Trainer! Every race and quiet evening led right here — thank you for everything.`;
     case 'rest':
       return `That rest day was honestly just what my legs needed. Feeling way lighter now — ready whenever you are!`;
     case 'infirmary':

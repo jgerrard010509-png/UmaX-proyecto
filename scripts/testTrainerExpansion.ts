@@ -164,8 +164,13 @@ check('5-stat training honors growth bonus, failure risk, overwork & infirmary c
   assert.equal(failRes.failed, true);
   assert.ok(failRes.trainee.activeConditions.length >= 1);
 
-  // Infirmary clears active condition and boosts energy
-  const infRes = visitInfirmary(failRes.trainee, 3, 'morning', () => 0.1);
+  // Infirmary progresses & clears active condition (serious injuries require multiple visits)
+  let infRes = visitInfirmary(failRes.trainee, 3, 'morning', () => 0.1);
+  let visits = 1;
+  while (infRes.trainee.activeConditions.length > 0 && visits < 3) {
+    infRes = visitInfirmary(infRes.trainee, 3 + visits, 'morning', () => 0.1);
+    visits += 1;
+  }
   assert.equal(infRes.trainee.activeConditions.length, 0);
   assert.ok(infRes.trainee.energy > failRes.trainee.energy);
 
@@ -198,7 +203,7 @@ check('Recreation, Shrine, Crane Game & Lottery (rare Hot Spring Ticket) update 
   const shrine = visitShrine(rec.trainee, 3, 'morning', () => 0.01);
   assert.equal(shrine.fortune.id, 'daikichi');
 
-  const craneWin = playCraneGame(shrine.trainee, 3, 'afternoon', () => 0.1);
+  const craneWin = playCraneGame(shrine.trainee, 3, 'afternoon', () => 0.5);
   assert.equal(craneWin.won, true);
   assert.ok(craneWin.prize);
 

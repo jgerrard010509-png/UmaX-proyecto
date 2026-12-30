@@ -1,7 +1,13 @@
 import React from 'react';
 import { Gift, Sparkles, Star, Ticket, Trophy } from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
-import { RECREATION_ACTIVITIES, type RecreationType } from '../../data/trainer/recreationData';
+import {
+  RECREATION_ACTIVITIES,
+  RARITY_LABELS,
+  getRarityBadgeClass,
+  type RecreationType,
+} from '../../data/trainer/recreationData';
+import { CHARACTER_PLUSHIE_CATALOG } from '../../data/trainer/plushieCatalog';
 import { TRAINEE_PROFILE_BY_ID } from '../../data/trainer/traineeProfiles';
 import type {
   CraneGameSessionResult,
@@ -40,14 +46,31 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
   const char = getCharacterById(trainee.charId);
   const profile = TRAINEE_PROFILE_BY_ID[trainee.charId];
   const turnsFull = Boolean(dailyActions && dailyActions.turnsUsed >= dailyActions.maxTurnsPerDay);
-  const shrineLocked = Boolean(dailyActions?.shrineDone || turnsFull);
-  const craneLocked = Boolean(dailyActions?.craneDone || turnsFull);
-  const lotteryLocked = Boolean(dailyActions?.lotteryDone || turnsFull);
+  const specialUsed = Boolean(
+    dailyActions &&
+      (dailyActions.specialRecreationDone ||
+        dailyActions.shrineDone ||
+        dailyActions.craneDone ||
+        dailyActions.lotteryDone)
+  );
+  const specialUsedLabel =
+    dailyActions?.specialRecreationType === 'shrine'
+      ? 'Shrine used today'
+      : dailyActions?.specialRecreationType === 'crane-game'
+        ? 'Crane used today'
+        : dailyActions?.specialRecreationType === 'lottery'
+          ? 'Lottery used today'
+          : '1/1 shared used';
+  const shrineLocked = Boolean(specialUsed || turnsFull);
+  const craneLocked = Boolean(specialUsed || turnsFull);
+  const lotteryLocked = Boolean(specialUsed || turnsFull);
   const recLocked = Boolean(
     dailyActions &&
       (dailyActions.recreationCount >= dailyActions.maxRecreationsPerDay || turnsFull)
   );
   const collectionList = Object.values(trainer.inventory.plushieCollection || {});
+  const uniqueCharsCollected = new Set(collectionList.map((c) => c.charId).filter(Boolean)).size;
+  const totalCatalogPlushies = CHARACTER_PLUSHIE_CATALOG.length;
   const shrineTemp = (trainee.tempEffects || []).find((e) => e.source === 'shrine');
 
   return (
@@ -69,11 +92,11 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
             <Gift className="w-3.5 h-3.5" />
             <span>Plushies Won</span>
           </div>
-          <div className="text-xl font-black text-[var(--x-text)] mt-0.5">
-            {trainer.inventory.plushies.length}
+          <div className="text-xl font-black text-[var(--x-text)] mt-0.5 tabular-nums">
+            {collectionList.length}/{totalCatalogPlushies}
           </div>
-          <div className="text-[10px] text-[var(--x-muted)]">
-            {collectionList.length} unique in tracker
+          <div className="text-[10px] text-[var(--x-muted)] tabular-nums">
+            {uniqueCharsCollected}/146 chars · {trainer.inventory.plushies.length} won
           </div>
         </div>
         <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-surface)] p-3">
@@ -186,13 +209,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
                     {r.caught.map((p, idx) => (
                       <span
                         key={`${p.id}-${idx}`}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
-                          p.size === 'giant'
-                            ? 'border-amber-500/50 bg-amber-500/20 text-amber-800 dark:text-amber-200'
-                            : p.isOwnPlushie
-                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : 'border-[var(--x-border)] bg-[var(--x-surface)] text-[var(--x-text)]'
-                        }`}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${getRarityBadgeClass(p.rarity)}`}
                       >
                         {p.name}
                         {p.isOwnPlushie ? ' ★' : ''}
@@ -211,7 +228,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--x-text)]">
             <Sparkles className="w-4 h-4 text-amber-500" />
-            <span>Classic Outings & Prizes with {char?.name}</span>
+            <span>Special Outing with {char?.name} (Shared {specialUsed ? '1/1' : '0/1'})</span>
           </div>
           {shrineTemp && (
             <span
@@ -225,6 +242,9 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
             </span>
           )}
         </div>
+        <p className="text-[11px] text-[var(--x-muted)]">
+          Shrine, Crane Game, and Town Lottery share <strong>1 Special Recreation slot per day</strong>. Picking one locks the other two until Day Reset.
+        </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
@@ -236,7 +256,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
             <div className="flex items-center justify-between gap-1">
               <span className="text-sm font-bold text-[var(--x-text)]">Shrine (Omikuji)</span>
               <span className="text-[10px] font-bold uppercase text-[var(--x-muted)]">
-                {dailyActions?.shrineDone ? 'Used today' : '1/day'}
+                {specialUsed ? specialUsedLabel : '0/1 shared'}
               </span>
             </div>
             <p className="text-[11px] text-[var(--x-muted)] mt-1">
@@ -254,12 +274,11 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
             <div className="flex items-center justify-between gap-1">
               <span className="text-sm font-bold text-[var(--x-text)]">Crane Game (3 Rounds)</span>
               <span className="text-[10px] font-bold uppercase text-[var(--x-muted)]">
-                {dailyActions?.craneDone ? 'Used today' : '1/day'}
+                {specialUsed ? specialUsedLabel : '0/1 shared'}
               </span>
             </div>
             <p className="text-[11px] text-[var(--x-muted)] mt-1">
-              Catch single plushies, connected 2–5 chains, or rare Giant Cuties — added to your
-              giftable collection!
+              146-character plushies & rare Giant variants — single grabs or 2–5 chains, zero generic filler prizes!
             </p>
           </button>
 
@@ -274,11 +293,11 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
                 Town Lottery Spin
               </span>
               <span className="text-[10px] font-bold uppercase text-amber-700/80 dark:text-amber-300/80">
-                {dailyActions?.lotteryDone ? 'Used today' : '1/day'}
+                {specialUsed ? specialUsedLabel : '0/1 shared'}
               </span>
             </div>
             <p className="text-[11px] text-[var(--x-muted)] mt-1">
-              Garapon raffle: Hot Spring Ticket (~3%), Hamburg sets, carrots, or tissues (-1 mood).
+              8 rarity tiers: Hot Spring Ticket (~3%, no pity), Starlight Medallion, G1 Pass, Matcha, Wraps & more.
             </p>
           </button>
         </div>
@@ -346,13 +365,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
             {collectionList.map((entry) => (
               <span
                 key={entry.id}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                  entry.size === 'giant' || entry.rarity === 'legendary'
-                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : entry.rarity === 'rare'
-                      ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-                      : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-text)]'
-                }`}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getRarityBadgeClass(entry.rarity)}`}
               >
                 {entry.name} ×{entry.count}
                 {entry.giftedCount ? ` (${entry.giftedCount} gifted)` : ''}
@@ -362,12 +375,10 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
               <span
                 key={`${r.id}-${idx}`}
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                  r.id === 'hot-spring-ticket'
-                    ? 'border-amber-500 bg-amber-500/20 text-amber-800 dark:text-amber-200'
-                    : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]'
+                  r.rarity ? getRarityBadgeClass(r.rarity) : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]'
                 }`}
               >
-                {r.tier}: {r.name}
+                {r.rarity ? `${RARITY_LABELS[r.rarity]} · ` : ''}{r.name}
               </span>
             ))}
           </div>

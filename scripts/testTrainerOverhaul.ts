@@ -322,8 +322,8 @@ try {
     const trainer = createInitialTrainerState();
     const tr = createTraineeRecord('rice-shower', 1, 'direct-pitch');
     trainer.trainees['rice-shower'] = tr;
-    // Force Hot Spring Ticket (first entry, roll = 0.001)
-    const winRes = drawLottery(trainer, tr, 1, 'afternoon', () => 0.001);
+    // Force Hot Spring Ticket (weight 3.0%, range 0.0050..0.0350 behind Mythic medallion)
+    const winRes = drawLottery(trainer, tr, 1, 'afternoon', () => 0.015);
     assert.equal(winRes.wonHotSpringTicket, true);
     assert.equal(winRes.trainer.inventory.hotSpringTickets, 1);
     assert.ok(winRes.trainer.inventory.items?.some((i) => i.id === 'hot-spring-ticket'));

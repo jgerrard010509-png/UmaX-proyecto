@@ -15,21 +15,34 @@ import {
 } from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
 import { TRAINEE_PROFILE_BY_ID } from '../../data/trainer/traineeProfiles';
-import type { RecreationType } from '../../data/trainer/recreationData';
+import {
+  RARITY_LABELS,
+  getRarityBadgeClass,
+  type RecreationType,
+} from '../../data/trainer/recreationData';
 import type {
   CharacterRelation,
   CraneGameSessionResult,
   DailyActionState,
   InventoryItemCategory,
   RaceDayOutcome,
+  ScenarioId,
+  TrainerInventoryItem,
   TrainerState,
   TrainingStatKey,
 } from '../../types/social';
-import { MOOD_LABELS, type PitchStyle } from '../../utils/trainerEngine';
+import type { RelationshipDimensionKey } from '../../data/relationships/relationshipDimensions';
+import {
+  MOOD_LABELS,
+  isTraineeRetired,
+  type PitchStyle,
+} from '../../utils/trainerEngine';
 import { TazunaScoutPanel } from './TazunaScoutPanel';
 import { TraineeManagementPanel } from './TraineeManagementPanel';
 import { RecreationPanel } from './RecreationPanel';
 import { RaceDayPanel } from './RaceDayPanel';
+import { CareerLogPanel } from './CareerLogPanel';
+import { ItemConfirmModal } from './ItemConfirmModal';
 
 export type TrainerSubTab =
   | 'trainees'
@@ -58,15 +71,19 @@ interface TrainerHubViewProps {
     charId: string;
     pitchStyle: PitchStyle;
     pitchNote: string;
+    pitchOwnerCharId?: string | null;
     tazunaIntro: boolean;
   }) => void;
-  onGenerateAiPitch?: (charId: string, pitchStyle: PitchStyle) => Promise<string>;
+  onGenerateAiPitch?: (charId: string, pitchStyle: PitchStyle) => Promise<{ pitch: string; charId?: string } | string>;
   onTrain: (charId: string, stat: TrainingStatKey) => void;
   onRest: (charId: string) => void;
   onAdvanceDay?: () => void;
   onInfirmary: (charId: string) => void;
   onLearnSkill: (charId: string, skillId: string) => void;
   onEvolveSkill?: (charId: string, evolvedSkillId: string) => void;
+  onRetireTrainee?: (charId: string, reason?: string) => void;
+  onCompleteScenario?: (charId: string, scenarioId: ScenarioId) => void;
+  onAdvanceRomanticScene?: (charId: string, sceneId: string, choiceId: string) => void;
   onRecreation: (
     charId: string,
     activityId: Exclude<RecreationType, 'shrine' | 'crane-game' | 'lottery'>
@@ -106,8 +123,14 @@ const SUB_TABS: Array<{
 
 const INVENTORY_FILTERS: Array<{ id: 'all' | InventoryItemCategory; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'plushie', label: 'Plushies' },
   { id: 'consumable', label: 'Consumables' },
+  { id: 'training', label: 'Training' },
+  { id: 'recovery', label: 'Recovery' },
   { id: 'gift', label: 'Gifts' },
+  { id: 'character-item', label: 'Character' },
+  { id: 'experience', label: 'Experiences' },
+  { id: 'career', label: 'Career' },
   { id: 'collectible', label: 'Collectibles' },
   { id: 'special', label: 'Special' },
 ];
@@ -134,6 +157,9 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   onInfirmary,
   onLearnSkill,
   onEvolveSkill,
+  onRetireTrainee,
+  onCompleteScenario,
+  onAdvanceRomanticScene,
   onRecreation,
   onShrine,
   onCraneGame,
@@ -147,7 +173,8 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<TrainerSubTab>(initialSubTab);
   const [invFilter, setInvFilter] = useState<'all' | InventoryItemCategory>('all');
-  const [showCareerLog, setShowCareerLog] = useState(true);
+  const [showMobileLog, setShowMobileLog] = useState(false);
+  const [pendingConfirmItem, setPendingConfirmItem] = useState<TrainerInventoryItem | null>(null);
   const [checkingEvent, setCheckingEvent] = useState(false);
 
   const traineeList = useMemo(
@@ -166,13 +193,8 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   const activeChar = activeTrainee ? getCharacterById(activeTrainee.charId) : undefined;
 
   const careerLog = trainer.careerLog || [];
-  const latestDialogueEntry = useMemo(() => {
-    if (activeTrainee) {
-      const forActive = careerLog.find((l) => l.charId === activeTrainee.charId);
-      if (forActive) return forActive;
-    }
-    return careerLog[0] || null;
-  }, [careerLog, activeTrainee]);
+  const rosterCharIds = useMemo(() => traineeList.map((t) => t.charId), [traineeList]);
+  const activeRelation = activeTrainee ? relations[activeTrainee.charId] : undefined;
 
   const inventoryItems = trainer.inventory.items || [];
   const filteredItems = useMemo(
@@ -197,7 +219,9 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   };
 
   return (
-    <div className="px-3 sm:px-4 py-4 space-y-4">
+    <div className="w-full px-3 sm:px-5 py-4">
+      <div className="flex flex-col lg:flex-row gap-4 items-start">
+        <div className="flex-1 min-w-0 w-full space-y-4">
       {/* Header Summary + Daily Turns Bar */}
       <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -233,7 +257,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
         </div>
 
         {dailyActions && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
             <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 font-semibold text-[var(--x-text)]">
               Turns {dailyActions.turnsUsed}/{dailyActions.maxTurnsPerDay}
             </span>
@@ -242,6 +266,9 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
             </span>
             <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 text-[var(--x-muted)]">
               Outings {dailyActions.recreationCount}/{dailyActions.maxRecreationsPerDay}
+            </span>
+            <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 text-[var(--x-muted)]">
+              Special {dailyActions.specialRecreationDone || dailyActions.shrineDone || dailyActions.craneDone || dailyActions.lotteryDone ? '1/1' : '0/1'}
             </span>
             <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 text-[var(--x-muted)]">
               Infirmary {dailyActions.infirmaryCount}/{dailyActions.maxInfirmaryPerDay}
@@ -381,80 +408,24 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
         </div>
       )}
 
-      {/* In-Menu Trainee Speech Bubble & Scrollable Career Log (keeps routine training out of DM spam!) */}
-      {(activeTrainee || careerLog.length > 0) && subTab !== 'scout' && (
-        <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--x-text)]">
-              <ScrollText className="w-3.5 h-3.5 text-emerald-500" />
-              <span>In-Menu Speech & Career Log</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowCareerLog((v) => !v)}
-              className="text-[11px] font-semibold text-[var(--x-accent)] hover:underline"
-            >
-              {showCareerLog ? 'Compact' : `Expand (${careerLog.length})`}
-            </button>
+      {/* Mobile Expandable Career Log Toggle */}
+      <div className="lg:hidden">
+        <button
+          type="button"
+          onClick={() => setShowMobileLog((v) => !v)}
+          className="w-full rounded-xl border border-[var(--x-border)] bg-[var(--x-surface)] px-3.5 py-2 flex items-center justify-between text-xs font-bold text-[var(--x-text)]"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <ScrollText className="w-4 h-4 text-sky-500" /> Career Log ({careerLog.length})
+          </span>
+          <span className="text-[var(--x-muted)]">{showMobileLog ? 'Hide' : 'Show'}</span>
+        </button>
+        {showMobileLog && (
+          <div className="mt-2">
+            <CareerLogPanel entries={careerLog} rosterCharIds={rosterCharIds} compact />
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {/* Speech Bubble Card */}
-            <div className="rounded-xl border border-emerald-500/25 bg-[var(--x-bg)]/70 p-3 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  {latestDialogueEntry?.speaker === 'tazuna'
-                    ? 'Tazuna Hayakawa'
-                    : latestDialogueEntry?.charId
-                      ? getCharacterById(latestDialogueEntry.charId)?.name || latestDialogueEntry.charId
-                      : activeChar?.name || 'Tracen Hub'}
-                </span>
-                {latestDialogueEntry && (
-                  <span className="text-[10px] text-[var(--x-muted)]">
-                    Day {latestDialogueEntry.dayNumber} · {latestDialogueEntry.category}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--x-text)] leading-relaxed">
-                {latestDialogueEntry
-                  ? latestDialogueEntry.text
-                  : `Ready for today's menu${activeChar ? `, ${activeChar.name}` : ''}! Routine training, outings, and races speak here to keep your DMs uncluttered.`}
-              </p>
-              {latestDialogueEntry?.detail && (
-                <p className="text-[10.5px] text-[var(--x-muted)]">{latestDialogueEntry.detail}</p>
-              )}
-            </div>
-
-            {/* Scrollable Career Log Drawer */}
-            {showCareerLog && (
-              <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-2 max-h-40 overflow-y-auto space-y-1.5">
-                {careerLog.length === 0 ? (
-                  <p className="text-[11px] text-[var(--x-muted)] p-1.5">
-                    No career log entries yet — train, rest, or visit an outing to begin!
-                  </p>
-                ) : (
-                  careerLog.slice(0, 25).map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="rounded-lg bg-[var(--x-surface)] border border-[var(--x-border)] px-2.5 py-1.5 text-[11px]"
-                    >
-                      <div className="flex items-center justify-between gap-2 font-semibold text-[var(--x-text)]">
-                        <span className="truncate">{entry.title}</span>
-                        <span className="text-[10px] text-[var(--x-muted)] shrink-0">
-                          D{entry.dayNumber} · {entry.category}
-                        </span>
-                      </div>
-                      <p className="text-[10.5px] text-[var(--x-muted)] line-clamp-2 mt-0.5">
-                        {entry.text}
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Sub-Tab Body */}
       {subTab === 'scout' ? (
@@ -506,8 +477,15 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-base font-bold text-[var(--x-text)]">
-                        {c?.name || tr.charId}
+                      <div className="flex items-center gap-2">
+                        <span className="text-base font-bold text-[var(--x-text)]">
+                          {c?.name || tr.charId}
+                        </span>
+                        {isTraineeRetired(tr) && (
+                          <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            {tr.careerStatus === 'retired-injury' ? 'Med Retired' : 'Retired'}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-[var(--x-muted)]">
                         Mood: {MOOD_LABELS[tr.mood]} · Energy: {tr.energy}/100 · {tr.totalWins}W/
@@ -632,34 +610,32 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                 const isOwnPlushie = Boolean(
                   activeTrainee && item.charId && item.charId === activeTrainee.charId
                 );
-                const usable =
-                  Boolean(activeTrainee && onUseInventoryItem) &&
-                  (item.category === 'consumable' ||
-                    item.category === 'gift' ||
-                    item.category === 'collectible' ||
-                    item.id === 'hot-spring-ticket');
+                const usable = Boolean(activeTrainee && onUseInventoryItem);
                 return (
                   <div
-                    key={item.id}
+                    key={`${item.id}-${item.charId || 'std'}`}
                     className={`rounded-xl border p-3 flex flex-col justify-between gap-2 ${
                       isOwnPlushie
                         ? 'border-emerald-500/50 bg-emerald-500/10'
-                        : item.rarity === 'legendary'
-                          ? 'border-amber-500/50 bg-amber-500/10'
-                          : 'border-[var(--x-border)] bg-[var(--x-bg)]/40'
+                        : 'border-[var(--x-border)] bg-[var(--x-bg)]/40'
                     }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="text-xs font-bold text-[var(--x-text)]">
-                          {item.name}
-                          {isOwnPlushie && (
-                            <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:text-emerald-300">
-                              Own Plushie ★
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getRarityBadgeClass(item.rarity)}`}>
+                              {RARITY_LABELS[item.rarity] || item.rarity}
                             </span>
-                          )}
+                            {isOwnPlushie && (
+                              <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                Own Plushie ★
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-bold text-[var(--x-text)]">{item.name}</div>
                         </div>
-                        <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--x-text)] shrink-0">
+                        <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--x-text)] shrink-0 tabular-nums">
                           ×{item.quantity}
                         </span>
                       </div>
@@ -673,16 +649,14 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                     <button
                       type="button"
                       disabled={!usable}
-                      onClick={() =>
-                        activeTrainee && onUseInventoryItem?.(activeTrainee.charId, item.id)
-                      }
+                      onClick={() => activeTrainee && setPendingConfirmItem(item)}
                       className="rounded-lg bg-[var(--x-accent)] px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {!activeTrainee
                         ? 'Recruit a Trainee First'
-                        : item.category === 'consumable' || item.id === 'hot-spring-ticket'
-                          ? `Use on ${activeChar?.name}`
-                          : `Gift to ${activeChar?.name}${isOwnPlushie ? ' (+Bonus!)' : ''}`}
+                        : item.category === 'plushie' || item.category === 'gift'
+                          ? `Gift to ${activeChar?.name}${isOwnPlushie ? ' (+Bonus!)' : ''}`
+                          : `Use on ${activeChar?.name}`}
                     </button>
                   </div>
                 );
@@ -704,6 +678,8 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
       ) : subTab === 'training' || subTab === 'infirmary' ? (
         <TraineeManagementPanel
           trainee={activeTrainee}
+          bond={Number(activeRelation?.affinity || 0)}
+          dimensions={activeRelation?.advancedDimensions as Partial<Record<RelationshipDimensionKey, number>> | undefined}
           dayNumber={dayNumber}
           dailyActions={dailyActions}
           mode={subTab}
@@ -712,6 +688,9 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onInfirmary={onInfirmary}
           onLearnSkill={onLearnSkill}
           onEvolveSkill={onEvolveSkill}
+          onRetireTrainee={onRetireTrainee}
+          onCompleteScenario={onCompleteScenario}
+          onAdvanceRomanticScene={onAdvanceRomanticScene}
         />
       ) : subTab === 'recreation' ? (
         <RecreationPanel
@@ -735,6 +714,28 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           lastOutcome={lastOutcome}
           onLockPaddockCall={onLockPaddockCall}
           onRunRace={onRunRace}
+        />
+      )}
+        </div>
+
+        {/* Right-side sticky Career Log sidebar on desktop */}
+        <div className="hidden lg:block lg:w-80 xl:w-96 shrink-0">
+          <CareerLogPanel entries={careerLog} rosterCharIds={rosterCharIds} />
+        </div>
+      </div>
+
+      {/* Confirmation modal previewing item effects before using/gifting */}
+      {activeTrainee && (
+        <ItemConfirmModal
+          item={pendingConfirmItem}
+          targetCharId={activeTrainee.charId}
+          onCancel={() => setPendingConfirmItem(null)}
+          onConfirm={() => {
+            if (pendingConfirmItem && activeTrainee) {
+              onUseInventoryItem?.(activeTrainee.charId, pendingConfirmItem.id);
+            }
+            setPendingConfirmItem(null);
+          }}
         />
       )}
     </div>

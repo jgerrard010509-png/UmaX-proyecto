@@ -16,6 +16,9 @@ import { isTracenTrainerRole } from './src/data/personaRoles.js';
 import {
   buildCharacterEventDmFallback,
   getTraineeProfile,
+  isTraineeRetired,
+  previewRecruitmentChance,
+  validatePitchCharacterMatch,
   type PitchStyle,
   type TrainerEventKind,
 } from './src/utils/trainerEngine.js';
@@ -5589,8 +5592,16 @@ app.post('/api/trainer/generate-pitch', async (req: Request, res: Response) => {
   const rosterHint = rosterNames.length > 0 ? ` Working alongside ${rosterNames[0]} has shown me how much tailored care matters.` : '';
   const fallbackPitch = `${styleLines[pitchStyle]}${rosterHint} — ${trainerName}`;
 
+  const pitchId = `pitch-${char.id}-${Date.now().toString(36)}`;
   if (!process.env.GEMINI_API_KEY) {
-    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+    return res.json({
+      pitchId,
+      charId: char.id,
+      charName: char.name,
+      pitch: fallbackPitch,
+      pitchStyle,
+      usedFallback: true,
+    });
   }
 
   const protectedChar = isProtectedCharacter(char.id);
@@ -5626,12 +5637,108 @@ ${protectedChar ? '- PROTECTED CHARACTER SAFEGUARD: Keep the tone strictly whole
     const parsed = extractJson<{ pitch?: string }>(interaction.output_text, 'parse trainer pitch');
     const aiPitch = String(parsed.pitch || '').trim().slice(0, 420);
     if (aiPitch && !doesReplyCompromiseBoundary(aiPitch)) {
-      return res.json({ pitch: aiPitch, pitchStyle, usedFallback: false });
+      return res.json({
+        pitchId,
+        charId: char.id,
+        charName: char.name,
+        pitch: aiPitch,
+        pitchStyle,
+        usedFallback: false,
+      });
     }
-    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+    return res.json({
+      pitchId,
+      charId: char.id,
+      charName: char.name,
+      pitch: fallbackPitch,
+      pitchStyle,
+      usedFallback: true,
+    });
   } catch {
-    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+    return res.json({
+      pitchId,
+      charId: char.id,
+      charName: char.name,
+      pitch: fallbackPitch,
+      pitchStyle,
+      usedFallback: true,
+    });
   }
+});
+
+// 8b-2. Server-side recruitment validation (enforces pitch owner match, retirement & daily gates)
+app.post('/api/trainer/validate-recruit', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: 'Invalid request origin.' });
+  }
+  const body = (req.body || {}) as {
+    selectedCharId?: string;
+    pitchOwnerCharId?: string | null;
+    pitchStyle?: PitchStyle;
+    pitchNote?: string;
+    bond?: number;
+    reputation?: number;
+    tazunaIntro?: boolean;
+    existingTraineeIds?: string[];
+    retiredCharIds?: string[];
+    previousAttempts?: number;
+    lastAttemptDay?: number;
+    currentDay?: number;
+  };
+  const selectedCharId = String(body.selectedCharId || '').trim();
+  const char = CHARACTER_BY_ID[selectedCharId];
+  const profile = getTraineeProfile(selectedCharId);
+  if (!char || !profile) {
+    return res.status(404).json({ ok: false, error: 'Recruitable character not found.' });
+  }
+  if (Array.isArray(body.retiredCharIds) && body.retiredCharIds.includes(selectedCharId)) {
+    return res.json({
+      ok: false,
+      code: 'retired',
+      reason: `${char.name} has already retired or completed her active racing career.`,
+      chancePercent: 0,
+    });
+  }
+  const pitchMatch = validatePitchCharacterMatch({
+    selectedCharId,
+    pitchOwnerCharId: body.pitchOwnerCharId ? String(body.pitchOwnerCharId).trim() : null,
+    pitchNote: body.pitchNote,
+  });
+  if (!pitchMatch.ok) {
+    return res.json({
+      ok: false,
+      code: 'pitch-mismatch',
+      mismatch: true,
+      reason: pitchMatch.reason,
+      chancePercent: 0,
+    });
+  }
+  const validStyles: PitchStyle[] = ['sincere', 'ambitious', 'analytical', 'gentle', 'bold'];
+  const pitchStyle: PitchStyle = validStyles.includes(body.pitchStyle as PitchStyle)
+    ? (body.pitchStyle as PitchStyle)
+    : profile.preferredPitchStyle;
+  const preview = previewRecruitmentChance({
+    char,
+    bond: Math.max(0, Math.min(100, Number(body.bond) || 0)),
+    reputation: Math.max(0, Math.min(100, Number(body.reputation) || 0)),
+    pitchStyle,
+    pitchNote: String(body.pitchNote || '').slice(0, 600),
+    pitchOwnerCharId: body.pitchOwnerCharId || selectedCharId,
+    tazunaIntro: Boolean(body.tazunaIntro),
+    existingTraineeIds: Array.isArray(body.existingTraineeIds) ? body.existingTraineeIds : [],
+    alreadyRecruited: Array.isArray(body.existingTraineeIds) && body.existingTraineeIds.includes(selectedCharId),
+    previousAttempts: Number(body.previousAttempts) || 0,
+    lastAttemptDay: body.lastAttemptDay ? Number(body.lastAttemptDay) : undefined,
+    currentDay: Math.max(1, Math.floor(Number(body.currentDay) || 1)),
+  });
+  return res.json({
+    ok: true,
+    mismatch: false,
+    chancePercent: preview.chancePercent,
+    pitchQualityLabel: preview.pitchQualityLabel,
+    blockedReason: preview.blockedReason,
+  });
 });
 
 // 8c. Dynamic career event generator (optional AI voice polish over authoritative event mechanics)
@@ -5652,7 +5759,17 @@ app.post('/api/trainer/career-event', async (req: Request, res: Response) => {
   if (!char) {
     return res.status(404).json({ error: 'Character not found.' });
   }
+  if (isTraineeRetired(body.trainee)) {
+    return res.json({ event: null, usedFallback: true, reason: 'Trainee is retired/post-career.' });
+  }
   const dayNumber = Math.max(1, Math.floor(Number(body.dayNumber) || 1));
+  // Server-side anti-farming gate: max 1 random event check per day
+  if (body.trainer.lastCareerEventCheckDay === dayNumber) {
+    return res.json({ event: null, usedFallback: true, reason: 'Already checked for career events today.' });
+  }
+  if (body.trainer.activeCareerEvent && !body.trainer.activeCareerEvent.rewardClaimed) {
+    return res.json({ event: body.trainer.activeCareerEvent, usedFallback: true, reason: 'Resolve current event first.' });
+  }
   const baseEvent: DynamicCareerEvent | null = pickDynamicCareerEvent({
     trainer: body.trainer,
     trainee: body.trainee,

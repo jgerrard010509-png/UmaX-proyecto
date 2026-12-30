@@ -10,6 +10,7 @@ import type {
 import {
   getSavedPaddockCall,
   getUpcomingMatchingRaces,
+  isTraineeRetired,
 } from '../../utils/trainerEngine';
 
 interface RaceDayPanelProps {
@@ -68,9 +69,23 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
 
   const [draftCall, setDraftCall] = useState<'calm' | 'hype' | 'tactical'>('calm');
   const activeEncouragement = savedCall?.choice || draftCall;
-  const raceLocked = Boolean(
-    dailyActions && (dailyActions.raceDone || dailyActions.turnsUsed >= dailyActions.maxTurnsPerDay)
-  );
+  const isRetired = isTraineeRetired(trainee);
+  const isMedicalHold = trainee.activeConditions.some((c) => c.blocksRacing);
+  const raceDoneToday = Boolean(dailyActions?.raceDone);
+  const dayFull = Boolean(dailyActions && dailyActions.turnsUsed >= dailyActions.maxTurnsPerDay);
+  const lowEnergy = trainee.energy < 15;
+  const raceLocked = isRetired || isMedicalHold || raceDoneToday || dayFull || lowEnergy;
+  const raceButtonLabel = isRetired
+    ? 'Retired'
+    : isMedicalHold
+      ? 'Medical Hold'
+      : raceDoneToday
+        ? 'Race Done Today'
+        : dayFull
+          ? 'Day Full — Rest to Advance'
+          : lowEnergy
+            ? 'Low Energy (< 15)'
+            : 'Run Race Day';
 
   return (
     <div className="space-y-4">
@@ -324,7 +339,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
 
                 <button
                   type="button"
-                  disabled={trainee.energy < 15 || raceLocked}
+                  disabled={raceLocked}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRunRace({
@@ -334,16 +349,12 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                     });
                   }}
                   className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    trainee.energy >= 15 && !raceLocked
+                    !raceLocked
                       ? 'bg-[var(--x-accent)] text-white hover:opacity-90'
                       : 'bg-[var(--x-surface)] text-[var(--x-muted)] border border-[var(--x-border)] cursor-not-allowed'
                   }`}
                 >
-                  {raceLocked
-                    ? 'Race Limit Hit'
-                    : trainee.energy >= 15
-                      ? 'Run Race Day'
-                      : 'Low Energy'}
+                  {raceButtonLabel}
                 </button>
               </div>
             );

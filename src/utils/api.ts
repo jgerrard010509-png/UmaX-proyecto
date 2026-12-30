@@ -1161,10 +1161,38 @@ export async function apiGenerateTrainerPitch(params: {
   existingTraineeNames?: string[];
 }) {
   return postJson<{
+    pitchId?: string;
+    charId?: string;
+    charName?: string;
     pitch: string;
     pitchStyle: import('./trainerEngine').PitchStyle;
     usedFallback: boolean;
   }>('/api/trainer/generate-pitch', params);
+}
+
+export async function apiValidateRecruit(params: {
+  selectedCharId: string;
+  pitchOwnerCharId?: string | null;
+  pitchStyle?: import('./trainerEngine').PitchStyle;
+  pitchNote?: string;
+  bond?: number;
+  reputation?: number;
+  tazunaIntro?: boolean;
+  existingTraineeIds?: string[];
+  retiredCharIds?: string[];
+  previousAttempts?: number;
+  lastAttemptDay?: number;
+  currentDay?: number;
+}) {
+  return postJson<{
+    ok: boolean;
+    code?: string;
+    mismatch?: boolean;
+    reason?: string;
+    chancePercent: number;
+    pitchQualityLabel?: string;
+    blockedReason?: string;
+  }>('/api/trainer/validate-recruit', params);
 }
 
 export async function apiGenerateCareerEvent(params: {
@@ -1175,5 +1203,6 @@ export async function apiGenerateCareerEvent(params: {
   return postJson<{
     event: import('../types/social').DynamicCareerEvent | null;
     usedFallback: boolean;
+    reason?: string;
   }>('/api/trainer/career-event', params);
 }

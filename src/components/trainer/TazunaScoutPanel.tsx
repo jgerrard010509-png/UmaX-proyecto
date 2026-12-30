@@ -17,10 +17,13 @@ import {
   selectRotatingScoutPool,
   type RecruitmentDifficulty,
 } from '../../data/trainer/traineeProfiles';
+import { CHARACTER_OBJECTIVES_BY_ID } from '../../data/trainer/characterObjectives';
 import type { CharacterRelation, TrainerState } from '../../types/social';
 import {
   buildTazunaInquiryAnswer,
+  isTraineeRetired,
   previewRecruitmentChance,
+  validatePitchCharacterMatch,
   type PitchStyle,
 } from '../../utils/trainerEngine';
 
@@ -32,9 +35,10 @@ interface TazunaScoutPanelProps {
     charId: string;
     pitchStyle: PitchStyle;
     pitchNote: string;
+    pitchOwnerCharId?: string | null;
     tazunaIntro: boolean;
   }) => void;
-  onGenerateAiPitch?: (charId: string, pitchStyle: PitchStyle) => Promise<string>;
+  onGenerateAiPitch?: (charId: string, pitchStyle: PitchStyle) => Promise<{ pitch: string; charId?: string } | string>;
   onOpenDm: (charId: string) => void;
   onSendTazunaAnswerToDm: (charId: string, answer: string) => void;
   onScoutPoolRotated?: (poolIds: string[], nextRefreshCount: number) => void;
@@ -74,6 +78,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
   const [selectedCharId, setSelectedCharId] = useState<string>('');
   const [pitchStyle, setPitchStyle] = useState<PitchStyle>('sincere');
   const [pitchNote, setPitchNote] = useState('');
+  const [pitchOwnerCharId, setPitchOwnerCharId] = useState<string | null>(null);
   const [generatingPitch, setGeneratingPitch] = useState(false);
   const [pitchError, setPitchError] = useState<string | null>(null);
   const [lastInquiry, setLastInquiry] = useState<{ charId: string; answer: string } | null>(null);
@@ -140,9 +145,24 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
   );
 
   const selectedChar = selectedProfile ? getCharacterById(selectedProfile.charId) : undefined;
+  const selectedObjectives = selectedProfile ? CHARACTER_OBJECTIVES_BY_ID[selectedProfile.charId] : undefined;
   const selectedBond = selectedProfile ? Number(relations[selectedProfile.charId]?.affinity || 0) : 0;
-  const isAlreadyTrainee = selectedProfile ? Boolean(trainer.trainees[selectedProfile.charId]) : false;
+  const existingRecord = selectedProfile ? trainer.trainees[selectedProfile.charId] : undefined;
+  const isAlreadyTrainee = Boolean(existingRecord);
+  const isSelectedRetired = isTraineeRetired(existingRecord);
   const prevAttempt = selectedProfile ? trainer.scoutAttempts[selectedProfile.charId] : undefined;
+
+  const pitchMatch = useMemo(
+    () =>
+      selectedProfile
+        ? validatePitchCharacterMatch({
+            selectedCharId: selectedProfile.charId,
+            pitchOwnerCharId,
+            pitchNote,
+          })
+        : { ok: true, mismatch: false },
+    [selectedProfile, pitchOwnerCharId, pitchNote]
+  );
 
   const directPreview = useMemo(() => {
     if (!selectedChar) return null;
@@ -152,6 +172,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
       reputation: trainer.reputation,
       pitchStyle,
       pitchNote,
+      pitchOwnerCharId,
       tazunaIntro: false,
       existingTraineeIds: Object.keys(trainer.trainees),
       alreadyRecruited: isAlreadyTrainee,
@@ -216,9 +237,12 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
     setGeneratingPitch(true);
     setPitchError(null);
     try {
-      const draft = await onGenerateAiPitch(selectedProfile.charId, pitchStyle);
+      const res = await onGenerateAiPitch(selectedProfile.charId, pitchStyle);
+      const draft = typeof res === 'string' ? res : res.pitch;
+      const ownerId = typeof res === 'string' ? selectedProfile.charId : res.charId || selectedProfile.charId;
       if (draft) {
         setPitchNote(draft);
+        setPitchOwnerCharId(ownerId);
       }
     } catch (err) {
       setPitchError(err instanceof Error ? err.message : 'Could not draft pitch right now.');
@@ -333,7 +357,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                 </span>
                 {isAlreadyTrainee && (
                   <span className="rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold">
-                    On Your Team
+                    {isSelectedRetired ? 'Retired / Post-Career' : 'On Your Team'}
                   </span>
                 )}
               </div>
@@ -414,6 +438,31 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
             ))}
           </div>
 
+          {/* Recruitment Preview: Career/Personal Goals, Rivalries & Challenges */}
+          {selectedObjectives && (
+            <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <p className="font-bold text-[var(--x-text)] mb-1">Career Goals</p>
+                <ul className="space-y-0.5 text-[11px] text-[var(--x-muted)]">
+                  {selectedObjectives.career.map((o) => (
+                    <li key={o.id}>• {o.title}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="font-bold text-[var(--x-text)] mb-1">Personal Goal & Rivals</p>
+                <p className="text-[11px] text-[var(--x-muted)]">
+                  {selectedObjectives.personal[0]?.title || 'Personal Growth'}
+                </p>
+                {selectedObjectives.keyRivalNames.length > 0 && (
+                  <p className="text-[11px] text-[var(--x-muted)] mt-1">
+                    <strong className="text-[var(--x-text)]">Rivals:</strong> {selectedObjectives.keyRivalNames.join(', ')}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {prevAttempt && !isAlreadyTrainee && (
             <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
@@ -487,11 +536,47 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                   )}
                 </div>
 
+                {pitchMatch.mismatch && (
+                  <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">{pitchMatch.reason}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPitchNote('');
+                          setPitchOwnerCharId(null);
+                        }}
+                        className="rounded-lg border border-amber-500/40 bg-[var(--x-bg)] px-2 py-1 text-[11px] font-bold hover:bg-amber-500/10"
+                      >
+                        Clear Pitch
+                      </button>
+                      {onGenerateAiPitch && (
+                        <button
+                          type="button"
+                          disabled={generatingPitch}
+                          onClick={() => void handleGeneratePitchClick()}
+                          className="rounded-lg bg-amber-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                        >
+                          Regenerate for {selectedChar.name}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <textarea
                   rows={3}
                   value={pitchNote}
-                  onChange={(e) => setPitchNote(e.target.value)}
-                  placeholder="Empty pitches hurt your odds (-16%). Write a personal note tailored to her standards, or tap Generate AI Pitch."
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setPitchNote(next);
+                    if (!next.trim()) {
+                      setPitchOwnerCharId(null);
+                    } else if (!pitchOwnerCharId && selectedProfile) {
+                      setPitchOwnerCharId(selectedProfile.charId);
+                    }
+                  }}
+                  placeholder={`Write a personal pitch tailored to ${selectedChar.name}, or tap Generate AI Pitch.`}
                   className="w-full rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-3 py-2 text-sm text-[var(--x-text)] placeholder:text-[var(--x-muted)] focus:outline-none focus:border-[var(--x-accent)]"
                 />
                 {pitchError && (
@@ -528,39 +613,47 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
               <div className="flex flex-col sm:flex-row gap-2">
                 <button
                   type="button"
-                  disabled={isOnCooldown}
+                  disabled={isOnCooldown || pitchMatch.mismatch}
                   onClick={() => {
                     onAttemptRecruit({
                       charId: selectedProfile.charId,
                       pitchStyle,
                       pitchNote,
+                      pitchOwnerCharId,
                       tazunaIntro: true,
                     });
                     setPitchNote('');
+                    setPitchOwnerCharId(null);
                   }}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Award className="w-4 h-4" />
                   <span>
-                    {isOnCooldown ? 'Cooldown Active' : 'Pitch with Tazuna Intro (+6%)'}
+                    {pitchMatch.mismatch
+                      ? 'Fix Pitch Mismatch First'
+                      : isOnCooldown
+                        ? 'Cooldown Active'
+                        : 'Pitch with Tazuna Intro (+6%)'}
                   </span>
                 </button>
                 <button
                   type="button"
-                  disabled={isOnCooldown}
+                  disabled={isOnCooldown || pitchMatch.mismatch}
                   onClick={() => {
                     onAttemptRecruit({
                       charId: selectedProfile.charId,
                       pitchStyle,
                       pitchNote,
+                      pitchOwnerCharId,
                       tazunaIntro: false,
                     });
                     setPitchNote('');
+                    setPitchOwnerCharId(null);
                   }}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-4 py-2.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>{isOnCooldown ? 'Try Next Day' : 'Direct Recruitment Pitch'}</span>
+                  <span>{pitchMatch.mismatch ? 'Pitch Mismatch' : isOnCooldown ? 'Try Next Day' : 'Direct Recruitment Pitch'}</span>
                 </button>
               </div>
             </div>
@@ -652,7 +745,11 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                         p.difficulty
                       )}`}
                     >
-                      {signed ? 'Trainee' : p.difficulty}
+                      {signed
+                        ? isTraineeRetired(trainer.trainees[p.charId])
+                          ? 'Retired'
+                          : 'Trainee'
+                        : p.difficulty}
                     </span>
                   </div>
                   <div className="text-[11px] text-[var(--x-muted)] mt-0.5 truncate">

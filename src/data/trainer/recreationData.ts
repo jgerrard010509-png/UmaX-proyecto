@@ -4,7 +4,51 @@
  * Town Lottery (Senior Year garapon odds), and Unified Trainer Inventory Item Catalog.
  */
 
-import type { InventoryItemCategory } from '../../types/social.js';
+import type { InventoryItemCategory, ItemRarity, TraineeStats } from '../../types/social.js';
+import { CHARACTER_PLUSHIE_CATALOG } from './plushieCatalog.js';
+
+export const RARITY_ORDER: ItemRarity[] = [
+  'common',
+  'uncommon',
+  'rare',
+  'super-rare',
+  'epic',
+  'legendary',
+  'mythical',
+  'secret',
+];
+
+export const RARITY_LABELS: Record<ItemRarity, string> = {
+  common: 'Common',
+  uncommon: 'Uncommon',
+  rare: 'Rare',
+  'super-rare': 'Super Rare',
+  epic: 'Epic',
+  legendary: 'Legendary',
+  mythical: 'Mythical',
+  secret: 'Secret',
+};
+
+export function getRarityBadgeClass(rarity: ItemRarity): string {
+  switch (rarity) {
+    case 'secret':
+      return 'border-fuchsia-500/60 bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300';
+    case 'mythical':
+      return 'border-rose-500/60 bg-rose-500/15 text-rose-700 dark:text-rose-300';
+    case 'legendary':
+      return 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300';
+    case 'epic':
+      return 'border-purple-500/55 bg-purple-500/15 text-purple-700 dark:text-purple-300';
+    case 'super-rare':
+      return 'border-indigo-500/50 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
+    case 'rare':
+      return 'border-sky-500/45 bg-sky-500/15 text-sky-700 dark:text-sky-300';
+    case 'uncommon':
+      return 'border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+    default:
+      return 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]';
+  }
+}
 
 export type RecreationType =
   | 'shopping'
@@ -194,7 +238,7 @@ export const SHRINE_FORTUNES: ShrineFortune[] = [
       trainingGainMod: -0.05,
       raceScoreMod: -4,
       daysRemaining: 2,
-      description: '+7% training fail risk, -5% training gains (2 days). Visit Infirmary or rest to play safe.',
+      description: '+7% training fail risk, -5% training gains (2 days). Rest to play safe.',
     },
   },
   {
@@ -227,53 +271,111 @@ export interface PlushiePrize {
   id: string;
   name: string;
   size: 'ordinary' | 'giant';
-  rarity: 'common' | 'rare' | 'legendary';
+  rarity: ItemRarity;
   weight: number;
   moodStep: number;
   skillPointsDelta: number;
   bondDelta: number;
-  charId?: string;
+  charId: string;
 }
 
-export const PLUSHIE_PRIZES: PlushiePrize[] = [
-  { id: 'carrot-mini', name: 'Pocket Carrot Mascot', size: 'ordinary', rarity: 'common', weight: 28, moodStep: 1, skillPointsDelta: 8, bondDelta: 0.7 },
-  { id: 'mini-uma-blue', name: 'Ribboned Mini Runner', size: 'ordinary', rarity: 'common', weight: 24, moodStep: 1, skillPointsDelta: 10, bondDelta: 0.8 },
-  { id: 'academy-cap-plush', name: 'Tracen Horseshoe Mini', size: 'ordinary', rarity: 'common', weight: 20, moodStep: 1, skillPointsDelta: 10, bondDelta: 0.8 },
-  { id: 'star-cushion', name: 'Starry Night Cushion', size: 'ordinary', rarity: 'rare', weight: 14, moodStep: 1, skillPointsDelta: 16, bondDelta: 1.1 },
-  { id: 'golden-horseshoe', name: 'Golden Cleat Plush', size: 'ordinary', rarity: 'rare', weight: 8, moodStep: 1, skillPointsDelta: 18, bondDelta: 1.2 },
-  { id: 'giant-carrot-king', name: 'Giant Carrot Cushion', size: 'giant', rarity: 'rare', weight: 4, moodStep: 2, skillPointsDelta: 26, bondDelta: 1.6 },
-  { id: 'giant-goddess-plush', name: 'Giant Three Goddesses Plush', size: 'giant', rarity: 'legendary', weight: 2, moodStep: 2, skillPointsDelta: 36, bondDelta: 2.2 },
-];
+/**
+ * Complete 146-character plushie catalog (ordinary + rare giant variants).
+ * Zero generic mascot filler rewards remain as main Crane Game prizes.
+ */
+export const PLUSHIE_PRIZES: PlushiePrize[] = CHARACTER_PLUSHIE_CATALOG.map((p) => ({
+  id: p.id,
+  name: p.name,
+  size: p.size,
+  rarity: p.rarity,
+  weight: p.weight,
+  moodStep: p.moodStep,
+  skillPointsDelta: p.skillPointsDelta,
+  bondDelta: p.bondDelta,
+  charId: p.charId,
+}));
 
 export interface InventoryItemDef {
   id: string;
   name: string;
   category: InventoryItemCategory;
-  rarity: 'common' | 'uncommon' | 'rare' | 'legendary';
+  rarity: ItemRarity;
   description: string;
   effectSummary: string;
-  source: 'lottery' | 'crane-game' | 'event' | 'seasonal' | 'shrine';
+  source: 'lottery' | 'crane-game' | 'event' | 'seasonal' | 'shrine' | 'career';
   energyRestore?: number;
   moodStep?: number;
   skillPointsBonus?: number;
   bondBonus?: number;
+  statBonus?: Partial<TraineeStats>;
   clearsMinorCondition?: boolean;
+  triggersSpecialEvent?: string;
 }
 
 export const INVENTORY_ITEM_CATALOG: Record<string, InventoryItemDef> = {
   'hot-spring-ticket': {
     id: 'hot-spring-ticket',
     name: 'Hot Spring Ticket',
-    category: 'special',
-    rarity: 'legendary',
-    description: 'Golden voucher for an overnight stay at Yukoma Hot Springs Inn — the rarest town raffle prize.',
-    effectSummary: 'Special reward: Full Energy restore (+50), +2 Mood, clears mild fatigue & boosts Bond when redeemed with a trainee.',
+    category: 'experience',
+    rarity: 'mythical',
+    description: 'Ultra-rare golden voucher for an overnight stay at Yukoma Hot Springs Inn — the crown prize of the town raffle (~3% odds, no pity).',
+    effectSummary: 'Special experience: +50 Energy, +2 Mood, +35 SP, +3.5 Bond, clears mild fatigue & unlocks a special DM memory.',
     source: 'lottery',
     energyRestore: 50,
     moodStep: 2,
     skillPointsBonus: 35,
     bondBonus: 3.5,
     clearsMinorCondition: true,
+    triggersSpecialEvent: 'hot-spring-trip',
+  },
+  'goddess-statue-medallion': {
+    id: 'goddess-statue-medallion',
+    name: 'Three Goddesses Starlight Medallion',
+    category: 'career',
+    rarity: 'secret',
+    description: 'An iridescent ceremonial medallion whispering encouragement from Tracen’s courtyard legend.',
+    effectSummary: 'Secret career keepsake: +20 SP, +10 all core focus (+6 Speed/Stamina/Wit), +2.0 Bond.',
+    source: 'lottery',
+    statBonus: { speed: 6, stamina: 6, wit: 6 },
+    skillPointsBonus: 20,
+    bondBonus: 2.0,
+  },
+  'golden-g1-invitation': {
+    id: 'golden-g1-invitation',
+    name: 'VIP G1 Paddock Pass',
+    category: 'experience',
+    rarity: 'legendary',
+    description: 'Exclusive backstage invitation granting front-row insight during classic championship trials.',
+    effectSummary: 'Experience: +28 SP, +10 Wit, +1 Mood, +2.0 Bond.',
+    source: 'lottery',
+    statBonus: { wit: 10 },
+    skillPointsBonus: 28,
+    moodStep: 1,
+    bondBonus: 2.0,
+  },
+  'champion-crown-tea': {
+    id: 'champion-crown-tea',
+    name: 'Emperor’s Reserve Matcha Set',
+    category: 'character-item',
+    rarity: 'epic',
+    description: 'Refined ceremonial tea blend prized by aristocratic champions and composed strategists alike.',
+    effectSummary: 'Gift/recovery: +24 Energy, +1 Mood, +16 SP, +1.8 Bond.',
+    source: 'lottery',
+    energyRestore: 24,
+    moodStep: 1,
+    skillPointsBonus: 16,
+    bondBonus: 1.8,
+  },
+  'pro-compression-wrap': {
+    id: 'pro-compression-wrap',
+    name: 'Pro Turf Compression Wraps',
+    category: 'training',
+    rarity: 'super-rare',
+    description: 'High-support athletic wraps engineered for explosive closing kicks and tendon stability.',
+    effectSummary: 'Training gear: +12 Speed, +8 Power, +15 SP.',
+    source: 'lottery',
+    statBonus: { speed: 12, power: 8 },
+    skillPointsBonus: 15,
   },
   'deluxe-carrot-hamburg': {
     id: 'deluxe-carrot-hamburg',
@@ -281,75 +383,20 @@ export const INVENTORY_ITEM_CATALOG: Record<string, InventoryItemDef> = {
     category: 'consumable',
     rarity: 'rare',
     description: 'Towering golden-seared steak platter worthy of a G1 celebration.',
-    effectSummary: 'Use on trainee: +35 Energy, +1 Mood, +15 SP.',
+    effectSummary: 'Use on trainee: +35 Energy, +1 Mood, +15 SP, +1.2 Bond.',
     source: 'lottery',
     energyRestore: 35,
     moodStep: 1,
     skillPointsBonus: 15,
     bondBonus: 1.2,
   },
-  'premium-carrot-basket': {
-    id: 'premium-carrot-basket',
-    name: 'Fresh Carrot Basket',
-    category: 'consumable',
-    rarity: 'uncommon',
-    description: 'Farm-fresh Hokkaido carrots bursting with sweetness.',
-    effectSummary: 'Use on trainee: +22 Energy, +1 Mood.',
-    source: 'lottery',
-    energyRestore: 22,
-    moodStep: 1,
-    bondBonus: 0.7,
-  },
-  'carrot-single': {
-    id: 'carrot-single',
-    name: 'Single Sweet Carrot',
-    category: 'consumable',
-    rarity: 'common',
-    description: 'A cheerful crisp snack prize from the town raffle drum.',
-    effectSummary: 'Use on trainee: +12 Energy.',
-    source: 'lottery',
-    energyRestore: 12,
-    bondBonus: 0.3,
-  },
-  'carrot-voucher': {
-    id: 'carrot-voucher',
-    name: 'Carrot Voucher',
-    category: 'special',
-    rarity: 'uncommon',
-    description: 'Exchangeable shopping-district ticket earned from high-tier raffle pulls.',
-    effectSummary: 'Use on trainee: +15 SP & +10 Energy.',
-    source: 'lottery',
-    energyRestore: 10,
-    skillPointsBonus: 15,
-    bondBonus: 0.5,
-  },
-  'pocket-tissues': {
-    id: 'pocket-tissues',
-    name: 'Pocket Tissue Pack',
-    category: 'collectible',
-    rarity: 'common',
-    description: 'Classic wooden-drum consolation prize — surprisingly handy on rainy race days.',
-    effectSummary: 'Keepsake (tiny morale joke gift: +0.2 Bond).',
-    source: 'lottery',
-    bondBonus: 0.2,
-  },
-  'stamina-drink': {
-    id: 'stamina-drink',
-    name: 'Tracen Sports Tonic',
-    category: 'consumable',
-    rarity: 'uncommon',
-    description: 'Electrolyte blend formulated by the academy nutritionist for heavy training blocks.',
-    effectSummary: 'Use on trainee: +28 Energy.',
-    source: 'event',
-    energyRestore: 28,
-  },
   'vitality-tea': {
     id: 'vitality-tea',
     name: 'Chamomile Recovery Tea',
-    category: 'consumable',
+    category: 'recovery',
     rarity: 'rare',
-    description: 'Warm soothing herbal tea that calms jitters and eases mild fatigue.',
-    effectSummary: 'Use on trainee: +15 Energy, +1 Mood, clears one mild condition.',
+    description: 'Warm soothing herbal tea that calms jitters and eases mild medical conditions.',
+    effectSummary: 'Recovery: +15 Energy, +1 Mood, clears one mild condition.',
     source: 'event',
     energyRestore: 15,
     moodStep: 1,
@@ -362,19 +409,74 @@ export const INVENTORY_ITEM_CATALOG: Record<string, InventoryItemDef> = {
     category: 'gift',
     rarity: 'rare',
     description: 'Woven keepsake ribbon blessed for clean starts and steady strides.',
-    effectSummary: 'Gift to trainee: +1 Mood, +12 SP, +1.5 Bond.',
+    effectSummary: 'Gift: +1 Mood, +12 SP, +1.5 Bond.',
     source: 'shrine',
     moodStep: 1,
     skillPointsBonus: 12,
     bondBonus: 1.5,
   },
+  'premium-carrot-basket': {
+    id: 'premium-carrot-basket',
+    name: 'Fresh Carrot Basket',
+    category: 'consumable',
+    rarity: 'uncommon',
+    description: 'Farm-fresh Hokkaido carrots bursting with sweetness.',
+    effectSummary: 'Use on trainee: +22 Energy, +1 Mood, +0.7 Bond.',
+    source: 'lottery',
+    energyRestore: 22,
+    moodStep: 1,
+    bondBonus: 0.7,
+  },
+  'carrot-voucher': {
+    id: 'carrot-voucher',
+    name: 'Carrot Voucher',
+    category: 'special',
+    rarity: 'uncommon',
+    description: 'Exchangeable shopping-district ticket earned from high-tier raffle pulls.',
+    effectSummary: 'Redeem: +15 SP & +10 Energy.',
+    source: 'lottery',
+    energyRestore: 10,
+    skillPointsBonus: 15,
+    bondBonus: 0.5,
+  },
+  'stamina-drink': {
+    id: 'stamina-drink',
+    name: 'Tracen Sports Tonic',
+    category: 'training',
+    rarity: 'uncommon',
+    description: 'Electrolyte blend formulated by the academy nutritionist for heavy training blocks.',
+    effectSummary: 'Training aid: +28 Energy.',
+    source: 'event',
+    energyRestore: 28,
+  },
+  'carrot-single': {
+    id: 'carrot-single',
+    name: 'Single Sweet Carrot',
+    category: 'consumable',
+    rarity: 'common',
+    description: 'A cheerful crisp snack prize from the town raffle drum.',
+    effectSummary: 'Use on trainee: +12 Energy.',
+    source: 'lottery',
+    energyRestore: 12,
+    bondBonus: 0.3,
+  },
+  'pocket-tissues': {
+    id: 'pocket-tissues',
+    name: 'Pocket Tissue Pack',
+    category: 'collectible',
+    rarity: 'common',
+    description: 'Classic wooden-drum consolation prize — surprisingly handy on rainy race days.',
+    effectSummary: 'Keepsake joke gift: +0.2 Bond.',
+    source: 'lottery',
+    bondBonus: 0.2,
+  },
   'valentine-choco': {
     id: 'valentine-choco',
     name: 'Valentine Keepsake Sweets',
-    category: 'collectible',
-    rarity: 'rare',
+    category: 'character-item',
+    rarity: 'super-rare',
     description: 'Thoughtful handmade Valentine chocolates or sweet treats received on Feb 14.',
-    effectSummary: 'Seasonal keepsake — can be enjoyed for +20 Energy & +1 Mood.',
+    effectSummary: 'Seasonal keepsake: +20 Energy, +1 Mood, +1.0 Bond.',
     source: 'seasonal',
     energyRestore: 20,
     moodStep: 1,
@@ -384,9 +486,9 @@ export const INVENTORY_ITEM_CATALOG: Record<string, InventoryItemDef> = {
     id: 'birthday-bouquet',
     name: 'Birthday Greeting Bouquet',
     category: 'collectible',
-    rarity: 'rare',
+    rarity: 'super-rare',
     description: 'A bright bouquet signed by Tracen teammates celebrating your birthday!',
-    effectSummary: 'Seasonal keepsake celebrating your annual birthday milestone.',
+    effectSummary: 'Seasonal keepsake: +1 Mood, +0.8 Bond.',
     source: 'seasonal',
     moodStep: 1,
     bondBonus: 0.8,
@@ -395,8 +497,9 @@ export const INVENTORY_ITEM_CATALOG: Record<string, InventoryItemDef> = {
 
 export interface LotteryPrize {
   id: string;
-  tier: 'Grand Prize' | '1st Prize' | '2nd Prize' | '3rd Prize' | 'Consolation';
+  tier: 'Mythical Grand Prize' | 'Secret Prize' | 'Legendary Prize' | 'Epic Prize' | 'Super Rare Prize' | '1st Prize' | '2nd Prize' | '3rd Prize' | 'Consolation';
   name: string;
+  rarity: ItemRarity;
   weight: number;
   energyDelta: number;
   moodStep: number;
@@ -409,14 +512,29 @@ export interface LotteryPrize {
 }
 
 /**
- * Town raffle / garapon probability table aligned with Umamusume Senior Year raffle odds.
- * Hot Spring Ticket is intentionally ~3%. Consolation tissues carry a slight -1 mood dip.
+ * Expanded Town Raffle probability table across ALL 8 rarity tiers.
+ * Hot Spring Ticket remains ~3% (weight 3 / 100) with ZERO pity guarantee.
+ * Consolation tissues carry a classic -1 mood dip.
  */
 export const LOTTERY_PRIZES: LotteryPrize[] = [
   {
+    id: 'goddess-statue-medallion',
+    tier: 'Secret Prize',
+    name: 'Three Goddesses Starlight Medallion',
+    rarity: 'secret',
+    weight: 0.5,
+    energyDelta: 20,
+    moodStep: 2,
+    skillPointsDelta: 35,
+    bondDelta: 2.5,
+    itemId: 'goddess-statue-medallion',
+    description: 'Secret raffle relic shining with academy legend!',
+  },
+  {
     id: 'hot-spring-ticket',
-    tier: 'Grand Prize',
+    tier: 'Mythical Grand Prize',
     name: 'Hot Spring Ticket',
+    rarity: 'mythical',
     weight: 3,
     energyDelta: 30,
     moodStep: 2,
@@ -424,13 +542,53 @@ export const LOTTERY_PRIZES: LotteryPrize[] = [
     bondDelta: 3.5,
     grantsHotSpringTicket: true,
     itemId: 'hot-spring-ticket',
-    description: 'Golden voucher for Yukoma Hot Springs Inn — the rarest prize in town!',
+    description: 'Golden voucher for Yukoma Hot Springs Inn — ultra-rare (~3% odds, no pity)!',
+  },
+  {
+    id: 'golden-g1-invitation',
+    tier: 'Legendary Prize',
+    name: 'VIP G1 Paddock Pass',
+    rarity: 'legendary',
+    weight: 2,
+    energyDelta: 15,
+    moodStep: 1,
+    skillPointsDelta: 28,
+    bondDelta: 2.0,
+    itemId: 'golden-g1-invitation',
+    description: 'Exclusive backstage G1 championship pass.',
+  },
+  {
+    id: 'champion-crown-tea',
+    tier: 'Epic Prize',
+    name: 'Emperor’s Reserve Matcha Set',
+    rarity: 'epic',
+    weight: 3.5,
+    energyDelta: 22,
+    moodStep: 1,
+    skillPointsDelta: 18,
+    bondDelta: 1.8,
+    itemId: 'champion-crown-tea',
+    description: 'Ceremonial matcha revered across Tracen Academy.',
+  },
+  {
+    id: 'pro-compression-wrap',
+    tier: 'Super Rare Prize',
+    name: 'Pro Turf Compression Wraps',
+    rarity: 'super-rare',
+    weight: 5,
+    energyDelta: 8,
+    moodStep: 1,
+    skillPointsDelta: 16,
+    bondDelta: 1.2,
+    itemId: 'pro-compression-wrap',
+    description: 'Competition-grade wraps supporting high-speed splits.',
   },
   {
     id: 'deluxe-carrot-hamburg',
     tier: '1st Prize',
     name: 'Deluxe Carrot Hamburger Set',
-    weight: 10,
+    rarity: 'rare',
+    weight: 9,
     energyDelta: 30,
     moodStep: 2,
     skillPointsDelta: 20,
@@ -443,7 +601,8 @@ export const LOTTERY_PRIZES: LotteryPrize[] = [
     id: 'premium-carrot-basket',
     tier: '2nd Prize',
     name: 'Fresh Carrot Basket',
-    weight: 26,
+    rarity: 'uncommon',
+    weight: 22,
     energyDelta: 20,
     moodStep: 1,
     skillPointsDelta: 12,
@@ -456,7 +615,8 @@ export const LOTTERY_PRIZES: LotteryPrize[] = [
     id: 'carrot-bushel',
     tier: '3rd Prize',
     name: 'Single Sweet Carrot',
-    weight: 38,
+    rarity: 'common',
+    weight: 33,
     energyDelta: 14,
     moodStep: 0,
     skillPointsDelta: 6,
@@ -468,7 +628,8 @@ export const LOTTERY_PRIZES: LotteryPrize[] = [
     id: 'tissues',
     tier: 'Consolation',
     name: 'Pocket Tissue Pack',
-    weight: 23,
+    rarity: 'common',
+    weight: 22,
     energyDelta: 0,
     moodStep: -1,
     skillPointsDelta: 2,
