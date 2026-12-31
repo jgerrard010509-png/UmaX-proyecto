@@ -2,7 +2,7 @@
  * Verified GameTora Character Profile URL Helper.
  *
  * Resolves external GameTora profile URLs strictly from GAMETORA_META entries
- * (verified 175/175 against live GameTora __NEXT_DATA__ charData pages).
+ * (verified 176/176 against live GameTora __NEXT_DATA__ charData pages).
  * Never guesses slugs from display names. Gracefully returns null if unmapped.
  */
 

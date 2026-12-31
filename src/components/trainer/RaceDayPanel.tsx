@@ -32,9 +32,13 @@ import type {
   TrainerState,
 } from '../../types/social';
 import {
+  STAT_LABELS,
   getMandatoryCareerRacesDueToday,
+  getRacePreparationWarnings,
   getSavedPaddockCall,
+  getScheduledDebutRaceForTrainee,
   getUpcomingMatchingRaces,
+  hasCompletedDebut,
 } from '../../utils/trainerEngine';
 
 interface RaceDayPanelProps {
@@ -139,6 +143,11 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
   const activeRaceId = selectedRaceId || upcomingRaces[0]?.race.id || '';
   const activeRace = upcomingRaces.find((u) => u.race.id === activeRaceId)?.race;
 
+  const prepWarnings = useMemo(() => {
+    if (!activeRace) return [];
+    return getRacePreparationWarnings(trainee, activeRace, dayNumber, epochDateKey);
+  }, [activeRace, trainee, dayNumber, epochDateKey]);
+
   const mandatoryRaceIdsForTrainee = useMemo(() => {
     const ids = new Set<string>();
     for (const obj of trainee.objectives || []) {
@@ -169,6 +178,11 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
   const activeEncouragement = savedCall?.choice || draftCall;
 
   const activeTrip = trainee.overseasTrip?.active ? trainee.overseasTrip : null;
+  const debutCompleted = hasCompletedDebut(trainee);
+  const scheduledDebut = useMemo(
+    () => (debutCompleted ? undefined : getScheduledDebutRaceForTrainee(trainee, epochDateKey)),
+    [debutCompleted, trainee, epochDateKey]
+  );
   const invitations = (trainee.internationalInvitations || []).filter(
     (inv) => inv.status === 'pending' || inv.status === 'discussed' || inv.status === 'accepted'
   );
@@ -200,6 +214,21 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
           </button>
         )}
       </div>
+
+      {/* Mandatory Debut Prerequisite Notice */}
+      {!debutCompleted && (
+        <div className="rounded-2xl border border-indigo-500/45 bg-indigo-500/10 p-3.5 space-y-1">
+          <div className="flex items-center gap-2 text-xs font-black text-indigo-800 dark:text-indigo-200">
+            <Flag className="w-4 h-4 shrink-0 text-indigo-500" />
+            <span>Make Debut Required Before Graded Races</span>
+          </div>
+          <p className="text-[11px] text-[var(--x-text)] leading-relaxed">
+            {char?.name || trainee.charId} must manually enter and complete her scheduled{' '}
+            <strong>{scheduledDebut?.name || 'Make Debut'}</strong>
+            {scheduledDebut ? ` (${scheduledDebut.month}/${scheduledDebut.day})` : ''} before G3, G2, or G1 races unlock. Racing does not consume your 3 daily activity turns.
+          </p>
+        </div>
+      )}
 
       {/* Mandatory Career Race Today Notice */}
       {dueMandatoryToday.length > 0 && (
@@ -406,6 +435,25 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
               {lastOutcome.purseDisplay ? ` · ${lastOutcome.purseDisplay}` : ''}
             </div>
           </div>
+
+          {lastOutcome.negativeConditionAcquired && (
+            <div className="rounded-xl border border-purple-500/45 bg-purple-500/10 px-3 py-2 text-xs text-purple-800 dark:text-purple-200 space-y-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                <span>
+                  Acquired Negative Skill: {lastOutcome.negativeConditionAcquired.name}
+                </span>
+                {lastOutcome.negativeConditionAcquired.affectedStat && (
+                  <span className="rounded-full border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 text-[10px] font-black tabular-nums">
+                    -{lastOutcome.negativeConditionAcquired.statPenalty || 40}{' '}
+                    {STAT_LABELS[lastOutcome.negativeConditionAcquired.affectedStat]}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] opacity-90">
+                {lastOutcome.negativeConditionAcquired.effectSummary} Recover via Infirmary, Special Recreation (Shrine / Crane Big Win / Lottery), or 50 SP removal in Skills.
+              </p>
+            </div>
+          )}
 
           {lastOutcome.scoreBreakdown && lastOutcome.scoreBreakdown.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1 tabular-nums">
@@ -649,6 +697,31 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
             <span>Lock Paddock Call ({ENCOURAGEMENTS.find((e) => e.id === draftCall)?.label})</span>
           </button>
         )}
+
+        {activeRace && prepWarnings.length > 0 && (
+          <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-200">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+              <span>Pre-Race Preparation Warnings ({activeRace.name})</span>
+            </div>
+            <div className="space-y-1">
+              {prepWarnings.map((w) => (
+                <div key={w.id} className="text-[11px] text-[var(--x-text)]">
+                  <strong
+                    className={
+                      w.id.startsWith('warn-neg-')
+                        ? 'text-purple-700 dark:text-purple-300'
+                        : 'text-amber-800 dark:text-amber-200'
+                    }
+                  >
+                    {w.title}:
+                  </strong>{' '}
+                  <span className="text-[var(--x-muted)]">{w.detail}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Upcoming Calendar Races with Strict Date Eligibility */}
@@ -662,7 +735,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
             <span>{dailyActions?.raceDone ? 'Race done today' : '1 race/day'}</span>
             <span>· Energy {trainee.energy}/100</span>
             {dailyActions && (
-              <span>· Turns {dailyActions.turnsUsed}/{dailyActions.maxTurnsPerDay}</span>
+              <span>· Activity turns {dailyActions.turnsUsed}/{dailyActions.maxTurnsPerDay} (races don’t use turns)</span>
             )}
           </div>
         </div>

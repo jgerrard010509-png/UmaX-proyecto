@@ -25,6 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import { CHARACTER_BY_ID } from '../data/characters';
+import {
+  CONNECTION_CATEGORY_META,
+  getCharacterConnections,
+  type ConnectionCategory,
+} from '../data/relationships/characterConnections';
 import { GAMETORA_META } from '../data/gametoraMeta';
 import { OFFICIAL_THREE_SIZES } from '../data/threeSizes';
 import {
@@ -152,6 +157,8 @@ export function CharacterProfileModal({
   const [selectedBadgeTitle, setSelectedBadgeTitle] = useState<string | null>(null);
   const [showTitleProgress, setShowTitleProgress] = useState(false);
   const [showRelationshipDetails, setShowRelationshipDetails] = useState(true);
+  const [connectionFilter, setConnectionFilter] = useState<'all' | ConnectionCategory>('all');
+  const [showAllConnections, setShowAllConnections] = useState(false);
 
   useEffect(() => {
     setSelectedBadgeTitle(null);
@@ -160,6 +167,8 @@ export function CharacterProfileModal({
     setNicknameDraft(relation.nickname || '');
     setNicknameError(null);
     setShowRelationshipDetails(true);
+    setConnectionFilter('all');
+    setShowAllConnections(false);
   }, [character.id]);
 
   const charPosts = posts.filter((p) => p.authorId === character.id);
@@ -180,6 +189,17 @@ export function CharacterProfileModal({
   const prettyBirthday = formatBirthday(meta?.birthday);
   const titleDetails = getCharacterTitleDetails(character.id, relation);
   const gameToraUrl = getVerifiedGameToraUrl(character.id);
+  const connections = getCharacterConnections(character.id);
+  const availableConnectionCategories = (
+    Object.keys(CONNECTION_CATEGORY_META) as ConnectionCategory[]
+  ).filter((cat) => connections.some((c) => c.categories.includes(cat)));
+  const filteredConnections =
+    connectionFilter === 'all'
+      ? connections
+      : connections.filter((c) => c.categories.includes(connectionFilter));
+  const visibleConnections = showAllConnections
+    ? filteredConnections
+    : filteredConnections.slice(0, 6);
 
   return (
     <div
@@ -1189,33 +1209,94 @@ export function CharacterProfileModal({
               </div>
             )}
 
-            {/* Close Circle */}
-            {character.closeFriends.length > 0 && (
+            {/* Structured Connections & Relationships */}
+            {connections.length > 0 && (
               <div className="mt-4 pt-4 border-t border-[#EFF3F4] dark:border-[#2F3336]">
-                <p className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA] mb-2">
-                  Friends & rivals
-                </p>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {character.closeFriends.map((fid) => {
-                    const fc = CHARACTER_BY_ID[fid];
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <p className="text-[13px] font-bold text-[#0F1419] dark:text-[#E7E9EA]">
+                    Connections & relationships ({connections.length})
+                  </p>
+                  {connections.length > 3 && (
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setConnectionFilter('all')}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                          connectionFilter === 'all'
+                            ? 'bg-[#0F1419] text-white border-[#0F1419] dark:bg-[#EFF3F4] dark:text-[#0F1419]'
+                            : 'bg-transparent text-[#536471] dark:text-[#71767B] border-[#EFF3F4] dark:border-[#2F3336] hover:bg-[#F7F9F9] dark:hover:bg-[#16181C]'
+                        }`}
+                      >
+                        All
+                      </button>
+                      {availableConnectionCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setConnectionFilter(cat)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                            connectionFilter === cat
+                              ? 'bg-[#0F1419] text-white border-[#0F1419] dark:bg-[#EFF3F4] dark:text-[#0F1419]'
+                              : 'bg-transparent text-[#536471] dark:text-[#71767B] border-[#EFF3F4] dark:border-[#2F3336] hover:bg-[#F7F9F9] dark:hover:bg-[#16181C]'
+                          }`}
+                        >
+                          {CONNECTION_CATEGORY_META[cat].label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {visibleConnections.map((conn) => {
+                    const fc = CHARACTER_BY_ID[conn.targetId];
                     if (!fc) return null;
                     return (
                       <button
-                        key={fid}
+                        key={conn.targetId}
                         type="button"
-                        onClick={() => onSelectCharacter(fid)}
-                        className="inline-flex items-center gap-1.5 pr-3 pl-1 py-1 rounded-full bg-[#F7F9F9] dark:bg-[#16181C] hover:bg-[#EFF3F4] dark:hover:bg-[#202327] text-[12px] font-medium text-[#0F1419] dark:text-[#E7E9EA] transition-colors"
+                        onClick={() => onSelectCharacter(conn.targetId)}
+                        className="text-left flex items-start gap-2.5 p-2.5 rounded-xl border border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9] dark:bg-[#16181C] hover:bg-[#EFF3F4] dark:hover:bg-[#202327] transition-colors"
                       >
                         <CharacterAvatar
                           character={fc}
                           portraitStyle={currentPortraitStyle}
-                          size="xs"
+                          size="sm"
                         />
-                        <span>{fc.name}</span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-[12.5px] font-bold text-[#0F1419] dark:text-[#E7E9EA] truncate">
+                              {fc.name}
+                            </span>
+                            {conn.categories.map((cat) => (
+                              <span
+                                key={cat}
+                                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold leading-none ${CONNECTION_CATEGORY_META[cat].badgeClass}`}
+                              >
+                                {CONNECTION_CATEGORY_META[cat].label}
+                              </span>
+                            ))}
+                          </div>
+                          {conn.summary && (
+                            <p className="text-[11px] text-[#536471] dark:text-[#71767B] leading-snug line-clamp-2">
+                              {conn.summary}
+                            </p>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
                 </div>
+                {filteredConnections.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllConnections((prev) => !prev)}
+                    className="mt-2 text-[12px] font-semibold text-[#1D9BF0] hover:underline"
+                  >
+                    {showAllConnections
+                      ? 'Show fewer'
+                      : `Show all ${filteredConnections.length} connections`}
+                  </button>
+                )}
               </div>
             )}
 

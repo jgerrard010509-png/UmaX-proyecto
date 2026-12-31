@@ -47,8 +47,8 @@ async function main() {
 
   console.log('1) Character A-Z & Full Registry Audit...');
   const audit = runCharacterCoverageAudit();
-  assert.equal(audit.totalMasterCharacters, 175);
-  assert.equal(audit.totalRecruitableExpected, 146);
+  assert.equal(audit.totalMasterCharacters, 176);
+  assert.equal(audit.totalRecruitableExpected, 147);
   assert.equal(audit.totalStaffExcluded, 29);
   assert.deepEqual(audit.duplicateMasterIds, []);
   assert.equal(audit.masterSortedAZ, true);
@@ -130,7 +130,8 @@ async function main() {
     for (let i = 0; i < DAILY_LIMITS.maxTurnsPerDay; i++) {
       tFull.dailyActions = recordTrainerAction(tFull, 'training', 4);
     }
-    assert.equal(canPerformTrainerAction(tFull, 'race', 4, healthy).code, 'day-full');
+    assert.equal(canPerformTrainerAction(tFull, 'training', 4, healthy).code, 'day-full');
+    assert.equal(canPerformTrainerAction(tFull, 'race', 4, healthy).ok, true);
   }
 
   console.log('3) Scout AI Pitch Ownership Guard...');
@@ -270,8 +271,8 @@ async function main() {
   }
 
   console.log('7) 146-Char Plushie Catalog (292 total) & Non-Repeating Own-Plushie Reactions...');
-  assert.equal(ORDINARY_CHARACTER_PLUSHIES.length, 146);
-  assert.equal(GIANT_CHARACTER_PLUSHIES.length, 146);
+  assert.equal(ORDINARY_CHARACTER_PLUSHIES.length, 147);
+  assert.equal(GIANT_CHARACTER_PLUSHIES.length, 147);
   const seenMsgs: string[] = [];
   const r1 = pickNonRepeatingOwnPlushieReaction('rulership', 'Rulership', seenMsgs);
   seenMsgs.push(r1.id);

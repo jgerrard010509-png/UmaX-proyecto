@@ -105,7 +105,7 @@ await test('2. Global calendar covers all 11 overseas countries and US Grade 1/2
 await test('3. 146/146 Character Objectives pass full calendar validation + multi-race targets configured', () => {
   const validation = validateCareerObjectivesAgainstCalendar();
   assert.equal(validation.valid, true, `Broken refs: ${JSON.stringify(validation.brokenReferences)}`);
-  assert.equal(Object.keys(CHARACTER_OBJECTIVES_BY_ID).length, 146);
+  assert.equal(Object.keys(CHARACTER_OBJECTIVES_BY_ID).length, 147);
 
   const orfevre = CHARACTER_OBJECTIVES_BY_ID['orfevre'];
   assert.ok(orfevre);

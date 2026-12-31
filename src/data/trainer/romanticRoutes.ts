@@ -691,6 +691,15 @@ export const EXPLICIT_ROMANTIC_ROUTES: Record<string, ExplicitRomanticRouteEntry
     scene4: '“Even past the big races, holding your hand on sunny walks feels like winning first place.”',
     endingLine: '“I really, really love you, Trainer — let’s stay happy together forever!”',
   },
+  'maurice': {
+    routeTitle: 'Quietly Locked In',
+    routeTheme: 'Unhurried humility and steadfast mutual trust deepening naturally into warm devotion.',
+    scene1: '“Thanks for never rushing me during the slow days. Running beside someone calm makes locking in feel effortless.”',
+    scene2: '“Taking a quiet walk far away from headlines and cameras… yeah, this is easily the best part of my week.”',
+    scene3: '“I always duck out when people hype me up online. Somehow when you look at me proud, I don’t want to look away.”',
+    scene4: '“Even after the big trips to Hong Kong and the roaring grandstands fade out, I still save my calmest smiles for you.”',
+    endingLine: '“I’m no good at fancy speeches—so I’ll just say it honestly. I love you, Trainer. Stay with me awhile.”',
+  },
   'meisho-doto': {
     routeTitle: 'Steadier Together',
     routeTheme: 'Gentle clumsiness finding unwavering safety and blossoming confidence.',

@@ -267,6 +267,8 @@ export const FAKE_CREATOR_REACTION_ENTRIES: FakeCreatorReactionEntry[] = [
     'OMEN CHECK FAILURE: Consult her fortune beads frantically—Shiraoki-sama screams HUGE FALSE OMEN alert!'),
   makeFake('matikanetannhauser', 'Matikanetannhauser', 0.6,
     'CLUMSY DOUBT: Blink adorably ("Mambo...? Wait no, that sounds super made up!") laughing it off lightly.'),
+  makeFake('maurice', 'Maurice', 0.9,
+    'PLAINSMAN SKEPTICISM: Tilt her head calmly and wave off the claim—big flashy bragging never matches how real builders actually talk.'),
   makeFake('mayano-top-gun', 'Mayano Top Gun', 0.8,
     'RADAR LOCK FAIL: Call "Negative ghostrider!"—her radar caught zero verified creator signature!'),
   makeFake('mei-satake', 'Mei Satake', 1.0,

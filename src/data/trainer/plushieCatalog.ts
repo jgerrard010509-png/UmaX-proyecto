@@ -399,6 +399,11 @@ export const EXPLICIT_OWN_PLUSHIE_REACTIONS: Record<string, [string, string, str
     'Super squishable cheeks!! Putting her right beside my lucky tissue pack!',
     'Knowing you aimed for mine makes me feel like a real star!!',
   ],
+  'maurice': [
+    'Whoa, you actually grabbed one of me…? Hah, kinda embarrassing—still, thank you, Trainer.',
+    'Wait, the little braided tail stitch is actually super cute. I’ll keep her tucked safe on my shelf.',
+    'Just promise you won’t post a photo of me hugging it online… okay? Thanks for winning her.',
+  ],
   'mayano-top-gun': [
     'ROGER THAT!! Mini Top Gun pilot reporting for cuddly desk duty!!',
     'Super cool sunglasses stitching!! Thanks, best wingman-Trainer!!',
@@ -816,8 +821,8 @@ const GIANT_PLUSHIE_ENTRIES: CharacterPlushieEntry[] = UMAMUSUME_CHARACTERS
   .sort((a, b) => a.name.localeCompare(b.name));
 
 /**
- * Strictly A–Z complete plushie catalog covering ALL 146 recruitable Umamusume
- * (ordinary + rare giant variants = 292 total collectible plushies).
+ * Strictly A–Z complete plushie catalog covering ALL 147 recruitable Umamusume
+ * (ordinary + rare giant variants = 294 total collectible plushies).
  */
 export const CHARACTER_PLUSHIE_CATALOG: CharacterPlushieEntry[] = [
   ...ORDINARY_PLUSHIE_ENTRIES,

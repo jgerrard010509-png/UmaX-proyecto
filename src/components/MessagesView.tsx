@@ -1119,7 +1119,7 @@ export function MessagesView({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search 175 characters..."
+                  placeholder="Search 176 characters..."
                   className="w-full pl-8 pr-2.5 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-xs text-[#0F1419] dark:text-[#E7E9EA] placeholder:text-[#536471] focus:outline-none focus:ring-2 focus:ring-[#1D9BF0]"
                 />
               </div>
@@ -1710,7 +1710,7 @@ export function MessagesView({
                 Select a conversation
               </p>
               <p className="mt-1.5 text-[14px] text-[#536471] dark:text-[#71767B] max-w-sm">
-                Chat 1-on-1 with any of the 175 characters or start a multi-Uma group chat in full-screen comfort.
+                Chat 1-on-1 with any of the 176 characters or start a multi-Uma group chat in full-screen comfort.
               </p>
               <div className="mt-5 flex items-center gap-2.5">
                 <button

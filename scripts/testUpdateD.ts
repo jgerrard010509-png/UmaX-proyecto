@@ -73,7 +73,7 @@ console.log('\n=== UmaX Update D Verification Suite ===\n');
 await test('1. Enhanced calendar & objective validation passes with zero errors (154 JP + 315 Intl = 469)', () => {
   const val = validateCareerObjectivesAgainstCalendar();
   assert.equal(val.valid, true, JSON.stringify(val));
-  assert.equal(val.totalCharacters, 146);
+  assert.equal(val.totalCharacters, 147);
   assert.deepEqual(val.brokenReferences, []);
   assert.deepEqual(val.duplicateObjectiveIds, []);
   assert.deepEqual(val.duplicateRaceIds, []);
@@ -217,7 +217,7 @@ await test('3. Global female pronoun consistency across all 146 character object
     (sum, b) => sum + b.career.length + b.personal.length + b.hidden.length + b.legacy.length,
     0
   );
-  assert.equal(totalCount, 1656);
+  assert.equal(totalCount, 1981);
 });
 
 await test('4. Mandatory overseas invitations auto-generate, bypass 4-invite cap, and link objective IDs', () => {
@@ -429,6 +429,34 @@ await test('7. Mandatory overseas race day lock, actionable message, +30d Extend
   const arcRace = getAnyRaceById('prix-arc-de-triomphe')!;
   const orfInFrance = {
     ...orf,
+    raceHistory: [
+      {
+        id: 'orf-debut',
+        occurrenceKey: 'make-debut::1',
+        raceId: 'make-debut',
+        raceName: 'Make Debut',
+        grade: 'Debut' as const,
+        country: 'Japan',
+        racetrack: 'Hanshin',
+        surface: 'Turf' as const,
+        distance: '1600m Turf',
+        isInternational: false,
+        year: 1,
+        month: 6,
+        day: 1,
+        finishPosition: 1,
+        fieldSize: 12,
+        status: 'won' as const,
+        notableRivals: [],
+        triggeredSkills: [],
+        rewards: { skillPointsGain: 35, bondDelta: 1.5, reputationDelta: 2, statGain: {} },
+        conditions: { weather: 'Sunny' as const, trackCondition: 'Firm' as const, paceTempo: 'Standard' as const },
+        encouragementChoice: 'calm' as const,
+        score: 750,
+        recordedAt: new Date().toISOString(),
+        dayNumber: 1,
+      },
+    ],
     currentLocationCountry: 'France',
     overseasTrip: {
       active: true,

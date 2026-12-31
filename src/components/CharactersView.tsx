@@ -132,7 +132,7 @@ export function CharactersView({
           />
         </div>
 
-        {/* Status Filters (All 175 / Playable / Upcoming / Cast) */}
+        {/* Status Filters (All 176 / Playable / Upcoming / Cast) */}
         <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
           {([
             { id: 'All', label: `All ${UMAMUSUME_CHARACTERS.length}` },

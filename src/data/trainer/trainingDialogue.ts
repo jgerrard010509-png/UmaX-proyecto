@@ -1132,6 +1132,21 @@ export const EXPLICIT_DIALOGUE_BY_ID: Record<string, ExplicitDialogueEntry> = {
     onCareerEnding: ['…Aw, stepping off the track makes me sniffly. Still — best team, best Trainer, best memories ever!'],
     onRetired: ['Still cheering Team Canopus louder than the stadium speakers!', 'Thank you for believing in this unpolished gem!'],
   },
+  'maurice': {
+    byEnergy: {
+      energetic: ['Morning. Legs feel pretty light today—just point me at the turf when you want me to lock in.', 'Tail’s braided cleanly and mood is easy. Good day to stack honest strides, Trainer.'],
+      normal: ['No rush, no drama. Let’s take each rep cleanly and keep the rhythm steady.', 'Feeling grounded. You say the cue, and I’ll flip the switch right on time.'],
+      tired: ['Whew… mind stayed locked in a bit long there. Mind if I circle my ears and catch my breath?', 'Even steady runners appreciate a quiet water break before the next set.'],
+      exhausted: ['Okay, fair… running on fumes doesn’t teach anybody anything smart. Let’s rest up.', 'Thanks for stopping me before I pushed stubbornly past empty, Trainer.'],
+      depleted: ['Completely wiped out. Heading back to Miho Dorm for a long quiet nap—see you fresh tomorrow.'],
+    },
+    ambientTap: ['Heh… saw a couple of local kids staring earlier, so I slipped them a quick tongue-out face.', 'Whoa, please close that phone tab—I really don’t handle reading compliments about myself online.', 'Those fancy Mejiro antiques at my parents’ place still make me tiptoe… glad Tracen’s simpler.'],
+    onSuccess: ['Oh—nice, that actually clicked cleanly. Guess focusing really paid off.', 'Solid split. Not bad for taking things one honest step at a time.'],
+    onFailure: ['Ah, mistimed the break slightly. No excuses—I’ll sort it out on the next lap.', 'Little clunky there… give me a second to shake my ears loose and reset.'],
+    onInjury: ['Ouch—okay, I heard that clearly. Straight to the Infirmary, no arguing.', 'Appreciate you keeping calm and getting me checked right away.'],
+    onCareerEnding: ['…Huh. Didn’t expect leaving the gate to hit this quietly. Thanks for staying patient from the slow days all the way here, Trainer.'],
+    onRetired: ['Still watching races casually—and still making goofy faces when the kids wave.', 'Every step from our debut onward felt genuinely ours, Trainer.'],
+  },
   'mayano-top-gun': {
     byEnergy: {
       energetic: ['I COPY!! Top Gun ready for supersonic takeoff today!!', 'Engines roaring bright — watch me nail every turn super cool!'],

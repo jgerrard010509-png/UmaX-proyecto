@@ -204,8 +204,8 @@ test('Character modifiers differ sharply across distinct personalities', () => {
 // ---------------------------------------------------------------------------
 test('All 146 eligible Umamusume have unique individual profiles sorted strictly A–Z', () => {
   const eligible = UMAMUSUME_CHARACTERS.filter(isRecruitableUma);
-  assert.equal(eligible.length, 146, `expected 146 eligible Umas, got ${eligible.length}`);
-  assert.equal(CHARACTER_RELATIONSHIP_PROFILES_LIST.length, 146, 'expected 146 relationship profiles');
+  assert.equal(eligible.length, 147, `expected 147 eligible Umas, got ${eligible.length}`);
+  assert.equal(CHARACTER_RELATIONSHIP_PROFILES_LIST.length, 147, 'expected 147 relationship profiles');
 
   const seenIds = new Set<string>();
   const missing: string[] = [];
@@ -234,7 +234,7 @@ test('All 146 eligible Umamusume have unique individual profiles sorted strictly
   }
 
   const stats = getProfileSourceBreakdown();
-  assert.equal(stats.total, 146);
+  assert.equal(stats.total, 147);
   console.log(`        Profile sources: ${stats.researched} researched, ${stats.canonDerivedDetailed} canon-derived-detailed`);
 });
 
@@ -491,7 +491,7 @@ test('Scout pool rotation changes list across refreshes, excludes recruited/NPCs
   assert.notDeepEqual(r1.poolIds, r2.poolIds, 'refresh MUST rotate to a different pool');
 
   // Underlying TRAINEE_PROFILES_LIST stays strictly A–Z with individualized fields
-  assert.equal(TRAINEE_PROFILES_LIST.length, 146);
+  assert.equal(TRAINEE_PROFILES_LIST.length, 147);
   for (let i = 1; i < TRAINEE_PROFILES_LIST.length; i++) {
     assert.ok(
       TRAINEE_PROFILES_LIST[i - 1].name.localeCompare(TRAINEE_PROFILES_LIST[i].name) <= 0
@@ -533,7 +533,7 @@ test('Consolidated relationship registry exists with all 146 profiles and zero l
   assert.equal(fs.existsSync(path.join(baseDir, 'profilesAtoG.ts')), false);
   assert.equal(fs.existsSync(path.join(baseDir, 'profilesHtoN.ts')), false);
   assert.equal(fs.existsSync(path.join(baseDir, 'profilesOtoZ.ts')), false);
-  assert.equal(CHARACTER_RELATIONSHIP_PROFILES_LIST.length, 146);
+  assert.equal(CHARACTER_RELATIONSHIP_PROFILES_LIST.length, 147);
 });
 
 // ---------------------------------------------------------------------------

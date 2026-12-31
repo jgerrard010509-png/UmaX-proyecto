@@ -143,7 +143,50 @@ await test('3. Strict date-based race eligibility locks future races (e.g. Fairy
   assert.equal(locked.code, 'future-race');
   assert.equal(locked.daysAway, 7);
 
-  // On race day itself -> allowed!
+  // Before completing Debut, G3 Fairy Stakes is blocked by debut-required
+  const debutBlocked = getRaceEligibility({
+    trainee: tr,
+    race: fairy,
+    dayNumber: raceDayOffset,
+    epochDateKey: simEpoch,
+  });
+  assert.equal(debutBlocked.canEnter, false);
+  assert.equal(debutBlocked.code, 'debut-required');
+
+  // After completing Debut, G3 Fairy Stakes is allowed on race day itself!
+  tr.raceHistory = [
+    {
+      id: 'rh-test-debut',
+      occurrenceKey: 'nakayama-make-debut-jan-2027',
+      raceId: 'nakayama-make-debut-jan',
+      raceName: 'Make Debut (Nakayama)',
+      grade: 'Debut',
+      gradeLabel: 'Debut',
+      country: 'Japan',
+      racetrack: 'Nakayama',
+      surface: 'Turf',
+      distance: '1600m',
+      distanceMeters: 1600,
+      distanceCategory: 'Mile',
+      isInternational: false,
+      year: 2027,
+      month: 1,
+      day: 1,
+      dayNumber: 1,
+      simDateKey: '2027-01-01',
+      finishPosition: 1,
+      fieldSize: 12,
+      status: 'won',
+      notableRivals: [],
+      triggeredSkills: [],
+      rewards: { skillPointsGain: 20, bondDelta: 1, reputationDelta: 2, statGain: { speed: 2, stamina: 1, power: 1, guts: 1, wit: 1 } },
+      conditions: { weather: 'Sunny', trackCondition: 'Firm', paceTempo: 'Standard' },
+      encouragementChoice: 'calm',
+      score: 100,
+      scoreBreakdown: [{ label: 'Base Score', value: 100 }],
+      recordedAt: '2027-01-01T00:00:00.000Z',
+    },
+  ];
   const todayOk = getRaceEligibility({
     trainee: tr,
     race: fairy,
@@ -298,7 +341,7 @@ await test('7. International invitations, discuss, accept/travel, acclimation ti
 });
 
 await test('8. Character-specific international objectives & 146/146 A-Z integrity', () => {
-  assert.equal(CHARACTER_OBJECTIVES_LIST.length, 146);
+  assert.equal(CHARACTER_OBJECTIVES_LIST.length, 147);
   const expected: Array<[string, string]> = [
     ['orfevre', 'prix-arc-de-triomphe'],
     ['gentildonna', 'dubai-sheema-classic'],

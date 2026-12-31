@@ -11,10 +11,15 @@
  */
 
 import { UMAMUSUME_CHARACTERS } from '../characters.js';
-import type { RaceEvent } from '../racesLorebook.js';
+import {
+  getRaceDistanceCategory,
+  parseRaceDistanceMeters,
+  type RaceEvent,
+} from '../racesLorebook.js';
 import { getHistoricalWinnersForRace } from '../historicalRaceRecords.js';
+import { getDocumentedRivalsForCharacter } from '../relationships/characterConnections.js';
 import type { RaceFieldEntry, RunningStyle, TraineeRecord } from '../../types/social.js';
-import { isRecruitableUma } from './traineeProfiles.js';
+import { TRAINEE_PROFILE_BY_ID, isRecruitableUma } from './traineeProfiles.js';
 
 export interface MobRunnerDef {
   id: string;
@@ -82,7 +87,49 @@ export function generateRaceField(params: {
     });
   }
 
-  // 2) Add a couple more random canon Uma contenders
+  // 2) Boost explicitly documented rivals compatible with this race's surface & distance
+  //    (Friends, roommates, or classmates who are NOT documented rivals are NOT boosted.)
+  const documentedRivalIds = getDocumentedRivalsForCharacter(trainee.charId);
+  const rankOk = (rank: string) => rank === 'A' || rank === 'B' || rank === 'C' || rank === 'D';
+  const raceDistMeters = parseRaceDistanceMeters(race.distance);
+  const raceDistCat = getRaceDistanceCategory(raceDistMeters);
+  const compatibleRivals = documentedRivalIds
+    .filter((id) => !chosenIds.has(id))
+    .map((id) => UMAMUSUME_CHARACTERS.find((c) => c.id === id && isRecruitableUma(c)))
+    .filter((c): c is NonNullable<typeof c> => {
+      if (!c) return false;
+      const prof = TRAINEE_PROFILE_BY_ID[c.id];
+      if (!prof) return false;
+      const surfRank = race.surface === 'Dirt' ? prof.aptitudes.dirt : prof.aptitudes.turf;
+      const distRank =
+        raceDistCat === 'Sprint'
+          ? prof.aptitudes.sprint
+          : raceDistCat === 'Mile'
+            ? prof.aptitudes.mile
+            : raceDistCat === 'Medium'
+              ? prof.aptitudes.medium
+              : prof.aptitudes.long;
+      return rankOk(surfRank) && rankOk(distRank);
+    });
+
+  const maxRivalSlots = Math.min(race.grade === 'G1' ? 2 : race.grade === 'G2' ? 2 : 1, slotsNeeded - entries.length);
+  let rivalsAdded = 0;
+  for (const rv of [...compatibleRivals].sort(() => rng() - 0.5)) {
+    if (rivalsAdded >= maxRivalSlots) break;
+    // Noticeably higher appearance rate (~70%) without forcing every race to be identical
+    if (rng() > 0.7) continue;
+    chosenIds.add(rv.id);
+    entries.push({
+      name: rv.name,
+      charId: rv.id,
+      isMob: false,
+      runningStyle: rv.runningStyle,
+      estimatedScore: Math.round(gradeTarget + 4 + (rng() - 0.4) * 38),
+    });
+    rivalsAdded++;
+  }
+
+  // 3) Add a couple more random canon Uma contenders
   const eligibleCanon = UMAMUSUME_CHARACTERS.filter(
     (c) => isRecruitableUma(c) && !chosenIds.has(c.id)
   );

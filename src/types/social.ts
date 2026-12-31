@@ -514,13 +514,29 @@ export type AptitudeRank = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
 export type TrainingStatKey = 'speed' | 'stamina' | 'power' | 'guts' | 'wit';
 export type TraineeMood = 'Great' | 'Good' | 'Normal' | 'Bad' | 'Awful';
 
+export type RaceNegativeSkillId =
+  | 'right-handed-x'
+  | 'left-handed-x'
+  | 'wet-conditions-x'
+  | 'heavy-track-x'
+  | 'spring-runner-x'
+  | 'summer-runner-x'
+  | 'fall-runner-x'
+  | 'winter-runner-x'
+  | 'sprint-x'
+  | 'mile-x'
+  | 'medium-x'
+  | 'long-x'
+  | `course-${string}-x`;
+
 export type NegativeConditionId =
   | 'practice-poor'
   | 'migraine'
   | 'night-owl'
   | 'slacker'
   | 'slow-metabolism'
-  | 'minor-strain';
+  | 'minor-strain'
+  | RaceNegativeSkillId;
 
 export interface TraineeStats {
   speed: number;
@@ -560,6 +576,14 @@ export interface TraineeActiveCondition {
   inInfirmary?: boolean;
   narrativeNote?: string;
   source: 'canon' | 'gameplay';
+  // Update F: Negative Race Conditions (Purple Skills)
+  category?: 'medical' | 'race-negative';
+  isPurpleSkill?: boolean;
+  affectedStat?: TrainingStatKey;
+  statPenalty?: number;
+  raceContextTag?: string;
+  removableWithSp?: boolean;
+  removeSpCost?: number;
 }
 
 export interface TrainingHistoryEntry {
@@ -649,6 +673,8 @@ export interface TraineeObjective {
   completedDay?: number;
   progressCurrent?: number;
   progressTarget?: number;
+  rewardClaimed?: boolean;
+  rewardSummary?: string;
 }
 
 export type RomanticRouteStage =
@@ -744,6 +770,7 @@ export interface TraineeRecord {
   currentLocationCountry?: string;
   overseasTrip?: OverseasTripState | null;
   internationalInvitations?: InternationalInvitation[];
+  claimedObjectiveIds?: string[];
 }
 
 export interface RaceHistoryRecord {
@@ -782,6 +809,9 @@ export interface RaceHistoryRecord {
   score: number;
   scoreBreakdown?: Array<{ label: string; value: number }>;
   milestoneTag?: string;
+  negativeConditionAcquired?: TraineeActiveCondition;
+  encounteredRivalIds?: string[];
+  completedObjectiveTitles?: string[];
   recordedAt: string;
 }
 
@@ -936,6 +966,7 @@ export interface CareerLogEntry {
   text: string;
   detail?: string;
   expandedDialogue?: string;
+  dedupeKey?: string;
   createdAt: string;
 }
 
@@ -1154,6 +1185,8 @@ export interface RaceDayOutcome {
   fullFieldOrder?: RaceFieldEntry[];
   milestoneTag?: string;
   purseDisplay?: string;
+  negativeConditionAcquired?: TraineeActiveCondition;
+  encounteredRivalIds?: string[];
 }
 
 export type RaceParticipationStatus =

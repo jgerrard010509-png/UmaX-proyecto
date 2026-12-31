@@ -30,7 +30,7 @@ const recruitable = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).sort((a, b) =>
 console.log('=== UmaX Chibi / Plushie Asset Verification ===');
 
 // 1. Canonical count, A-Z order, zero duplicates
-assert.equal(CHARACTER_SPRITE_ASSETS_LIST.length, 146, 'Must have 146 recruitable Umamusume');
+assert.equal(CHARACTER_SPRITE_ASSETS_LIST.length, 147, 'Must have 147 recruitable Umamusume');
 for (let i = 0; i < CHARACTER_SPRITE_ASSETS_LIST.length; i++) {
   const entry = CHARACTER_SPRITE_ASSETS_LIST[i];
   if (i > 0) {
@@ -59,12 +59,12 @@ console.log('  PASS [1]: 146/146 entries strictly A–Z with individualized trai
 
 // 2. Coverage breakdown honesty
 const summary = getChibiAssetCoverageSummary();
-assert.equal(summary.total, 146);
-assert.equal(summary.researched, 146);
+assert.equal(summary.total, 147);
+assert.equal(summary.researched, 147);
 assert.equal(summary.obtained, 136);
 assert.equal(summary.created, 6);
-assert.equal(summary.pending, 4);
-assert.equal(summary.obtained + summary.created + summary.pending, 146);
+assert.equal(summary.pending, 5);
+assert.equal(summary.obtained + summary.created + summary.pending, 147);
 console.log(
   `  PASS [2]: Asset breakdown verified — obtained=${summary.obtained}, created=${summary.created}, pending=${summary.pending}`
 );
@@ -79,7 +79,7 @@ for (const entry of CHARACTER_SPRITE_ASSETS_LIST.filter((e) => e.assetStatus ===
 console.log('  PASS [3]: All 6 custom-generated SD chibi illustrations verified on disk');
 
 // 4. Plushie catalog links cleanly to chibi asset registry
-assert.equal(CHARACTER_PLUSHIE_CATALOG.length, 292);
+assert.equal(CHARACTER_PLUSHIE_CATALOG.length, 294);
 for (const p of CHARACTER_PLUSHIE_CATALOG) {
   assert.ok(CHARACTER_SPRITE_ASSET_BY_ID[p.charId], `Plushie ${p.id} missing chibi asset entry`);
 }

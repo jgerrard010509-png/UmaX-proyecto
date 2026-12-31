@@ -775,7 +775,7 @@ export function ActivitiesView({
                 type="text"
                 value={charQuery}
                 onChange={(e) => setCharQuery(e.target.value)}
-                placeholder="Search any of 175 characters..."
+                placeholder="Search any of 176 characters..."
                 className="w-full pl-9 pr-3 py-1.5 rounded-full bg-white dark:bg-black border border-[#CFD9DE] dark:border-[#2F3336] text-[13px] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
               />
             </div>

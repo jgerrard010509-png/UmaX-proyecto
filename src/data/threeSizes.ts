@@ -76,6 +76,7 @@ export const OFFICIAL_THREE_SIZES: Record<string, string> = {
   "marvelous-sunday": "B87-W52-H77",
   "matikanefukukitaru": "B84-W59-H83",
   "matikanetannhauser": "B80-W55-H80",
+  "maurice": "B87-W56-H85",
   "mayano-top-gun": "B75-W51-H73",
   "meisho-doto": "B99-W61-H89",
   "mejiro-ardan": "B87-W56-H85",

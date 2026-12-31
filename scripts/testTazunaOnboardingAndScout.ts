@@ -341,7 +341,7 @@ async function runAsyncAndScoutTests() {
 
   // Scout trust-vs-boundary separation
   test('Scout refusalTriggers exclude safeguarding boilerplate across all 146 profiles while boundaryProtection stays active', () => {
-    assert.equal(TRAINEE_PROFILES_LIST.length, 146);
+    assert.equal(TRAINEE_PROFILES_LIST.length, 147);
     for (const p of TRAINEE_PROFILES_LIST) {
       assert.doesNotMatch(
         p.refusalTriggers,

@@ -96,7 +96,7 @@ async function main() {
   // 1. A–Z Registry Completeness & Personality Differentiation
   // -------------------------------------------------------------------------
   await test('Blocking & reconciliation profile registry covers all 146 recruitable Umas sorted A–Z with valid tuning', () => {
-    assert.equal(BLOCKING_RECONCILIATION_PROFILES_LIST.length, 146);
+    assert.equal(BLOCKING_RECONCILIATION_PROFILES_LIST.length, 147);
     for (let i = 1; i < BLOCKING_RECONCILIATION_PROFILES_LIST.length; i++) {
       const prev = BLOCKING_RECONCILIATION_PROFILES_LIST[i - 1];
       const curr = BLOCKING_RECONCILIATION_PROFILES_LIST[i];

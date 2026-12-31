@@ -276,6 +276,7 @@ var SPEECH_QUIRKS_BY_ID = {
   "maruzensky": 'Maruzensky: nostalgic 80s retro slang ("super groovy!"), enthusiastic sports-car drive invites.',
   "matikanefukukitaru": 'Matikanefukukitaru: dramatic omens, fortune charms, "Shiraoki-sama!" panic spirals over luck.',
   "matikanetannhauser": 'Matikanetannhauser: cheerful clumsy charm dropping "Mambo!" or "Ei-ei-mun!" naturally.',
+  "maurice": "Maurice: laid-back, plainspoken warmth; flips to calm fierce focus on race day, flusters easily when reminded of her own fame online.",
   "mayano-top-gun": 'Mayano Top Gun: playful "Copy that!" fighter-jet slang, flirty grown-up posturing, eager for attention.',
   "mei-satake": "Mei Satake: bright pragmatic Project L'Arc coach energy, global ambition, upbeat tough encouragement.",
   "meisho-doto": "Meisho Doto: flustered apologies, clumsy mix-ups, painfully sweet devotion to doing her best.",
@@ -2395,7 +2396,8 @@ var UMAMUSUME_CHARACTERS = [
     "closeFriends": [
       "almond-eye",
       "chrono-genesis",
-      "curren-bouquetdor"
+      "curren-bouquetdor",
+      "maurice"
     ],
     "baseFollowers": 59873,
     "verified": true
@@ -3330,6 +3332,40 @@ var UMAMUSUME_CHARACTERS = [
     "baseFollowers": 216960,
     "verified": true,
     "status": "playable"
+  },
+  {
+    "id": "maurice",
+    "gameId": 1152,
+    "name": "Maurice",
+    "jpName": "\u30E2\u30FC\u30EA\u30B9",
+    "handle": "maurice",
+    "dorm": "Miho Dorm",
+    "era": "Upcoming",
+    "runningStyle": "Pace",
+    "primaryColor": "#B0495A",
+    "secondaryColor": "#F5E2A4",
+    "accentColor": "#F5E2A4",
+    "initials": "MR",
+    "catchphrase": "Take it easy, lock in when it matters, and leave the rest to honest effort.",
+    "bio": "Gentle, laid-back powerhouse voiced by Saku Mizuno. Awkwardly humble off the turf, yet unleashes extraordinary emotion-fueled concentration in the biggest mile and 2000m moments.",
+    "personality": "gentle, laid-back, earnest, humble, quietly focused powerhouse who entertains kids with silly tongue-out faces",
+    "voiceStyle": "warm, unhurried, unpretentious, softly embarrassed when praised or reminded of her fame",
+    "tags": [
+      "Mile",
+      "Miho",
+      "Late Bloomer",
+      "Hong Kong"
+    ],
+    "closeFriends": [
+      "gran-alegria",
+      "grass-wonder",
+      "logotype",
+      "sounds-of-earth",
+      "still-in-love"
+    ],
+    "baseFollowers": 48500,
+    "verified": true,
+    "status": "upcoming"
   },
   {
     "id": "mayano-top-gun",
@@ -11816,6 +11852,18 @@ var EXPLICIT_INTL_DIALOGUE_BY_ID = {
       win: "WE WON {race} IN {country}!! Wait \u2014 pinch my cheek, mun!!",
       lose: "#{pos} at {race}\u2026 Gave my fullest smile in {country} \u2014 zero regrets!",
       return: "Home sweet Tracen with a neatly stamped passport from {country}!!"
+    }
+  },
+  "maurice": {
+    templates: {
+      invitation: "Wait\u2026 {race} in {country}? Seriously? Well, if you think I\u2019m ready, let\u2019s give it an honest shot.",
+      discuss: "Long flight to {country}, huh\u2026 as long as I can stay grounded and lock in on race day, I\u2019m good.",
+      accept: "Alright, pack light and keep expectations humble. Looking forward to running in {country}.",
+      decline: "Fair call\u2014building steady footing here in Japan first feels plenty smart to me.",
+      arrive: "Made it to {country}. Nice air out here\u2026 kinda glad nobody\u2019s shoving a camera in my face yet.",
+      win: "Wait\u2014we really took {race} in {country}? Huh\u2026 guess when it matters, everything just clicks.",
+      lose: "#{pos} in {race}\u2026 tough field in {country}, but honest lessons stick best. Let\u2019s bounce back.",
+      return: "Back from {country} with quiet pride\u2014and please don\u2019t show me the overseas headlines yet."
     }
   },
   "mayano-top-gun": {
@@ -21199,6 +21247,30 @@ var RAW_CHARACTER_RELATIONSHIP_PROFILES = [
     note: 'GameTora highlights her "Ei, ei, mun!" spirit and Canopus teamwork.'
   },
   {
+    id: "maurice",
+    name: "Maurice",
+    open: "balanced",
+    bStyle: "disappointed_serious",
+    src: "researched",
+    traits: "Gentle, laid-back, humble powerhouse who entertains kids with goofy tongue-out faces yet unlocks extraordinary emotion-fueled concentration in big moments.",
+    social: "Easygoing Miho Dorm roommate to Gran Alegria; respects Grass Wonder deeply; enjoys genuine banter with rival Logotype.",
+    comm: "Warm, plainspoken, unpretentious; softly flustered when confronted with praise or fame online.",
+    trust: "Earns steadily through patience\u2014never rushing her late-blooming growth builds unbreakable loyalty.",
+    aff: "Quiet, grounded, deeply genuine warmth without theatrical flair.",
+    rom: "Unhurried and heartfelt; values calm mutual ease over grand spectacle.",
+    jeal: "Low; prefers honest clarity and secure trust.",
+    comf: "Most relaxed away from flashy cameras and overly ornate settings (Mejiro antiques intimidate her!).",
+    adm: "Steady composure, unhurried belief, and quiet honesty.",
+    longing: "Checks in casually after intense focus sessions while circling/massaging her ears to unwind.",
+    dev: "Fiercely faithful once she chooses to lock in for someone.",
+    pref: "Quiet walks, relaxed sightseeing, honest feedback, low-pressure encouragement.",
+    dislike: "Hype overload, digging up praise about her online, rushing her pace.",
+    vuln: "Feeling awkward when others spotlight her reputation instead of her ordinary self.",
+    bound: "Calmly and politely draws a firm line whenever pushed or praised insincerely.",
+    mods: { trust: 1.25, comfort: 1.25, devotion: 1.2, admiration: 1.15 },
+    note: "Verified from official Dec 31, 2026 Cygames reveal & umamusu.wiki profile (voiced by Saku Mizuno, Miho Dorm, roommate Gran Alegria)."
+  },
+  {
     id: "mayano-top-gun",
     name: "Mayano Top Gun",
     open: "expressive",
@@ -23122,6 +23194,20 @@ var VERIFIED_PROFILE_OVERRIDES = {
     favoriteRecreation: "sightseeing",
     sourceNote: "gametora-verified"
   },
+  "maurice": {
+    aptitudes: { turf: "A", dirt: "G", sprint: "E", mile: "A", medium: "A", long: "G", front: "D", pace: "A", late: "B", end: "F" },
+    growthBonus: { speed: 14, stamina: 0, power: 10, guts: 6, wit: 0 },
+    baseStats: { speed: 112, stamina: 96, power: 114, guts: 104, wit: 98 },
+    difficulty: "moderate",
+    minBondRequired: 8,
+    minReputationRequired: 12,
+    recruitmentExpectation: "Stay patient through her slow early steps and build genuine mutual belief\u2014her focus ignites when she runs for someone she trusts.",
+    tazunaNote: "Maurice (+14% Speed, +10% Power, +6% Guts) blooms extraordinarily across Mile and 2000m Turf. Gentle off-track, unstoppable once locked in.",
+    preferredPitchStyle: "gentle",
+    recommendedForBeginners: true,
+    favoriteRecreation: "sightseeing",
+    sourceNote: "canon-derived"
+  },
   "mejiro-bright": {
     aptitudes: { turf: "A", dirt: "G", sprint: "F", mile: "C", medium: "A", long: "A", front: "G", pace: "D", late: "A", end: "A" },
     growthBonus: { speed: 0, stamina: 14, power: 0, guts: 8, wit: 8 },
@@ -23977,6 +24063,197 @@ var EVOLVED_SKILL_BY_ID = Object.fromEntries(
   EVOLVED_SKILLS_CATALOG.map((e) => [e.id, e])
 );
 
+// src/data/relationships/characterConnections.ts
+var CONNECTION_MAP = /* @__PURE__ */ new Map();
+function upsertOne(fromId, targetId, categories, summary, source) {
+  if (!fromId || !targetId || fromId === targetId) return;
+  let inner = CONNECTION_MAP.get(fromId);
+  if (!inner) {
+    inner = /* @__PURE__ */ new Map();
+    CONNECTION_MAP.set(fromId, inner);
+  }
+  const existing = inner.get(targetId);
+  if (existing) {
+    const mergedCats = [.../* @__PURE__ */ new Set([...existing.categories, ...categories])];
+    inner.set(targetId, {
+      targetId,
+      categories: mergedCats,
+      summary: summary.length >= existing.summary.length ? summary : existing.summary,
+      source: existing.source === "existing-circle" ? source : existing.source
+    });
+  } else {
+    inner.set(targetId, { targetId, categories: [...new Set(categories)], summary, source });
+  }
+}
+function link(a, b, cats, summaryA, summaryB, source = "umamusu-wiki", catsB) {
+  upsertOne(a, b, cats, summaryA, source);
+  upsertOne(b, a, catsB ?? cats, summaryB ?? summaryA, source);
+}
+link(
+  "maurice",
+  "gran-alegria",
+  ["roommate", "friend"],
+  "Miho Dorm roommate; fellow dominant miler (real-life dam of Suprema Reina together in 2024).",
+  "Miho Dorm roommate; fellow dominant miler sharing loud enthusiasm and quirky MiRules.",
+  "umamusu-wiki"
+);
+link(
+  "maurice",
+  "grass-wonder",
+  ["mentor", "family"],
+  "Respected upperclassman and mentor at Tracen (real-life grandsire via Screen Hero).",
+  "Underclassman who looks up to her earnestly (real-life grandsire connection via Screen Hero).",
+  "umamusu-wiki"
+);
+link(
+  "maurice",
+  "logotype",
+  ["friend", "rival"],
+  "Friend and fierce rival; Logotype upset her streak in the 2016 Yasuda Kinen before Maurice answered in the Tenno Sho (Autumn).",
+  "Friend and fierce rival; handed Maurice a famous upset in the 2016 Yasuda Kinen before their autumn rematch.",
+  "umamusu-wiki"
+);
+link(
+  "maurice",
+  "sounds-of-earth",
+  ["classmate", "generation"],
+  "Classmate and fellow member of the same racing generation at Tracen Academy.",
+  "Classmate and same-generation peer who shares her era of fierce turf competition.",
+  "umamusu-wiki"
+);
+link(
+  "maurice",
+  "still-in-love",
+  ["classmate"],
+  "Classmate at Tracen Academy.",
+  "Classmate at Tracen Academy.",
+  "umamusu-wiki"
+);
+link("special-week", "silence-suzuka", ["roommate", "friend", "mentor"], "Ritto Dorm roommate, closest confidante, and inspiring role model.", "Ritto Dorm roommate and cherished junior who brightens her quiet mornings.");
+link("vodka", "daiwa-scarlet", ["roommate", "rival", "friend"], "Ritto Dorm roommate and inseparable eternal rival pushing every stride.", "Ritto Dorm roommate and stubbornly inseparable rival on and off the track.");
+link("tokai-teio", "mayano-top-gun", ["roommate", "friend"], "Ritto Dorm roommate; energetic junior who mirrors her cheerful sparkle.", "Ritto Dorm roommate; endlessly admiring her bright, soaring race-day charm.");
+link("mejiro-mcqueen", "ikuno-dictus", ["roommate", "friend"], "Ritto Dorm roommate and disciplined planning partner who keeps schedules spotless.", "Ritto Dorm roommate and steady confidante sharing methodical care routines.");
+link("el-condor-pasa", "grass-wonder", ["roommate", "rival", "friend"], "Miho Dorm roommate, close friend, and fierce Golden Generation rival.", "Miho Dorm roommate, calm foil, and formidable rival from the Golden Generation.");
+link("mejiro-ryan", "ines-fujin", ["roommate", "friend"], "Miho Dorm roommate and hardworking friend who supports her training.", "Miho Dorm roommate and warm friend always trading stamina and budgeting advice.");
+link("rice-shower", "zenno-rob-roy", ["roommate", "friend"], "Miho Dorm roommate and fellow gentle book-loving confidante.", "Miho Dorm roommate and gentle inspiration who shares quiet reading afternoons.");
+link("kitasan-black", "satono-diamond", ["roommate", "friend", "rival"], "Ritto Dorm roommate, lifelong friend, and proud Classic-era rival.", "Ritto Dorm roommate, childhood friend, and cherished rival driving her dreams.");
+link("oguri-cap", "tamamo-cross", ["roommate", "rival", "friend"], "Ritto Dorm roommate, fellow powerhouse feeder, and legendary gray-coated rival.", "Ritto Dorm roommate, sharp-tongued friend, and unforgettable gray-coated rival.");
+link("winning-ticket", "tosen-jordan", ["roommate", "friend"], "Ritto Dorm roommate bringing lively energy to her emotional days.", "Ritto Dorm roommate who keeps up with her big-hearted energy and gym routines.");
+link("tm-opera-o", "biwa-hayahide", ["roommate", "friend"], "Ritto Dorm roommate and appreciative audience to her grand theatrical speeches.", "Ritto Dorm roommate who analyzes her eccentric poise with amused respect.");
+link("gold-ship", "stay-gold", ["roommate", "family"], "Ritto Dorm roommate and unpredictable chaotic senior from the Stay Gold line.", "Ritto Dorm roommate whose wild energy matches her own wandering spirit.");
+link("manhattan-cafe", "yukino-bijin", ["roommate", "friend"], "Miho Dorm roommate; bright city-dreamer who balances her quiet midnight vibe.", "Miho Dorm roommate who admires her calm grace and warm coffee routines.");
+link("king-halo", "haru-urara", ["roommate", "friend"], "Ritto Dorm roommate who brings out her fierce protective older-sister kindness.", "Ritto Dorm roommate and beloved supporter cheering loudly at every start.");
+link("matikanetannhauser", "matikanefukukitaru", ["roommate", "friend"], "Ritto Dorm roommate sharing the Matikane banner and steady daily laughs.", "Ritto Dorm roommate sharing lucky charms, laughter, and Matikane camaraderie.");
+link("mejiro-bright", "tsurumaru-tsuyoshi", ["roommate", "friend"], "Ritto Dorm roommate who matches her gentle pace with earnest determination.", "Ritto Dorm roommate offering quiet calm while she rebuilds her delicate strength.");
+link("mejiro-dober", "taiki-shuttle", ["roommate", "friend"], "Miho Dorm roommate whose huge cheerful warmth helps ease her shyness.", "Miho Dorm roommate sharing sunny encouragement and friendly warmth.");
+link("mihono-bourbon", "nishino-flower", ["roommate", "friend"], "Ritto Dorm roommate; sweet junior who treats her thoughtful care with warmth.", "Ritto Dorm roommate who looks up to her calm diligence and quiet kindness.");
+link("narita-brian", "tanino-gimlet", ["roommate", "friend"], "Ritto Dorm roommate sharing fierce presence and unbothered individuality.", "Ritto Dorm roommate who delights in dramatic flair alongside her solitary calm.");
+link("meisho-doto", "air-shakur", ["roommate", "friend"], "Ritto Dorm roommate balancing her anxious earnestness with dry blunt realism.", "Ritto Dorm roommate who quietly softens her sharp edges around earnest clumsiness.");
+link("gentildonna", "buena-vista", ["roommate", "rival", "friend"], "Ritto Dorm roommate and revered champion rival from their unforgettable 2012 Japan Cup clash.", "Ritto Dorm roommate and fierce successor rival pushing the pinnacle of middle distances.");
+link("orfevre", "dream-journey", ["roommate", "family", "mentor"], "Ritto Dorm roommate and older sister whose razor-sharp composure she fiercely respects.", "Ritto Dorm roommate and younger sister whose proud sovereign path she quietly guides.");
+link("special-week", "el-condor-pasa", ["rival", "friend", "generation"], "Golden Generation rival from their iconic 1999 Japan Cup showdown.", "Golden Generation rival who inspires her fierce global drive.");
+link("special-week", "grass-wonder", ["rival", "friend", "generation"], "Golden Generation rival; fought neck-and-neck across the 1999 Grand Prix races.", "Golden Generation rival whose blazing heart keeps her focused.");
+link("special-week", "seiun-sky", ["rival", "friend", "generation"], "Golden Generation rival whose clever front-running tactics keep her on her toes.", "Golden Generation rival she loves teasing and outsmarting on turf.");
+link("special-week", "king-halo", ["rival", "friend", "generation"], "Golden Generation rival and close friend proud of her first-rate grit.", "Golden Generation rival sharing deep respect across every Classic stage.");
+link("grass-wonder", "seiun-sky", ["rival", "generation"], "Golden Generation Classic-era rival across turf middle distances.");
+link("el-condor-pasa", "silence-suzuka", ["rival", "generation"], "Formidable mile/middle-distance rival tested in the 1998 Mainichi Okan.", "Younger Golden Generation challenger she met in the 1998 Mainichi Okan.");
+link("biwa-hayahide", "winning-ticket", ["rival", "friend", "generation"], "BNW Classic rival whose earnest passion balances her analytical poise.");
+link("biwa-hayahide", "narita-taishin", ["rival", "friend", "generation"], "BNW Classic rival; shared all three 1993 Classic podium battles.");
+link("winning-ticket", "narita-taishin", ["rival", "friend", "generation"], "BNW Classic rival and fiercely loyal trio friend.");
+link("biwa-hayahide", "narita-brian", ["family", "mentor"], "Older sister watching over her fiercely talented Triple Crown sibling.", "Younger sister pushing beyond her older sister\u2019s towering shadow.");
+link("mejiro-mcqueen", "tokai-teio", ["rival", "friend", "teammate"], "Defining spring Tenno Sho rival and fellow Team Spica pillar.");
+link("mejiro-mcqueen", "rice-shower", ["rival", "generation"], "Historic 1993 Tenno Sho (Spring) rival whose relentless pursuit denied a three-peat.");
+link("rice-shower", "mihono-bourbon", ["rival", "friend", "generation"], "1992 Kikuka Sho rival and supportive friend who trains tirelessly together.");
+link("tokai-teio", "symboli-rudolf", ["mentor", "family"], "Deeply admired academy legend and inspiration for her Classic dreams (RL sire).", "Talented prot\xE9g\xE9 carrying forward her unbeaten Classic pride (RL sire).");
+link("gran-alegria", "almond-eye", ["rival", "generation"], "Fierce rival across Japan\u2019s greatest modern mile and 2000m G1 stages (2020 Yasuda Kinen & Tenno Sho Autumn).");
+link("gran-alegria", "chrono-genesis", ["generation", "friend"], "Same-era G1 champion peer sharing top-tier mutual respect.");
+link("gran-alegria", "curren-bouquetdor", ["generation", "friend"], "Same-generation rival and friend across 2019\u20132021 turf championships.");
+link("almond-eye", "chrono-genesis", ["rival", "generation"], "Memorable 2020 Tenno Sho (Autumn) and Japan Cup rival.");
+link("almond-eye", "daring-tact", ["rival", "generation"], "Historic Triple Tiara rival clashed in the iconic 2020 Japan Cup.");
+link("almond-eye", "blast-onepiece", ["generation", "rival"], "Classic 2018-generation turf champion peer and Arima Kinen rival.");
+link("daring-tact", "chrono-genesis", ["rival", "generation"], "Respected older champion rival faced in major 2020\u20132021 G1 events.");
+link("agnes-tachyon", "manhattan-cafe", ["rival", "friend", "generation"], "Classic 2001 rival and curious fellow Miho/Ritto mystery figure.");
+link("agnes-tachyon", "jungle-pocket", ["rival", "friend", "generation"], "Fierce 2001 Classic rival whose raw speed pushed her experiments.");
+link("manhattan-cafe", "jungle-pocket", ["rival", "friend", "generation"], "2001 Derby and Japan Cup rival sharing quiet mutual respect.");
+link("jungle-pocket", "dantsu-flame", ["rival", "friend", "generation"], "2001 Classic rival from the fiercely contested Satsuki Sho & Derby.");
+link("tm-opera-o", "meisho-doto", ["rival", "friend", "generation"], "Inseparable 2000\u20132001 rival across six straight G1 runner-up duels.");
+link("tm-opera-o", "admire-vega", ["rival", "generation"], "1999 Classic rival across the Satsuki Sho, Derby, and Kikuka Sho.");
+link("tm-opera-o", "narita-top-road", ["rival", "friend", "generation"], "1999 Classic trio rival across the Derby and Kikuka Sho.");
+link("admire-vega", "narita-top-road", ["rival", "friend", "generation"], "1999 Classic rival bound by shared ambition and fierce Derby respect.");
+link("orfevre", "gentildonna", ["rival", "generation"], "Titans of the 2012 Japan Cup nose-to-nose showdown.");
+link("orfevre", "gold-ship", ["family", "rival", "generation"], "Stay Gold-line sister and unpredictable Grand Prix rival.");
+link("orfevre", "win-variation", ["rival", "generation"], "Relentless 2011 Classic and Arima Kinen rival finishing second behind her.");
+link("stay-gold", "dream-journey", ["family", "mentor"], "Fierce wandering mentor figure (RL sire of Dream Journey & Orfevre).");
+link("stay-gold", "orfevre", ["family", "mentor"], "Proud wandering lineage mentor (RL sire of Orfevre).");
+link("kitasan-black", "cheval-grand", ["rival", "generation"], "2017 Tenno Sho (Spring) and Japan Cup rival across grueling turf routes.");
+link("kitasan-black", "satono-crown", ["rival", "generation"], "Fierce 2016\u20132017 G1 rival across Takarazuka Kinen and Tenno Sho (Autumn).");
+link("satono-diamond", "satono-crown", ["family", "teammate"], "Fellow proud Satono-family teammate supporting each other\u2019s G1 crowns.");
+link("gold-ship", "fenomeno", ["rival", "generation"], "2012 Classic and Tenno Sho (Spring) rival.");
+link("verxina", "cheval-grand", ["family"], "Eldest sister of the proud Sasaki-family trio.", "Devoted middle sister honoring Verxina\u2019s proud G1 poise.");
+link("verxina", "vivlos", ["family"], "Eldest sister lovingly guiding her bright youngest sister.", "Energetic youngest sister looking up to Verxina\u2019s grace.");
+link("cheval-grand", "vivlos", ["family"], "Middle sister quietly keeping up with Vivlos\u2019s sparkle.", "Youngest sister teasingly cheering on her hard-working sister.");
+link("verxina", "gentildonna", ["rival", "generation"], "Relentless 2012 Fillies\u2019 Triple Tiara rival finishing second across all three legs.");
+link("symboli-rudolf", "air-groove", ["teammate", "friend"], "Student Council President and Vice President running Tracen side by side.");
+link("air-groove", "admire-groove", ["family", "mentor"], "Proud mother-daughter legacy figure (RL dam of Admire Groove).", "Fierce daughter striving to honor and surpass her Empress heritage (RL dam).");
+link("air-groove", "mejiro-dober", ["rival", "generation"], "Classic-era rival across the 1997\u20131998 mares\u2019 turf championships.");
+link("mejiro-mcqueen", "mejiro-ryan", ["family", "generation"], "Fellow Mejiro clan stalwart and close cousin-era rival.");
+link("mejiro-mcqueen", "mejiro-palmer", ["family", "friend"], "Fellow Mejiro family standout contrasting elegance with wild escapes.");
+link("mejiro-mcqueen", "mejiro-bright", ["family"], "Proud elder Mejiro role model for her calm junior.");
+link("mejiro-mcqueen", "mejiro-ramonu", ["family", "mentor"], "Revered pioneer of the Mejiro Triple Tiara legacy.", "Dignified Mejiro heir carrying the family\u2019s graceful pride.");
+link("mejiro-mcqueen", "gold-ship", ["family", "friend"], "Eccentric younger relative keeping her patience forever tested (RL grandsire line).");
+link("forever-young", "casino-drive", ["friend", "generation"], "Fellow trans-Pacific dirt dreamer pushing Japanese sand standards worldwide.");
+link("forever-young", "marche-lorraine", ["mentor", "generation"], "Trailblazing Breeders\u2019 Cup champion inspiring global dirt ambitions.", "Next-generation global dirt conqueror honoring her American breakthrough.");
+link("copano-rickey", "hokko-tarumae", ["rival", "friend", "generation"], "Epic NAR/JRA dirt rival swapping JpnI crowns across 2014\u20132016.");
+link("copano-rickey", "wonder-acute", ["rival", "generation"], "Relentless veteran rival battling across the Teio Sho and Kashiwa Kinen.");
+link("hokko-tarumae", "wonder-acute", ["rival", "generation"], "Fierce JpnI dirt rival trading podiums from Kawasaki to Oi.");
+link("smart-falcon", "espoir-city", ["rival", "generation"], "Era-defining front-running dirt rivals across JRA and NAR.");
+link("furioso", "smart-falcon", ["rival", "generation"], "Proud Funabashi NAR standard-bearer clashing in Teio Sho and Kashiwa Kinen.");
+link("el-condor-pasa", "taiki-shuttle", ["friend", "generation"], "American-bred French-touring mile trailblazers sharing overseas pride.");
+link("zenno-rob-roy", "tap-dance-city", ["rival", "generation"], "2004 Japan Cup and Arima Kinen rival.");
+link("symboli-rudolf", "mr-cb", ["rival", "mentor"], "Fellow Triple Crown legend respected across generations.");
+link("symboli-rudolf", "katsuragi-ace", ["rival", "generation"], "Iconic 1984 Japan Cup rival who handed her a famous historic defeat.");
+link("oguri-cap", "inari-one", ["rival", "generation"], "Heisei Big Three regional-transfer rival across the 1989 Grand Prix.");
+link("oguri-cap", "super-creek", ["rival", "friend", "generation"], "Heisei Big Three rival across the unforgettable 1989\u20131990 era.");
+link("inari-one", "super-creek", ["rival", "generation"], "Heisei Big Three staying rival across the 1989 Tenno Sho & Arima Kinen.");
+link("taiki-shuttle", "seeking-the-pearl", ["rival", "friend", "generation"], "Fellow pioneering 1998 French G1 sprint-mile champions.");
+link("kawakami-princess", "cesario", ["generation", "friend"], "Fellow standout turf filly-champion peer.");
+link("curren-chan", "believe", ["generation", "mentor"], "Sprint icon inspiring her dazzling 1200m charm.");
+link("maruzensky", "sakura-bakushin-o", ["mentor", "friend"], "Blazing speed legend cheered on by her energetic sprint successor.");
+link("haru-urara", "rice-shower", ["friend"], "Fellow gentle beloved Ritto companion sharing endless smiles.");
+link("titleholder", "efforia", ["rival", "generation"], "2021 Classic-generation rival across the Satsuki Sho, Derby, and Arima Kinen.");
+link("sweep-tosho", "still-in-love", ["generation", "rival"], "Early-2000s mares\u2019 G1 turf generation peer.");
+link("duramente", "kitasan-black", ["rival", "generation"], "2015 Classic-generation rival defining Japan\u2019s middle-distance era.");
+link("eishin-flash", "victoire-pisa", ["rival", "generation"], "2010 Classic-generation Derby & Arima Kinen rival.");
+link("rulership", "orfevre", ["rival", "generation"], "Fierce 2012 turf championship rival across Japan and overseas.");
+link("kiseki", "almond-eye", ["rival", "generation"], "Relentless pacemaker rival in the legendary 2018 Japan Cup.");
+link("kiseki", "chrono-genesis", ["rival", "generation"], "Frequent Grand Prix rival across 2019\u20132021 Takarazuka & Arima Kinens.");
+link("sakura-laurel", "mayano-top-gun", ["rival", "generation"], "1996\u20131997 Grand Prix and Tenno Sho rival.");
+link("sakura-laurel", "marvelous-sunday", ["rival", "generation"], "1996\u20131997 turf powerhouse rival.");
+link("mayano-top-gun", "marvelous-sunday", ["rival", "generation"], "1997 Tenno Sho (Spring) and Takarazuka Kinen rival.");
+link("twin-turbo", "mejiro-palmer", ["rival", "friend", "generation"], "Fellow fearless all-gas front-running entertainer.");
+link("daitaku-helios", "mejiro-palmer", ["friend", "rival", "generation"], "Best friend and fellow joyful runaway mile-to-middle-distance dynamo.");
+link("nice-nature", "tokai-teio", ["rival", "friend", "generation"], "1991 Classic rival who deeply respects her beaming rival\u2019s flair.");
+link("nice-nature", "ikuno-dictus", ["friend", "generation"], "Trusted Track-side confidante and steady generation companion.");
+link("nice-nature", "matikanetannhauser", ["friend", "generation"], "Warm Team Canopus friend cheering through every underdog race.");
+link("nice-nature", "twin-turbo", ["friend", "generation"], "Energetic Team Canopus pal lighting up every practice lap.");
+link("buena-vista", "red-desire", ["rival", "generation"], "2009 Fillies\u2019 Triple Tiara and Shuka Sho rival.");
+link("buena-vista", "victoire-pisa", ["rival", "generation"], "2010\u20132011 Japan Cup and Arima Kinen rival.");
+link("loves-only-you", "chrono-genesis", ["generation", "rival"], "Fellow 2019-generation international G1 queen.");
+link("loves-only-you", "marche-lorraine", ["teammate", "generation"], "Historic 2021 Breeders\u2019 Cup Japanese double-champion teammate.");
+link("lucky-lilac", "almond-eye", ["rival", "generation"], "2018 Fillies\u2019 Triple Tiara rival from the Oka Sho onward.");
+link("daiichi-ruby", "ks-miracle", ["rival", "generation"], "1991 sprint-mile rival across the Yasuda Kinen and Sprinters Stakes.");
+link("calstone-light-o", "durandal", ["rival", "generation"], "2004 Sprinters Stakes thunder-vs-lightning sprint rival.");
+link("believe", "durandal", ["rival", "generation"], "Early-2000s sprint championship rival.");
+link("biko-pegasus", "hishi-akebono", ["friend", "generation"], "Warm sprint-era companion and cheerful training buddy.");
+link("north-flight", "sakura-bakushin-o", ["rival", "generation"], "1994 Mile Championship and Yasuda Kinen rival.");
+link("yamanin-zephyr", "sakura-bakushin-o", ["rival", "generation"], "1993 sprint-mile rival.");
+link("shinko-windy", "seeking-the-pearl", ["generation", "friend"], "Same-era lively mile-sprint peer.");
+link("mejiro-ardan", "oguri-cap", ["rival", "generation"], "1990 Yasuda Kinen and Tenno Sho rival.");
+link("yaeno-muteki", "oguri-cap", ["rival", "generation"], "1988\u20131990 Tenno Sho rival.");
+link("sakura-chiyono-o", "yaeno-muteki", ["rival", "generation"], "1988 Classic rival across the Satsuki Sho and Derby.");
+link("sakura-chiyono-o", "super-creek", ["generation", "rival"], "1988 Classic-generation turf peer.");
+link("fuji-kiseki", "hishi-amazon", ["teammate", "friend"], "Ritto/Miho dorm leaders managing Tracen Academy side by side.");
+
 // src/data/trainer/mobRunners.ts
 var GENERIC_MOB_RUNNERS = [
   { id: "mob-aoba-lane", name: "Aoba Lane", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" },
@@ -24013,7 +24290,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ag-c9", category: "career", title: "Graded Turf Sovereignty", description: "Secure 4 graded turf victories carrying her family\u2019s silver-blue standard.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "ag-p1", category: "personal", title: "Quiet Paper Cranes", description: "Carve out peaceful origami afternoons far from press scrums and camera flashes.", progressTarget: 2 }
+      { id: "ag-p1", category: "personal", title: "Quiet Paper Cranes", description: "Carve out peaceful origami afternoons far from press scrums and camera flashes.", progressTarget: 2 },
+      { id: "ag-p2", category: "personal", title: "Fold Perfect Origami Without Scrums", description: "Find a quiet afternoon table away from press cameras to fold crisp paper cranes cleanly.", progressTarget: 2 },
+      { id: "ag-p3", category: "personal", title: "Tea Beyond Lineage Expectations", description: "Spend an unhurried afternoon with Air Groove and Red Desire talking about music rather than pedigrees.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ag-h1", category: "hidden", title: "Bloom Without Armor", description: "Drop her rigid guard during an unhurried evening conversation where trust speaks louder than lineage.", conditionSummary: "Reach high Trust & Comfort while avoiding overwork" }
@@ -24036,7 +24315,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "av-c8", category: "career", title: "Carry the 1999 Classic Rivalry", description: "Race against both TM Opera O and Narita Top Road across the Classic trail.", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "av-p1", category: "personal", title: "Let the Quiet Star Shine for Two", description: "Share calm nights reading aloud under cold skies without carrying guilt alone.", progressTarget: 2 }
+      { id: "av-p1", category: "personal", title: "Let the Quiet Star Shine for Two", description: "Share calm nights reading aloud under cold skies without carrying guilt alone.", progressTarget: 2 },
+      { id: "av-p2", category: "personal", title: "Fuzzy Slipper Comfort Check", description: "Take an unhurried stroll and unwind in her favorite warm slippers on chilly evenings.", progressTarget: 2 },
+      { id: "av-p3", category: "personal", title: "Read Aloud Under Quiet Skies", description: "Enjoy peaceful reading time away from crowded academy hallways.", progressTarget: 3 }
     ],
     hidden: [
       { id: "av-h1", category: "hidden", title: "Permission to Smile", description: "Allow herself to enjoy a victory celebration without looking away from the cheers.", conditionSummary: "Win 2 major turf races with steady morale and high Emotional Closeness" }
@@ -24060,7 +24341,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ad-c9", category: "career", title: "Challenge the Champions Cup", description: "Contest Japan\u2019s premier autumn dirt championship in tribute to her Morioka/Tokyo dirt triumphs.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "ad-p1", category: "personal", title: "Respectful Superfan Field Notes", description: "Keep praising her fellow Umamusume without burning herself out juggling merch runs and practice.", progressTarget: 2 }
+      { id: "ad-p1", category: "personal", title: "Respectful Superfan Field Notes", description: "Keep praising her fellow Umamusume without burning herself out juggling merch runs and practice.", progressTarget: 2 },
+      { id: "ad-p2", category: "personal", title: "Miracle Massage Thank-You", description: "Put her famously miraculous massage skills to good use cheering up hardworking classmates.", progressTarget: 2 },
+      { id: "ad-p3", category: "personal", title: "Organize Her Photocard Binder", description: "Sort her prized fan snapshots cleanly by generation without letting practice hours slip past dinner.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ad-h1", category: "hidden", title: "Even Otaku Stand Center Stage", description: "Earn admiration from the very heroes she worships by winning on both Turf and Dirt.", conditionSummary: "Win both a Dirt and a Turf fixture with high mood" }
@@ -24082,7 +24365,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "at-c7", category: "career", title: "Beyond the 4-Start Horizon", description: "Sustain peak turf form into older-horse G1 contention without injury.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "at-p1", category: "personal", title: "Tea, Sweets & Health Checks", description: "Agree to regular leg inspections and sweet-tea breaks instead of pulling all-nighters in the lab.", progressTarget: 2 }
+      { id: "at-p1", category: "personal", title: "Tea, Sweets & Health Checks", description: "Agree to regular leg inspections and sweet-tea breaks instead of pulling all-nighters in the lab.", progressTarget: 2 },
+      { id: "at-p2", category: "personal", title: "Tea & Sweets Between Hypotheses", description: "Actually pause lab notes long enough to enjoy warm black tea and sweet treats peacefully.", progressTarget: 2 },
+      { id: "at-p3", category: "personal", title: "Drink Plain Black Tea Without Sugar Experiments", description: "Survive one afternoon caf\xE9 break beside Manhattan Cafe using zero mystery syrups or lab vials.", progressTarget: 3 },
+      { id: "at-p4", category: "personal", title: "Keep One Sleep-Log Streak Above Seven Hours", description: "Let Jungle Pocket and Manhattan Cafe drag her away from flasks before midnight.", progressTarget: 4 }
     ],
     hidden: [
       { id: "at-h1", category: "hidden", title: "The Guinea Pig\u2019s True Value", description: "Admit she genuinely wants to run alongside her Trainer \u2014 not merely observe data points.", conditionSummary: "Complete 6+ injury-free trainings with high Trust" }
@@ -24106,7 +24392,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "agv-c9", category: "career", title: "Horse of the Year Standard", description: "Collect 6 graded wins embodying the 1997 Horse of the Year Empress.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "agv-p1", category: "personal", title: "Greenhouse Sanctuary", description: "Tend flowers quietly between Council duties and demanding workout blocks.", progressTarget: 2 }
+      { id: "agv-p1", category: "personal", title: "Greenhouse Sanctuary", description: "Tend flowers quietly between Council duties and demanding workout blocks.", progressTarget: 2 },
+      { id: "agv-p2", category: "personal", title: "Tend the Academy Flowerbeds", description: "Step away from council paperwork to care calmly for blooming flowers and spot ladybugs.", progressTarget: 2 },
+      { id: "agv-p3", category: "personal", title: "Laugh Through One Awkward Council Pun", description: "Unwind after Student Council paperwork by tending campus roses and enduring Symboli Rudolf\u2019s worst joke.", progressTarget: 3 },
+      { id: "agv-p4", category: "personal", title: "Share Tea in the Botanical Courtyard", description: "Take a whole hour off council discipline simply admiring sunlit blooms.", progressTarget: 3 }
     ],
     hidden: [
       { id: "agv-h1", category: "hidden", title: "Beyond the Vice President\u2019s Ledger", description: "Let herself laugh freely after a clean victory without correcting anyone\u2019s pun first.", conditionSummary: "Maintain strong Comfort & Respect across 3 wins" }
@@ -24129,7 +24418,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "am-c8", category: "career", title: "Graceful Heir to Air Groove", description: "Score 3 graded turf victories upholding the Shuka Sho heroine\u2019s quiet determination.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "ams-p1", category: "personal", title: "Spotless Chalkboards, Clear Mind", description: "Balance perfectionist habits with warm encouragement beside her closest peers.", progressTarget: 2 }
+      { id: "ams-p1", category: "personal", title: "Spotless Chalkboards, Clear Mind", description: "Balance perfectionist habits with warm encouragement beside her closest peers.", progressTarget: 2 },
+      { id: "ams-p2", category: "personal", title: "Spotless Chalkboard Reset", description: "Channel quiet precision into keeping her classroom orderly before unwinding after dusk.", progressTarget: 2 },
+      { id: "ams-p3", category: "personal", title: "Write Honest Praise in Her Own Margin", description: "Accept compliments from Rhein Kraft and Cesario without brushing every achievement off as luck.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ams-h1", category: "hidden", title: "Carried Forward by Two Hearts", description: "Realize her victory belongs to herself just as much as the legacy she honors.", conditionSummary: "Win the Shuka Sho or reach high Emotional Closeness" }
@@ -24153,7 +24444,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "as-c9", category: "career", title: "Double-Crown Classic Resolve", description: "Complete at least 3 graded turf victories proving her thorny brilliance.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "ask-p1", category: "personal", title: "Debug the Off-Track Routine", description: "Share coding notes and low-key breaks where logic doesn\u2019t have to stay lonely.", progressTarget: 2 }
+      { id: "ask-p1", category: "personal", title: "Debug the Off-Track Routine", description: "Share coding notes and low-key breaks where logic doesn\u2019t have to stay lonely.", progressTarget: 2 },
+      { id: "ask-p2", category: "personal", title: "Debug Without Leaning Too Far", description: "Take a real break from programming late into the night\u2014and trade dry banter with Meisho Doto.", progressTarget: 2 },
+      { id: "ask-p3", category: "personal", title: "Trade Street-Food Recommendations With Fine Motion", description: "Close the laptop for one evening walk and let Fine Motion pick a noisy local noodle stall.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ask-h1", category: "hidden", title: "The Unquantifiable Variable", description: "Admit that trust between runner and Trainer cannot be reduced to raw probability.", conditionSummary: "Reach high Intellectual Connection & Trust" }
@@ -24177,7 +24470,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ae-c9", category: "career", title: "Global Turf Icon", description: "Win at least 1 overseas Group 1 alongside domestic G1 glory.", targetRaceIds: ["dubai-turf", "japan-cup"], progressTarget: 2, isMandatory: false }
     ],
     personal: [
-      { id: "ae-p1", category: "personal", title: "Spot-the-Difference Breaks", description: "Keep playful focus between fierce G1 preparations with lighthearted challenges.", progressTarget: 2 }
+      { id: "ae-p1", category: "personal", title: "Spot-the-Difference Breaks", description: "Keep playful focus between fierce G1 preparations with lighthearted challenges.", progressTarget: 2 },
+      { id: "ae-p2", category: "personal", title: "Spot-the-Difference Break", description: "Keep her sharp eyes playful with light games and puppet-show laughs between major G1 camps.", progressTarget: 2 },
+      { id: "ae-p3", category: "personal", title: "Stay Cool Beyond the Spotlight", description: "Skip stifling saunas and disguises for an easy, honest afternoon off the podium.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ae-h1", category: "hidden", title: "Nine-Crown Horizon", description: "Forge a dazzling domestic and overseas record worthy of a generational icon.", conditionSummary: "Win an international G1 or achieve 4+ total wins" }
@@ -24200,7 +24495,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "asm-c8", category: "career", title: "Defend Early-Season Form", description: "Post a spring sprint statement in the Ocean Stakes or Takamatsunomiya Kinen.", targetRaceId: "ocean-stakes", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "am-p1", category: "personal", title: "Scrapbook of Firsts", description: "Collect everyday outings, photos, and darts challenges she can look back on anytime.", progressTarget: 2 }
+      { id: "am-p1", category: "personal", title: "Scrapbook of Firsts", description: "Collect everyday outings, photos, and darts challenges she can look back on anytime.", progressTarget: 2 },
+      { id: "am-p2", category: "personal", title: "Nature Notes & Quiet Impressions", description: "Pause to observe clouds, bugs, and small campus details so every shared day stays unforgettable.", progressTarget: 2 },
+      { id: "am-p3", category: "personal", title: "Leave a Ribbon Where Friends Find It", description: "Pose for candid mascot photos with Curren Chan and Vodka so her smile stays in everyone\u2019s camera roll.", progressTarget: 3 }
     ],
     hidden: [
       { id: "am-h1", category: "hidden", title: "Never Forgotten", description: "Earn her own plushie and celebrate a milestone where the whole paddock chants her name.", conditionSummary: "Win her own plushie or reach high Emotional Closeness" }
@@ -24223,7 +24520,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bm-c8", category: "career", title: "Iron Sprint-Mile Campaign", description: "Claim 5 graded wins across sprint and mile divisions.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "bm-p1", category: "personal", title: "Slow Down at the Lunch Table", description: "Practice chewing properly and resting thoroughly alongside early-bird patrol duties.", progressTarget: 2 }
+      { id: "bm-p1", category: "personal", title: "Slow Down at the Lunch Table", description: "Practice chewing properly and resting thoroughly alongside early-bird patrol duties.", progressTarget: 2 },
+      { id: "bm-p2", category: "personal", title: "Slow Down to Chew Properly", description: "Keep early-morning patrol energy bright while actually sitting down for calm, unhurried meals.", progressTarget: 2 },
+      { id: "bm-p3", category: "personal", title: "Polish Kendo Bogu Without Patrol Overwork", description: "Finish hall-monitor rounds on time and share quiet dojo tea with Yaeno Muteki instead of double shifts.", progressTarget: 3 }
     ],
     hidden: [
       { id: "bm-h1", category: "hidden", title: "Heart Behind the Armband", description: "Earn an exuberant team salute for fairness and fierce sportsmanship.", conditionSummary: "Reach high Respect & win 3 graded fixtures" }
@@ -24246,7 +24545,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "blv-c8", category: "career", title: "Defend the Sprint Crown", description: "Run back-to-back top-tier 1200m finals across spring and autumn.", targetRaceIds: ["takamatsunomiya-kinen", "sprinters-stakes"], progressTarget: 2, isMandatory: false }
     ],
     personal: [
-      { id: "blv-p1", category: "personal", title: "Quiet Craftsmanship Off the Track", description: "Balance meticulous gear care with relaxed evenings away from sad films.", progressTarget: 2 }
+      { id: "blv-p1", category: "personal", title: "Quiet Craftsmanship Off the Track", description: "Balance meticulous gear care with relaxed evenings away from sad films.", progressTarget: 2 },
+      { id: "blv-p2", category: "personal", title: "Late-Night Radio English Study", description: "Keep threading needles neatly and tuning into English broadcasts in quiet evening hours.", progressTarget: 2 },
+      { id: "blv-p3", category: "personal", title: "Teach Younger Sprinters Starting-Gate Poise", description: "Pass along quiet gate routines to Curren Chan over calm post-practice stretches.", progressTarget: 3 }
     ],
     hidden: [
       { id: "blv-h1", category: "hidden", title: "The Pinnacle of Effort", description: "Hear the quiet crowd erupt when her painstaking preparation becomes effortless speed.", conditionSummary: "Win both spring and autumn sprint G1s or reach high Speed" }
@@ -24269,7 +24570,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bp-c8", category: "career", title: "Heroic Comeback Campaign", description: "Earn 3 graded victories while keeping fans cheering across seasons.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "bp-p1", category: "personal", title: "Heroic Snack Discipline", description: "Keep track of her lunchtime appetite alongside Akebono\u2019s giant feasts.", progressTarget: 2 }
+      { id: "bp-p1", category: "personal", title: "Heroic Snack Discipline", description: "Keep track of her lunchtime appetite alongside Akebono\u2019s giant feasts.", progressTarget: 2 },
+      { id: "bp-p2", category: "personal", title: "Trade Hero Notes on High Branches", description: "Share her favorite superhero stunts without accidentally polishing off three bento boxes at once.", progressTarget: 2 },
+      { id: "bp-p3", category: "personal", title: "Customize a Mini Hero Emblem Patch", description: "Stitch a bright justice emblem onto her gym bag alongside Hishi Akebono\u2019s snacks.", progressTarget: 3 }
     ],
     hidden: [
       { id: "bp-h1", category: "hidden", title: "True Hero Without a Costume", description: "Lift a younger runner\u2019s spirit with honest grit and wholesome teamwork.", conditionSummary: "Complete 3 outings with steady energy and zero injuries" }
@@ -24294,7 +24597,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bh-c10", category: "career", title: "Model Consistency Standard", description: "Claim 7 graded wins maintaining an unmatched podium streak.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "bh-p1", category: "personal", title: "Haircare & Rainy-Season Calm", description: "Laugh off humidity and tidying worries with her BNW companions.", progressTarget: 2 }
+      { id: "bh-p1", category: "personal", title: "Haircare & Rainy-Season Calm", description: "Laugh off humidity and tidying worries with her BNW companions.", progressTarget: 2 },
+      { id: "bh-p2", category: "personal", title: "Draft Hair Spray Notes Calmly", description: "Keep cleaning routines tidy and compare frizz-control favorites during rainy-season afternoons.", progressTarget: 2 },
+      { id: "bh-p3", category: "personal", title: "Trust Instincts Without Over-Measuring", description: "Enjoy a boardwalk stroll with Winning Ticket and Narita Taishin without bringing wind-resistance charts.", progressTarget: 3 }
     ],
     hidden: [
       { id: "bh-h1", category: "hidden", title: "Beyond the Equation", description: "Embrace a wild cheering sprint alongside her sister Narita Brian.", conditionSummary: "Win 3 graded races with high Wit" }
@@ -24318,7 +24623,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bo-c9", category: "career", title: "Grand-Frame Graded Record", description: "Build 5 graded turf wins across 1800m\u20132500m tests.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "bo-p1", category: "personal", title: "Bonds Across Every Stable", description: "Bring teammates together through warm encouragement and open-hearted camaraderie.", progressTarget: 2 }
+      { id: "bo-p1", category: "personal", title: "Bonds Across Every Stable", description: "Bring teammates together through warm encouragement and open-hearted camaraderie.", progressTarget: 2 },
+      { id: "bo-p2", category: "personal", title: "Value-Pack Caramel Treasure Box", description: "Keep brightening hallways with joyful energy and neatly stashing keepsakes in her caramel tin.", progressTarget: 2 },
+      { id: "bo-p3", category: "personal", title: "Host a Picnic Across Dorm Lines", description: "Bring Ritto and Miho friends together around one oversized picnic blanket stacked with shared snacks.", progressTarget: 3 }
     ],
     hidden: [
       { id: "bo-h1", category: "hidden", title: "Giant Wave at Nakayama", description: "Deliver a breakthrough upset against older champions on heavy winter turf.", conditionSummary: "Win the Arima Kinen or build high Power & Trust" }
@@ -24341,7 +24648,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bgf-c8", category: "career", title: "Golden-Era Middle-Distance Form", description: "Log 5 graded wins highlighting Sunday Silence\u2019s pioneer champion.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "bgf-p1", category: "personal", title: "Balloon Art & Harmony Breaks", description: "Unwind with a cappella songs and creative morale boosters for the squad.", progressTarget: 2 }
+      { id: "bgf-p1", category: "personal", title: "Balloon Art & Harmony Breaks", description: "Unwind with a cappella songs and creative morale boosters for the squad.", progressTarget: 2 },
+      { id: "bgf-p2", category: "personal", title: "Balloon Art & A Cappella Break", description: "Unwind with upbeat harmony covers and playful balloon crafts far from any hamster cages.", progressTarget: 2 },
+      { id: "bgf-p3", category: "personal", title: "Lead an Impromptu Dorm Cheer", description: "Turn a sluggish rainy evening into an upbeat chorus with Sakura Chitose O and Fenomeno.", progressTarget: 3 }
     ],
     hidden: [
       { id: "bgf-h1", category: "hidden", title: "Captain\u2019s Quiet Recovery", description: "Return stronger after resting carefully instead of masking fatigue.", conditionSummary: "Reach high Trust without active injury conditions" }
@@ -24366,7 +24675,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bv-c10", category: "career", title: "Six-G1 Empress Legacy", description: "Accumulate 7+ graded wins worthy of a beloved two-time champion mare.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "bv-p1", category: "personal", title: "Homemade Bentos & Quiet Archery", description: "Share thoughtful bento lunches and centered kyudo breathing sessions.", progressTarget: 2 }
+      { id: "bv-p1", category: "personal", title: "Homemade Bentos & Quiet Archery", description: "Share thoughtful bento lunches and centered kyudo breathing sessions.", progressTarget: 2 },
+      { id: "bv-p2", category: "personal", title: "Homemade Bento & Kyudo Calm", description: "Test new salad dressing ideas and keep her steady archery poise with Gentildonna.", progressTarget: 2 },
+      { id: "bv-p3", category: "personal", title: "Share Old Family Photo Albums With Friends", description: "Open treasured childhood snapshots beside Special Week and Gentildonna over warm roasted green tea.", progressTarget: 3 }
     ],
     hidden: [
       { id: "bv-h1", category: "hidden", title: "The Breathtaking View Found", description: "Turn every heart-stopping near-miss into a triumph shared side by side.", conditionSummary: "Win the Japan Cup or earn 4+ career victories" }
@@ -24389,7 +24700,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "clo-c8", category: "career", title: "Idaten Straight-Line Legend", description: "Score 4 graded sprint wins upholding her blistering 1000m\u20131200m legacy.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "clo-p1", category: "personal", title: "Corridor Sweeps & Simple Goals", description: "Keep training instructions direct and clear \u2014 quadratic equations need not apply.", progressTarget: 2 }
+      { id: "clo-p1", category: "personal", title: "Corridor Sweeps & Simple Goals", description: "Keep training instructions direct and clear \u2014 quadratic equations need not apply.", progressTarget: 2 },
+      { id: "clo-p2", category: "personal", title: "Straight-Line Hallway Cleanup", description: "Channel dizzy-bat stamina into gleaming floor-wiping without overthinking quadratic equations.", progressTarget: 2 },
+      { id: "clo-p3", category: "personal", title: "Turn One Corner Without Overthinking", description: "Take a winding shopping-arcade stroll with Believe and Durandal instead of taking only straight crosswalks.", progressTarget: 3 }
     ],
     hidden: [
       { id: "clo-h1", category: "hidden", title: "Zero Corners Needed", description: "Show that single-minded honesty outruns hesitation every time.", conditionSummary: "Build high Speed with 3+ clean victories" }
@@ -24412,7 +24725,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "cd-c8", category: "career", title: "Trans-Pacific Dirt Ambassador", description: "Claim 3+ dirt victories across Japan and the United States.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "cd-p1", category: "personal", title: "Leadership Beyond Checklists", description: "Learn to trust her Trainer with risks instead of carrying every contingency alone.", progressTarget: 2 }
+      { id: "cd-p1", category: "personal", title: "Leadership Beyond Checklists", description: "Learn to trust her Trainer with risks instead of carrying every contingency alone.", progressTarget: 2 },
+      { id: "cd-p2", category: "personal", title: "Choose Her Own Look Off-Track", description: "Shake off old dress-up-doll habits by picking relaxed travel outfits strictly on her own terms.", progressTarget: 2 },
+      { id: "cd-p3", category: "personal", title: "Play Low-Stakes Card Games for Fun", description: "Join Forever Young and Marche Lorraine for casual card rounds where strategy takes a back seat to laughs.", progressTarget: 3 }
     ],
     hidden: [
       { id: "cd-h1", category: "hidden", title: "All-In on the Highest Peak", description: "Turn bold planning into an overseas-caliber dirt triumph.", conditionSummary: "Win 3+ races while maintaining strong energy discipline" }
@@ -24434,7 +24749,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ces-c7", category: "career", title: "Japan-to-America Double Crown", description: "Win both the Yushun Himba and American Oaks in one unforgettable career.", targetRaceIds: ["yushun-himba", "american-oaks"], progressTarget: 2, isMandatory: true }
     ],
     personal: [
-      { id: "cs-p1", category: "personal", title: "Hum Warmly Before Big Flights", description: "Balance stern race-day resolve with singing and calm travel routines.", progressTarget: 2 }
+      { id: "cs-p1", category: "personal", title: "Hum Warmly Before Big Flights", description: "Balance stern race-day resolve with singing and calm travel routines.", progressTarget: 2 },
+      { id: "cs-p2", category: "personal", title: "Trade Tragedies for Comedy Nights", description: "Balance serious racing ambition with singing practice and cheerful comedy plays.", progressTarget: 2 },
+      { id: "cs-p3", category: "personal", title: "Bookmark Favorite Bilingual Poetry Lines", description: "Spend a calm library hour trading English and Japanese verses with Rhein Kraft and Air Messiah.", progressTarget: 3 }
     ],
     hidden: [
       { id: "cs-h1", category: "hidden", title: "Queen of Both Shores", description: "Win in both Japan and the United States with composed preparation.", conditionSummary: "Win the American Oaks or 3+ total races" }
@@ -24458,7 +24775,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "cg-c9", category: "career", title: "Steady Stayer\u2019s Resolve", description: "Earn 4+ graded wins across long-distance and international turf.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "cg-p1", category: "personal", title: "Harbor Fishing & Quiet Confidence", description: "Reclaim calm joy away from loud introductions and sibling comparisons.", progressTarget: 2 }
+      { id: "cg-p1", category: "personal", title: "Harbor Fishing & Quiet Confidence", description: "Reclaim calm joy away from loud introductions and sibling comparisons.", progressTarget: 2 },
+      { id: "cg-p2", category: "personal", title: "Quiet Pier Fishing Morning", description: "Trade nerve-wracking self-introductions for a calm morning by the sea with a fishing rod.", progressTarget: 2 },
+      { id: "cg-p3", category: "personal", title: "Speak Up First at V-Sisters Dinner", description: "Tell Verxina and Vivlos honestly what flavor cake she wants before anyone guesses for her.", progressTarget: 3 }
     ],
     hidden: [
       { id: "cg-h1", category: "hidden", title: "I Am Enough to Stand First", description: "Claim a G1 victory knowing she earned every cheer by her own strength.", conditionSummary: "Win the Japan Cup or reach high Comfort & Respect" }
@@ -24482,7 +24801,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "chg-c9", category: "career", title: "Chronicle of a Grand Prix Queen", description: "Win 6+ graded races uniting domestic crowns and overseas voyages.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "chg-p1", category: "personal", title: "Chronicles of the Paddock", description: "Share her racing history notebooks and careful scheduling with her Trainer.", progressTarget: 2 }
+      { id: "chg-p1", category: "personal", title: "Chronicles of the Paddock", description: "Share her racing history notebooks and careful scheduling with her Trainer.", progressTarget: 2 },
+      { id: "chg-p2", category: "personal", title: "Notebook Breaks on Humid Days", description: "Keep crisp schedules neatly organized while making time to enjoy racing trivia with friends.", progressTarget: 2 },
+      { id: "chg-p3", category: "personal", title: "Curate a Season Snapshot Scrapbook", description: "Print favorite film photos of Gran Alegria and Almond Eye with handwritten race-day timestamps.", progressTarget: 3 }
     ],
     hidden: [
       { id: "chg-h1", category: "hidden", title: "Grand Prix Historian", description: "Claim both the Takarazuka Kinen and Arima Kinen in the same storied career.", conditionSummary: "Win 2+ Grand Prix G1s or reach high Intellectual Connection" }
@@ -24505,7 +24826,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "cr-c8", category: "career", title: "Eleven-Crown Spirit on Sand", description: "Accumulate 7+ dirt victories celebrating her 11 G1/JpnI national record.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "cr-p1", category: "personal", title: "Tidy Room, Clear Fortune", description: "Declutter the dorm desk and tend good-luck plants between heavy dirt blocks.", progressTarget: 2 }
+      { id: "cr-p1", category: "personal", title: "Tidy Room, Clear Fortune", description: "Declutter the dorm desk and tend good-luck plants between heavy dirt blocks.", progressTarget: 2 },
+      { id: "cr-p2", category: "personal", title: "Declutter & Kashiwa-Mochi Tea", description: "Sweep away dust cleanly for bright feng-shui mood and savor oak-leaf mochi afterward.", progressTarget: 2 },
+      { id: "cr-p3", category: "personal", title: "Match Lucky Colors Without Redoing Her Closet", description: "Pick one bright feng-shui charm for the morning and leave the wardrobe neat before heading out.", progressTarget: 3 }
     ],
     hidden: [
       { id: "cr-h1", category: "hidden", title: "Luck Forged by Discipline", description: "Recognize that her own relentless grit \u2014 not just Feng Shui \u2014 wins championships.", conditionSummary: "Win 3+ races with high mood and Power" }
@@ -24529,7 +24852,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "cbq-c9", category: "career", title: "Break the Silver Spell", description: "Secure 3 graded victories to finally claim the top step of the podium.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "cbd-p1", category: "personal", title: "Handmade Balms & Braided Ribbons", description: "Care for her squad\u2019s hands and tails after tense classic campaigns.", progressTarget: 2 }
+      { id: "cbd-p1", category: "personal", title: "Handmade Balms & Braided Ribbons", description: "Care for her squad\u2019s hands and tails after tense classic campaigns.", progressTarget: 2 },
+      { id: "cbd-p2", category: "personal", title: "Braids, Balm & Warm Moments", description: "Mix soothing handmade balm and braid friends\u2019 tails cleanly on relaxed dorm afternoons.", progressTarget: 2 },
+      { id: "cbd-p3", category: "personal", title: "Press Seasonal Petals Into Bookmarks", description: "Dry pressed camellia and cosmos blooms to tuck inside thank-you notes for quiet dormmates.", progressTarget: 3 }
     ],
     hidden: [
       { id: "cbd-h1", category: "hidden", title: "A Wish Fulfilled in Gold", description: "Stand atop the winner\u2019s circle with every supporter\u2019s wish braided into her ribbon.", conditionSummary: "Win a G1 or reach high Devotion & Comfort" }
@@ -24552,7 +24877,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "cc-c8", category: "career", title: "Cuteness & Speed Double", description: "Claim 5+ graded sprint wins conquering every camera angle.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "cc-p1", category: "personal", title: "Piano Keys & Golden-Hour Selfies", description: "Unwind off-camera and share candid smiles without performing for likes.", progressTarget: 2 }
+      { id: "cc-p1", category: "personal", title: "Piano Keys & Golden-Hour Selfies", description: "Unwind off-camera and share candid smiles without performing for likes.", progressTarget: 2 },
+      { id: "cc-p2", category: "personal", title: "Soft Piano & Candid Snapshots", description: "Balance selfie-curated cuteness with unhurried piano practice and favorite movie rewatches.", progressTarget: 2 },
+      { id: "cc-p3", category: "personal", title: "Go Unfiltered in One Candid Voice Memo", description: "Send an honest, unedited encouragement message to friends without rehearsing camera angles first.", progressTarget: 3 }
     ],
     hidden: [
       { id: "cc-h1", category: "hidden", title: "Cuteness Backed by Steel", description: "Show critics her adorable smile hides one of Tracen\u2019s sharpest competitive instincts.", conditionSummary: "Win 2 sprint G1s or reach high Speed & Respect" }
@@ -24575,7 +24902,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dr-c8", category: "career", title: "Rivalry With Daitaku Helios", description: "Run both premier mile championships across spring and autumn.", targetRaceIds: ["yasuda-kinen", "mile-championship"], progressTarget: 2, isMandatory: false }
     ],
     personal: [
-      { id: "dr-p1", category: "personal", title: "Fountain Pens & Quiet Chess", description: "Exchange calm strategic matches far from loud stadium chatter.", progressTarget: 2 }
+      { id: "dr-p1", category: "personal", title: "Fountain Pens & Quiet Chess", description: "Exchange calm strategic matches far from loud stadium chatter.", progressTarget: 2 },
+      { id: "dr-p2", category: "personal", title: "Fountain Pen Letters & Chess", description: "Set aside estate formalism for a poised afternoon chess match and quiet ink calligraphy.", progressTarget: 2 },
+      { id: "dr-p3", category: "personal", title: "Try One Trendy Cafe Drink With Helios", description: "Humor Daitaku Helios at a loud dessert counter and admit the seasonal parfait tastes surprisingly good.", progressTarget: 3 }
     ],
     hidden: [
       { id: "dr-h1", category: "hidden", title: "Smile Earned Through Merit", description: "Offer a genuine unguarded smile after proving herself without relying on prestige.", conditionSummary: "Reach high Respect & Trust alongside 2+ wins" }
@@ -24598,7 +24927,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dh-c8", category: "career", title: "Bakushin-Level Mile Energy", description: "Rack up 5+ graded turf wins with unapologetic swagger.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "dh-p1", category: "personal", title: "Old Maid & Real Talk", description: "Share hype Umastagram moments AND honest quieter check-ins without formal speeches.", progressTarget: 2 }
+      { id: "dh-p1", category: "personal", title: "Old Maid & Real Talk", description: "Share hype Umastagram moments AND honest quieter check-ins without formal speeches.", progressTarget: 2 },
+      { id: "dh-p2", category: "personal", title: "Old Maid Champion Cool-Down", description: "Bring hype-girl energy to card games\u2014and let herself lean quietly on close friends when blue.", progressTarget: 2 },
+      { id: "dh-p3", category: "personal", title: "Spin a Relaxed Sunset Playlist", description: "Put together a mellow twilight mix for Mejiro Palmer and Daiichi Ruby after high-tempo track intervals.", progressTarget: 3 }
     ],
     hidden: [
       { id: "dh-h1", category: "hidden", title: "No Cap, Pure Heart", description: "Show the crowd her goofy slang covers fierce dedication to winning cleanly.", conditionSummary: "Win the Mile Championship with high mood & bond" }
@@ -24622,7 +24953,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ds-c9", category: "career", title: "Perfection Streak (Top-2 Always)", description: "Secure 6+ graded victories embodying her flawless 12-start top-2 record.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ds-p1", category: "personal", title: "Balance Pride & Cooperation", description: "Learn to trust her Trainer with honest fatigue reports instead of hiding strain.", progressTarget: 2 }
+      { id: "ds-p1", category: "personal", title: "Balance Pride & Cooperation", description: "Learn to trust her Trainer with honest fatigue reports instead of hiding strain.", progressTarget: 2 },
+      { id: "ds-p2", category: "personal", title: "Meet Halfway With Vodka", description: "Keep ruler-straight precision in class while letting stubborn pride soften over shared dorm chores.", progressTarget: 2 },
+      { id: "ds-p3", category: "personal", title: "Reward Effort Without Perfectionism", description: "Take a relaxed outing after acing study goals instead of cramming through every free hour.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ds-h1", category: "hidden", title: "Rival\u2019s Quiet Respect", description: "Unlock an unbroken victory stride while staying healthy and energized.", conditionSummary: "Win 3 races without active injury conditions" }
@@ -24645,7 +24978,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "df-c8", category: "career", title: "Outlasting the Golden Trio", description: "Win 4 graded fixtures proving her quiet persistence never broke.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "df-p1", category: "personal", title: "Pick an Outfit She Truly Loves", description: "Help her make confident choices for herself without deferring to everyone else.", progressTarget: 2 }
+      { id: "df-p1", category: "personal", title: "Pick an Outfit She Truly Loves", description: "Help her make confident choices for herself without deferring to everyone else.", progressTarget: 2 },
+      { id: "df-p2", category: "personal", title: "Grated Cheese Snack Stash", description: "Trust her uncanny dinner-guessing intuition and pack a small smile-worthy cheese treat for outings.", progressTarget: 2 },
+      { id: "df-p3", category: "personal", title: "Cook an Honest Dinner for New-Era Rivals", description: "Set out a warm home-style meal so Jungle Pocket and Agnes Tachyon actually sit at one table.", progressTarget: 3 }
     ],
     hidden: [
       { id: "df-h1", category: "hidden", title: "Not Just the Nice One", description: "Hear her friends applaud as she steps boldly into the center spotlight.", conditionSummary: "Win the Takarazuka Kinen or earn 3+ victories" }
@@ -24668,7 +25003,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dh2-c8", category: "career", title: "Foundational Mares Bloodline", description: "Score 4 graded victories worthy of Daring Tact\u2019s celebrated granddam.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "dht-p1", category: "personal", title: "Acoustic Guitar & Tail Care", description: "Improvise relaxed songs after sharp sprint-and-mile conditioning days.", progressTarget: 2 }
+      { id: "dht-p1", category: "personal", title: "Acoustic Guitar & Tail Care", description: "Improvise relaxed songs after sharp sprint-and-mile conditioning days.", progressTarget: 2 },
+      { id: "dht-p2", category: "personal", title: "Late-Night Shark Movie Marathon", description: "Unwind from acoustic guitar jams with cheesy shark flicks far from strong newspaper ink.", progressTarget: 2 },
+      { id: "dht-p3", category: "personal", title: "Tune Acoustic Chords on the Dorm Balcony", description: "Play soft evening chords for Rhein Kraft and Cesario while brushing out her tail after twilight practice.", progressTarget: 3 }
     ],
     hidden: [
       { id: "dht-h1", category: "hidden", title: "Encore Beneath the Floodlights", description: "Win the crowd\u2019s heart with fearless poise when odds run tight.", conditionSummary: "Reach high Mood & win 3 graded fixtures" }
@@ -24691,7 +25028,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dt-c8", category: "career", title: "Legacy of Unbroken Courage", description: "Record 5+ graded victories honoring Japan\u2019s first undefeated Triple Tiara.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "dt-p1", category: "personal", title: "Sketchbooks in the Quiet Meadow", description: "Capture animals and plants on paper far from social media notifications.", progressTarget: 2 }
+      { id: "dt-p1", category: "personal", title: "Sketchbooks in the Quiet Meadow", description: "Capture animals and plants on paper far from social media notifications.", progressTarget: 2 },
+      { id: "dt-p2", category: "personal", title: "Calligraphy Dreams & Meadow Sketches", description: "Keep sketching animals outdoors and honor the quiet handwritten goals taped on her wall.", progressTarget: 2 },
+      { id: "dt-p3", category: "personal", title: "Bring Wildflower Sketches Back to Ritto", description: "Draw hillside wildflowers during country walks and pin the best sketches above her desk.", progressTarget: 3 }
     ],
     hidden: [
       { id: "dt-h1", category: "hidden", title: "Child of Unbroken Nature", description: "Channel quiet earthy resilience through every recovery cycle.", conditionSummary: "Win 3+ races while staying healthy and calm" }
@@ -24715,7 +25054,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dj-c9", category: "career", title: "Small Frame, Giant Heart", description: "Earn 6+ graded turf wins paving the road for her sister Orfevre.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "dj-p1", category: "personal", title: "Carefully Packed Quiet Hours", description: "Share thoughtful, unhurried tea conversations free of deceit or rush.", progressTarget: 2 }
+      { id: "dj-p1", category: "personal", title: "Carefully Packed Quiet Hours", description: "Share thoughtful, unhurried tea conversations free of deceit or rush.", progressTarget: 2 },
+      { id: "dj-p2", category: "personal", title: "Share a Quiet Tea With Orfevre", description: "Set aside careful packing lists for an unhurried sisterly check-in with her dorm roommate.", progressTarget: 2 },
+      { id: "dj-p3", category: "personal", title: "Keep One Souvenir Map Unmarked by Plans", description: "Wander through an unfamiliar station market with Orfevre and Stay Gold without scouting exits first.", progressTarget: 3 }
     ],
     hidden: [
       { id: "dj-h1", category: "hidden", title: "Behind the Serene Smile", description: "Earn her rare, unguarded honesty by never once breaking a promise.", conditionSummary: "Reach high Trust & Respect with zero failed promises" }
@@ -24738,7 +25079,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dur-c8", category: "career", title: "Overseas Ambition Fulfilled", description: "Run in at least one elite international G1 fixture alongside domestic Classics.", targetRaceIds: ["dubai-sheema-classic", "prix-arc-de-triomphe"], progressTarget: 2, isMandatory: false }
     ],
     personal: [
-      { id: "dm-p1", category: "personal", title: "Master Mornings Beyond the Track", description: "Relax over simple breakfasts (even imperfectly cracked eggs) alongside tough drills.", progressTarget: 2 }
+      { id: "dm-p1", category: "personal", title: "Master Mornings Beyond the Track", description: "Relax over simple breakfasts (even imperfectly cracked eggs) alongside tough drills.", progressTarget: 2 },
+      { id: "dm-p2", category: "personal", title: "Crack an Egg Without Overpowering It", description: "Practice gentle kitchen finesse alongside her explosive fitness-test athleticism.", progressTarget: 2 },
+      { id: "dm-p3", category: "personal", title: "Accept Recovery Days Without Guilt", description: "Drink barley tea beside Satono Crown and Kitasan Black while letting tired legs heal properly.", progressTarget: 3 }
     ],
     hidden: [
       { id: "dm-h1", category: "hidden", title: "Strength Tempered by Care", description: "Complete a fierce conditioning block while prioritizing leg recovery.", conditionSummary: "Complete 6+ injury-free trainings with high Power" }
@@ -24761,7 +25104,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "drl-c8", category: "career", title: "Master of the Final 600m", description: "Win 4+ graded sprint/mile races with dazzling end-closer execution.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "drd-p1", category: "personal", title: "Romance Drama Reviews & Garden Weeding", description: "Channel earnest chivalry into relaxed hobbies between intense mile sessions.", progressTarget: 2 }
+      { id: "drd-p1", category: "personal", title: "Romance Drama Reviews & Garden Weeding", description: "Channel earnest chivalry into relaxed hobbies between intense mile sessions.", progressTarget: 2 },
+      { id: "drd-p2", category: "personal", title: "Garden Weeding & Long Reviews", description: "Channel laser focus into tidy garden plots and earnest drama reviews\u2014sliced tomatoes on the side.", progressTarget: 2 },
+      { id: "drd-p3", category: "personal", title: "Guard Her Sleep Schedule Like a Knight", description: "Put down romance novels by midnight so morning sprints stay crisp and joyful.", progressTarget: 3 }
     ],
     hidden: [
       { id: "drd-h1", category: "hidden", title: "Never Yielding the Final Inch", description: "Earn thunderous awe for a dramatic come-from-behind sprint triumph.", conditionSummary: "Win both Mile Championship and Sprinters Stakes or 3+ wins" }
@@ -24784,7 +25129,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "eff-c8", category: "career", title: "2021 Horse of the Year Standard", description: "Collect 5+ graded turf victories balancing speed and stamina.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "eff-p1", category: "personal", title: "Destiny Chosen by Hand", description: "Balance lofty family heritage with quiet moments choosing her own path.", progressTarget: 2 }
+      { id: "eff-p1", category: "personal", title: "Destiny Chosen by Hand", description: "Balance lofty family heritage with quiet moments choosing her own path.", progressTarget: 2 },
+      { id: "eff-p2", category: "personal", title: "Still Breath at the Kyudo Range", description: "Refine the calm mental stillness behind her sharpshooting bow form between race blocks.", progressTarget: 2 },
+      { id: "eff-p3", category: "personal", title: "Write a Short Postcard Beyond Competition", description: "Send a relaxed seasonal greeting to Titleholder and Epiphaneia without analyzing split times.", progressTarget: 3 }
     ],
     hidden: [
       { id: "eff-h1", category: "hidden", title: "Poised Through the Turning Tide", description: "Hold calm confidence even when fierce rivals close the gap.", conditionSummary: "Win 3 graded races with high Wit & Trust" }
@@ -24808,7 +25155,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ef-c9", category: "career", title: "Grosser Preis von Baden Pilgrimage", description: "Honor her German roots on Iffezheim\u2019s lush 2400m turf.", targetRaceId: "grosser-preis-von-baden", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "ef-p1", category: "personal", title: "Five Minutes Off-Schedule", description: "Allow herself a spontaneous coffee break without rewriting her entire planner.", progressTarget: 2 }
+      { id: "ef-p1", category: "personal", title: "Five Minutes Off-Schedule", description: "Allow herself a spontaneous coffee break without rewriting her entire planner.", progressTarget: 2 },
+      { id: "ef-p2", category: "personal", title: "Read a Storybook Out Loud", description: "Step off strict stopwatch intervals to share warm, expressive reading time with younger friends.", progressTarget: 2 },
+      { id: "ef-p3", category: "personal", title: "Bake One Pastry Without Measuring Grams", description: "Try baking sweet rolls with Gold City using intuition instead of stopwatch intervals.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ef-h1", category: "hidden", title: "Grace Beyond the Stopwatch", description: "Celebrate an unscripted outing that ends up better than the itinerary.", conditionSummary: "Complete 3 outings with high Trust & Comfort" }
@@ -24833,7 +25182,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ecp-c10", category: "career", title: "World\u2019s Strongest Mask", description: "Amass 6+ graded victories across Japan and France.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ecp-p1", category: "personal", title: "Fiesta Spirit Everywhere", description: "Keep camp morale electric through tough overseas prep without forgetting recovery.", progressTarget: 2 }
+      { id: "ecp-p1", category: "personal", title: "Fiesta Spirit Everywhere", description: "Keep camp morale electric through tough overseas prep without forgetting recovery.", progressTarget: 2 },
+      { id: "ecp-p2", category: "personal", title: "Fresh Fabric Softener & Mask Care", description: "Keep her prized mask crisp and share laughs with Miho roommate Grass Wonder.", progressTarget: 2 },
+      { id: "ecp-p3", category: "personal", title: "Let Friends See Her Unmasked Smile", description: "Share spicy tacos with Grass Wonder and Special Week in a trusted corner away from stage lights.", progressTarget: 3 },
+      { id: "ecp-p4", category: "personal", title: "Iron Her Cape Before International Flights", description: "Pack mask spares and hot sauce neatly before every overseas boarding call.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ecp-h1", category: "hidden", title: "World\u2019s Strongest Stride", description: "Break through on heavy European autumn ground without losing heart.", conditionSummary: "Compete in France with high bond" }
@@ -24857,7 +25209,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "epi-c9", category: "career", title: "Tame the Fire, Keep the Speed", description: "Score 4+ graded wins proving poise unlocks generational power.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "epi-p1", category: "personal", title: "Sailing Breezes & Good Traits", description: "Celebrate teammates\u2019 bright qualities while practicing calm breathing before the gate.", progressTarget: 2 }
+      { id: "epi-p1", category: "personal", title: "Sailing Breezes & Good Traits", description: "Celebrate teammates\u2019 bright qualities while practicing calm breathing before the gate.", progressTarget: 2 },
+      { id: "epi-p2", category: "personal", title: "Share Galette des Rois With Friends", description: "Find everyone\u2019s brightest traits over crispy pastry\u2014even if shoelaces take two tries.", progressTarget: 2 },
+      { id: "epi-p3", category: "personal", title: "Slow Down for Calm Tea With Rulership", description: "Sit still through a full pot of black tea and listen patiently without jumping ahead to tomorrow\u2019s drills.", progressTarget: 3 }
     ],
     hidden: [
       { id: "epi-h1", category: "hidden", title: "Fate Met With Composure", description: "Win cleanly with balanced pacing instead of fighting her own stride.", conditionSummary: "Win the Japan Cup or Kikuka Sho with high Wit" }
@@ -24880,7 +25234,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ec-c8", category: "career", title: "Nine-Time JpnI/G1 Dirt Ruler", description: "Accumulate 6+ dirt victories honoring her 9 G1/JpnI titles.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ec-p1", category: "personal", title: "Clean Room, Steady Temper", description: "Channel restless defiance into tidy focus and dice-stacking patience.", progressTarget: 2 }
+      { id: "ec-p1", category: "personal", title: "Clean Room, Steady Temper", description: "Channel restless defiance into tidy focus and dice-stacking patience.", progressTarget: 2 },
+      { id: "ec-p2", category: "personal", title: "Dice-Stacking Focus Break", description: "Cool off fiery competitiveness with steady dice towers and zero popping-candy pranks.", progressTarget: 2 },
+      { id: "ec-p3", category: "personal", title: "Share Headphones on the Evening Bus", description: "Let Furioso and Smart Falcon hear her favorite rock track without getting flustered over compliments.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ec-h1", category: "hidden", title: "Soft Heart Beneath the Bark", description: "Let herself cheer warmly for her friends without acting too tough.", conditionSummary: "Build high Trust & Comfort across 3 wins" }
@@ -24903,7 +25259,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fen-c8", category: "career", title: "Disciplinary Staying Standard", description: "Win 5+ graded races honoring the 2013 world-top-rated stayer.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "fnm-p1", category: "personal", title: "Calligraphy & Thank-You Letters", description: "Write sincere letters of appreciation between keeping order around her wilder siblings.", progressTarget: 2 }
+      { id: "fnm-p1", category: "personal", title: "Calligraphy & Thank-You Letters", description: "Write sincere letters of appreciation between keeping order around her wilder siblings.", progressTarget: 2 },
+      { id: "fnm-p2", category: "personal", title: "Admire Fruit Patterns & Quiet Ink", description: "Relax strict posture with careful brushwork and pretty sliced fruit snacks after patrol.", progressTarget: 2 },
+      { id: "fnm-p3", category: "personal", title: "Enjoy One Unscheduled Sunday Stroll", description: "Walk through the shopping district with Gold Ship without turning the outing into patrol duty.", progressTarget: 3 }
     ],
     hidden: [
       { id: "fnm-h1", category: "hidden", title: "Officer With the Warmest Heart", description: "Accept quiet praise without lecturing herself about duty first.", conditionSummary: "Win the Tenno Sho (Spring) with high Trust" }
@@ -24926,7 +25284,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fm-c8", category: "career", title: "Royal Grace on Turf", description: "Score 5+ graded wins blending Irish elegance with Japanese brilliance.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "fm-p1", category: "personal", title: "Student Days Beyond Royal Duties", description: "Collect ordinary cafeteria outings and campus adventures she\u2019ll cherish forever.", progressTarget: 2 }
+      { id: "fm-p1", category: "personal", title: "Student Days Beyond Royal Duties", description: "Collect ordinary cafeteria outings and campus adventures she\u2019ll cherish forever.", progressTarget: 2 },
+      { id: "fm-p2", category: "personal", title: "Keep-Ups on the Academy Lawn", description: "Enjoy carefree student keep-ups and peaceful chatter away from royal protocol.", progressTarget: 2 },
+      { id: "fm-p3", category: "personal", title: "Find the Best Ramen Stand With Shakur", description: "Track down a hidden neighborhood ramen shop and convince Air Shakur to order extra chashu.", progressTarget: 3 }
     ],
     hidden: [
       { id: "fm-h1", category: "hidden", title: "More Than a Foreign Guest", description: "Leave a memory in Japan she carries proudly long after graduation.", conditionSummary: "Complete 3 outings and win 2 graded races" }
@@ -24952,7 +25312,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fy-c11", category: "career", title: "Global Dirt Trailblazer", description: "Score victories across Saudi Arabia, UAE, and the United States.", targetRaceIds: ["saudi-cup", "uae-derby", "breeders-cup-classic"], progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "fy-p1", category: "personal", title: "Fearless Style Across Time Zones", description: "Stay composed and upbeat through back-to-back desert travel windows.", progressTarget: 2 }
+      { id: "fy-p1", category: "personal", title: "Fearless Style Across Time Zones", description: "Stay composed and upbeat through back-to-back desert travel windows.", progressTarget: 2 },
+      { id: "fy-p2", category: "personal", title: "Nap Anywhere Between Flights", description: "Channel her uncanny ability to sleep on any pillow into smart jet-lag recovery on tour.", progressTarget: 2 },
+      { id: "fy-p3", category: "personal", title: "Keep Global Dreams Grounded", description: "Trade bold overseas stories casually without letting pressure crowd out relaxed laughs.", progressTarget: 3 }
     ],
     hidden: [
       { id: "fy-h1", category: "hidden", title: "Global Dirt Vanguard", description: "Forge an unbroken overseas dirt reputation across Riyadh, Dubai, and beyond.", conditionSummary: "Win an overseas dirt G1/G2" }
@@ -24974,7 +25336,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fk-c7", category: "career", title: "Phantom Classic Horizon", description: "Test older-horse class at Tokyo\u2019s 2000m Tenno Sho (Autumn).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "fk-p1", category: "personal", title: "Playful Magic Off the Clock", description: "Keep delighting dormmates with clever surprises while resting her own legs cleanly.", progressTarget: 2 }
+      { id: "fk-p1", category: "personal", title: "Playful Magic Off the Clock", description: "Keep delighting dormmates with clever surprises while resting her own legs cleanly.", progressTarget: 2 },
+      { id: "fk-p2", category: "personal", title: "Top-Hat Dove Rehearsal", description: "Polish dazzling stage tricks and sweet dorm warmth without overdoing sugary snacks.", progressTarget: 2 },
+      { id: "fk-p3", category: "personal", title: "Let Someone Else Handle the Spotlight", description: "Sit in the audience beside Hishi Amazon and enjoy a magic show without playing host for once.", progressTarget: 3 }
     ],
     hidden: [
       { id: "fk-h1", category: "hidden", title: "The Show That Never Stops", description: "Carry her sparkling charisma all the way past spring without injury setbacks.", conditionSummary: "Win 3+ races with zero active injuries" }
@@ -24997,7 +25361,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fur-c8", category: "career", title: "Four-Time NAR Hero Grit", description: "Log 5+ dirt victories honoring her 6 G1/JpnI wins & fierce local pride.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "fur-p1", category: "personal", title: "Handmade Funabashi Tour", description: "Share her hand-drawn hometown map and quiet pride with her Trainer.", progressTarget: 2 }
+      { id: "fur-p1", category: "personal", title: "Handmade Funabashi Tour", description: "Share her hand-drawn hometown map and quiet pride with her Trainer.", progressTarget: 2 },
+      { id: "fur-p2", category: "personal", title: "Funabashi Carrot Taste Test", description: "Take pride in local roots by sharing fresh carrots and handmade tour maps around campus.", progressTarget: 2 },
+      { id: "fur-p3", category: "personal", title: "Write Down Favorite Funabashi Memories", description: "Share hometown seaside stories with Copano Rickey and Espoir City over warm roasted sweet potatoes.", progressTarget: 3 }
     ],
     hidden: [
       { id: "fur-h1", category: "hidden", title: "Regional Pride on the Grandest Stage", description: "Prove a regional champion belongs nose-to-nose against central G1 stars.", conditionSummary: "Win 2+ dirt fixtures with high Guts & Trust" }
@@ -25020,7 +25386,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fp-c8", category: "career", title: "Mother of Legends Standard", description: "Earn 3+ graded wins paving a golden legacy for Almond Eye.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "fp-p1", category: "personal", title: "Gentle Hopes & Quick-Changes", description: "Keep practice encouraging and bright without overly harsh lecturing.", progressTarget: 2 }
+      { id: "fp-p1", category: "personal", title: "Gentle Hopes & Quick-Changes", description: "Keep practice encouraging and bright without overly harsh lecturing.", progressTarget: 2 },
+      { id: "fp-p2", category: "personal", title: "Quick-Change & Lottery Luck Day", description: "Enjoy playful outfit swaps and light raffle games keeping every mood bright and easy.", progressTarget: 2 },
+      { id: "fp-p3", category: "personal", title: "Celebrate Effort Even on Quiet Days", description: "Give Buena Vista a cheerful pep talk before reminding herself she shines without grand applause.", progressTarget: 3 }
     ],
     hidden: [
       { id: "fp-h1", category: "hidden", title: "Pandora\u2019s Brightest Wish", description: "Turn hopeful persistence into a dazzling G1 breakthrough.", conditionSummary: "Win the Queen Elizabeth II Cup or reach high Comfort" }
@@ -25044,7 +25412,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "gen-c9", category: "career", title: "Iron-Willed Seven-G1 Queen", description: "Record 7+ graded wins across Japan and the UAE.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "gd-p1", category: "personal", title: "Grace Beyond Power", description: "Discover rare moments of genuine ease where she does not need steel armor.", progressTarget: 2 }
+      { id: "gd-p1", category: "personal", title: "Grace Beyond Power", description: "Discover rare moments of genuine ease where she does not need steel armor.", progressTarget: 2 },
+      { id: "gd-p2", category: "personal", title: "Refined Form Without Overkill", description: "Enjoy poised farriery and mascara care with Buena Vista\u2014maybe skip cracking walnuts with her toes.", progressTarget: 2 },
+      { id: "gd-p3", category: "personal", title: "Respect Earned Quietly", description: "Trade fierce sparring posture for calm mutual admiration outside the racetrack.", progressTarget: 3 }
     ],
     hidden: [
       { id: "gd-h1", category: "hidden", title: "Equal Beside the Throne", description: "Earn her unguarded respect through fearless coaching and unwavering consistency.", conditionSummary: "Reach high Respect & Trust dimensions" }
@@ -25067,7 +25437,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "gc-c8", category: "career", title: "More Than a Pretty Coat", description: "Claim 3+ graded turf victories silencing every skeptic.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "gc-p1", category: "personal", title: "Morning Alarms & Honest Mirrors", description: "Build dependable sleep routines while shedding shallow modeling expectations.", progressTarget: 2 }
+      { id: "gc-p1", category: "personal", title: "Morning Alarms & Honest Mirrors", description: "Build dependable sleep routines while shedding shallow modeling expectations.", progressTarget: 2 },
+      { id: "gc-p2", category: "personal", title: "Beat the Two-Minute Alarm Chain", description: "Balance crisp model-walk poise with honest mornings that need fewer snooze alarms.", progressTarget: 2 },
+      { id: "gc-p3", category: "personal", title: "Wash Off Stage Makeup Without Rushing", description: "Enjoy casual skincare chats with Tosen Jordan and Yukino Bijin away from magazine deadlines.", progressTarget: 3 }
     ],
     hidden: [
       { id: "gc-h1", category: "hidden", title: "Beauty Earned in Sweat", description: "Win decisively when people only expected her to pose for cameras.", conditionSummary: "Win 3+ races with steady rest habits" }
@@ -25091,7 +25463,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "gs-c9", category: "career", title: "Pure Unpredictable Legend", description: "Rack up 7+ graded wins keeping fans laughing and gasping.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "gs-p1", category: "personal", title: "Keep Practice Unpredictably Fun", description: "Mix varied recreation outings so boredom never derails her focus.", progressTarget: 2 }
+      { id: "gs-p1", category: "personal", title: "Keep Practice Unpredictably Fun", description: "Mix varied recreation outings so boredom never derails her focus.", progressTarget: 2 },
+      { id: "gs-p2", category: "personal", title: "Surprise Trivia Showdown", description: "Put her scarily sharp trivia brain to work while keeping roommate Stay Gold out of trouble.", progressTarget: 2 },
+      { id: "gs-p3", category: "personal", title: "Five Minutes Sitting Still", description: "Pull off one unexpectedly calm outing without launching a single chaotic side quest.", progressTarget: 3 }
     ],
     hidden: [
       { id: "gs-h1", category: "hidden", title: "Plan 564 Unlocked", description: "Keep her motivated through unconventional victory streaks.", conditionSummary: "Complete 3 outings and win 2 races" }
@@ -25115,7 +25489,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ga-c9", category: "career", title: "Queen of Sprint & Mile", description: "Win 6+ graded turf fixtures across 1200m\u20132000m.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ga-p1", category: "personal", title: "Soft-Serve Swirls & Team Energy", description: "Keep post-practice morale bright with sporty games and cheerful chatter.", progressTarget: 2 }
+      { id: "ga-p1", category: "personal", title: "Soft-Serve Swirls & Team Energy", description: "Keep post-practice morale bright with sporty games and cheerful chatter.", progressTarget: 2 },
+      { id: "ga-p2", category: "personal", title: "Miho Dorm Chaos With Maurice", description: "Trade loud MiRules and upbeat chats with laid-back roommate Maurice on easy evenings.", progressTarget: 2 },
+      { id: "ga-p3", category: "personal", title: "Share Why \u54E9 Is the Coolest Kanji", description: "Turn soft-serve swirl breaks into cheerful mile-distance trivia\u2014no deep-sea fish allowed!", progressTarget: 3 }
     ],
     hidden: [
       { id: "ga-h1", category: "hidden", title: "Infinite Miles Unbroken", description: "Claim Sprint and Mile G1 supremacy in one radiant campaign.", conditionSummary: "Win 2+ Sprint/Mile G1s or defeat top turf rivals" }
@@ -25139,7 +25515,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "gw-c9", category: "career", title: "Golden Generation Duelist", description: "Secure 6+ graded victories across 1400m\u20132500m.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "gw-p1", category: "personal", title: "Wagashi, Tea & Karuta Discipline", description: "Share calm cultural afternoons that honor patience and precision.", progressTarget: 2 }
+      { id: "gw-p1", category: "personal", title: "Wagashi, Tea & Karuta Discipline", description: "Share calm cultural afternoons that honor patience and precision.", progressTarget: 2 },
+      { id: "gw-p2", category: "personal", title: "Skirt Care & Quiet Tea Poise", description: "Preserve graceful Japanese tea manners and mentor juniors calmly amid El Condor Pasa\u2019s energy.", progressTarget: 2 },
+      { id: "gw-p3", category: "personal", title: "Practice Naginata Forms at Dawn Peacefully", description: "Complete smooth morning katas before welcoming El Condor Pasa and Maurice for warm matcha.", progressTarget: 3 },
+      { id: "gw-p4", category: "personal", title: "Host an Unhurried Tea Ceremony", description: "Invite Special Week and Seiun Sky to slow down and savor quiet seasonal sweets.", progressTarget: 4 }
     ],
     hidden: [
       { id: "gw-h1", category: "hidden", title: "Steel Beneath the Silk Sleeve", description: "Reveal her razor-sharp competitive edge during a tight championship finish.", conditionSummary: "Win the Arima Kinen or Takarazuka Kinen" }
@@ -25162,7 +25541,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "hu-c8", category: "career", title: "Dream of Arima Kinen", description: "Qualify for and step onto Nakayama\u2019s fan-beloved winter turf festival.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "hu-p1", category: "personal", title: "Carrot Snacks & High-Fives", description: "Keep practice bright, fun, and full of joyful encouragement alongside King Halo and friends.", progressTarget: 2 }
+      { id: "hu-p1", category: "personal", title: "Carrot Snacks & High-Fives", description: "Keep practice bright, fun, and full of joyful encouragement alongside King Halo and friends.", progressTarget: 2 },
+      { id: "hu-p2", category: "personal", title: "Practice Big Words Together", description: "Laugh warmly over tricky tongue-twisters with King Halo while celebrating every honest finish.", progressTarget: 2 },
+      { id: "hu-p3", category: "personal", title: "Thank Every Trackside Supporter", description: "Wave brightly at fans and friends who cheer for her pure sunshine spirit.", progressTarget: 3 }
     ],
     hidden: [
       { id: "hu-h1", category: "hidden", title: "Pink Blossom of Never Giving Up", description: "Win hearts everywhere by finishing healthy, happy, and proud no matter the odds.", conditionSummary: "Complete 3 outings with high Comfort & zero injuries" }
@@ -25185,7 +25566,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ha-c8", category: "career", title: "Gentle Giant Sprint Record", description: "Win 4+ sprint/mile fixtures proving size and grace go hand-in-hand.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "ha-p1", category: "personal", title: "Buono Recovery Banquets", description: "Share joyful home-cooked meals with teammates while keeping weight pacing smart.", progressTarget: 2 }
+      { id: "ha-p1", category: "personal", title: "Buono Recovery Banquets", description: "Share joyful home-cooked meals with teammates while keeping weight pacing smart.", progressTarget: 2 },
+      { id: "ha-p2", category: "personal", title: "Fresh Recipe Notebook Page", description: "Fill another thick notebook with warm sweets recipes and generous meals shared peacefully.", progressTarget: 2 },
+      { id: "ha-p3", category: "personal", title: "Share Freshly Baked Bread With the Dorm", description: "Pull golden loaves from the kitchen oven and watch Biko Pegasus and Sakura Bakushin O beam.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ha-h1", category: "hidden", title: "Warmest Welcome at the Gate", description: "Bring unstoppable team spirit to every paddock while staying healthy and rested.", conditionSummary: "Complete 3 outings and win 2 sprint/mile races" }
@@ -25210,7 +25593,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ham-c10", category: "career", title: "Queen of the Late Charge", description: "Rack up 7+ graded turf wins proving nothing stops the Amazoness.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "ham-p1", category: "personal", title: "Dorm Leader Off the Clock", description: "Let someone else cook dinner once in a while so she can actually rest her legs.", progressTarget: 2 }
+      { id: "ham-p1", category: "personal", title: "Dorm Leader Off the Clock", description: "Let someone else cook dinner once in a while so she can actually rest her legs.", progressTarget: 2 },
+      { id: "ham-p2", category: "personal", title: "Home-Cooked Dorm Check-In", description: "Take a proud breather after cooking for everyone and ironing cleanly at her own pace.", progressTarget: 2 },
+      { id: "ham-p3", category: "personal", title: "Take a Night Off From Dorm Inspections", description: "Let Fuji Kiseki pour the drinks while she relaxes by the courtyard fountain after evening curfew.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ham-h1", category: "hidden", title: "One-on-One Legend", description: "Outkick a formidable G1 rival down the final stretch through pure grit.", conditionSummary: "Win 3 races with high Power & Guts" }
@@ -25233,7 +25618,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "hm-c8", category: "career", title: "Miracle Three-G1 Standard", description: "Claim 4+ graded turf victories proving late bloomers can rule Japan.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "hm-p1", category: "personal", title: "Honest Naps & Steady Effort", description: "Balance her wonderfully laid-back rhythm with just enough prep to surprise everyone.", progressTarget: 2 }
+      { id: "hm-p1", category: "personal", title: "Honest Naps & Steady Effort", description: "Balance her wonderfully laid-back rhythm with just enough prep to surprise everyone.", progressTarget: 2 },
+      { id: "hm-p2", category: "personal", title: "Local Train Forest Bathing", description: "Skip rushed schedules for a slow local train ride to a quiet shady spot\u2014away from swimming pools.", progressTarget: 2 },
+      { id: "hm-p3", category: "personal", title: "Finish Pool Laps Without Complaining Once", description: "Surprise Nice Nature and Seiun Sky by swimming the full recovery set with a grin afterward.", progressTarget: 3 }
     ],
     hidden: [
       { id: "hm-h1", category: "hidden", title: "Average Girl, Triple Stayer", description: "Defy every doubter by stacking staying G1 glory when nobody expected it.", conditionSummary: "Win 2+ Long/Medium G1s with steady morale" }
@@ -25257,7 +25644,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ht-c9", category: "career", title: "Ten-G1/JpnI Record Holder", description: "Secure 7+ dirt victories honoring Japan\u2019s first 10-G1/JpnI dirt titan.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "ht-p1", category: "personal", title: "Hometown Tourism Broadcasts", description: "Share Tomakomai pride and calm study notes between intense sand sessions.", progressTarget: 2 }
+      { id: "ht-p1", category: "personal", title: "Hometown Tourism Broadcasts", description: "Share Tomakomai pride and calm study notes between intense sand sessions.", progressTarget: 2 },
+      { id: "ht-p2", category: "personal", title: "Tomakomai Quiz & Good-Luck Clean", description: "Spread hometown charm with fresh quizzes and tidy lucky corners between dirt stakes.", progressTarget: 2 },
+      { id: "ht-p3", category: "personal", title: "Enjoy a Sightseeing Day Just for Herself", description: "Visit an aquarium beside Copano Rickey and Wonder Acute without handing out tourism pamphlets.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ht-h1", category: "hidden", title: "Idol Forged in Hard Clay", description: "Prove humble local pride can shine just as bright as any metropolitan stage.", conditionSummary: "Win 3+ dirt fixtures with high Trust" }
@@ -25280,7 +25669,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "id-c8", category: "career", title: "Iron Woman Durability", description: "Complete 8+ starts injury-free honoring her legendary 51-start career.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "id-p1", category: "personal", title: "Structured Notebooks & Quiet Walks", description: "Organize clear training metrics while sharing relaxed off-duty afternoons.", progressTarget: 2 }
+      { id: "id-p1", category: "personal", title: "Structured Notebooks & Quiet Walks", description: "Organize clear training metrics while sharing relaxed off-duty afternoons.", progressTarget: 2 },
+      { id: "id-p2", category: "personal", title: "Even Braid, Steady Schedule", description: "Keep her signature braid spotless and swap tidy planner checklists with Mejiro McQueen.", progressTarget: 2 },
+      { id: "id-p3", category: "personal", title: "Leave One Blank Page in Her Planner", description: "Take an unplanned bakery walk with Mejiro McQueen and Nice Nature with nothing penciled in.", progressTarget: 3 }
     ],
     hidden: [
       { id: "id-h1", category: "hidden", title: "Unblemished Conditioning Record", description: "Earn deep mutual pride through disciplined, injury-free longevity.", conditionSummary: "Complete 6+ injury-free trainings with high Respect & Trust" }
@@ -25303,7 +25694,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "io-c8", category: "career", title: "Heisei Big Three Legend", description: "Score 5+ graded wins uniting dirt toughness and turf majesty.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "io-p1", category: "personal", title: "Old-Town Lantern Walks", description: "Share lively Edo stories and hearty street-food outings with her squad.", progressTarget: 2 }
+      { id: "io-p1", category: "personal", title: "Old-Town Lantern Walks", description: "Share lively Edo stories and hearty street-food outings with her squad.", progressTarget: 2 },
+      { id: "io-p2", category: "personal", title: "Post-Bath Fruit Milk Ritual", description: "Unwind after festival games and spirited sparring with chilled fruit milk\u2014no long lines required.", progressTarget: 2 },
+      { id: "io-p3", category: "personal", title: "Cheer at a Summer Matsuri Drum Booth", description: "Clap along to taiko beats with Tamamo Cross and Oguri Cap over shaved ice.", progressTarget: 3 }
     ],
     hidden: [
       { id: "io-h1", category: "hidden", title: "One of the Heisei Big Three", description: "Hold her own alongside Oguri Cap and Super Creek in major championships.", conditionSummary: "Win 2+ Grand Prix / Spring G1 fixtures" }
@@ -25326,7 +25719,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "if-c8", category: "career", title: "Nakayama Call Across Seasons", description: "Test older-horse endurance at the Arima Kinen.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "if-p1", category: "personal", title: "Rest Between Part-Time Shifts", description: "Ensure she actually rests instead of juggling chores, family duties, and heavy sprints.", progressTarget: 2 }
+      { id: "if-p1", category: "personal", title: "Rest Between Part-Time Shifts", description: "Ensure she actually rests instead of juggling chores, family duties, and heavy sprints.", progressTarget: 2 },
+      { id: "if-p2", category: "personal", title: "Quick Home Recipe Night", description: "Cook something warm and budget-friendly with roommate Mejiro Ryan instead of taking extra shifts.", progressTarget: 2 },
+      { id: "if-p3", category: "personal", title: "Sit Down First While Friends Cook Dinner", description: "Let Mejiro Ryan and Winning Ticket serve her a warm plate instead of leaping up to wash dishes.", progressTarget: 3 }
     ],
     hidden: [
       { id: "if-h1", category: "hidden", title: "Ines Call Across the Straight", description: "Stand healthy and smiling atop Tokyo\u2019s grandest winner\u2019s circle.", conditionSummary: "Win the Tokyo Yushun with zero active injuries" }
@@ -25349,7 +25744,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "jp-c8", category: "career", title: "Roaring Tokyo Specialist", description: "Claim 5+ graded turf victories honoring the 2001 Horse of the Year.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "jp-p1", category: "personal", title: "Steady Fire Beyond Bravado", description: "Channel fierce restlessness into sharp timing instead of blind sprints.", progressTarget: 2 }
+      { id: "jp-p1", category: "personal", title: "Steady Fire Beyond Bravado", description: "Channel fierce restlessness into sharp timing instead of blind sprints.", progressTarget: 2 },
+      { id: "jp-p2", category: "personal", title: "Huddle Up Beyond Tree Climbing", description: "Turn blazing pep-talk energy into supportive check-ins far from gloomy ghost stories.", progressTarget: 2 },
+      { id: "jp-p3", category: "personal", title: "Listen Quietly Under Campus Ginkgo Trees", description: "Slow her stride beside Dantsu Flame and Manhattan Cafe when evening breezes cool the track.", progressTarget: 3 }
     ],
     hidden: [
       { id: "jp-h1", category: "hidden", title: "Strongest Voice at the Wire", description: "Claim the Derby and Japan Cup proving raw heart tops every theory.", conditionSummary: "Win the Japan Cup or Tokyo Yushun with high Guts" }
@@ -25371,7 +25768,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ksm-c7", category: "career", title: "Keio Hai Spring Cup Trial", description: "Build dazzling spring velocity down Tokyo\u2019s 1400m stretch.", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "ksm-p1", category: "personal", title: "Kindness Shared Quietly", description: "Take calm restorative breaks alongside Helios and Ruby without overextending.", progressTarget: 2 }
+      { id: "ksm-p1", category: "personal", title: "Kindness Shared Quietly", description: "Take calm restorative breaks alongside Helios and Ruby without overextending.", progressTarget: 2 },
+      { id: "ksm-p2", category: "personal", title: "Swan Keepsakes & Gentle Melodies", description: "Unwind playing soft tunes by ear among cherished swan-themed trinkets with mild snacks.", progressTarget: 2 },
+      { id: "ksm-p3", category: "personal", title: "Play a Gentle Encore at Twilight", description: "Practice calm piano phrases in the music room so Mejiro Palmer and Daiichi Ruby leave smiling.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ksm-h1", category: "hidden", title: "A Miracle Built on Care", description: "Finish her racing arc healthy, radiant, and surrounded by lifelong friends.", conditionSummary: "Win 2+ graded races with zero active injuries" }
@@ -25394,7 +25793,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ka-c8", category: "career", title: "Pioneer of Japan\u2019s World Stage", description: "Claim 6+ graded turf victories honoring her trailblazing 1984 campaign.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ka-p1", category: "personal", title: "Simple Meals & Honest Grit", description: "Keep her feet grounded and spirits blazing between monumental G1 showdowns.", progressTarget: 2 }
+      { id: "ka-p1", category: "personal", title: "Simple Meals & Honest Grit", description: "Keep her feet grounded and spirits blazing between monumental G1 showdowns.", progressTarget: 2 },
+      { id: "ka-p2", category: "personal", title: "Fresh Soil & Jump-Rope Calm", description: "Ground proud racing fire with quiet gardening, jump rope drills, and proper home-cooked rice.", progressTarget: 2 },
+      { id: "ka-p3", category: "personal", title: "Trade Hometown Snacks With Old Rivals", description: "Bring crisp orchard apples to share with Symboli Rudolf and Mr. C.B. after brisk morning work.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ka-h1", category: "hidden", title: "First Japanese Hero of Tokyo 2400m", description: "Rewrite history wire-to-wire when everyone counted her out.", conditionSummary: "Win the Japan Cup with high Front/Speed form" }
@@ -25417,7 +25818,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "kp-c8", category: "career", title: "Unbreakable Princess Punch", description: "Score 4+ graded victories balancing ferocious power with clean lines.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "kp-p1", category: "personal", title: "Fairytale Grace & Clean Tackles", description: "Practice gentle etiquette alongside her unstoppable spitfire enthusiasm.", progressTarget: 2 }
+      { id: "kp-p1", category: "personal", title: "Fairytale Grace & Clean Tackles", description: "Practice gentle etiquette alongside her unstoppable spitfire enthusiasm.", progressTarget: 2 },
+      { id: "kp-p2", category: "personal", title: "Practical Grace on Everyday Errands", description: "Use cheerful princess poise\u2014and fearless bug-catching confidence\u2014to help classmates cleanly.", progressTarget: 2 },
+      { id: "kp-p3", category: "personal", title: "Hold a Tea Cup Without Bending the Spoon", description: "Join King Halo and Cesario for elegant pastry manners without launching any tabletop cutlery.", progressTarget: 3 }
     ],
     hidden: [
       { id: "kp-h1", category: "hidden", title: "Her Very Own Knight\u2019s Applause", description: "Earn admiration from King Halo after fighting fiercely and fairly to the wire.", conditionSummary: "Win the Yushun Himba or reach high Respect" }
@@ -25441,7 +25844,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "kh-c9", category: "career", title: "First-Rate King\u2019s Pride", description: "Claim 5+ graded victories silencing every doubt about her lineage.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "kh-p1", category: "personal", title: "Running for Her Own Applause", description: "Release the sting of her mother\u2019s expectations and celebrate her own triumph.", progressTarget: 2 }
+      { id: "kh-p1", category: "personal", title: "Running for Her Own Applause", description: "Release the sting of her mother\u2019s expectations and celebrate her own triumph.", progressTarget: 2 },
+      { id: "kh-p2", category: "personal", title: "Raffle Persistence & Fashion Eye", description: "Keep designing first-rate outfits and laughing through stubborn raffle tries beside Haru Urara.", progressTarget: 2 },
+      { id: "kh-p3", category: "personal", title: "Receive Help From Haru Urara Graciously", description: "Let her sunny roommate braid her hair and carry groceries after a long weekend away.", progressTarget: 3 },
+      { id: "kh-p4", category: "personal", title: "Frame One Genuine Smile Without Posing", description: "Enjoy candid celebratory photos with Golden Generation peers after honest hard work.", progressTarget: 3 }
     ],
     hidden: [
       { id: "kh-h1", category: "hidden", title: "First-Rate Beyond Any Doubt", description: "Earn a tear-jerking ovation from the very crowd that once doubted her.", conditionSummary: "Win the Takamatsunomiya Kinen or 3+ wins with high Guts" }
@@ -25465,7 +25871,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "kis-c9", category: "career", title: "Relentless Iron Pacemaker", description: "Record 4+ graded wins celebrating her unforgettable heart.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "ksk-p1", category: "personal", title: "Creative Sketches & Clear Pace", description: "Channel passionate creative energy into disciplined pacing rather than burning out early.", progressTarget: 2 }
+      { id: "ksk-p1", category: "personal", title: "Creative Sketches & Clear Pace", description: "Channel passionate creative energy into disciplined pacing rather than burning out early.", progressTarget: 2 },
+      { id: "ksk-p2", category: "personal", title: "Rediscover Old Manga Panels", description: "Take impatient pre-race waiting off her mind by sketching stories and polishing book notes.", progressTarget: 2 },
+      { id: "ksk-p3", category: "personal", title: "Finish Sketching One Complete Storyboard", description: "Ink a dramatic underdog comic chapter beside Marche Lorraine before training lights dim.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ksk-h1", category: "hidden", title: "Masterpiece in Heavy Rain", description: "Turn tough footing into a stunning front-running showcase.", conditionSummary: "Win the Kikuka Sho or earn 3+ graded wins" }
@@ -25490,7 +25898,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "kb-c10", category: "career", title: "Matsuri Legend of Seven Crowns", description: "Accumulate 8+ graded victories worthy of a two-time Horse of the Year.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "kb-p1", category: "personal", title: "Neighborhood Errands & Rest Days", description: "Balance helping every friend on campus with resting her own hard-working legs.", progressTarget: 2 }
+      { id: "kb-p1", category: "personal", title: "Neighborhood Errands & Rest Days", description: "Balance helping every friend on campus with resting her own hard-working legs.", progressTarget: 2 },
+      { id: "kb-p2", category: "personal", title: "Warm Shoulder Massages & Tea", description: "Share her famously soothing massage skills with hardworking friends and Satono Diamond.", progressTarget: 2 },
+      { id: "kb-p3", category: "personal", title: "Keep Festival Joy Unhurried", description: "Enjoy lively neighborhood errands without turning every good deed into an endurance marathon.", progressTarget: 3 }
     ],
     hidden: [
       { id: "kb-h1", category: "hidden", title: "Matsuri Queen of Seven Crowns", description: "Lead the entire grandstand in song after a towering championship victory.", conditionSummary: "Win 2+ major G1s with high Stamina & Bond" }
@@ -25513,7 +25923,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "log-c8", category: "career", title: "Comeback Champion Spirit", description: "Record 5+ graded wins celebrating her enduring fighting heart.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "lgt-p1", category: "personal", title: "Patience Through Long Droughts", description: "Stay resilient and proud through quiet seasons before hitting peak form again.", progressTarget: 2 }
+      { id: "lgt-p1", category: "personal", title: "Patience Through Long Droughts", description: "Stay resilient and proud through quiet seasons before hitting peak form again.", progressTarget: 2 },
+      { id: "lgt-p2", category: "personal", title: "Break In Her Three Denim Pairs", description: "Step away from trackside blueprints to enjoy calm casual walks in her favorite carefully worn jeans.", progressTarget: 2 },
+      { id: "lgt-p3", category: "personal", title: "Share Tactical Notes With Younger Runners", description: "Sit down with Titleholder and Efforia to walk through pace charts over black coffee.", progressTarget: 3 }
     ],
     hidden: [
       { id: "lgt-h1", category: "hidden", title: "Three Years Never Faded", description: "Prove classic class never disappears by capturing a senior mile G1.", conditionSummary: "Win the Yasuda Kinen or 3+ total races" }
@@ -25537,7 +25949,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "loy-c9", category: "career", title: "Global Ambassador of Love", description: "Score victories across Japan, Hong Kong, and the United States.", targetRaceIds: ["yushun-himba", "hk-cup", "breeders-cup-filly-mare-turf"], progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "loy-p1", category: "personal", title: "Grace Across Every Time Zone", description: "Keep livestream cheer high while protecting real sleep before long-haul flights.", progressTarget: 2 }
+      { id: "loy-p1", category: "personal", title: "Grace Across Every Time Zone", description: "Keep livestream cheer high while protecting real sleep before long-haul flights.", progressTarget: 2 },
+      { id: "loy-p2", category: "personal", title: "Fighting-Game Night & Crisp Edits", description: "Trade editing timelines for cheerful couch matches\u2014and strictly skip horror games.", progressTarget: 2 },
+      { id: "loy-p3", category: "personal", title: "Keep One Moment Off-Stream Just for Friends", description: "Put the phone away during sunset dessert runs with Chrono Genesis and Marche Lorraine.", progressTarget: 3 }
     ],
     hidden: [
       { id: "loy-h1", category: "hidden", title: "Beloved on Every Continent", description: "Earn admiration across Japan, the USA, and Hong Kong.", conditionSummary: "Win an international G1 with high Comfort" }
@@ -25561,7 +25975,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ll-c9", category: "career", title: "Lucky Four-Leaf Dynasty", description: "Earn 6+ graded turf victories upholding Orfevre\u2019s proudest daughter.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ll-p1", category: "personal", title: "Patience Through Every Winter", description: "Trust steady conditioning and quiet hope even when rivalries run fierce.", progressTarget: 2 }
+      { id: "ll-p1", category: "personal", title: "Patience Through Every Winter", description: "Trust steady conditioning and quiet hope even when rivalries run fierce.", progressTarget: 2 },
+      { id: "ll-p2", category: "personal", title: "Secret Comedy Prompt Notebook", description: "Polish homemade cleaning gear while sneaking in clever lines under her secret comedy pen name.", progressTarget: 2 },
+      { id: "ll-p3", category: "personal", title: "Write Down Three Stand-Up Bits That Landed", description: "Test harmless Kansai punchlines on Believe and Almond Eye until both crack a smile.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ll-h1", category: "hidden", title: "Lilac in Full Spring Bloom", description: "Turn every classic silver medal into four-G1 enduring brilliance.", conditionSummary: "Win the Osaka Hai or Queen Elizabeth II Cup" }
@@ -25584,7 +26000,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mc-c8", category: "career", title: "Following the Midnight Friend", description: "Claim 4+ graded long-distance turf victories across 2200m\u20133200m.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "mc-p1", category: "personal", title: "Quiet Coffee Rituals", description: "Share calm rest days and warm pour-overs that keep her body grounded.", progressTarget: 2 }
+      { id: "mc-p1", category: "personal", title: "Quiet Coffee Rituals", description: "Share calm rest days and warm pour-overs that keep her body grounded.", progressTarget: 2 },
+      { id: "mc-p2", category: "personal", title: "Crisp Trail Morning With Warm Coffee", description: "Trade sunny glare for cool shaded paths and peaceful mountain air with Yukino Bijin nearby.", progressTarget: 2 },
+      { id: "mc-p3", category: "personal", title: "Bake Coffee Biscotti for Yukino Bijin", description: "Pair her favorite dark roast with crisp homemade cookies to surprise her cheerful roommate.", progressTarget: 3 },
+      { id: "mc-p4", category: "personal", title: "Map Three Quietest Cafes Near Campus", description: "Discover peaceful corner booths with soft jazz and warm pour-over coffee.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mc-h1", category: "hidden", title: "Walking Ahead of Her Friend", description: "Reach a breakthrough where her own footsteps lead the way.", conditionSummary: "Build high Stamina & Emotional Closeness" }
@@ -25608,7 +26027,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ml-c9", category: "career", title: "World-Shocking Sand Queen", description: "Score 4+ graded dirt victories honoring her 5 G1/JpnI\u2013JpnIII wins.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "ml-p1", category: "personal", title: "Quiet Confidence Beyond the Puppet", description: "Speak her own bold dreams aloud without hiding behind shy jokes.", progressTarget: 2 }
+      { id: "ml-p1", category: "personal", title: "Quiet Confidence Beyond the Puppet", description: "Speak her own bold dreams aloud without hiding behind shy jokes.", progressTarget: 2 },
+      { id: "ml-p2", category: "personal", title: "Acrylic Canvas After Dusk", description: "Let quiet courage shine straight through her acrylic brush strokes, even when her puppet rests.", progressTarget: 2 },
+      { id: "ml-p3", category: "personal", title: "Speak Without Her Hand Puppet at Cafe Tables", description: "Order pastries in her own warm voice alongside Forever Young and Loves Only You.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ml-h1", category: "hidden", title: "Miracle Under American Lights", description: "Claim a breathtaking international victory with grit and nerve.", conditionSummary: "Win the Breeders\u2019 Cup Distaff" }
@@ -25630,7 +26051,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mz-c7", category: "career", title: "Mainichi Okan Turbo Test", description: "Cruise ahead effortlessly over Tokyo\u2019s 1800m turf G2.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "mz-p1", category: "personal", title: "Retro Tunes & Fresh Cruises", description: "Enjoy relaxed drives and keep younger classmates smiling with groovy advice.", progressTarget: 2 }
+      { id: "mz-p1", category: "personal", title: "Retro Tunes & Fresh Cruises", description: "Enjoy relaxed drives and keep younger classmates smiling with groovy advice.", progressTarget: 2 },
+      { id: "mz-p2", category: "personal", title: "Stay in the Driver\u2019s Seat", description: "Enjoy breezy retro cruises cleanly\u2014just remember she gets carsick if stuck as a passenger!", progressTarget: 2 },
+      { id: "mz-p3", category: "personal", title: "Teach Younger Umas Retro Driving Anthems", description: "Take Sakura Bakushin O and Grass Wonder down coastal roads singing classic city-pop choruses.", progressTarget: 3 },
+      { id: "mz-p4", category: "personal", title: "Wax Her Red Convertible Beside Friends", description: "Turn weekend car care into a carefree seaside hangout with younger runners.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mz-h1", category: "hidden", title: "Super-Car Never Caught", description: "Protect an undefeated streak through smart conditioning and zero injuries.", conditionSummary: "Win 3+ races undefeated with high Speed" }
@@ -25653,7 +26077,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ms-c8", category: "career", title: "Marvelous Ten-Win Spirit", description: "Log 5+ graded victories celebrating her radiant 10-for-15 consistency.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "ms-p1", category: "personal", title: "Marvelous Mood Check-Ins", description: "Keep her sunny worldview balanced with real hydration and sleep.", progressTarget: 2 }
+      { id: "ms-p1", category: "personal", title: "Marvelous Mood Check-Ins", description: "Keep her sunny worldview balanced with real hydration and sleep.", progressTarget: 2 },
+      { id: "ms-p2", category: "personal", title: "Ancient History Wonders Together", description: "Swap bitter coffee for joyful storytelling and share her surprising trivia about ancient eras.", progressTarget: 2 },
+      { id: "ms-p3", category: "personal", title: "Collect Five Little Wonders Around Campus", description: "Spot rainbow puddles, sleeping cats, and sunlit clouds to brighten Haru Urara\u2019s afternoon.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ms-h1", category: "hidden", title: "Sunday Sunlight Unbroken", description: "Turn a tough autumn field into a heartwarming comeback celebration.", conditionSummary: "Win the Takarazuka Kinen with peak mood" }
@@ -25676,7 +26102,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mf-c8", category: "career", title: "Blessings of Shiraoki", description: "Win 4+ graded turf fixtures turning superstition into true grit.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "mfk-p1", category: "personal", title: "Shrine Visits Without Panicking", description: "Learn to laugh off minor misfortunes and trust real training progress.", progressTarget: 2 }
+      { id: "mfk-p1", category: "personal", title: "Shrine Visits Without Panicking", description: "Learn to laugh off minor misfortunes and trust real training progress.", progressTarget: 2 },
+      { id: "mfk-p2", category: "personal", title: "Calm Calligraphy Between Omens", description: "Use her impressive Japanese calligraphy skill to steady anxious thoughts alongside Matikanetannhauser.", progressTarget: 2 },
+      { id: "mfk-p3", category: "personal", title: "Choose Lucky Socks Without Checking Ten Omens", description: "Walk out the dorm door beside Matikanetannhauser smiling on pure confidence instead of divination.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mfk-h1", category: "hidden", title: "True Fortune Was Inside All Along", description: "Claim a major victory even after shrugging off a shaky morning fortune.", conditionSummary: "Win 3+ races after completing a shrine outing" }
@@ -25700,7 +26128,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mt-c9", category: "career", title: "Ordinary Girl\u2019s Graded Record", description: "Score 4+ graded turf victories earning love across every distance.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "mth-p1", category: "personal", title: "Keep Laughing Past Nosebleeds", description: "Celebrate small improvements with Team Canopus without feeling ordinary.", progressTarget: 2 }
+      { id: "mth-p1", category: "personal", title: "Keep Laughing Past Nosebleeds", description: "Celebrate small improvements with Team Canopus without feeling ordinary.", progressTarget: 2 },
+      { id: "mth-p2", category: "personal", title: "Keep Her Third Hat Safe", description: "Celebrate honest everyday grit, tug-of-war laughs, and zero tomato-juice mishaps with Matikanefukukitaru.", progressTarget: 2 },
+      { id: "mth-p3", category: "personal", title: "Keep a Tissue Box Within Arm\u2019s Reach", description: "Share bright laughs with Team Canopus after training while avoiding dramatic nosebleed mishaps.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mth-h1", category: "hidden", title: "Unpolished Gem Shining Bright", description: "Earn thunderous applause for pure stubborn heart in a tough graded field.", conditionSummary: "Win 3 graded races with high Guts & Comfort" }
@@ -25710,6 +26140,34 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     ],
     potentialChallenges: ["Self-deprecating moments when comparing to prodigies; cheer her grit sincerely."],
     keyRivalNames: ["Nice Nature", "Ikuno Dictus", "Twin Turbo"]
+  },
+  "maurice": {
+    career: [
+      { id: "mau-c1", category: "career", title: "Win the Make Debut", description: "Launch her career cleanly over autumn turf like her 2013 debut victory.", targetRaceId: "nakayama-autumn-debut", progressTarget: 1, isMandatory: true },
+      { id: "mau-c2", category: "career", title: "Challenge the Shinzan Kinen", description: "Test her early 3yo turf mile legs (5th in 2014 before blooming a year later).", targetRaceId: "shinzan-kinen", progressTarget: 1, isMandatory: false },
+      { id: "mau-c3", category: "career", title: "Challenge the Spring Stakes", description: "Measure her honest stride at Nakayama 1800m without forcing a Classic run (4th in 2014).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
+      { id: "mau-c4", category: "career", title: "Win the Lord Derby Challenge Trophy", description: "Break through into graded racing during her sensational 6-for-6 2015 campaign (G3).", targetRaceId: "lord-derby-challenge-trophy", progressTarget: 1, isMandatory: true },
+      { id: "mau-c5", category: "career", title: "Win the Yasuda Kinen", description: "Seize her first G1 crown over Tokyo\u2019s 1600m turf mile (2015).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: true },
+      { id: "mau-c6", category: "career", title: "Win the Mile Championship", description: "Complete Japan\u2019s spring-and-autumn mile double at Kyoto (2015).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
+      { id: "mau-c7", category: "career", title: "Win the Hong Kong Mile", description: "Cap an unbeaten 2015 Horse of the Year season on Sha Tin\u2019s global stage.", targetRaceId: "hk-mile", progressTarget: 1, isMandatory: false },
+      { id: "mau-c8", category: "career", title: "Win the Champions Mile", description: "Return to Sha Tin in spring 2016 and extend her international mile reign.", targetRaceId: "hk-champions-mile", progressTarget: 1, isMandatory: false },
+      { id: "mau-c9", category: "career", title: "Challenge the Sapporo Kinen", description: "Test 2000m stamina up north after an upset defeat to Logotype (2nd in 2016).", targetRaceId: "sapporo-kinen", progressTarget: 1, isMandatory: false },
+      { id: "mau-c10", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Step up to 2000m at Tokyo and conquer Japan\u2019s premier middle-distance shield (2016).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
+      { id: "mau-c11", category: "career", title: "Win the Hong Kong Cup", description: "Close out her legendary late-blooming career with Sha Tin\u2019s 2000m crown (2016).", targetRaceId: "hk-cup", progressTarget: 1, isMandatory: false }
+    ],
+    personal: [
+      { id: "mau-p1", category: "personal", title: "Make Kids Laugh Without Cameras", description: "Keep her gentle humor alive with silly tongue-out faces during relaxed outings.", progressTarget: 2 },
+      { id: "mau-p2", category: "personal", title: "Unwind After Locking In", description: "Remember to circle and massage her ears and ease off tension after intense focus sessions.", progressTarget: 3 },
+      { id: "mau-p3", category: "personal", title: "Laugh Off Accidental Fame", description: "Enjoy quiet Miho Dorm walks with Gran Alegria instead of panicking over praise found online.", progressTarget: 4 }
+    ],
+    hidden: [
+      { id: "mau-h1", category: "hidden", title: "Six-for-Six Awakening", description: "Unleash her full late-blooming streak across graded miles and 2000m without ever doubting her pace.", conditionSummary: "Win Yasuda Kinen, Mile Championship, and Tenno Sho (Autumn)" }
+    ],
+    legacy: [
+      { id: "mau-l1", category: "legacy", title: "The Humble Beast of Asia", description: "Prove that patience, quiet focus, and honest effort can conquer both Japan and Hong Kong." }
+    ],
+    potentialChallenges: ["Slow early development before her 2015 breakout; closes tabs quickly whenever embarrassed by her own fame online."],
+    keyRivalNames: ["Logotype"]
   },
   "mayano-top-gun": {
     career: [
@@ -25723,7 +26181,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mtg-c8", category: "career", title: "Versatile Top-Gun Ace", description: "Record 6+ graded victories across every running style.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "mtg-p1", category: "personal", title: "Growing Up One Step at a Time", description: "Keep playful Junior-Division dreams wholesome while mastering mature race tactics.", progressTarget: 2 }
+      { id: "mtg-p1", category: "personal", title: "Growing Up One Step at a Time", description: "Keep playful Junior-Division dreams wholesome while mastering mature race tactics.", progressTarget: 2 },
+      { id: "mtg-p2", category: "personal", title: "Fold the Perfect Paper Airplane", description: "Channel quick-study curiosity into sky-high paper crafts alongside energetic roommate Tokai Teio.", progressTarget: 2 },
+      { id: "mtg-p3", category: "personal", title: "Write Down One Grown-Up Patience Lesson", description: "Watch Tokai Teio cool down calmly and practice waiting patiently for big moments.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mtg-h1", category: "hidden", title: "Copycat Genius Mastered", description: "Adapt cleanly between Front, Pace, and Late strategies in winning form.", conditionSummary: "Win 3+ races with high Wit & zero injuries" }
@@ -25746,7 +26206,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "md-c8", category: "career", title: "Win the Kinko / Winter Staying G2", description: "Claim 4+ graded middle/long victories proving heart conquers silver.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "md-p1", category: "personal", title: "Small Victories Diary", description: "Record every proud milestone so she stops dismissing herself as clumsy.", progressTarget: 2 }
+      { id: "md-p1", category: "personal", title: "Small Victories Diary", description: "Record every proud milestone so she stops dismissing herself as clumsy.", progressTarget: 2 },
+      { id: "md-p2", category: "personal", title: "Spicy Lunch & Enka Sing-Along", description: "Build cheerful confidence sharing surprisingly spicy dishes and warm hummed enka beside Air Shakur.", progressTarget: 2 },
+      { id: "md-p3", category: "personal", title: "Adopt Calm Mornings Feeding Campus Cats", description: "Spend twenty peaceful minutes greeting stray kittens beside Taiki Shuttle before track warm-ups.", progressTarget: 3 }
     ],
     hidden: [
       { id: "md-h1", category: "hidden", title: "Finally Standing First!", description: "Hear the whole grandstand erupt when her perseverance breaks the Overlord\u2019s streak.", conditionSummary: "Win the Takarazuka Kinen with high Trust & Comfort" }
@@ -25769,7 +26231,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ma-c8", category: "career", title: "Glass-Legged Elegance", description: "Claim 3+ graded wins without pushing into injury.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "ma-p1", category: "personal", title: "Treasuring Every Single Day", description: "Balance poetic determination with smart rest calls that preserve her future.", progressTarget: 2 }
+      { id: "ma-p1", category: "personal", title: "Treasuring Every Single Day", description: "Balance poetic determination with smart rest calls that preserve her future.", progressTarget: 2 },
+      { id: "ma-p2", category: "personal", title: "Gentle Care & Bright Window Walks", description: "Practice neat bandage wrapping and admire sunlit shops without rushing a single delicate step.", progressTarget: 2 },
+      { id: "ma-p3", category: "personal", title: "Press Autumn Leaves Inside Glass Frames", description: "Walk softly along the garden path with Sakura Chiyono O gathering crimson maple leaves.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ma-h1", category: "hidden", title: "Glass Turned to Diamond", description: "Complete a triumphant season without sacrificing her long-term wellbeing.", conditionSummary: "Win 3+ races with zero active injuries" }
@@ -25793,7 +26257,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mb-c9", category: "career", title: "Unfazed Stayer\u2019s Seven Crowns", description: "Collect 6+ graded turf victories across long-distance classics.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "mbr-p1", category: "personal", title: "Unhurried Tea & Quiet Pacing", description: "Honor her gentle tempo off the track so she stays serene under pressure.", progressTarget: 2 }
+      { id: "mbr-p1", category: "personal", title: "Unhurried Tea & Quiet Pacing", description: "Honor her gentle tempo off the track so she stays serene under pressure.", progressTarget: 2 },
+      { id: "mbr-p2", category: "personal", title: "Watch Passing Trains & Sew Doll Clothes", description: "Keep her wonderfully sleepy pace stitching tiny doll outfits beside Tsurumaru Tsuyoshi.", progressTarget: 2 },
+      { id: "mbr-p3", category: "personal", title: "Finish Ice Cream Before It Melts", description: "Turn relaxed summer outings into gentle laughs without losing her serene unhurried rhythm.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mbr-h1", category: "hidden", title: "Slow Pace, Unstoppable Heart", description: "Outlast flashier rivals through sheer enduring Mejiro stamina.", conditionSummary: "Win the Tenno Sho (Spring) or build high Stamina" }
@@ -25817,7 +26283,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mdo-c9", category: "career", title: "Five-G1 Mejiro Mare Legacy", description: "Score 6+ graded turf victories honoring the 1998\u20131999 Best Older Mare.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "mdb-p1", category: "personal", title: "Healing Old Doubts Gently", description: "Build steady confidence through respectful, unpressured dialogue.", progressTarget: 2 }
+      { id: "mdb-p1", category: "personal", title: "Healing Old Doubts Gently", description: "Build steady confidence through respectful, unpressured dialogue.", progressTarget: 2 },
+      { id: "mdb-p2", category: "personal", title: "Tea Tasting & Secret Manga Sketches", description: "Unwind over fragrant loose-leaf tea and quiet sketchbook pages alongside sunny Taiki Shuttle.", progressTarget: 2 },
+      { id: "mdb-p3", category: "personal", title: "Show One Finished Illustration Proudly", description: "Share a clean sketchbook page with Taiki Shuttle and Mejiro Ryan without hiding it under her sleeve.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mdb-h1", category: "hidden", title: "No Longer Looking Down", description: "Walk proudly into a roaring paddock meeting fans\u2019 eyes with a calm smile.", conditionSummary: "Win the Queen Elizabeth II Cup with high Trust" }
@@ -25841,7 +26309,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mm-c9", category: "career", title: "Mejiro House Crown Jewel", description: "Record 7+ graded turf wins worthy of a Hall of Fame stayer.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "mmq-p1", category: "personal", title: "Balanced Sweets & Mejiro Grace", description: "Fit occasional refined treats cleanly into disciplined stamina plans.", progressTarget: 2 }
+      { id: "mmq-p1", category: "personal", title: "Balanced Sweets & Mejiro Grace", description: "Fit occasional refined treats cleanly into disciplined stamina plans.", progressTarget: 2 },
+      { id: "mmq-p2", category: "personal", title: "One Honest Parfait Reward", description: "Honor Mejiro table manners and Ikuno Dictus\u2019s schedules\u2014then actually savor sweets without hiding.", progressTarget: 2 },
+      { id: "mmq-p3", category: "personal", title: "Cheer Quietly Like a True Ace", description: "Keep dignified composure even when baseball hype sneaks out during tight finishes.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mmq-h1", category: "hidden", title: "Crown Jewel Without Compromise", description: "Claim a towering staying double while staying calm through Gold Ship\u2019s antics.", conditionSummary: "Win both Kikuka Sho & Tenno Sho (Spring) or high Stamina" }
@@ -25864,7 +26334,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mp-c8", category: "career", title: "Underdog Escape Legend", description: "Earn 5+ graded wins proving courage turns chaos into glory.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "mp-p1", category: "personal", title: "Besties & Honest Encouragement", description: "Enjoy bright hangouts with Helios while realizing her own run matters too.", progressTarget: 2 }
+      { id: "mp-p1", category: "personal", title: "Besties & Honest Encouragement", description: "Enjoy bright hangouts with Helios while realizing her own run matters too.", progressTarget: 2 },
+      { id: "mp-p2", category: "personal", title: "Slang Notebook & Relaxed Putting", description: "Jot down fun new slang and enjoy breezy park games far away from stiff hurdles.", progressTarget: 2 },
+      { id: "mp-p3", category: "personal", title: "Host a No-Formality Rooftop Lunch", description: "Bring Mejiro McQueen and Daitaku Helios together over easy sandwiches and warm laughter.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mp-h1", category: "hidden", title: "More Than a Friendly Escape", description: "Earn thunderous respect winning a Grand Prix on sheer daring pace.", conditionSummary: "Win the Takarazuka Kinen or Arima Kinen" }
@@ -25887,7 +26359,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mr-c8", category: "career", title: "First Queen of the Tiara", description: "Record 6+ graded turf victories upholding 1986\u2019s flawless sweep.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "mrm-p1", category: "personal", title: "Stillness Before the Curtain", description: "Earn her rare quiet attention through genuine poise and unwavering standards.", progressTarget: 2 }
+      { id: "mrm-p1", category: "personal", title: "Stillness Before the Curtain", description: "Earn her rare quiet attention through genuine poise and unwavering standards.", progressTarget: 2 },
+      { id: "mrm-p2", category: "personal", title: "Oil Painting & Fresh Cut Flowers", description: "Spend an unhurried afternoon with genuine blossoms, calm yoga, and zero microwave shortcuts.", progressTarget: 2 },
+      { id: "mrm-p3", category: "personal", title: "Stay Through One Full Afternoon Tea Chat", description: "Listen to Mejiro Ardan and Symboli Rudolf unhurriedly in the sunroom instead of slipping away early.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mrm-h1", category: "hidden", title: "Bewitching Flower Unrivaled", description: "Unlock an unspoken bond built on shared awe for the sport itself.", conditionSummary: "Reach high Respect & win 3+ major races" }
@@ -25910,7 +26384,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mry-c8", category: "career", title: "Honest Muscle & Heart", description: "Secure 5+ graded wins celebrating her steadfast work ethic.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "mr-p1", category: "personal", title: "Manga Breaks & Confidence Boosts", description: "Balance earnest weight-room discipline with cozy romance-manga afternoons.", progressTarget: 2 }
+      { id: "mr-p1", category: "personal", title: "Manga Breaks & Confidence Boosts", description: "Balance earnest weight-room discipline with cozy romance-manga afternoons.", progressTarget: 2 },
+      { id: "mr-p2", category: "personal", title: "Choose Her Own Evening Outfit", description: "Balance disciplined resistance workouts with a carefree outing beside roommate Ines Fujin.", progressTarget: 2 },
+      { id: "mr-p3", category: "personal", title: "Lend Her Favorite Shoujo Manga Volume", description: "Swap cozy romantic chapters with Ines Fujin after finishing barbell cool-downs cleanly.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mr-h1", category: "hidden", title: "No Longer Always Second", description: "Break through every near-miss to seize her glorious summer crown.", conditionSummary: "Win the Takarazuka Kinen or build high Power & Trust" }
@@ -25933,7 +26409,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mbn-c8", category: "career", title: "Challenge the Arima Kinen", description: "Run proudly in Nakayama\u2019s grand winter finale.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "mb-p1", category: "personal", title: "Identity Beyond Directives", description: "Explore hobbies, laughter, and personal wishes outside strict training schedules.", progressTarget: 2 }
+      { id: "mb-p1", category: "personal", title: "Identity Beyond Directives", description: "Explore hobbies, laughter, and personal wishes outside strict training schedules.", progressTarget: 2 },
+      { id: "mb-p2", category: "personal", title: "Analog Calm With Nishino Flower", description: "Keep gadgets safely powered down and enjoy gentle staring contests and quiet dorm warmth.", progressTarget: 2 },
+      { id: "mb-p3", category: "personal", title: "Save One Spontaneous Polaroid With Rice Shower", description: "Follow Nishino Flower\u2019s tip to snap a warm unscripted keepsake photo after evening stretches.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mb-h1", category: "hidden", title: "Heart Inside the Machine", description: "Discover warmth and spontaneity during an unhurried outing.", conditionSummary: "Complete 3 outings with high Trust" }
@@ -25956,7 +26434,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mrcb-c8", category: "career", title: "Free-Spirited Triple Crown Legend", description: "Accumulate 6+ graded turf victories on her own terms.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "mcb-p1", category: "personal", title: "Wanderer\u2019s Sky & Open Maps", description: "Give her room to breathe instead of trapping her in rigid lectures.", progressTarget: 2 }
+      { id: "mcb-p1", category: "personal", title: "Wanderer\u2019s Sky & Open Maps", description: "Give her room to breathe instead of trapping her in rigid lectures.", progressTarget: 2 },
+      { id: "mcb-p2", category: "personal", title: "Take the Stairs & Write One Poem", description: "Skip crowded elevators for breezy meandering walks that spark honest lines of poetry.", progressTarget: 2 },
+      { id: "mcb-p3", category: "personal", title: "Sit Still Long Enough for Campus Portraits", description: "Pause beneath the cherry trees beside Katsuragi Ace so friends can capture one clear group shot.", progressTarget: 3 }
     ],
     hidden: [
       { id: "mcb-h1", category: "hidden", title: "Racing Because It\u2019s Alive", description: "Share a breathtaking finish where she grins wider than the cheering crowd.", conditionSummary: "Win the Tenno Sho (Autumn) or 3+ graded races" }
@@ -25979,7 +26459,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nf-c8", category: "career", title: "Gambler\u2019s All-or-Nothing Spirit", description: "Claim 4+ graded wins across Japan and France.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "nf-p1", category: "personal", title: "Honest Stakes & Smart Recovery", description: "Respect the line between fearless courage and throwing away her health.", progressTarget: 2 }
+      { id: "nf-p1", category: "personal", title: "Honest Stakes & Smart Recovery", description: "Respect the line between fearless courage and throwing away her health.", progressTarget: 2 },
+      { id: "nf-p2", category: "personal", title: "Water Dorm Plants Without Fizz", description: "Reveal her gentler streak caring quietly for small plants and animals with plain cold water.", progressTarget: 2 },
+      { id: "nf-p3", category: "personal", title: "Leave a Spare Umbrella by the Dorm Door", description: "Look out quietly for Gold Ship and Orfevre on stormy afternoons without making a speech about it.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nf-h1", category: "hidden", title: "House Doesn\u2019t Always Win", description: "Land a stunning upset victory keeping calm under razor-thin odds.", conditionSummary: "Win the Takarazuka Kinen or an international race" }
@@ -26002,7 +26484,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nb-c8", category: "career", title: "Shadow-Roll Monolith", description: "Secure 8+ graded wins worthy of Japan\u2019s fiercest Triple Crown beast.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "nb-p1", category: "personal", title: "Silent Respect With Biwa", description: "Accept quiet care from her sister and Trainer without snarling away rest.", progressTarget: 2 }
+      { id: "nb-p1", category: "personal", title: "Silent Respect With Biwa", description: "Accept quiet care from her sister and Trainer without snarling away rest.", progressTarget: 2 },
+      { id: "nb-p2", category: "personal", title: "Unbothered Evening Quiet", description: "Keep calm distance from noisy crowds while sharing crisp dry respect with roommate Tanino Gimlet.", progressTarget: 2 },
+      { id: "nb-p3", category: "personal", title: "Eat One Extra Serving of Vegetables Calmly", description: "Finish dinner beside Biwa Hayahide and Tanino Gimlet without sliding carrots onto anyone\u2019s plate.", progressTarget: 3 },
+      { id: "nb-p4", category: "personal", title: "Walk Campus Grounds Beside Biwa Unhurriedly", description: "Share quiet sibling companionship after sunset without talking tactics.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nb-h1", category: "hidden", title: "Hunger Met by an Equal", description: "Discover a rival and partner worthy of every ounce of her fierce spirit.", conditionSummary: "Reach high Respect & win 3+ G1/graded races" }
@@ -26025,7 +26510,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nt-c8", category: "career", title: "Tiny Titan End-Closer", description: "Collect 4+ graded wins silencing every doubt about her size.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "nt-p1", category: "personal", title: "Cool Trust Beneath the Guard", description: "Let her friends celebrate her without retreating into a solitary corner.", progressTarget: 2 }
+      { id: "nt-p1", category: "personal", title: "Cool Trust Beneath the Guard", description: "Let her friends celebrate her without retreating into a solitary corner.", progressTarget: 2 },
+      { id: "nt-p2", category: "personal", title: "Rhythm Game High Score Break", description: "Take space away from packed grandstands to nail crisp rhythm-game combos cleanly.", progressTarget: 2 },
+      { id: "nt-p3", category: "personal", title: "Walk Back With BNW After Sunset", description: "Drop the headphones halfway home so Winning Ticket and Biwa Hayahide\u2019s chatter keeps her company.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nt-h1", category: "hidden", title: "Smallest Frame, Loudest Finish", description: "Deliver a jaw-dropping late kick when the whole crowd wrote her off.", conditionSummary: "Win 3+ races with high Speed/Power and Trust" }
@@ -26049,7 +26536,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ntr-c9", category: "career", title: "Earnest Captain\u2019s Record", description: "Win 6+ graded turf fixtures carrying her whole generation\u2019s trust.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ntr-p1", category: "personal", title: "Lead Her Own Story", description: "Stop calling herself a supporting character and embrace the spotlight she earned.", progressTarget: 2 }
+      { id: "ntr-p1", category: "personal", title: "Lead Her Own Story", description: "Stop calling herself a supporting character and embrace the spotlight she earned.", progressTarget: 2 },
+      { id: "ntr-p2", category: "personal", title: "Long Passes & Bright Flower Beds", description: "Unwind with lively soccer drills and fresh petals without worrying over crows or perfection.", progressTarget: 2 },
+      { id: "ntr-p3", category: "personal", title: "Organize an Unhurried Study Session for Friends", description: "Brew citrus tea for Admire Vega and TM Opera O during calm pre-exam library evenings.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ntr-h1", category: "hidden", title: "Front Page Heroine", description: "Hear her hometown cheer as she finally stands at the center of the winner\u2019s circle.", conditionSummary: "Win the Kikuka Sho or earn 3+ graded wins" }
@@ -26073,7 +26562,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nu-c9", category: "career", title: "Starlit Double-Crown Record", description: "Score 5+ graded turf victories linking worlds across timelines.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "nu-p1", category: "personal", title: "Grounded Anchors in This Timeline", description: "Enjoy quiet everyday warmth beside her Trainer without drifting too far away.", progressTarget: 2 }
+      { id: "nu-p1", category: "personal", title: "Grounded Anchors in This Timeline", description: "Enjoy quiet everyday warmth beside her Trainer without drifting too far away.", progressTarget: 2 },
+      { id: "nu-p2", category: "personal", title: "Split a Treat Cleanly in Half", description: "Bridge cosmic thoughts with gentle everyday warmth by sharing favorite snacks side by side.", progressTarget: 2 },
+      { id: "nu-p3", category: "personal", title: "Draw Constellation Maps on Sidewalk Chalk", description: "Sketch glowing star charts beside Hishi Miracle and Still in Love under crisp twilight.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nu-h1", category: "hidden", title: "A Future Chosen Together", description: "Smile peacefully knowing this timeline is her very favorite one.", conditionSummary: "Win both Satsuki Sho & Derby or reach high Emotional Closeness" }
@@ -26096,7 +26587,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nn-c8", category: "career", title: "Bronze Collector to Gold", description: 'Log 4+ graded wins proving "supporting roles" shine brightest.', progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "nn-p1", category: "personal", title: "Stop Selling Herself Short", description: "Let herself dream bigger than third place during honest courtyard chats.", progressTarget: 2 }
+      { id: "nn-p1", category: "personal", title: "Stop Selling Herself Short", description: "Let herself dream bigger than third place during honest courtyard chats.", progressTarget: 2 },
+      { id: "nn-p2", category: "personal", title: "Leftover Magic & Ping-Pong Laughs", description: "Turn everyday finds into tasty snacks and easy table-tennis rounds far from noisy feeds.", progressTarget: 2 },
+      { id: "nn-p3", category: "personal", title: "Accept a Warm Compliment Without Deflecting", description: "Say thank you cleanly when Team Canopus and Tokai Teio praise her quiet dependability.", progressTarget: 3 },
+      { id: "nn-p4", category: "personal", title: "Lead Team Canopus Through One Smooth Clean-Up", description: "Turn locker-room tidying into warm banter with Twin Turbo and Matikanetannhauser.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nn-h1", category: "hidden", title: "Everyone\u2019s Favorite #1", description: "Hear the whole shopping district erupt because she finally claimed gold.", conditionSummary: "Win the Arima Kinen or 3+ races with high Comfort" }
@@ -26119,7 +26613,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nf2-c8", category: "career", title: "Prodigy\u2019s Six-Graded Record", description: "Earn 5+ graded turf victories honoring her 3-G1 brilliance.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "nf-fl-p1", category: "personal", title: "Tea & Teamwork Without Rush", description: "Keep her thoughtful Junior-Division spirit bright and well rested.", progressTarget: 2 }
+      { id: "nf-fl-p1", category: "personal", title: "Tea & Teamwork Without Rush", description: "Keep her thoughtful Junior-Division spirit bright and well rested.", progressTarget: 2 },
+      { id: "nf-fl-p2", category: "personal", title: "Garden Blooms & Juggling Giggles", description: "Brighten Miho-Ritto mornings tending flowers and showing off endless cheerful juggling with Mihono Bourbon.", progressTarget: 2 },
+      { id: "nf-fl-p3", category: "personal", title: "Pack Seasonal Bentos With Handwritten Notes", description: "Surprise Mihono Bourbon and Seiun Sky with crisp homemade lunches tucked under pastel cloths.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nf-fl-h1", category: "hidden", title: "Smallest Petal, Brightest Scent", description: "Surprise senior competitors by staying completely healthy and poised.", conditionSummary: "Win 2+ Sprint/Mile G1s with zero injuries" }
@@ -26142,7 +26638,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nr-c8", category: "career", title: "Defy the One-Hit Label", description: "Score 3+ graded turf victories rewriting her wild reputation.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "nr-p1", category: "personal", title: "Channel Bold Chaos Smartly", description: "Focus dramatic ambition into crisp gate breaks and clean pacing.", progressTarget: 2 }
+      { id: "nr-p1", category: "personal", title: "Channel Bold Chaos Smartly", description: "Focus dramatic ambition into crisp gate breaks and clean pacing.", progressTarget: 2 },
+      { id: "nr-p2", category: "personal", title: "Tea Utensils & Classic Pages", description: "Steady sharp instincts over quiet classic reading and thoughtful tea appraisal.", progressTarget: 2 },
+      { id: "nr-p3", category: "personal", title: "Polish Armor Keepsakes With Quiet Patience", description: "Set aside noisy boasts for one calm hour beside Yaeno Muteki and Symboli Rudolf.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nr-h1", category: "hidden", title: "Clean Break From the Gate", description: "Stay composed at the start line and turn raw power into flawless execution.", conditionSummary: "Win the Satsuki Sho with high Wit & Power" }
@@ -26165,7 +26663,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nfl-c8", category: "career", title: "Rivalry With Sakura Bakushin O", description: "Race both major sprint-mile summits at Chukyo and Tokyo.", targetRaceIds: ["yasuda-kinen", "mile-championship"], progressTarget: 2, isMandatory: false }
     ],
     personal: [
-      { id: "nfl-p1", category: "personal", title: "Style Polished Off-Camera", description: "Balance radiant fashion flair with quiet recovery routines after big miles.", progressTarget: 2 }
+      { id: "nfl-p1", category: "personal", title: "Style Polished Off-Camera", description: "Balance radiant fashion flair with quiet recovery routines after big miles.", progressTarget: 2 },
+      { id: "nfl-p2", category: "personal", title: "Outfit Coord & Memory Match", description: "Keep bright chic style flowing with calm yoga and card-matching games\u2014easy on foot massages.", progressTarget: 2 },
+      { id: "nfl-p3", category: "personal", title: "Share Styling Tips Without Overworking", description: "Enjoy relaxed boutique browsing with Gold City and Sakura Bakushin O after weekend workouts.", progressTarget: 3 }
     ],
     hidden: [
       { id: "nfl-h1", category: "hidden", title: "Queen of the Golden Mile", description: "Claim both the Yasuda Kinen and Mile Championship in unforgettable fashion.", conditionSummary: "Win 2+ Mile G1s with high Speed & mood" }
@@ -26189,7 +26689,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "oc-c9", category: "career", title: "Ashen Beast\u2019s Ten-Graded Tour", description: "Win 8+ graded races carrying Kasamatsu\u2019s pride to national legend.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "oc-p1", category: "personal", title: "Generous Cafeteria Budget", description: "Balance legendary post-race appetites with steady recovery routines and warm company.", progressTarget: 2 }
+      { id: "oc-p1", category: "personal", title: "Generous Cafeteria Budget", description: "Balance legendary post-race appetites with steady recovery routines and warm company.", progressTarget: 2 },
+      { id: "oc-p2", category: "personal", title: "Share the Table With Tamamo Cross", description: "Keep Kasamatsu warmth bright over generous dinners and tidy nail-care breaks with her rival roommate.", progressTarget: 2 },
+      { id: "oc-p3", category: "personal", title: "Dry Land Over Deep Pools", description: "Recover gladly from grueling training blocks with hearty meals instead of extra laps in the pool.", progressTarget: 3 }
     ],
     hidden: [
       { id: "oc-h1", category: "hidden", title: "Cinderella Gray Unforgotten", description: "Turn regional pride into a nationwide phenomenon across Dirt and Turf.", conditionSummary: "Win the Arima Kinen or achieve 4+ career victories" }
@@ -26214,7 +26716,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "orf-c10", category: "career", title: "Golden Tyrant\u2019s Reign", description: "Accumulate 8+ graded victories across Japan and France.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "orf-p1", category: "personal", title: "Tame the Golden Flame", description: "Channel volatile brilliance into disciplined international focus.", progressTarget: 2 }
+      { id: "orf-p1", category: "personal", title: "Tame the Golden Flame", description: "Channel volatile brilliance into disciplined international focus.", progressTarget: 2 },
+      { id: "orf-p2", category: "personal", title: "Command Humid Days Gracefully", description: "Balance sovereign poise with rare unhurried evenings beside older sister Dream Journey.", progressTarget: 2 },
+      { id: "orf-p3", category: "personal", title: "Acknowledge a Humble Effort Directly", description: "Offer genuine quiet respect to Dream Journey and Win Variation over golden evening tea.", progressTarget: 3 },
+      { id: "orf-p4", category: "personal", title: "Take One Walk Free From Golden Expectations", description: "Leave regal pressure at the gate and breathe cool evening air calmly.", progressTarget: 3 }
     ],
     hidden: [
       { id: "orf-h1", category: "hidden", title: "Crown Beyond the Horizon", description: "Stand undefeated beside her Trainer at ParisLongchamp.", conditionSummary: "Win the Prix de l\u2019Arc de Triomphe or reach high Respect" }
@@ -26237,7 +26742,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "pha-c8", category: "career", title: "Orchid\u2019s Three-G1 Grace", description: "Earn 5+ graded turf victories honoring her radiant filly reign.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "phl-p1", category: "personal", title: "Quiet Peace Beyond the Battlefield", description: "Set aside heavy armor during calm afternoons beside Samson Big and teammates.", progressTarget: 2 }
+      { id: "phl-p1", category: "personal", title: "Quiet Peace Beyond the Battlefield", description: "Set aside heavy armor during calm afternoons beside Samson Big and teammates.", progressTarget: 2 },
+      { id: "phl-p2", category: "personal", title: "Hanafuda in Open Air", description: "Scout hidden neighborhood shops and enjoy crisp hanafuda rounds away from stuffy closed rooms.", progressTarget: 2 },
+      { id: "phl-p3", category: "personal", title: "Arrange White Orchids in the Dorm Foyer", description: "Tend delicate blossoms quietly beside Samson Big before returning to afternoon pace work.", progressTarget: 3 }
     ],
     hidden: [
       { id: "phl-h1", category: "hidden", title: "Orchid Unbroken by Storm", description: "Stand radiant and proud claiming Kyoto\u2019s autumn crown.", conditionSummary: "Win the Queen Elizabeth II Cup or reach high Guts" }
@@ -26260,7 +26767,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rd-c8", category: "career", title: "Fierce Crimson Ambition", description: "Win 4+ graded fixtures across Japan and overseas.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "rd-p1", category: "personal", title: "Resolve Without Rigidity", description: "Share candid check-ins alongside Admire Groove without bearing every burden silently.", progressTarget: 2 }
+      { id: "rd-p1", category: "personal", title: "Resolve Without Rigidity", description: "Share candid check-ins alongside Admire Groove without bearing every burden silently.", progressTarget: 2 },
+      { id: "rd-p2", category: "personal", title: "Fresh Cookies & Grape Juice Toast", description: "Channel caring first-aid diligence into baking warm cookies and relaxing with chilled grape juice.", progressTarget: 2 },
+      { id: "rd-p3", category: "personal", title: "Keep a Simple Gratitude Log Beside Poems", description: "Pair theatrical diary entries with honest thanks for Buena Vista and Admire Groove\u2019s support.", progressTarget: 3 }
     ],
     hidden: [
       { id: "rd-h1", category: "hidden", title: "Savior\u2019s Quiet Dawn", description: "Turn every silver heartache against Buena Vista into a resounding triumph.", conditionSummary: "Win the Shuka Sho with high Trust & Guts" }
@@ -26283,7 +26792,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rk-c8", category: "career", title: "Bright Smile Across Every Mile", description: "Score 5+ graded turf victories honoring her radiant sprint-mile courage.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "rk-p1", category: "personal", title: "Bright Letters for Tomorrow", description: "Keep her glowing optimism grounded with regular rest and warm friendship outings.", progressTarget: 2 }
+      { id: "rk-p1", category: "personal", title: "Bright Letters for Tomorrow", description: "Keep her glowing optimism grounded with regular rest and warm friendship outings.", progressTarget: 2 },
+      { id: "rk-p2", category: "personal", title: "Handmade Crafts & Sunny Climbs", description: "Celebrate cheerful curiosity with DIY keepsakes and crisp afternoon energy\u2014zero bugs invited.", progressTarget: 2 },
+      { id: "rk-p3", category: "personal", title: "Bake Ribbon Cookies for the 2005 Tiara Circle", description: "Gather Cesario, Air Messiah, and Daring Heart around fresh afternoon pastries and bright stories.", progressTarget: 3 }
     ],
     hidden: [
       { id: "rk-h1", category: "hidden", title: "A Future Still Shining", description: "Complete a radiant spring-to-autumn campaign healthy and smiling beside her friends.", conditionSummary: "Win both Oka Sho & NHK Mile Cup or stay injury-free" }
@@ -26306,7 +26817,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rs-c8", category: "career", title: "From Heel to Beloved Hero", description: "Earn 5+ graded turf victories proving kindness wins every heart.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "rs-p1", category: "personal", title: "Quiet Self-Confidence", description: "Overcome self-doubt through gentle encouragement and reliable pacing.", progressTarget: 2 }
+      { id: "rs-p1", category: "personal", title: "Quiet Self-Confidence", description: "Overcome self-doubt through gentle encouragement and reliable pacing.", progressTarget: 2 },
+      { id: "rs-p2", category: "personal", title: "Warm Bread Breakfast & Reading", description: "Start mornings gently with fresh bakery bread and quiet story hours beside Zenno Rob Roy.", progressTarget: 2 },
+      { id: "rs-p3", category: "personal", title: "Keep Her Sketchbook Full of Smiles", description: "Draw bright little moments from every outing to chase away gloomy worries.", progressTarget: 3 }
     ],
     hidden: [
       { id: "rs-h1", category: "hidden", title: "Blue Rose Heroine", description: "Collect victories while keeping morale steady and feeling cherished.", conditionSummary: "Reach high Comfort & win 3 races" }
@@ -26329,7 +26842,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rk2-c8", category: "career", title: "Rose Dynasty Heir", description: "Record 6+ graded turf victories crowning the Rose clan.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "rsk-p1", category: "personal", title: "Honoring the Family Crest Gently", description: "Balance noble duty with relaxed laughs beside Victoire Pisa and Eishin Flash.", progressTarget: 2 }
+      { id: "rsk-p1", category: "personal", title: "Honoring the Family Crest Gently", description: "Balance noble duty with relaxed laughs beside Victoire Pisa and Eishin Flash.", progressTarget: 2 },
+      { id: "rsk-p2", category: "personal", title: "Gentle Tales & Refined Meals", description: "Keep calm noble etiquette effortless at quiet cafes far from sharp disinfectant smells.", progressTarget: 2 },
+      { id: "rsk-p3", category: "personal", title: "Try Street Takoyaki With Friends Safely", description: "Share sizzling paper boats with Victoire Pisa and Eishin Flash outside the strict mansion menu.", progressTarget: 3 }
     ],
     hidden: [
       { id: "rsk-h1", category: "hidden", title: "A Rose Without Thorns", description: "Claim the Japan Cup proud of her own relentless stride.", conditionSummary: "Win the Japan Cup or earn 3+ graded wins" }
@@ -26352,7 +26867,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rr-c8", category: "career", title: "Beyond the Bronze-Collector Legend", description: "Earn her elusive first 3 graded victories through pure persistence.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "rr-p1", category: "personal", title: "Self-Produced Victory Scrapbook", description: "Channel flashy originality into disciplined fundamentals that hold past the curve.", progressTarget: 2 }
+      { id: "rr-p1", category: "personal", title: "Self-Produced Victory Scrapbook", description: "Channel flashy originality into disciplined fundamentals that hold past the curve.", progressTarget: 2 },
+      { id: "rr-p2", category: "personal", title: "Clean Spreadsheets, Clean Mind", description: "Scratch that organizing itch with crisp mental-math drills and neatly packed gear.", progressTarget: 2 },
+      { id: "rr-p3", category: "personal", title: "Enjoy One Afternoon Without Brand Metrics", description: "Kick back with Biwa Hayahide and Winning Ticket eating honey toast without charting engagement.", progressTarget: 3 }
     ],
     hidden: [
       { id: "rr-h1", category: "hidden", title: "Substance Behind the Spotlight", description: "Turn bold bravado into an unmistakable championship performance.", conditionSummary: "Win 3+ races with high Wit & Trust" }
@@ -26376,7 +26893,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rul-c9", category: "career", title: "King of Clean Starts", description: "Claim 5+ graded wins uniting Air Groove\u2019s poise with overseas glory.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "rl-p1", category: "personal", title: "Composure When the Glass Cracks", description: "Share candid strategic talks and headset-calm breaks without sulking after a minor slip.", progressTarget: 2 }
+      { id: "rl-p1", category: "personal", title: "Composure When the Glass Cracks", description: "Share candid strategic talks and headset-calm breaks without sulking after a minor slip.", progressTarget: 2 },
+      { id: "rl-p2", category: "personal", title: "Calm Board Game Match", description: "Test sharp psychological instincts over a quiet tabletop board game away from buzzing crowds.", progressTarget: 2 },
+      { id: "rl-p3", category: "personal", title: "Smile Through a Minor Practice Hiccup", description: "Laugh off a tripped cone beside Epiphaneia and Admire Groove instead of stewing overnight.", progressTarget: 3 }
     ],
     hidden: [
       { id: "rl-h1", category: "hidden", title: "Checkmate Beyond Fragile Pride", description: "Bounce back stronger after a setback through mutual clarity and steady respect.", conditionSummary: "Win the HK QEII Cup or reach strong Respect & Intellectual Connection" }
@@ -26399,7 +26918,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sbo-c8", category: "career", title: "Unbeatable 1200m\u20131400m Monarch", description: "Secure 6+ sprint/mile graded wins honoring 11-for-12 below 1400m.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "sbo-p1", category: "personal", title: "Class Rep Duties & Smart Pacing", description: "Help classmates enthusiastically while learning 1200m is her true kingdom.", progressTarget: 2 }
+      { id: "sbo-p1", category: "personal", title: "Class Rep Duties & Smart Pacing", description: "Help classmates enthusiastically while learning 1200m is her true kingdom.", progressTarget: 2 },
+      { id: "sbo-p2", category: "personal", title: "Simple Plans, Full Bakushin", description: "Keep class-rep pride gleaming with clear two-step goals\u2014and protect her prized shogi lances.", progressTarget: 2 },
+      { id: "sbo-p3", category: "personal", title: "Listen Twice Before Sprinting Down the Hall", description: "Slow down long enough to hear Maruzensky and North Flight\u2019s full sentence before charging ahead.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sbo-h1", category: "hidden", title: "1200m Queen Unrivaled", description: "Accept with a huge grin that mastering sprints makes her truly unbeatable.", conditionSummary: "Win Sprinters Stakes with high Speed & Trust" }
@@ -26422,7 +26943,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sco-c8", category: "career", title: "Nine-Win Quiet Strength", description: "Claim 4+ graded turf victories upholding her proud Sakura name.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "sco-p1", category: "personal", title: "Food as Medicine Rituals", description: "Share thoughtful herbal meals and calm tea discussions keeping everyone healthy.", progressTarget: 2 }
+      { id: "sco-p1", category: "personal", title: "Food as Medicine Rituals", description: "Share thoughtful herbal meals and calm tea discussions keeping everyone healthy.", progressTarget: 2 },
+      { id: "sco-p2", category: "personal", title: "Light Another Calm Candle", description: "Pair gentle restorative teas with her cozy candle collection on peaceful evening breaks.", progressTarget: 2 },
+      { id: "sco-p3", category: "personal", title: "Brew Fresh Chamomile Tea for Tired Teammates", description: "Set out warm herbal infusions for Bubble Gum Fellow and Sakura Laurel after autumn breezes turn cool.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sco-h1", category: "hidden", title: "Calm Mind, Swift Finish", description: "Claim a major G1 title without slipping into fatigue or stress.", conditionSummary: "Win the Tenno Sho (Autumn) with zero injuries" }
@@ -26445,7 +26968,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sch-c8", category: "career", title: "Defy the Injury Early Exit", description: "Earn 4+ graded wins while staying strong past age three.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "sch-p1", category: "personal", title: "Training Notebooks & Cherry Blossoms", description: "Balance diligent study with relaxing walks alongside Mejiro Ardan and Yaeno Muteki.", progressTarget: 2 }
+      { id: "sch-p1", category: "personal", title: "Training Notebooks & Cherry Blossoms", description: "Balance diligent study with relaxing walks alongside Mejiro Ardan and Yaeno Muteki.", progressTarget: 2 },
+      { id: "sch-p2", category: "personal", title: "Homemade Wagashi & Red Cars", description: "Craft neat Japanese sweets and enjoy crisp walks on solid ground away from motion-sick rides.", progressTarget: 2 },
+      { id: "sch-p3", category: "personal", title: "Decorate Her Study Notebook With Pressed Sakura", description: "Press bright spring petals inside her neat training log alongside Mejiro Ardan.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sch-h1", category: "hidden", title: "Blossoming on Derby Day", description: "Outkick a fierce 1988 classic field with sincere unyielding heart.", conditionSummary: "Win the Tokyo Yushun or reach high Trust & Guts" }
@@ -26468,7 +26993,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sl-c8", category: "career", title: "1996 Horse of the Year Comeback", description: "Record 6+ graded turf victories proving patience blooms gloriously.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "sl-p1", category: "personal", title: "Patience Through Winter", description: "Protect fragile momentum with smart rest days until the sakura bloom.", progressTarget: 2 }
+      { id: "sl-p1", category: "personal", title: "Patience Through Winter", description: "Protect fragile momentum with smart rest days until the sakura bloom.", progressTarget: 2 },
+      { id: "sl-p2", category: "personal", title: "French Practice & Crisp Salad Bowls", description: "Prep cheerful French phrases well before departure and keep spirits light over fresh greens.", progressTarget: 2 },
+      { id: "sl-p3", category: "personal", title: "Share Sunny Encouragement on Rainy Days", description: "Bring warm cocoa to Mayano Top Gun and Marvelous Sunday when grey clouds linger over practice.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sl-h1", category: "hidden", title: "Spring Returns After Every Snow", description: "Claim both Tenno Sho (Spring) and Arima Kinen while staying healthy.", conditionSummary: "Win 2+ major stayer G1s with zero injuries" }
@@ -26491,7 +27018,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sb-c8", category: "career", title: "Big Heart in a Compact Frame", description: "Claim 3+ graded wins proving courage never measures height.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "sb-p1", category: "personal", title: "Big Dreams, Steady Steps", description: "Channel huge heart into sustainable energy habits alongside Haru Urara.", progressTarget: 2 }
+      { id: "sb-p1", category: "personal", title: "Big Dreams, Steady Steps", description: "Channel huge heart into sustainable energy habits alongside Haru Urara.", progressTarget: 2 },
+      { id: "sb-p2", category: "personal", title: "Small Steps, Proud Heart", description: "Keep cheerful underdog fire glowing across steady outings without measuring worth by height.", progressTarget: 2 },
+      { id: "sb-p3", category: "personal", title: "Celebrate Small Personal Bests Loudly", description: "Treat Phalaenopsis and Haru Urara to croquettes after shaving tenths off weekly splits.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sb-h1", category: "hidden", title: "Little Giant\u2019s Roar", description: "Pull off a cheering upset against taller favorites with pure guts.", conditionSummary: "Win 3+ races with high Guts & Trust" }
@@ -26514,7 +27043,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sc-c8", category: "career", title: "Shatter the Rain & Rivalries", description: "Claim 6+ graded victories across Japan and Hong Kong.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "sc-p1", category: "personal", title: "Big-Sister Poise & Magic Tricks", description: "Guide Satono Diamond warmly while carving out calm breathing room for herself.", progressTarget: 2 }
+      { id: "sc-p1", category: "personal", title: "Big-Sister Poise & Magic Tricks", description: "Guide Satono Diamond warmly while carving out calm breathing room for herself.", progressTarget: 2 },
+      { id: "sc-p2", category: "personal", title: "Rain-Boot Walk & Stage Magic", description: "Turn drizzly afternoons into bright moments testing shiny new rain boots and grand magic tricks.", progressTarget: 2 },
+      { id: "sc-p3", category: "personal", title: "Teach a Card Sleight Without Any Tell", description: "Perform crisp close-up tricks for Satono Diamond and Duramente over afternoon tea.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sc-h1", category: "hidden", title: "Crown Pulled From the Hat", description: "Claim a breathtaking G1 upset when heavy turf turns fierce.", conditionSummary: "Win the Takarazuka Kinen or reach high Respect" }
@@ -26538,7 +27069,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sd-c9", category: "career", title: "Diamond Cut to Perfection", description: "Score 7+ graded turf wins uniting elegance and power.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "sd-p1", category: "personal", title: "Curiosity Beyond the Estate", description: "Enjoy playful campus discoveries while keeping her eyes fixed on G1 gold.", progressTarget: 2 }
+      { id: "sd-p1", category: "personal", title: "Curiosity Beyond the Estate", description: "Enjoy playful campus discoveries while keeping her eyes fixed on G1 gold.", progressTarget: 2 },
+      { id: "sd-p2", category: "personal", title: "Claw Machines & Jukebox Tunes", description: "Step outside crowded estate galas to enjoy bright arcade wins with Kitasan Black.", progressTarget: 2 },
+      { id: "sd-p3", category: "personal", title: "Discover a New Arcade Game With Kitasan", description: "Enjoy harmless arcade tokens with Kitasan Black away from strict estate etiquette schedules.", progressTarget: 3 },
+      { id: "sd-p4", category: "personal", title: "Save Pressed Four-Leaf Clovers With Kitasan", description: "Turn campus lawn walks into shared good-luck keepsakes across seasons.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sd-h1", category: "hidden", title: "Diamond Uncut by Any Jinx", description: "Shatter every superstition with clean victories in Kikuka Sho & Arima Kinen.", conditionSummary: "Win 2+ Long/Medium G1s with high Trust" }
@@ -26561,7 +27095,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "stp-c8", category: "career", title: "World-Class Trailblazer", description: "Record 6+ graded victories across Japan and France.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "stp-p1", category: "personal", title: "Boldness Without Borders", description: "Approach new tracks and international crowds with sparkling confidence.", progressTarget: 2 }
+      { id: "stp-p1", category: "personal", title: "Boldness Without Borders", description: "Approach new tracks and international crowds with sparkling confidence.", progressTarget: 2 },
+      { id: "stp-p2", category: "personal", title: "Pantomime Without Holding Back", description: "Channel fearless showmanship into lively pantomime games and expressive sunny strolls.", progressTarget: 2 },
+      { id: "stp-p3", category: "personal", title: "Give Honest Praise to Emerging Sprinters", description: "Cheer loudly for Shinko Windy and Taiki Shuttle while flaunting bright sunlit fashion.", progressTarget: 3 }
     ],
     hidden: [
       { id: "stp-h1", category: "hidden", title: "Trailblazer of Deauville", description: "Claim Japan\u2019s iconic European straight-course breakthrough.", conditionSummary: "Win Prix Maurice de Gheest" }
@@ -26584,7 +27120,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ss-c8", category: "career", title: "Lazy Genius Trickster", description: "Claim 5+ graded wins using brains, patience, and pace craft.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "ss-p1", category: "personal", title: "Fishing Rods & Quiet Schemes", description: "Balance lazy-looking riverbank naps with razor-sharp race-day tactics.", progressTarget: 2 }
+      { id: "ss-p1", category: "personal", title: "Fishing Rods & Quiet Schemes", description: "Balance lazy-looking riverbank naps with razor-sharp race-day tactics.", progressTarget: 2 },
+      { id: "ss-p2", category: "personal", title: "Cool Down Spicy Meals With a Nap", description: "Keep mischievous energy breezy over mild lunches and wide open riverbank fishing spots.", progressTarget: 2 },
+      { id: "ss-p3", category: "personal", title: "Catch Dinner Fish Without Tangling Lines", description: "Spend a lazy Sunday by the river with Nishino Flower grilling fresh catch over charcoal.", progressTarget: 3 },
+      { id: "ss-p4", category: "personal", title: "Nap in Sunbeams Without Sleeping Through Check-Ins", description: "Find the sweetest afternoon shade spot while still meeting Nishino Flower on time.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ss-h1", category: "hidden", title: "Cloud Nobody Could Catch", description: "Deliver a spotless double escape across Satsuki Sho and Kikuka Sho.", conditionSummary: "Win 2+ G1s with high Wit & Front speed" }
@@ -26607,7 +27146,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sw-c8", category: "career", title: "Pioneer of JRA Dirt G1s", description: "Secure 4+ dirt victories without getting suspended for biting.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "sw-p1", category: "personal", title: "No Biting During Paddock Check", description: "Channel mischievous energy into clean competitive fire and friendly laughs.", progressTarget: 2 }
+      { id: "sw-p1", category: "personal", title: "No Biting During Paddock Check", description: "Channel mischievous energy into clean competitive fire and friendly laughs.", progressTarget: 2 },
+      { id: "sw-p2", category: "personal", title: "Playful Pranks, Gentle Bedtime", description: "Burn off rooftop-climbing energy cleanly during the day so nights stay cozy and restful.", progressTarget: 2 },
+      { id: "sw-p3", category: "personal", title: "Say Sorry Cleanly After Pranks Go Sideways", description: "Return borrowed gym gear promptly and earn genuine headpats from Seeking the Pearl.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sw-h1", category: "hidden", title: "Surprisingly Dependable Partner", description: "Earn genuine admiration when she stops pranking long enough to win big.", conditionSummary: "Win the February Stakes with steady Trust" }
@@ -26630,7 +27171,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ssz-c8", category: "career", title: "Unreachable View in Front", description: "Win 6+ graded turf fixtures defending pure front-running beauty.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "sz-p1", category: "personal", title: "Shared Views Past the Rail", description: "Enjoy quiet wind-swept walks beside Special Week and her Trainer.", progressTarget: 2 }
+      { id: "sz-p1", category: "personal", title: "Shared Views Past the Rail", description: "Enjoy quiet wind-swept walks beside Special Week and her Trainer.", progressTarget: 2 },
+      { id: "sz-p2", category: "personal", title: "Pen-Spinning Calm Between Laps", description: "Enjoy quiet shaded corners away from dense crowds alongside supportive roommate Special Week.", progressTarget: 2 },
+      { id: "sz-p3", category: "personal", title: "Breathe Easy Past the Morning Breeze", description: "Savor serene morning air and steady distance focus without forcing loud spotlights.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sz-h1", category: "hidden", title: "Beyond the Sound Barrier", description: "Claim an unblemished front-running triumph keeping her completely safe and strong.", conditionSummary: "Win Tenno Sho (Autumn) with zero injuries" }
@@ -26653,7 +27196,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "srs-c8", category: "career", title: "Lone Star Across Continents", description: "Earn 3+ graded wins proving her trailblazing pride across Japan & Europe.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "ssy-p1", category: "personal", title: "Honest Ambition Beneath Swagger", description: "Show the loyalty hiding behind her teasing Lone-Star exterior.", progressTarget: 2 }
+      { id: "ssy-p1", category: "personal", title: "Honest Ambition Beneath Swagger", description: "Show the loyalty hiding behind her teasing Lone-Star exterior.", progressTarget: 2 },
+      { id: "ssy-p2", category: "personal", title: "Open Skies Over Small Talk", description: "Cut past empty flattery with honest grit, brisk outdoor walks, and sky-high pilot daydreams.", progressTarget: 2 },
+      { id: "ssy-p3", category: "personal", title: "Walk Back Through Academy Gates Before Sunset", description: "Drop by the trackside bench beside Symboli Rudolf and Nakayama Festa for an honest check-in.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ssy-h1", category: "hidden", title: "Brightest Star Without a Crown", description: "Earn respect across Japan and beyond on her own defiant terms.", conditionSummary: "Win the Tokyo Yushun or reach high Respect & Trust" }
@@ -26675,7 +27220,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sf-c7", category: "career", title: "Nineteen-Graded Sand Idol", description: "Score 7+ dirt victories honoring her phenomenal 23-win career.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
-      { id: "sf-p1", category: "personal", title: "Live Prep & Real Rest", description: "Balance idol choreography and fan letters with genuine leg recovery.", progressTarget: 2 }
+      { id: "sf-p1", category: "personal", title: "Live Prep & Real Rest", description: "Balance idol choreography and fan letters with genuine leg recovery.", progressTarget: 2 },
+      { id: "sf-p2", category: "personal", title: "Hand-Drawn Idol Signs", description: "Pour warm fan-first devotion into bright handmade posters while sneaking in smart rest breaks.", progressTarget: 2 },
+      { id: "sf-p3", category: "personal", title: "Rest Her Voice After Fan-Club Rehearsals", description: "Sip warm honey lemon beside Eishin Flash and Curren Chan instead of practicing encore chants past midnight.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sf-h1", category: "hidden", title: "Sold-Out Sand Stage", description: "Win the crowd over proving Dirt Umadols pack unstoppable championship speed.", conditionSummary: "Win 3+ dirt races with peak mood" }
@@ -26698,7 +27245,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "soe-c8", category: "career", title: "Crescendo Past Two Wins", description: 'Claim 3+ graded wins breaking her famous "strongest 2-win horse" curse.', progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "soe-p1", category: "personal", title: "Duet Rehearsals After Dusk", description: "Share expressive musical enthusiasm keeping practice vibrant and inspired.", progressTarget: 2 }
+      { id: "soe-p1", category: "personal", title: "Duet Rehearsals After Dusk", description: "Share expressive musical enthusiasm keeping practice vibrant and inspired.", progressTarget: 2 },
+      { id: "soe-p2", category: "personal", title: "Polish Silverware & Spin the Globe", description: "Find fresh melodic inspiration over quiet dusk notes\u2014skipping wasabi completely.", progressTarget: 2 },
+      { id: "soe-p3", category: "personal", title: "Play an Unplugged Cello Lullaby for Friends", description: "Fill the twilight courtyard with warm melodies while Maurice and Kitasan Black unwind nearby.", progressTarget: 3 }
     ],
     hidden: [
       { id: "soe-h1", category: "hidden", title: "Standing Ovation at Last", description: "Finally step to the top podium after pouring soul into every race.", conditionSummary: "Win the Arima Kinen or Kikuka Sho" }
@@ -26723,10 +27272,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "swk-c10", category: "career", title: "Supreme General of Japan", description: "Accumulate 8+ graded turf victories upholding her timeless legacy.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "spw-p1", category: "personal", title: "Letters Home & Shared Meals", description: "Keep her big country heart warm beside Suzuka and the Golden Generation.", progressTarget: 2 }
+      { id: "spw-p1", category: "personal", title: "Letters Home & Shared Meals", description: "Keep her big country heart warm beside Suzuka and the Golden Generation.", progressTarget: 2 },
+      { id: "spw-p2", category: "personal", title: "Master the Train Pass & Milk Tasting", description: "Turn crisp food-report notes into joyful outings beside roommate Silence Suzuka.", progressTarget: 2 },
+      { id: "spw-p3", category: "personal", title: "Send Another Proud Postcard Home", description: "Keep Hokkaido roots bright by sharing honest victories and favorite meals with family.", progressTarget: 3 }
     ],
     hidden: [
-      { id: "spw-h1", category: "hidden", title: "Supreme General of Japan", description: "Rise from nervous rookie to the unmistakable #1 Umamusume in Japan.", conditionSummary: "Win both Tokyo Yushun and Japan Cup" }
+      { id: "spw-h1", category: "hidden", title: "Japan\u2019s Unmistakable #1", description: "Rise from nervous rookie to the unmistakable #1 Umamusume in Japan.", conditionSummary: "Win both Tokyo Yushun and Japan Cup" }
     ],
     legacy: [
       { id: "spw-l1", category: "legacy", title: "Pure-Hearted Champion of 1998", description: "Leave an inspiring beacon shining brightly for every girl from the countryside." }
@@ -26747,7 +27298,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sg-c9", category: "career", title: "Golden Journey Across the Sea", description: "Log 4+ graded victories across Japan, UAE, and Hong Kong.", targetRaceIds: ["dubai-sheema-classic", "hk-vase", "meguro-kinen"], progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "sg-p1", category: "personal", title: "Wanderer\u2019s Heart", description: "Balance restless curiosity across tracks with dependable recovery habits.", progressTarget: 2 }
+      { id: "sg-p1", category: "personal", title: "Wanderer\u2019s Heart", description: "Balance restless curiosity across tracks with dependable recovery habits.", progressTarget: 2 },
+      { id: "sg-p2", category: "personal", title: "Collect Another Bear Souvenir", description: "Follow restless wanderer instincts to quirky little keepsakes\u2014and behave during checkups.", progressTarget: 2 },
+      { id: "sg-p3", category: "personal", title: "Send Home One Postcard From Every Trip", description: "Mail cheerful roadside snapshots back to Gold Ship and Dream Journey from train stops afar.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sg-h1", category: "hidden", title: "Golden Finish Overseas", description: "Turn every near-miss into a triumphant finale across the sea.", conditionSummary: "Win the Hong Kong Vase" }
@@ -26770,7 +27323,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sil-c8", category: "career", title: "Second Triple Tiara Queen", description: "Win 4+ graded turf fixtures uniting fierce instinct with mutual trust.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "sil-p1", category: "personal", title: "Steady Voice in the Quiet", description: "Keep gentle grounding habits close so instinct never overwhelms her peace.", progressTarget: 2 }
+      { id: "sil-p1", category: "personal", title: "Steady Voice in the Quiet", description: "Keep gentle grounding habits close so instinct never overwhelms her peace.", progressTarget: 2 },
+      { id: "sil-p2", category: "personal", title: "Bobbin Lace & Red Berry Jam", description: "Nurture gentle everyday warmth making sweet berry jam with quiet coffee moments nearby.", progressTarget: 2 },
+      { id: "sil-p3", category: "personal", title: "Arrange Crimson Tea Cups Calmly With Friends", description: "Share quiet afternoon tea beside Neo Universe and Sweep Tosho without feeling overwhelmed.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sil-h1", category: "hidden", title: "Harmonic Pulse at the Wire", description: "Claim the Triple Tiara while preserving calm warmth beside her Trainer.", conditionSummary: "Win the Shuka Sho with high Trust & Comfort" }
@@ -26793,7 +27348,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sc2-c8", category: "career", title: "Heisei Big Three Caretaker", description: "Claim 6+ graded turf victories balancing tenderness with staying steel.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "sc-ck-p1", category: "personal", title: "Remembering to Care for Herself", description: "Let her Trainer spoil HER gently for once instead of mothering everyone else.", progressTarget: 2 }
+      { id: "sc-ck-p1", category: "personal", title: "Remembering to Care for Herself", description: "Let her Trainer spoil HER gently for once instead of mothering everyone else.", progressTarget: 2 },
+      { id: "sc-ck-p2", category: "personal", title: "Round Rice Cakes Shared Warm", description: "Let friends return her kindness once in a while over freshly rolled rice cakes.", progressTarget: 2 },
+      { id: "sc-ck-p3", category: "personal", title: "Let Friends Tie Her Apron Strings for Once", description: "Sit comfortably with Oguri Cap and Tamamo Cross while someone else pours her tea.", progressTarget: 3 },
+      { id: "sc-ck-p4", category: "personal", title: "Bake Honey Cookies Without Overbooking Herself", description: "Share warm trays with friends while keeping her own evening schedule light.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sc-ck-h1", category: "hidden", title: "Gentle Giant of Stayers", description: "Complete a spotless staying campaign with zero leg setbacks.", conditionSummary: "Win the Tenno Sho (Spring) with zero injuries" }
@@ -26816,7 +27374,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "swt-c8", category: "career", title: "Wicked Little Witch\u2019s Six Graded Wins", description: "Collect 6+ graded wins (3 G1, 1 G2, 2 G3) proving stubborn magic pays off.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "swt-p1", category: "personal", title: "Witch Training & Good Naps", description: "Channel playful stubbornness into consistent gate prep (no skipping drills!).", progressTarget: 2 }
+      { id: "swt-p1", category: "personal", title: "Witch Training & Good Naps", description: "Channel playful stubbornness into consistent gate prep (no skipping drills!).", progressTarget: 2 },
+      { id: "swt-p2", category: "personal", title: "Herb Garden Naming Walks", description: "Keep broomstick-high whimsy lively outdoors naming campus plants cleanly on foot.", progressTarget: 2 },
+      { id: "swt-p3", category: "personal", title: "Label Potion Jars Neat Enough to Read", description: "Tidy her herbal alchemy shelf beside Zenno Rob Roy before demanding grand adventures.", progressTarget: 3 }
     ],
     hidden: [
       { id: "swt-h1", category: "hidden", title: "Greatest Apprentice Witch", description: "Shock the grandstands with a dazzling End-Closer G1 streak.", conditionSummary: "Win 2+ G1s with healthy mood & trust" }
@@ -26839,7 +27399,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sks-c8", category: "career", title: "Autumn Crown Double", description: "Capture both Tenno Sho (Autumn) and Arima Kinen in one season.", targetRaceIds: ["tenno-sho-autumn", "arima-kinen"], progressTarget: 2, isMandatory: false }
     ],
     personal: [
-      { id: "sks-p1", category: "personal", title: "Quiet Bonds Beyond the Mission", description: "Share relaxed off-duty afternoons with Zenno Rob Roy and Tanino Gimlet.", progressTarget: 2 }
+      { id: "sks-p1", category: "personal", title: "Quiet Bonds Beyond the Mission", description: "Share relaxed off-duty afternoons with Zenno Rob Roy and Tanino Gimlet.", progressTarget: 2 },
+      { id: "sks-p2", category: "personal", title: "Protein Shake & One Unsquinted Photo", description: "Blend calm recovery drinks for teammates and relax enough to smile softly off the clock.", progressTarget: 2 },
+      { id: "sks-p3", category: "personal", title: "Share Silent Afternoon Coffee With Friends", description: "Enjoy calm companionship with Zenno Rob Roy and Tanino Gimlet without speaking a word.", progressTarget: 3 }
     ],
     hidden: [
       { id: "sks-h1", category: "hidden", title: "The Jet-Black Colossus", description: "Claim both Tenno Sho (Autumn) and Arima Kinen with unshakeable calm.", conditionSummary: "Win 2+ major championship G1s" }
@@ -26863,7 +27425,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sr-c9", category: "career", title: "Emperor\u2019s Seven-G1 Standard", description: "Collect 8+ graded victories embodying the immortal Emperor.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "sr-p1", category: "personal", title: "Deadpan Puns After Council Hours", description: "Share relaxed off-duty smiles without carrying the whole academy alone.", progressTarget: 2 }
+      { id: "sr-p1", category: "personal", title: "Deadpan Puns After Council Hours", description: "Share relaxed off-duty smiles without carrying the whole academy alone.", progressTarget: 2 },
+      { id: "sr-p2", category: "personal", title: "Quiet Chess Away From Crowds", description: "Step briefly out of Emperor posture for crisp chess matches and remembered faces.", progressTarget: 2 },
+      { id: "sr-p3", category: "personal", title: "Spend One Evening Without Any Official Titles", description: "Share relaxed stories with Tokai Teio and Katsuragi Ace far from student-council podiums.", progressTarget: 3 },
+      { id: "sr-p4", category: "personal", title: "Finish Paperwork Early for Starlit Walks", description: "Clear student council desks before dinner to take quiet evening walks beside Air Groove.", progressTarget: 4 }
     ],
     hidden: [
       { id: "sr-h1", category: "hidden", title: "The Emperor Smiles Freely", description: "Earn her rare, unguarded laughter alongside complete mutual trust.", conditionSummary: "Reach high Respect & Trust with 3+ wins" }
@@ -26886,7 +27451,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ts-c8", category: "career", title: "Unbeaten Miler Across Continents", description: "Win 6+ graded sprint/mile fixtures across Japan and France.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ts-p1", category: "personal", title: "Bring Sunshine to Normandy", description: "Keep the whole camp smiling through international travel prep.", progressTarget: 2 }
+      { id: "ts-p1", category: "personal", title: "Bring Sunshine to Normandy", description: "Keep the whole camp smiling through international travel prep.", progressTarget: 2 },
+      { id: "ts-p2", category: "personal", title: "Sunny Team Hangouts", description: "Fill free afternoons with quick-draw laughter and warm companionship alongside Mejiro Dober.", progressTarget: 2 },
+      { id: "ts-p3", category: "personal", title: "Grill Perfect Vegetable Skewers at Camp", description: "Host a lively sunset barbecue with Mejiro Dober and El Condor Pasa where everyone gets plenty.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ts-h1", category: "hidden", title: "Fastest Mile in Two Worlds", description: "Pair domestic dominance with a dazzling French straight-mile triumph.", conditionSummary: "Win Prix Jacques le Marois" }
@@ -26909,7 +27476,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tc-c8", category: "career", title: "White Lightning\u2019s Eight-Win Streak", description: "Log 6+ graded turf victories electrifying every grandstand.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "tc-p1", category: "personal", title: "Warm Naniwa Dinners & Big Pride", description: "Keep hunger-fueled hustle grounded with hearty affordable meals and family pride.", progressTarget: 2 }
+      { id: "tc-p1", category: "personal", title: "Warm Naniwa Dinners & Big Pride", description: "Keep hunger-fueled hustle grounded with hearty affordable meals and family pride.", progressTarget: 2 },
+      { id: "tc-p2", category: "personal", title: "Bean-Sprout Feast & Budget Wins", description: "Show off sharp kitchen savings and trade fiery playful banter with roommate Oguri Cap.", progressTarget: 2 },
+      { id: "tc-p3", category: "personal", title: "Treat Herself to Extra Takoyaki Without Guilt", description: "Order the double platter beside Oguri Cap and Inari One after disciplined interval sprints.", progressTarget: 3 },
+      { id: "tc-p4", category: "personal", title: "Send Cheerful Voice Messages Back to Kansai", description: "Catch up warmly with family back home while sharing snacks in the dorm.", progressTarget: 3 }
     ],
     hidden: [
       { id: "tc-h1", category: "hidden", title: "White Lightning Unstoppable", description: "Claim both Tenno Sho crowns proving raw grit outruns pedigree.", conditionSummary: "Win 2+ championship G1s with high Guts" }
@@ -26932,7 +27502,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tg-c8", category: "career", title: "Vodka\u2019s Fierce Legacy", description: "Score 5+ graded turf victories keeping every fence standing.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "tg-p1", category: "personal", title: "Leave the Paddock Fences Standing", description: "Channel theatrical dramatic flair into clean finishes rather than kicked wooden posts.", progressTarget: 2 }
+      { id: "tg-p1", category: "personal", title: "Leave the Paddock Fences Standing", description: "Channel theatrical dramatic flair into clean finishes rather than kicked wooden posts.", progressTarget: 2 },
+      { id: "tg-p2", category: "personal", title: "DIY Carpentry Beyond Philosophy", description: "Channel bold aesthetic flair into crafting sturdy woodwork beside unbothered roommate Narita Brian.", progressTarget: 2 },
+      { id: "tg-p3", category: "personal", title: "Fix the Courtyard Bench Without Theatrics", description: "Put her carpentry flair to peaceful use while trading quiet jokes with Vodka and Narita Brian.", progressTarget: 3 }
     ],
     hidden: [
       { id: "tg-h1", category: "hidden", title: "Aesthetic Beyond Destruction", description: "Claim the Derby uninjured and pass that fiery torch onward.", conditionSummary: "Win the Tokyo Yushun with zero active injuries" }
@@ -26955,7 +27527,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tdc-c8", category: "career", title: "Billion-Yen Front-Runner", description: "Accumulate 5+ graded victories dancing solo ahead of the pack.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "tdc-p1", category: "personal", title: "Grand Dreams & Smart Tempo", description: "Pair boundless charisma with honest energy recovery between giant voyages.", progressTarget: 2 }
+      { id: "tdc-p1", category: "personal", title: "Grand Dreams & Smart Tempo", description: "Pair boundless charisma with honest energy recovery between giant voyages.", progressTarget: 2 },
+      { id: "tdc-p2", category: "personal", title: "Even Pizza Slices & Easy Timing", description: "Bring peacekeeping warmth to big group dinners\u2014and maybe arrive five minutes early for once.", progressTarget: 2 },
+      { id: "tdc-p3", category: "personal", title: "Keep Jazz Steps Synced With Paddock Calm", description: "Hum classic brass tunes beside Symboli Kris S during relaxed evening stretch routines.", progressTarget: 3 }
     ],
     hidden: [
       { id: "tdc-h1", category: "hidden", title: "Standing Ovation in Tokyo", description: "Pull off a wire-to-wire championship masterpiece that leaves the crowd breathless.", conditionSummary: "Win the Japan Cup or Takarazuka Kinen" }
@@ -26979,7 +27553,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "th-c9", category: "career", title: "Front-Running Iron Champion", description: "Collect 6+ graded turf victories honoring Duramente\u2019s proudest heir.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "th-p1", category: "personal", title: "Unbreakable Front Pace", description: "Refine even breathing and recovery so aggressive early splits stay sustainable.", progressTarget: 2 }
+      { id: "th-p1", category: "personal", title: "Unbreakable Front Pace", description: "Refine even breathing and recovery so aggressive early splits stay sustainable.", progressTarget: 2 },
+      { id: "th-p2", category: "personal", title: "Plainspoken Check-Ins Off-Track", description: "Let honest, simple updates build quiet trust beyond relentless front-running drills.", progressTarget: 2 },
+      { id: "th-p3", category: "personal", title: "Share Quiet Praise With Stablemates", description: "Give honest encouragement to Efforia and Logotype over plain post-run sports drinks.", progressTarget: 3 }
     ],
     hidden: [
       { id: "th-h1", category: "hidden", title: "Crown Held From Gate to Wire", description: "Pair Tenno Sho (Spring) and Takarazuka Kinen in a historic stayer sweep.", conditionSummary: "Win 2+ championship G1s with high Stamina" }
@@ -27003,7 +27579,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tmo-c9", category: "career", title: "Centurial Overlord\u2019s Grand Slam", description: "Accumulate 8+ graded victories echoing the unbeaten 2000 season.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "tmo-p1", category: "personal", title: "Bow Gracefully Behind the Curtain", description: "Share sincere quiet moments beneath the grand speeches and operatic laughs.", progressTarget: 2 }
+      { id: "tmo-p1", category: "personal", title: "Bow Gracefully Behind the Curtain", description: "Share sincere quiet moments beneath the grand speeches and operatic laughs.", progressTarget: 2 },
+      { id: "tmo-p2", category: "personal", title: "Impromptu Arias for Biwa Hayahide", description: "Share theatrical sparkle freely while laughing lightly through ordinary academy chores.", progressTarget: 2 },
+      { id: "tmo-p3", category: "personal", title: "Write One Sincere Thank-You Note Without Rhymes", description: "Hand Biwa Hayahide and Meisho Doto an earnest everyday compliment straight from the heart.", progressTarget: 3 },
+      { id: "tmo-p4", category: "personal", title: "Rehearse Curtain Bows With Meisho Doto", description: "Spend a lighthearted afternoon cheering Doto on until both are laughing.", progressTarget: 3 }
     ],
     hidden: [
       { id: "tmo-h1", category: "hidden", title: "Undefeated Year of Eight Crowns", description: "Achieve an astonishing winning streak that silences every mocking voice.", conditionSummary: "Win 3+ major G1s with peak mood & Trust" }
@@ -27026,7 +27605,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tt-c8", category: "career", title: "Beyond the Double Crown", description: "Reach the Kikuka Sho her fractured 1991 autumn stole away.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "tt-p1", category: "personal", title: "Bouncing High Without Skipping Rest", description: "Keep playful honey-drink energy smartly balanced with careful leg checks.", progressTarget: 2 }
+      { id: "tt-p1", category: "personal", title: "Bouncing High Without Skipping Rest", description: "Keep playful honey-drink energy smartly balanced with careful leg checks.", progressTarget: 2 },
+      { id: "tt-p2", category: "personal", title: "Flexible Stretches Over Doctor Visits", description: "Keep playful springy rhythm bright with smart stretching and cheerful days beside Mayano Top Gun.", progressTarget: 2 },
+      { id: "tt-p3", category: "personal", title: "Make Even Rest Days Feel Heroic", description: "Turn smart recovery afternoons into fun walks instead of sneaking onto the turf early.", progressTarget: 3 }
     ],
     hidden: [
       { id: "tt-h1", category: "hidden", title: "Even Brighter Than Before", description: "Celebrate a triumphant comeback without surrendering her irrepressible grin.", conditionSummary: "Win the Arima Kinen or achieve 3+ healthy wins" }
@@ -27049,7 +27630,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tj-c8", category: "career", title: "Record-Breaking Care Routine", description: "Secure 4+ graded wins while keeping her hooves healthy.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "tj-p1", category: "personal", title: "Nail Care & Smart Warm-Ups", description: "Keep hooves immaculate and training steady even when Gold Ship acts chaotic.", progressTarget: 2 }
+      { id: "tj-p1", category: "personal", title: "Nail Care & Smart Warm-Ups", description: "Keep hooves immaculate and training steady even when Gold Ship acts chaotic.", progressTarget: 2 },
+      { id: "tj-p2", category: "personal", title: "Nail Polish Ideas & Hoops", description: "Keep future brand dreams sparkling alongside casual basketball games with Winning Ticket.", progressTarget: 2 },
+      { id: "tj-p3", category: "personal", title: "Keep Cuticle Oil Beside Track Spikes", description: "Balance glossy nail care with sharp interval habits alongside Gold City and Winning Ticket.", progressTarget: 3 }
     ],
     hidden: [
       { id: "tj-h1", category: "hidden", title: "Record Breaker Under 1:57", description: "Leave every skeptical critic stunned by her blazing autumn turf speed.", conditionSummary: "Win the Tenno Sho (Autumn) with high Speed" }
@@ -27072,7 +27655,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "trn-c8", category: "career", title: "2011 Best Dirt Horse Standard", description: "Claim 5+ dirt victories honoring her electric front-running prime.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "trn-p1", category: "personal", title: "Thrills Worth Chasing Safely", description: "Channel playful info-broker curiosity into sharp tactical edge and rest.", progressTarget: 2 }
+      { id: "trn-p1", category: "personal", title: "Thrills Worth Chasing Safely", description: "Channel playful info-broker curiosity into sharp tactical edge and rest.", progressTarget: 2 },
+      { id: "trn-p2", category: "personal", title: "Staring Contest & Video Cut", description: "Feed curious adrenaline safely with playful editing projects and unbeatable staring matches.", progressTarget: 2 },
+      { id: "trn-p3", category: "personal", title: "Unplug From Screens for a Sunset Jog", description: "Leave the tablet in her locker and chat freely with Smart Falcon and Copano Rickey.", progressTarget: 3 }
     ],
     hidden: [
       { id: "trn-h1", category: "hidden", title: "Beyond the Known Horizon", description: "Sweep February Stakes and Champions Cup with effortless poise.", conditionSummary: "Win 2+ Dirt G1s with high Wit" }
@@ -27095,7 +27680,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tst-c8", category: "career", title: "Prove Her Heart Beats Frailty", description: "Win 3+ graded turf races honoring her unforgettable 1999 flare.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "ttz-p1", category: "personal", title: "Pacing Heart Before Fever", description: "Learn to rest proudly before pushing too hard on dizzy days.", progressTarget: 2 }
+      { id: "ttz-p1", category: "personal", title: "Pacing Heart Before Fever", description: "Learn to rest proudly before pushing too hard on dizzy days.", progressTarget: 2 },
+      { id: "ttz-p2", category: "personal", title: "Fresh Smoothie Lab With Bright", description: "Whip up energizing homemade smoothies far from sharp patch scents beside Mejiro Bright.", progressTarget: 2 },
+      { id: "ttz-p3", category: "personal", title: "Wear a Warm Scarf Before Evening Winds Pick Up", description: "Remember preventive rest beside Mejiro Bright so stamina builds steadily week by week.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ttz-h1", category: "hidden", title: "110% Without Collapse", description: "Win Kyoto Daishoten while finishing safe, strong, and beaming.", conditionSummary: "Win 2+ graded races with zero active injuries" }
@@ -27118,7 +27705,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "twt-c8", category: "career", title: "All-Gas Heartbreaker", description: "Win 4+ graded races honoring her immortal all-or-nothing style.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "twt-p1", category: "personal", title: "Pit Stops Count as Strategy", description: "Keep her boundless Junior-Division cheer healthy with real rest stops.", progressTarget: 2 }
+      { id: "twt-p1", category: "personal", title: "Pit Stops Count as Strategy", description: "Keep her boundless Junior-Division cheer healthy with real rest stops.", progressTarget: 2 },
+      { id: "twt-p2", category: "personal", title: "Moonwalk Breaks Over Kanji Drills", description: "Keep explosive unstoppable grin bright celebrating small wins beyond tough kanji study.", progressTarget: 2 },
+      { id: "twt-p3", category: "personal", title: "Finish Eating Lunch Before Racing Outside", description: "Sit at the Canopus table for ten full minutes with Nice Nature and Mejiro Palmer.", progressTarget: 3 }
     ],
     hidden: [
       { id: "twt-h1", category: "hidden", title: "Zero Brakes, Pure Heart", description: "Deliver an electrifying upset that lifts Teio and all of Team Canopus.", conditionSummary: "Win 3+ races with high Speed & zero injuries" }
@@ -27141,7 +27730,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "vx-c8", category: "career", title: "Challenge the Fuchu Himba Stakes", description: "Display sharp Tokyo 1800m speed across mares stakes.", targetRaceId: "fuchu-himba-stakes", progressTarget: 1, isMandatory: false }
     ],
     personal: [
-      { id: "vx-p1", category: "personal", title: "Dignity Beyond Silver", description: "Let herself smile beside Vivlos and Cheval Grand without hiding frustration.", progressTarget: 2 }
+      { id: "vx-p1", category: "personal", title: "Dignity Beyond Silver", description: "Let herself smile beside Vivlos and Cheval Grand without hiding frustration.", progressTarget: 2 },
+      { id: "vx-p2", category: "personal", title: "Kickboxing & Backflip Cool-Down", description: "Blow off runner-up tension cleanly with crisp workouts and sisterly downtime.", progressTarget: 2 },
+      { id: "vx-p3", category: "personal", title: "Leave Sisterly Worries Behind for One Evening", description: "Go bowling or grab crepes with Cheval Grand and Vivlos purely for laughs.", progressTarget: 3 }
     ],
     hidden: [
       { id: "vx-h1", category: "hidden", title: "The Queen\u2019s Rightful Throne", description: "Break past every runner-up heartbreak into radiant back-to-back glory.", conditionSummary: "Win the Victoria Mile with high Trust & Mood" }
@@ -27165,7 +27756,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "vp-c9", category: "career", title: "Hope Across Oceans", description: "Collect 6+ graded victories spanning Japan, France, and the UAE.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "vp-p1", category: "personal", title: "Carry Everyone\u2019s Prayers", description: "Channel pressure into steady, courageous stride work and warm circle bonds.", progressTarget: 2 }
+      { id: "vp-p1", category: "personal", title: "Carry Everyone\u2019s Prayers", description: "Channel pressure into steady, courageous stride work and warm circle bonds.", progressTarget: 2 },
+      { id: "vp-p2", category: "personal", title: "Ring Toss Bullseyes & Sweet Shares", description: "Keep her warm circle bright dividing snacks evenly and acing cheerful arcade games.", progressTarget: 2 },
+      { id: "vp-p3", category: "personal", title: "Fold Wishing Cranes for Overseas Friends", description: "Spend a gentle rainy hour with Sounds of Earth crafting small tokens of encouragement.", progressTarget: 3 }
     ],
     hidden: [
       { id: "vp-h1", category: "hidden", title: "Light Over the Desert", description: "Claim a stirring victory under Meydan\u2019s night sky.", conditionSummary: "Win the Dubai World Cup" }
@@ -27188,7 +27781,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "vv-c8", category: "career", title: "Glamorous World Traveler", description: "Record 4+ graded wins across Japan and overseas.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "vv-p1", category: "personal", title: "Sparkle With Real Discipline", description: "Pair playful charm with sharp conditioning ahead of overseas trips.", progressTarget: 2 }
+      { id: "vv-p1", category: "personal", title: "Sparkle With Real Discipline", description: "Pair playful charm with sharp conditioning ahead of overseas trips.", progressTarget: 2 },
+      { id: "vv-p2", category: "personal", title: "Twenty Ways to Say Please", description: "Enjoy breezy cold-weather outings and playful sister banter\u2014no loud surprises needed.", progressTarget: 2 },
+      { id: "vv-p3", category: "personal", title: "Split Dessert Fairly With Her Older Sisters", description: "Surprise Verxina and Cheval Grand with their favorite pastries instead of keeping the whole box.", progressTarget: 3 }
     ],
     hidden: [
       { id: "vv-h1", category: "hidden", title: "Jewel of the Desert Night", description: "Win Meydan\u2019s Dubai Turf with high mood and bond.", conditionSummary: "Win the Dubai Turf" }
@@ -27212,7 +27807,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "vod-c9", category: "career", title: "Seven-G1 Queen of Fuchu", description: "Score 8+ graded turf victories celebrating Tokyo\u2019s greatest rebel.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
-      { id: "vk-p1", category: "personal", title: "Cool Heart Underneath Swagger", description: "Admit when tired or worried without feeling less cool.", progressTarget: 2 }
+      { id: "vk-p1", category: "personal", title: "Cool Heart Underneath Swagger", description: "Admit when tired or worried without feeling less cool.", progressTarget: 2 },
+      { id: "vk-p2", category: "personal", title: "Air-Bike Grit & Cool Glass Slides", description: "Practice badass counter-slides quietly and laugh off romance teasing beside Daiwa Scarlet.", progressTarget: 2 },
+      { id: "vk-p3", category: "personal", title: "Tune Her Dream Motorcycle Specs Calmly", description: "Flip through bike magazines with Tanino Gimlet while secretly cheering on Daiwa Scarlet.", progressTarget: 3 },
+      { id: "vk-p4", category: "personal", title: "Write Down One Honest Dream Beyond Swagger", description: "Jot real goals into a pocket notebook without worrying who peeks over her shoulder.", progressTarget: 3 }
     ],
     hidden: [
       { id: "vk-h1", category: "hidden", title: "Legend in the Making", description: "Chain explosive victories fueled by Power and sheer determination.", conditionSummary: "Win 3 races with high Power" }
@@ -27235,7 +27833,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "wm-c8", category: "career", title: "Four-G1/G2 Courageous Queen", description: "Claim 4+ graded turf victories across Japan and Hong Kong.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "wm-p1", category: "personal", title: "Steady Courage Across Seasons", description: "Keep her resilient heart fresh from spring trials through December abroad.", progressTarget: 2 }
+      { id: "wm-p1", category: "personal", title: "Steady Courage Across Seasons", description: "Keep her resilient heart fresh from spring trials through December abroad.", progressTarget: 2 },
+      { id: "wm-p2", category: "personal", title: "Lighthearted Days Between Campaigns", description: "Step back from intense multi-season stakes to celebrate bright everyday wins with warmth.", progressTarget: 2 },
+      { id: "wm-p3", category: "personal", title: "Pack Seasonal Snacks for Distant Rivals", description: "Share fruit sandwiches with Daring Tact and Chrono Genesis between busy campaign flights.", progressTarget: 3 }
     ],
     hidden: [
       { id: "wm-h1", category: "hidden", title: "Sha Tin\u2019s December Jewel", description: "Turn domestic persistence into an unforgettable Hong Kong Vase triumph.", conditionSummary: "Win the Hong Kong Vase" }
@@ -27258,7 +27858,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "wv-c8", category: "career", title: "Relentless Rival\u2019s Pride", description: "Claim 4+ graded wins proving silver tenacity earns eternal respect.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "wv-p1", category: "personal", title: "Keep Standing Tall After Silver", description: "Celebrate steady recovery and genuine pride in every courageous run.", progressTarget: 2 }
+      { id: "wv-p1", category: "personal", title: "Keep Standing Tall After Silver", description: "Celebrate steady recovery and genuine pride in every courageous run.", progressTarget: 2 },
+      { id: "wv-p2", category: "personal", title: "Stretching & Watermelon Laughs", description: "Keep fierce proud spirit light with calm stretches and cheerful familiar walks.", progressTarget: 2 },
+      { id: "wv-p3", category: "personal", title: "Practice Smooth Ballet Turns After Dusk", description: "Find poised balance in the studio beside Verxina after challenging turf sessions.", progressTarget: 3 }
     ],
     hidden: [
       { id: "wv-h1", category: "hidden", title: "Eighth Time Rising Gold", description: "Finally turn relentless perseverance into a towering G1 triumph.", conditionSummary: "Win the Kikuka Sho or Arima Kinen" }
@@ -27281,7 +27883,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "wt-c8", category: "career", title: "Every Race Is a Ticket to Smile", description: "Secure 4+ graded turf victories honoring the heartfelt Derby hero.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
-      { id: "wt-p1", category: "personal", title: "Happy Tears & Cool Heads", description: "Keep passionate excitement paired with crisp race-day energy control.", progressTarget: 2 }
+      { id: "wt-p1", category: "personal", title: "Happy Tears & Cool Heads", description: "Keep passionate excitement paired with crisp race-day energy control.", progressTarget: 2 },
+      { id: "wt-p2", category: "personal", title: "Go All Out Cheering Friends", description: "Channel huge open-hearted tears and cheers into steady support beside Tosen Jordan.", progressTarget: 2 },
+      { id: "wt-p3", category: "personal", title: "Keep Spare Handkerchiefs for Happy Tears", description: "Bring extra tissues to Tosen Jordan and Biwa Hayahide\u2019s big milestones so everyone smiles.", progressTarget: 3 }
     ],
     hidden: [
       { id: "wt-h1", category: "hidden", title: "Derby Dream Delivered", description: "Claim Tokyo Yushun while keeping her loyal cheering circle smiling wide.", conditionSummary: "Win the Tokyo Yushun with high Comfort & Guts" }
@@ -27304,7 +27908,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "wa-c8", category: "career", title: "Oldest Flat G1/JpnI Champion Spirit", description: "Log 6+ dirt victories honoring her miraculous 9-year-old Kashiwa Kinen win.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "wa-p1", category: "personal", title: "Warm Tea & Mentoring Rookies", description: "Share calm encouragement with younger teammates while respecting her own rest.", progressTarget: 2 }
+      { id: "wa-p1", category: "personal", title: "Warm Tea & Mentoring Rookies", description: "Share calm encouragement with younger teammates while respecting her own rest.", progressTarget: 2 },
+      { id: "wa-p2", category: "personal", title: "Beadwork & Carved Daikon Calm", description: "Enjoy cozy unhurried afternoons crafting delicate beads and sharing gentle period-drama chats.", progressTarget: 2 },
+      { id: "wa-p3", category: "personal", title: "Knit Cozy Scarves for Junior Dirt Runners", description: "Pass along gentle pacing stories to Hokko Tarumae and Copano Rickey between stitches.", progressTarget: 3 }
     ],
     hidden: [
       { id: "wa-h1", category: "hidden", title: "Backbone of Tempered Steel", description: "Stay healthy and triumphant across a long, storied dirt campaign.", conditionSummary: "Win 3+ dirt races with zero active injuries" }
@@ -27327,7 +27933,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ym-c8", category: "career", title: "Invincible Karateka Grit", description: "Claim 6+ graded turf victories upholding disciplined strength.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "ym-p1", category: "personal", title: "Gentle Moments Beyond the Dojo", description: "Share peaceful breaks honoring both quiet kindness and fierce honor.", progressTarget: 2 }
+      { id: "ym-p1", category: "personal", title: "Gentle Moments Beyond the Dojo", description: "Share peaceful breaks honoring both quiet kindness and fierce honor.", progressTarget: 2 },
+      { id: "ym-p2", category: "personal", title: "Steady Brushwork & Clean Floors", description: "Practice neat sewing and calm handwriting whenever fiery fighting spirit runs warm.", progressTarget: 2 },
+      { id: "ym-p3", category: "personal", title: "Admit She Likes Cute Plushie Keychains", description: "Clip a tiny soft mascot onto her gym bag beside Bamboo Memory with an honest blush.", progressTarget: 3 }
     ],
     hidden: [
       { id: "ym-h1", category: "hidden", title: "Path of Unyielding Honor", description: "Seize Tenno Sho (Autumn) through pure clean tenacity.", conditionSummary: "Win the Tenno Sho (Autumn) with high Guts & Respect" }
@@ -27350,7 +27958,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "yz-c8", category: "career", title: "Gentle West Wind\u2019s Three G1s", description: "Collect 5+ graded victories sweeping sprint, mile, and 2000m.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
-      { id: "yz-p1", category: "personal", title: "Listening to the Wind Quietly", description: "Pair peaceful contemplation with explosive race-day confidence.", progressTarget: 2 }
+      { id: "yz-p1", category: "personal", title: "Listening to the Wind Quietly", description: "Pair peaceful contemplation with explosive race-day confidence.", progressTarget: 2 },
+      { id: "yz-p2", category: "personal", title: "Kites & Soft Trumpet Notes", description: "Follow natural outdoor breezes flying kites and practicing gentle wind-instrument melodies.", progressTarget: 2 },
+      { id: "yz-p3", category: "personal", title: "Listen to Distant Chimes on Quiet Mornings", description: "Watch early banners flutter beside Silence Suzuka before morning breezes wake the track.", progressTarget: 3 }
     ],
     hidden: [
       { id: "yz-h1", category: "hidden", title: "A Gentle Breeze Turned Storm", description: "Win both Yasuda Kinen and Tenno Sho (Autumn) against stacked odds.", conditionSummary: "Win 2+ championship G1s with high Wit & Power" }
@@ -27373,7 +27983,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "yb-c8", category: "career", title: "Snow-Bright Country Grit", description: "Secure 3+ graded wins proving earnest heart shines anywhere.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
-      { id: "yb-p1", category: "personal", title: "City Style, Homegrown Heart", description: "Admire Gold City\u2019s flair while remembering her own warmth is already radiant.", progressTarget: 2 }
+      { id: "yb-p1", category: "personal", title: "City Style, Homegrown Heart", description: "Admire Gold City\u2019s flair while remembering her own warmth is already radiant.", progressTarget: 2 },
+      { id: "yb-p2", category: "personal", title: "Hot Pot Nights & Crisp Braids", description: "Share cozy hometown hot-pot dinners and skillful hair-braiding with Manhattan Cafe.", progressTarget: 2 },
+      { id: "yb-p3", category: "personal", title: "Send City Fashion Snapshots Back Home", description: "Ask Gold City for styling tips and mail cheerful photos back to her Morioka family.", progressTarget: 3 }
     ],
     hidden: [
       { id: "yb-h1", category: "hidden", title: "Beauty From Pure Hard Work", description: "Turn humble hometown hustle into a dazzling classic G1 moment.", conditionSummary: "Win 2+ graded races with high Comfort & Trust" }
@@ -27397,7 +28009,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "zrr-c9", category: "career", title: "Chronicle of a True Hero", description: "Collect 6+ graded turf victories across Japan and Britain.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
-      { id: "zrr-p1", category: "personal", title: "Write a True Hero\u2019s Chapter", description: "Find quiet courage balancing classic storybooks with real-world turf battles.", progressTarget: 2 }
+      { id: "zrr-p1", category: "personal", title: "Write a True Hero\u2019s Chapter", description: "Find quiet courage balancing classic storybooks with real-world turf battles.", progressTarget: 2 },
+      { id: "zrr-p2", category: "personal", title: "Precise Directions & Calm Walks", description: "Guide friends cleanly on sunny dry paths and share peaceful quiet chapters with Rice Shower.", progressTarget: 2 },
+      { id: "zrr-p3", category: "personal", title: "Recommend Favorite Adventure Novels", description: "Leave handwritten sticky-note reviews inside library books for Rice Shower and Sweep Tosho.", progressTarget: 3 }
     ],
     hidden: [
       { id: "zrr-h1", category: "hidden", title: "Knavesmire Legend", description: "Claim a stirring chapter in the United Kingdom beside her Trainer.", conditionSummary: "Run or win Juddmonte International Stakes" }
@@ -28109,6 +28723,15 @@ var EXPLICIT_ROMANTIC_ROUTES = {
     scene3: "\u201CAlways worried I was too plain beside superstars\u2026 yet you always looked right at me proudly.\u201D",
     scene4: "\u201CEven past the big races, holding your hand on sunny walks feels like winning first place.\u201D",
     endingLine: "\u201CI really, really love you, Trainer \u2014 let\u2019s stay happy together forever!\u201D"
+  },
+  "maurice": {
+    routeTitle: "Quietly Locked In",
+    routeTheme: "Unhurried humility and steadfast mutual trust deepening naturally into warm devotion.",
+    scene1: "\u201CThanks for never rushing me during the slow days. Running beside someone calm makes locking in feel effortless.\u201D",
+    scene2: "\u201CTaking a quiet walk far away from headlines and cameras\u2026 yeah, this is easily the best part of my week.\u201D",
+    scene3: "\u201CI always duck out when people hype me up online. Somehow when you look at me proud, I don\u2019t want to look away.\u201D",
+    scene4: "\u201CEven after the big trips to Hong Kong and the roaring grandstands fade out, I still save my calmest smiles for you.\u201D",
+    endingLine: "\u201CI\u2019m no good at fancy speeches\u2014so I\u2019ll just say it honestly. I love you, Trainer. Stay with me awhile.\u201D"
   },
   "meisho-doto": {
     routeTitle: "Steadier Together",
@@ -29986,6 +30609,21 @@ var EXPLICIT_DIALOGUE_BY_ID = {
     onInjury: ["Ow! Careful \u2014 Infirmary right away so I heal fast and safe!", "Thank you for escorting me so kindly!"],
     onCareerEnding: ["\u2026Aw, stepping off the track makes me sniffly. Still \u2014 best team, best Trainer, best memories ever!"],
     onRetired: ["Still cheering Team Canopus louder than the stadium speakers!", "Thank you for believing in this unpolished gem!"]
+  },
+  "maurice": {
+    byEnergy: {
+      energetic: ["Morning. Legs feel pretty light today\u2014just point me at the turf when you want me to lock in.", "Tail\u2019s braided cleanly and mood is easy. Good day to stack honest strides, Trainer."],
+      normal: ["No rush, no drama. Let\u2019s take each rep cleanly and keep the rhythm steady.", "Feeling grounded. You say the cue, and I\u2019ll flip the switch right on time."],
+      tired: ["Whew\u2026 mind stayed locked in a bit long there. Mind if I circle my ears and catch my breath?", "Even steady runners appreciate a quiet water break before the next set."],
+      exhausted: ["Okay, fair\u2026 running on fumes doesn\u2019t teach anybody anything smart. Let\u2019s rest up.", "Thanks for stopping me before I pushed stubbornly past empty, Trainer."],
+      depleted: ["Completely wiped out. Heading back to Miho Dorm for a long quiet nap\u2014see you fresh tomorrow."]
+    },
+    ambientTap: ["Heh\u2026 saw a couple of local kids staring earlier, so I slipped them a quick tongue-out face.", "Whoa, please close that phone tab\u2014I really don\u2019t handle reading compliments about myself online.", "Those fancy Mejiro antiques at my parents\u2019 place still make me tiptoe\u2026 glad Tracen\u2019s simpler."],
+    onSuccess: ["Oh\u2014nice, that actually clicked cleanly. Guess focusing really paid off.", "Solid split. Not bad for taking things one honest step at a time."],
+    onFailure: ["Ah, mistimed the break slightly. No excuses\u2014I\u2019ll sort it out on the next lap.", "Little clunky there\u2026 give me a second to shake my ears loose and reset."],
+    onInjury: ["Ouch\u2014okay, I heard that clearly. Straight to the Infirmary, no arguing.", "Appreciate you keeping calm and getting me checked right away."],
+    onCareerEnding: ["\u2026Huh. Didn\u2019t expect leaving the gate to hit this quietly. Thanks for staying patient from the slow days all the way here, Trainer."],
+    onRetired: ["Still watching races casually\u2014and still making goofy faces when the kids wave.", "Every step from our debut onward felt genuinely ours, Trainer."]
   },
   "mayano-top-gun": {
     byEnergy: {
@@ -36109,6 +36747,13 @@ var CREATOR_REACTION_ENTRIES = [
     "cheerfully bouncy"
   ),
   makeSpec(
+    "maurice",
+    "Maurice",
+    "Respond warmly and plainly\u2014rubbing her ears slightly embarrassed if praised back, genuinely thanking the creator for keeping her calm, unpretentious corner free of over-the-top hype.",
+    "Thanked @sahnenmann humbly and asked lightly to keep her profile low-key.",
+    "warmly humble"
+  ),
+  makeSpec(
     "mayano-top-gun",
     "Mayano Top Gun",
     'Flash playful "Copy that!" fighter-jet slang\u2014beaming brightly with grown-up posturing that being recognized by the top developer herself totally proves she\u2019s an ace pilot!',
@@ -37293,6 +37938,12 @@ var FAKE_CREATOR_REACTION_ENTRIES = [
     "Matikanetannhauser",
     0.6,
     'CLUMSY DOUBT: Blink adorably ("Mambo...? Wait no, that sounds super made up!") laughing it off lightly.'
+  ),
+  makeFake(
+    "maurice",
+    "Maurice",
+    0.9,
+    "PLAINSMAN SKEPTICISM: Tilt her head calmly and wave off the claim\u2014big flashy bragging never matches how real builders actually talk."
   ),
   makeFake(
     "mayano-top-gun",
@@ -39391,6 +40042,17 @@ var SPECIAL_TITLES_LOREBOOK = [
     "Exchange 5 timeline replies with Matikanetannhauser.",
     { minReplies: 5 },
     'Unlocked "Mun! Club Founding Member" with Matikanetannhauser!'
+  ),
+  def(
+    "title-maurice",
+    "maurice",
+    "Maurice",
+    "Quiet Focus Partner",
+    "Earned by respecting her unhurried pace until the exact moment her gaze locks in.",
+    "dm_turns",
+    "Exchange 7 DMs with Maurice.",
+    { minDmTurns: 7 },
+    'Unlocked "Quiet Focus Partner" with Maurice!'
   ),
   def(
     "title-mayano-top-gun",

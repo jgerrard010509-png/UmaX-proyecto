@@ -5416,6 +5416,37 @@ export const GAMETORA_META: Record<string, GameToraMetaEntry> = {
       ]
     }
   },
+  "maurice": {
+    "charId": 1152,
+    "urlName": "maurice",
+    "status": "upcoming",
+    "colorMain": "#B0495A",
+    "colorSub": "#F5E2A4",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1152.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1152_115201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1152_115201.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1152.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1152.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/maurice",
+    "height": 159,
+    "birthday": "3/2",
+    "rlRecord": "11-2-1-4",
+    "lore": {
+      "dorm": "Miho Dormitory",
+      "tagline": "Gentle, humble powerhouse driven by extraordinary emotion-fueled concentration",
+      "selfIntro": "I'm Maurice. I'm usually pretty easygoing, so just tell me clearly when it's time to lock in—I promise I'll give every honest stride when it counts.",
+      "ears": "Tends to circle and massage her ears gently after intense concentration.",
+      "tail": "Occasionally braids her tail on calm mornings.",
+      "strong": "Making kids laugh with tongue-out funny faces, locking into extreme race-day focus",
+      "weak": "Finding reminders of her own fame online; getting intimidated by Mejiro-family decor at home",
+      "family": "Her father is an actor (a nod to Screen Hero); Miho Dorm roommate is Gran Alegria.",
+      "secrets": [
+        "Secretly flusters and closes the tab whenever she accidentally sees praise about herself online.",
+        "Always circles and massages her ears right after finishing an intense focus session."
+      ]
+    }
+  },
   "win-marilyn": {
     "charId": 1153,
     "urlName": "win-marilyn",

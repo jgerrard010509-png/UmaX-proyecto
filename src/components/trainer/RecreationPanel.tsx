@@ -97,7 +97,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
             {collectionList.length}/{totalCatalogPlushies}
           </div>
           <div className="text-[10px] text-[var(--x-muted)] tabular-nums">
-            {uniqueCharsCollected}/146 chars · {trainer.inventory.plushies.length} won
+            {uniqueCharsCollected}/147 chars · {trainer.inventory.plushies.length} won
           </div>
         </div>
         <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-surface)] p-3">
@@ -308,7 +308,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-[var(--x-muted)] mt-1">
-              146-character plushies & rare Giant variants — single grabs or 2–5 chains, zero generic filler prizes!
+              147-character plushies & rare Giant variants — single grabs or 2–5 chains, zero generic filler prizes!
             </p>
           </button>
 

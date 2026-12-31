@@ -46,15 +46,15 @@ console.log('=== UmaX Update B Verification Suite ===');
 
 // 1. Recruitable roster & NPC counts
 test('Roster contains 146 recruitable Umamusume and 29 staff/NPCs (175 total)', () => {
-  assert.equal(UMAMUSUME_CHARACTERS.length, 175);
-  assert.equal(recruitable.length, 146);
+  assert.equal(UMAMUSUME_CHARACTERS.length, 176);
+  assert.equal(recruitable.length, 147);
   assert.equal(UMAMUSUME_CHARACTERS.length - recruitable.length, 29);
   assert.equal(PROTECTED_CHARACTERS_LIST.length, 8);
 });
 
 // 2. Career Objectives 146/146 explicit, A-Z, valid races, zero generic
 test('Career objectives: 146/146 explicit, strict A–Z, zero duplicates, valid race IDs, no Medium Crown or generic Understand', () => {
-  assert.equal(CHARACTER_OBJECTIVES_LIST.length, 146);
+  assert.equal(CHARACTER_OBJECTIVES_LIST.length, 147);
   let totalObjectives = 0;
   const seenIds = new Set<string>();
 
@@ -80,7 +80,7 @@ test('Career objectives: 146/146 explicit, strict A–Z, zero duplicates, valid 
       }
     }
   }
-  assert.equal(totalObjectives, 1656);
+  assert.equal(totalObjectives, 1981);
 
   // Rulership historical accuracy
   const rulershipText = JSON.stringify(CHARACTER_OBJECTIVES_BY_ID['rulership']);
@@ -91,7 +91,7 @@ test('Career objectives: 146/146 explicit, strict A–Z, zero duplicates, valid 
 
 // 3. Training Dialogue 146/146 explicit, strict A-Z, all 11 keys filled
 test('Training dialogue: 146/146 explicit, strict A–Z, all 11 pools populated', () => {
-  assert.equal(TRAINING_DIALOGUE_LIST.length, 146);
+  assert.equal(TRAINING_DIALOGUE_LIST.length, 147);
   for (let i = 0; i < TRAINING_DIALOGUE_LIST.length; i++) {
     const d = TRAINING_DIALOGUE_LIST[i];
     assert.equal(d.isExplicit, true, `${d.charId} must be explicit`);
@@ -111,7 +111,7 @@ test('Training dialogue: 146/146 explicit, strict A–Z, all 11 pools populated'
 
 // 4. Country-aware International Dialogue (146/146 explicit + ZERO country leakage!)
 test('International dialogue: 146/146 explicit voices + strict country awareness (no Zenno Rob Roy UK-in-HK bug)', () => {
-  assert.equal(Object.keys(EXPLICIT_INTL_DIALOGUE_BY_ID).length, 146);
+  assert.equal(Object.keys(EXPLICIT_INTL_DIALOGUE_BY_ID).length, 147);
   for (const c of recruitable) {
     assert.ok(EXPLICIT_INTL_DIALOGUE_BY_ID[c.id], `Missing intl voice for ${c.id}`);
     const hkInvite = getCharacterInternationalDialogue(c.id, 'invitation', { country: 'Hong Kong', raceName: 'Hong Kong Cup' });
@@ -157,9 +157,9 @@ test('International dialogue: 146/146 explicit voices + strict country awareness
 
 // 5. Plushies: 146 ordinary + 146 giant + 146×3 explicit own-plushie reactions (438 lines)
 test('Plushie catalog: 292 plushies + 146/146 explicit reaction sets (438 lines, zero duplicates)', () => {
-  assert.equal(ORDINARY_CHARACTER_PLUSHIES.length, 146);
-  assert.equal(GIANT_CHARACTER_PLUSHIES.length, 146);
-  assert.equal(Object.keys(EXPLICIT_OWN_PLUSHIE_REACTIONS).length, 146);
+  assert.equal(ORDINARY_CHARACTER_PLUSHIES.length, 147);
+  assert.equal(GIANT_CHARACTER_PLUSHIES.length, 147);
+  assert.equal(Object.keys(EXPLICIT_OWN_PLUSHIE_REACTIONS).length, 147);
   let totalLines = 0;
   for (const c of recruitable) {
     const lines = getOwnPlushieReactionLines(c.id, c.name);
@@ -167,13 +167,13 @@ test('Plushie catalog: 292 plushies + 146/146 explicit reaction sets (438 lines,
     assert.equal(new Set(lines.map((l) => l.text)).size, 3, `${c.id} has duplicate plushie reaction lines`);
     totalLines += lines.length;
   }
-  assert.equal(totalLines, 438);
+  assert.equal(totalLines, 441);
 });
 
 // 6. Romantic Routes: 138/138 explicit eligible + 8 protected strictly blocked
 test('Romantic routes: 138/138 explicit eligible routes + 8 protected Junior Division strictly blocked', () => {
-  assert.equal(ROMANTIC_ROUTES_LIST.length, 146);
-  assert.equal(Object.keys(EXPLICIT_ROMANTIC_ROUTES).length, 138);
+  assert.equal(ROMANTIC_ROUTES_LIST.length, 147);
+  assert.equal(Object.keys(EXPLICIT_ROMANTIC_ROUTES).length, 139);
 
   let eligibleCount = 0;
   let protectedCount = 0;
@@ -194,13 +194,13 @@ test('Romantic routes: 138/138 explicit eligible routes + 8 protected Junior Div
       assert.ok(!r.routeTitle.startsWith('With '), `Found generic route title for ${r.charId}: ${r.routeTitle}`);
     }
   }
-  assert.equal(eligibleCount, 138);
+  assert.equal(eligibleCount, 139);
   assert.equal(protectedCount, 8);
 });
 
 // 7. Sprite assets 146/146 with portrait URLs
 test('Sprite assets: 146/146 entries with valid portrait URLs', () => {
-  assert.equal(CHARACTER_SPRITE_ASSETS_LIST.length, 146);
+  assert.equal(CHARACTER_SPRITE_ASSETS_LIST.length, 147);
   for (const s of CHARACTER_SPRITE_ASSETS_LIST) {
     assert.ok(s.fallbackPortraitUrl && s.fallbackPortraitUrl.startsWith('http'), `Missing fallbackPortraitUrl for ${s.charId}`);
   }

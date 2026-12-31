@@ -27,10 +27,15 @@ import type {
 import type { RelationshipDimensionKey } from '../../data/relationships/relationshipDimensions';
 import {
   MOOD_LABELS,
+  NEGATIVE_SKILL_REMOVE_SP_COST,
   SCENARIO_LABELS,
   STAT_LABELS,
   calculateTrainingFailureRate,
   canVisitInfirmary,
+  getTraineeEffectiveStats,
+  getTraineeNegativeSkills,
+  getTraineeStatModifiers,
+  isNegativeRaceCondition,
   isTraineeRetired,
   type MandatoryRaceDueInfo,
 } from '../../utils/trainerEngine';
@@ -51,6 +56,7 @@ interface TraineeManagementPanelProps {
   onInfirmary: (charId: string) => void;
   onLearnSkill: (charId: string, skillId: string) => void;
   onEvolveSkill?: (charId: string, evolvedSkillId: string) => void;
+  onRemoveNegativeSkill?: (charId: string, conditionId: string) => void;
   onRetireTrainee?: (charId: string, reason?: string) => void;
   onCompleteScenario?: (charId: string, scenarioId: ScenarioId) => void;
   onAdvanceRomanticScene?: (charId: string, sceneId: string, choiceId: string) => void;
@@ -81,6 +87,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   onInfirmary,
   onLearnSkill,
   onEvolveSkill,
+  onRemoveNegativeSkill,
   onRetireTrainee,
   onCompleteScenario,
   onAdvanceRomanticScene,
@@ -88,7 +95,8 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   onGoToRaceDay,
 }) => {
   const [showSkills, setShowSkills] = useState(false);
-  const [skillTab, setSkillTab] = useState<'standard' | 'evolved'>('standard');
+  const [skillTab, setSkillTab] = useState<'standard' | 'evolved' | 'negative'>('standard');
+  const [confirmRemoveNegId, setConfirmRemoveNegId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<'care' | 'objectives' | 'story'>('care');
   const [confirmRetire, setConfirmRetire] = useState(false);
   const [selectedScenario, setSelectedScenario] = useState<ScenarioId>(trainee.scenarioId || 'ura-finals');
@@ -96,6 +104,10 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   const char = getCharacterById(trainee.charId);
   const profile = TRAINEE_PROFILE_BY_ID[trainee.charId];
   const hasConditions = trainee.activeConditions.length > 0;
+  const negativeSkills = getTraineeNegativeSkills(trainee);
+  const medicalConditions = trainee.activeConditions.filter((c) => !isNegativeRaceCondition(c));
+  const statModifiers = getTraineeStatModifiers(trainee);
+  const effectiveStats = getTraineeEffectiveStats(trainee);
   const tempEffects = trainee.tempEffects || [];
   const evolvedIds = trainee.evolvedSkillIds || [];
   const retired = isTraineeRetired(trainee);
@@ -172,24 +184,65 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
 
         {/* Active Conditions Banner */}
         {hasConditions && (
-          <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-300">
-              <HeartPulse className="w-4 h-4" />
-              <span>Active Conditions ({trainee.activeConditions.length})</span>
-            </div>
-            {trainee.activeConditions.map((c) => (
-              <div key={`${c.id}-${c.name}`} className="text-xs text-[var(--x-text)] flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  <strong>{c.name}</strong> — {c.effectSummary}
-                  {c.isCareerEnding ? ' (Non-fatal retirement)' : c.blocksTraining ? ' (Training/Racing Hold)' : ''}
-                </span>
-                {c.treatmentVisitsRequired ? (
-                  <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
-                    Care {c.treatmentVisitsCompleted || 0}/{c.treatmentVisitsRequired}
-                  </span>
-                ) : null}
+          <div className="space-y-2">
+            {medicalConditions.length > 0 && (
+              <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+                  <HeartPulse className="w-4 h-4" />
+                  <span>Active Medical Conditions ({medicalConditions.length})</span>
+                </div>
+                {medicalConditions.map((c) => (
+                  <div key={`${c.id}-${c.name}`} className="text-xs text-[var(--x-text)] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <strong>{c.name}</strong> — {c.effectSummary}
+                      {c.isCareerEnding ? ' (Non-fatal retirement)' : c.blocksTraining ? ' (Training/Racing Hold)' : ''}
+                    </span>
+                    {c.treatmentVisitsRequired ? (
+                      <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
+                        Care {c.treatmentVisitsCompleted || 0}/{c.treatmentVisitsRequired}
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
+
+            {negativeSkills.length > 0 && (
+              <div className="rounded-xl border border-purple-500/45 bg-purple-500/10 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                    <AlertTriangle className="w-4 h-4" />
+                    <span>Negative Race Skills ({negativeSkills.length})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailTab('care');
+                      setShowSkills(true);
+                      setSkillTab('negative');
+                    }}
+                    className="rounded-lg border border-purple-500/45 bg-purple-600/15 px-2.5 py-0.5 text-[10.5px] font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-600/25"
+                  >
+                    Manage / Remove (-50 SP)
+                  </button>
+                </div>
+                {negativeSkills.map((c) => (
+                  <div key={`${c.id}-${c.name}`} className="text-xs text-[var(--x-text)] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <strong className="text-purple-700 dark:text-purple-300">{c.name}</strong> — {c.effectSummary}
+                    </span>
+                    {c.affectedStat && (
+                      <span className="rounded-full border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300 tabular-nums">
+                        -{c.statPenalty || 40} {STAT_LABELS[c.affectedStat]}
+                      </span>
+                    )}
+                  </div>
+                ))}
+                <p className="text-[10.5px] text-purple-700/90 dark:text-purple-300/90">
+                  Recoverable via Infirmary, Special Recreation (Shrine / Crane Big Win / Lottery), or 50 SP removal in Skills. Base stats remain intact underneath.
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -230,15 +283,23 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
         )}
 
         {/* 5 Core Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 tabular-nums">
           {STATS.map((stat) => {
-            const val = trainee.stats[stat];
+            const baseVal = trainee.stats[stat];
+            const effVal = effectiveStats[stat];
+            const penalty = statModifiers.penalties[stat];
+            const penaltyReasons = statModifiers.reasonsByStat[stat];
             const bonus = profile?.growthBonus[stat] || 0;
-            const pct = Math.min(100, Math.round((val / 600) * 100));
+            const pct = Math.min(100, Math.round((effVal / 600) * 100));
             return (
               <div
                 key={stat}
-                className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-2.5"
+                title={penalty > 0 ? penaltyReasons.join(', ') : undefined}
+                className={`rounded-xl border p-2.5 ${
+                  penalty > 0
+                    ? 'border-purple-500/45 bg-purple-500/10'
+                    : 'border-[var(--x-border)] bg-[var(--x-bg)]/50'
+                }`}
               >
                 <div className="flex items-center justify-between text-[11px] font-bold text-[var(--x-muted)]">
                   <span>{STAT_LABELS[stat]}</span>
@@ -246,9 +307,30 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                     <span className="text-emerald-600 dark:text-emerald-400">+{bonus}%</span>
                   )}
                 </div>
-                <div className="text-lg font-black text-[var(--x-text)] mt-0.5">{val}</div>
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span
+                    className={`text-lg font-black ${
+                      penalty > 0 ? 'text-purple-700 dark:text-purple-300' : 'text-[var(--x-text)]'
+                    }`}
+                  >
+                    {effVal}
+                  </span>
+                  {penalty > 0 && (
+                    <span className="text-[10.5px] font-bold text-purple-600 dark:text-purple-300">
+                      (-{penalty})
+                    </span>
+                  )}
+                </div>
+                {penalty > 0 && (
+                  <div className="text-[10px] text-[var(--x-muted)]">
+                    Base {baseVal}
+                  </div>
+                )}
                 <div className="h-1.5 rounded-full bg-[var(--x-surface)] overflow-hidden mt-1">
-                  <div className={`h-full ${STAT_BAR_COLORS[stat]}`} style={{ width: `${pct}%` }} />
+                  <div
+                    className={`h-full ${penalty > 0 ? 'bg-purple-500' : STAT_BAR_COLORS[stat]}`}
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
               </div>
             );
@@ -483,7 +565,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
               <span>
                 {showSkills
                   ? 'Hide Skills'
-                  : `Skills (${trainee.learnedSkillIds.length} learned · ${evolvedIds.length} evolved)`}
+                  : `Skills (${trainee.learnedSkillIds.length} learned · ${evolvedIds.length} evolved${negativeSkills.length > 0 ? ` · ${negativeSkills.length} negative` : ''})`}
               </span>
             </button>
             {hasConditions && (
@@ -502,7 +584,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
           {showSkills && (
             <div className="space-y-2.5 pt-2 border-t border-[var(--x-border)]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--x-text)]">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSkillTab('standard')}
@@ -526,8 +608,21 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                     <Sparkles className="w-3 h-3" />
                     Evolved ({EVOLVED_SKILLS_CATALOG.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setSkillTab('negative')}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold border transition ${
+                      skillTab === 'negative'
+                        ? 'bg-purple-600 text-white border-purple-600'
+                        : negativeSkills.length > 0
+                          ? 'border-purple-500/50 bg-purple-500/10 text-purple-700 dark:text-purple-300'
+                          : 'border-[var(--x-border)] text-[var(--x-muted)] hover:text-[var(--x-text)]'
+                    }`}
+                  >
+                    Negative ({negativeSkills.length})
+                  </button>
                 </div>
-                <span>{trainee.skillPoints} SP available</span>
+                <span className="tabular-nums">{trainee.skillPoints} SP available</span>
               </div>
 
               {skillTab === 'standard' ? (
@@ -536,7 +631,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                     const learned = trainee.learnedSkillIds.includes(skill.id);
                     const check = canLearnSkill(
                       skill,
-                      trainee.stats,
+                      effectiveStats,
                       trainee.aptitudes,
                       trainee.skillPoints,
                       trainee.learnedSkillIds
@@ -584,12 +679,12 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                     );
                   })}
                 </div>
-              ) : (
+              ) : skillTab === 'evolved' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {EVOLVED_SKILLS_CATALOG.map((evo) => {
                     const already = evolvedIds.includes(evo.id);
                     const check = canEvolveSkill(evo, {
-                      stats: trainee.stats,
+                      stats: effectiveStats,
                       skillPoints: trainee.skillPoints,
                       learnedSkillIds: trainee.learnedSkillIds,
                       evolvedSkillIds: evolvedIds,
@@ -633,6 +728,91 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                           >
                             {check.ok ? 'Evolve Skill' : check.reason}
                           </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : negativeSkills.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--x-border)] p-4 text-center text-xs text-[var(--x-muted)]">
+                  No negative race skills active. Negative purple skills can only appear after rough finishes (6th or lower) and are never purchasable.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {negativeSkills.map((cond) => {
+                    const cost = cond.removeSpCost || NEGATIVE_SKILL_REMOVE_SP_COST;
+                    const canAfford = trainee.skillPoints >= cost;
+                    const remainingSp = trainee.skillPoints - cost;
+                    const isConfirming = confirmRemoveNegId === cond.id;
+                    return (
+                      <div
+                        key={cond.id}
+                        className="rounded-xl border border-purple-500/45 bg-purple-500/10 p-3 flex flex-col justify-between gap-2"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-purple-800 dark:text-purple-200">
+                              {cond.name}
+                            </span>
+                            <span className="rounded-full border border-purple-500/45 bg-purple-500/20 px-2 py-0.5 text-[10px] font-black text-purple-700 dark:text-purple-200 shrink-0">
+                              Negative / Purple Skill
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[var(--x-text)]">{cond.effectSummary}</p>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold text-purple-700 dark:text-purple-300 tabular-nums">
+                            {cond.affectedStat && (
+                              <span>
+                                Penalty: -{cond.statPenalty || 40} {STAT_LABELS[cond.affectedStat]}
+                              </span>
+                            )}
+                            {cond.raceContextTag && <span>· From: {cond.raceContextTag}</span>}
+                          </div>
+                        </div>
+
+                        {onRemoveNegativeSkill && (
+                          isConfirming ? (
+                            <div className="rounded-lg border border-purple-500/40 bg-[var(--x-bg)]/80 p-2 space-y-1.5 tabular-nums">
+                              <div className="text-[11px] font-semibold text-[var(--x-text)]">
+                                Remove {cond.name}? Cost: <strong>{cost} SP</strong> · Remaining:{' '}
+                                <strong className={canAfford ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                                  {Math.max(0, remainingSp)} SP
+                                </strong>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={!canAfford}
+                                  onClick={() => {
+                                    onRemoveNegativeSkill(trainee.charId, cond.id);
+                                    setConfirmRemoveNegId(null);
+                                  }}
+                                  className="rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-purple-500 disabled:opacity-45 disabled:cursor-not-allowed"
+                                >
+                                  {canAfford ? `Confirm (-${cost} SP)` : `Need ${cost} SP`}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveNegId(null)}
+                                  className="rounded-lg border border-[var(--x-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--x-text)]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => setConfirmRemoveNegId(cond.id)}
+                              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition tabular-nums ${
+                                canAfford
+                                  ? 'bg-purple-600 text-white hover:bg-purple-500'
+                                  : 'bg-[var(--x-surface)] text-[var(--x-muted)] border border-[var(--x-border)] cursor-not-allowed'
+                              }`}
+                            >
+                              {canAfford ? `Remove (-${cost} SP)` : `Need ${cost} SP to Remove`}
+                            </button>
+                          )
                         )}
                       </div>
                     );

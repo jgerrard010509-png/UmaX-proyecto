@@ -94,6 +94,7 @@ export const SPEECH_QUIRKS_BY_ID: Record<string, string> = {
   'maruzensky': 'Maruzensky: nostalgic 80s retro slang ("super groovy!"), enthusiastic sports-car drive invites.',
   'matikanefukukitaru': 'Matikanefukukitaru: dramatic omens, fortune charms, "Shiraoki-sama!" panic spirals over luck.',
   'matikanetannhauser': 'Matikanetannhauser: cheerful clumsy charm dropping "Mambo!" or "Ei-ei-mun!" naturally.',
+  'maurice': 'Maurice: laid-back, plainspoken warmth; flips to calm fierce focus on race day, flusters easily when reminded of her own fame online.',
   'mayano-top-gun': 'Mayano Top Gun: playful "Copy that!" fighter-jet slang, flirty grown-up posturing, eager for attention.',
   'mei-satake': 'Mei Satake: bright pragmatic Project L\'Arc coach energy, global ambition, upbeat tough encouragement.',
   'meisho-doto': 'Meisho Doto: flustered apologies, clumsy mix-ups, painfully sweet devotion to doing her best.',

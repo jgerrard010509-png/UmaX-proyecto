@@ -556,7 +556,7 @@ export function EventsView({
                 type="text"
                 value={castQuery}
                 onChange={(e) => setCastQuery(e.target.value)}
-                placeholder="Add character from all 175..."
+                placeholder="Add character from all 176..."
                 className="w-full pl-9 pr-3 py-1.5 rounded-full bg-[#EFF3F4] dark:bg-[#202327] text-[13px] focus:outline-none focus:ring-1 focus:ring-[#1D9BF0]"
               />
               {castResults.length > 0 && (

@@ -39,6 +39,8 @@ import type { RelationshipDimensionKey } from '../../data/relationships/relation
 import {
   MOOD_LABELS,
   getMandatoryCareerRacesDueToday,
+  getTraineeEffectiveStats,
+  isNegativeRaceCondition,
   isTraineeRetired,
   type PitchStyle,
 } from '../../utils/trainerEngine';
@@ -88,6 +90,7 @@ interface TrainerHubViewProps {
   onInfirmary: (charId: string) => void;
   onLearnSkill: (charId: string, skillId: string) => void;
   onEvolveSkill?: (charId: string, evolvedSkillId: string) => void;
+  onRemoveNegativeSkill?: (charId: string, conditionId: string) => void;
   onRetireTrainee?: (charId: string, reason?: string) => void;
   onCompleteScenario?: (charId: string, scenarioId: ScenarioId) => void;
   onAdvanceRomanticScene?: (charId: string, sceneId: string, choiceId: string) => void;
@@ -170,6 +173,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   onInfirmary,
   onLearnSkill,
   onEvolveSkill,
+  onRemoveNegativeSkill,
   onRetireTrainee,
   onCompleteScenario,
   onAdvanceRomanticScene,
@@ -605,23 +609,56 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-5 gap-1 text-center text-[11px]">
-                    {(['speed', 'stamina', 'power', 'guts', 'wit'] as const).map((k) => (
-                      <div
-                        key={k}
-                        className="rounded-lg bg-[var(--x-bg)]/60 border border-[var(--x-border)] py-1"
-                      >
-                        <div className="text-[9px] uppercase font-bold text-[var(--x-muted)]">
-                          {k.slice(0, 3)}
-                        </div>
-                        <div className="font-black text-[var(--x-text)]">{tr.stats[k]}</div>
-                      </div>
-                    ))}
+                  <div className="grid grid-cols-5 gap-1 text-center text-[11px] tabular-nums">
+                    {(() => {
+                      const effective = getTraineeEffectiveStats(tr);
+                      return (['speed', 'stamina', 'power', 'guts', 'wit'] as const).map((k) => {
+                        const baseVal = tr.stats[k];
+                        const effVal = effective[k];
+                        const penalized = effVal < baseVal;
+                        return (
+                          <div
+                            key={k}
+                            title={penalized ? `Base ${baseVal} (${effVal - baseVal} penalty)` : undefined}
+                            className={`rounded-lg border py-1 ${
+                              penalized
+                                ? 'bg-purple-500/10 border-purple-500/40'
+                                : 'bg-[var(--x-bg)]/60 border-[var(--x-border)]'
+                            }`}
+                          >
+                            <div className="text-[9px] uppercase font-bold text-[var(--x-muted)]">
+                              {k.slice(0, 3)}
+                            </div>
+                            <div
+                              className={`font-black ${
+                                penalized ? 'text-purple-700 dark:text-purple-300' : 'text-[var(--x-text)]'
+                              }`}
+                            >
+                              {effVal}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
 
                   {tr.activeConditions.length > 0 && (
-                    <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
-                      Needs care: {tr.activeConditions.map((cond) => cond.name).join(', ')}
+                    <div className="flex flex-wrap gap-1">
+                      {tr.activeConditions.map((cond) => {
+                        const neg = isNegativeRaceCondition(cond);
+                        return (
+                          <span
+                            key={`${cond.id}-${cond.name}`}
+                            className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-bold ${
+                              neg
+                                ? 'border-purple-500/45 bg-purple-500/10 text-purple-700 dark:text-purple-300'
+                                : 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {neg ? `${cond.name} (-${cond.statPenalty || 40})` : `Care: ${cond.name}`}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -809,6 +846,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onInfirmary={onInfirmary}
           onLearnSkill={onLearnSkill}
           onEvolveSkill={onEvolveSkill}
+          onRemoveNegativeSkill={onRemoveNegativeSkill}
           onRetireTrainee={onRetireTrainee}
           onCompleteScenario={onCompleteScenario}
           onAdvanceRomanticScene={onAdvanceRomanticScene}

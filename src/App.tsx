@@ -59,6 +59,7 @@ import type {
   StoryComment,
   StoryItem,
   SuggestedActivityRef,
+  TrainerState,
   TrainingStatKey,
   UmamusumeCharacter,
   UniverseSummary,
@@ -236,6 +237,7 @@ import {
   performTrainingSession,
   playCraneGameSession,
   recordTrainerAction,
+  removeNegativeSkillWithSp,
   resolveCareerEventChoice,
   retireTrainee,
   returnFromOverseasTrip,
@@ -6974,6 +6976,77 @@ export default function App() {
     };
   };
 
+  const applyObjectiveCompletionSideEffects = (params: {
+    nextTrainer: TrainerState;
+    relations: WorldState['relations'];
+    charId: string;
+    objResult: ReturnType<typeof evaluateTraineeObjectives>;
+    dayNumber: number;
+    period: 'morning' | 'afternoon' | 'night';
+    simDateKey?: string;
+  }): WorldState['relations'] => {
+    const { nextTrainer, charId, objResult, dayNumber, period, simDateKey } = params;
+    let nextRelations = params.relations;
+
+    if (objResult.totalReputationDelta > 0) {
+      nextTrainer.reputation = Math.max(
+        0,
+        Math.min(100, nextTrainer.reputation + objResult.totalReputationDelta)
+      );
+    }
+
+    for (const obj of objResult.newlyCompleted) {
+      nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+        dayNumber,
+        simDateKey,
+        period,
+        speaker: 'system',
+        charId,
+        category: 'objective',
+        title: `Objective Completed: ${obj.title}`,
+        text: obj.description,
+        detail: obj.rewardSummary ? `Rewards: ${obj.rewardSummary}` : undefined,
+        dedupeKey: `obj:${charId}:${obj.id}`,
+      });
+    }
+
+    if (objResult.totalBondDelta > 0 || Object.keys(objResult.relationDimensionDeltas).length > 0) {
+      const summaryText =
+        objResult.rewardSummaries[0] ||
+        `Completed ${objResult.newlyCompleted.map((o) => o.title).join(', ')}`;
+      const applied = applyRelationUpdatesToMap(nextRelations, [
+        {
+          authorId: charId,
+          affinityDelta: objResult.totalBondDelta,
+          reason: summaryText,
+          memory: summaryText,
+          interactionType: 'training_guidance',
+          triggerMessage: summaryText.slice(0, 120),
+          currentDay: dayNumber,
+        },
+      ]);
+      nextRelations = applied.relations;
+      const prevRel = nextRelations[charId];
+      if (prevRel && Object.keys(objResult.relationDimensionDeltas).length > 0) {
+        const nextDims = normalizeAdvancedDimensions(prevRel.advancedDimensions);
+        for (const [k, delta] of Object.entries(objResult.relationDimensionDeltas) as Array<
+          [RelationshipDimensionKey, number]
+        >) {
+          if (typeof delta !== 'number' || !Number.isFinite(delta)) continue;
+          if ((k as string) === 'sexualInterest') continue;
+          nextDims[k] = clampDimScore(nextDims[k] + delta);
+        }
+        nextDims.updatedAt = new Date().toISOString();
+        nextRelations = {
+          ...nextRelations,
+          [charId]: { ...prevRel, advancedDimensions: nextDims },
+        };
+      }
+    }
+
+    return nextRelations;
+  };
+
   const handleSendTazunaAnswerToDm = (_charId: string, answer: string) => {
     const tazunaId = 'tazuna-hayakawa';
     const nowIso = new Date().toISOString();
@@ -7187,21 +7260,25 @@ export default function App() {
         detail: res.summary,
         expandedDialogue: res.careerEnding ? reactionLine : undefined,
       });
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          period: currentPeriod,
-          speaker: 'system',
-          charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+      let nextRelations = applyBondDeltaToRelation(
+        prev.relations,
+        charId,
+        res.bondDelta,
+        res.summary,
+        true
+      );
+      nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelations,
+        charId,
+        objResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+        relations: nextRelations,
       };
     });
     setTrainerStatusBanner(res.summary);
@@ -7376,6 +7453,35 @@ export default function App() {
     showToast(res.summary);
   };
 
+  const handleTrainerRemoveNegativeSkill = (charId: string, conditionId: string) => {
+    const tr = ensureTrainerState(state).trainees[charId];
+    if (!tr) return;
+    const res = removeNegativeSkillWithSp(tr, conditionId, state.dayNumber, currentPeriod);
+    if (!res.ok) {
+      setTrainerStatusBanner(res.reason || 'Cannot remove negative skill.');
+      showToast(res.reason || 'Cannot remove negative skill.');
+      return;
+    }
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+        speaker: 'system',
+        charId,
+        category: 'skill',
+        title: `Removed Negative Skill: ${res.removedCondition?.name || conditionId}`,
+        text: res.summary,
+        detail: `Spent ${res.spSpent} SP · Remaining ${res.remainingSp} SP`,
+        dedupeKey: `neg-rm:${charId}:${conditionId}:${prev.dayNumber}:${res.remainingSp}`,
+      });
+      return { ...prev, trainer: nextTrainer };
+    });
+    setTrainerStatusBanner(res.summary);
+    showToast(res.summary);
+  };
+
   const handleTrainerRecreation = (
     charId: string,
     activityId: Exclude<RecreationType, 'shrine' | 'crane-game' | 'lottery'>
@@ -7411,21 +7517,25 @@ export default function App() {
         text: line,
         detail: res.summary,
       });
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          period: currentPeriod,
-          speaker: 'system',
-          charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+      let nextRelations = applyBondDeltaToRelation(
+        prev.relations,
+        charId,
+        res.bondDelta,
+        res.summary,
+        true
+      );
+      nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelations,
+        charId,
+        objResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+        relations: nextRelations,
       };
     });
     setTrainerStatusBanner(res.summary);
@@ -7466,21 +7576,25 @@ export default function App() {
         text: line,
         detail: res.summary,
       });
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          period: currentPeriod,
-          speaker: 'system',
-          charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+      let nextRelations = applyBondDeltaToRelation(
+        prev.relations,
+        charId,
+        res.bondDelta,
+        res.summary,
+        true
+      );
+      nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelations,
+        charId,
+        objResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+        relations: nextRelations,
       };
     });
     setTrainerStatusBanner(res.summary);
@@ -7530,27 +7644,25 @@ export default function App() {
         detail: res.session.summary,
         expandedDialogue: res.session.reactionText,
       });
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          period: currentPeriod,
-          speaker: 'system',
-          charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+      let nextRelations = applyBondDeltaToRelation(
+        prev.relations,
+        charId,
+        res.session.bondDelta,
+        res.session.summary,
+        true
+      );
+      nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelations,
+        charId,
+        objResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(
-          prev.relations,
-          charId,
-          res.session.bondDelta,
-          res.session.summary,
-          true
-        ),
+        relations: nextRelations,
       };
     });
     setTrainerStatusBanner(res.session.summary);
@@ -7602,21 +7714,25 @@ export default function App() {
         text: line,
         detail: res.summary,
       });
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          period: currentPeriod,
-          speaker: 'system',
-          charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+      let nextRelations = applyBondDeltaToRelation(
+        prev.relations,
+        charId,
+        res.bondDelta,
+        res.summary,
+        true
+      );
+      nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelations,
+        charId,
+        objResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
-        relations: applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true),
+        relations: nextRelations,
       };
     });
     setTrainerStatusBanner(res.summary);
@@ -7672,24 +7788,22 @@ export default function App() {
           text: res.summary,
         }),
       };
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          period: currentPeriod,
-          speaker: 'system',
-          charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+      let nextRelations =
+        res.bondDelta > 0
+          ? applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true)
+          : prev.relations;
+      nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelations,
+        charId,
+        objResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
-        relations:
-          res.bondDelta > 0
-            ? applyBondDeltaToRelation(prev.relations, charId, res.bondDelta, res.summary, true)
-            : prev.relations,
+        relations: nextRelations,
       };
     });
     setTrainerStatusBanner(res.summary);
@@ -7715,7 +7829,15 @@ export default function App() {
         detail: res.summary,
         expandedDialogue: res.dmMessage,
       });
-      return { ...prev, trainer: nextTrainer };
+      const nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: prev.relations,
+        charId,
+        objResult: res.objectiveResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
+      return { ...prev, trainer: nextTrainer, relations: nextRelations };
     });
     setTrainerStatusBanner(res.summary);
     showToast(`${CHARACTER_BY_ID[charId]?.name || charId} retired — history & DMs preserved.`);
@@ -7747,7 +7869,15 @@ export default function App() {
         detail: res.summary,
         expandedDialogue: res.dmMessage,
       });
-      return { ...prev, trainer: nextTrainer };
+      const nextRelations = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: prev.relations,
+        charId,
+        objResult: res.objectiveResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+      });
+      return { ...prev, trainer: nextTrainer, relations: nextRelations };
     });
     setTrainerStatusBanner(res.summary);
     showToast(`Scenario complete! Post-career story unlocked.`);
@@ -7991,7 +8121,7 @@ export default function App() {
     });
     const effectiveEncouragement = lockedRes.call.choice;
     const simDateKey = dayNumberToSimDate(state.dayNumber, epoch).dateKey;
-    const { trainee: nextTrainee, outcome } = simulateRaceDay({
+    const simRes = simulateRaceDay({
       trainee: tr,
       race,
       encouragement: effectiveEncouragement,
@@ -7999,15 +8129,59 @@ export default function App() {
       dayNumber: state.dayNumber,
       epochDateKey: epoch,
       simDateKey,
+      affinity: Number(state.relations[params.charId]?.affinity || 0),
     });
-    const objResult = evaluateTraineeObjectives(nextTrainee, state.dayNumber, {
-      affinity: (state.relations[params.charId]?.affinity || 0) + outcome.bondDelta,
+    const outcome = simRes.outcome;
+    const postAffinityObjResult = evaluateTraineeObjectives(simRes.trainee, state.dayNumber, {
+      affinity: Number(state.relations[params.charId]?.affinity || 0) + outcome.bondDelta,
     });
+
+    // Combine objective completions from both race completion & post-race bond increase cleanly (deduped)
+    const seenObjIds = new Set<string>();
+    const combinedNewlyCompleted = [
+      ...simRes.objectiveResult.newlyCompleted,
+      ...postAffinityObjResult.newlyCompleted,
+    ].filter((o) => {
+      if (seenObjIds.has(o.id)) return false;
+      seenObjIds.add(o.id);
+      return true;
+    });
+    const combinedObjResult: ReturnType<typeof evaluateTraineeObjectives> = {
+      trainee: postAffinityObjResult.trainee,
+      newlyCompleted: combinedNewlyCompleted,
+      totalSkillPointsDelta:
+        simRes.objectiveResult.totalSkillPointsDelta + postAffinityObjResult.totalSkillPointsDelta,
+      totalBondDelta:
+        Math.round((simRes.objectiveResult.totalBondDelta + postAffinityObjResult.totalBondDelta) * 10) / 10,
+      totalReputationDelta:
+        Math.round((simRes.objectiveResult.totalReputationDelta + postAffinityObjResult.totalReputationDelta) * 10) / 10,
+      relationDimensionDeltas: Object.fromEntries(
+        Array.from(
+          new Set([
+            ...Object.keys(simRes.objectiveResult.relationDimensionDeltas),
+            ...Object.keys(postAffinityObjResult.relationDimensionDeltas),
+          ])
+        ).map((k) => [
+          k,
+          ((simRes.objectiveResult.relationDimensionDeltas as Record<string, number>)[k] || 0) +
+            ((postAffinityObjResult.relationDimensionDeltas as Record<string, number>)[k] || 0),
+        ])
+      ),
+      rewardSummaries: Array.from(
+        new Set([...simRes.objectiveResult.rewardSummaries, ...postAffinityObjResult.rewardSummaries])
+      ),
+    };
+
     setTrainerLastRaceOutcome(outcome);
     const formattedGrade = outcome.gradeLabel || getRaceGradeLabel(race.grade, outcome.country);
+    const statRewardParts = (['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[])
+      .filter((k) => (outcome.statGain[k] || 0) > 0)
+      .map((k) => `+${outcome.statGain[k]} ${k[0].toUpperCase() + k.slice(1)}`);
+    const raceRewardLine = `Rewards: ${statRewardParts.join(', ')} · +${outcome.skillPointsGain} SP · +${outcome.bondDelta.toFixed(1)} Bond`;
+
     setState((prev) => {
       const nextTrainer = ensureTrainerState({ trainer: lockedRes.trainer });
-      nextTrainer.trainees[params.charId] = objResult.trainee;
+      nextTrainer.trainees[params.charId] = combinedObjResult.trainee;
       nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + outcome.reputationDelta));
       nextTrainer.totalActionsCompleted += 1;
       nextTrainer.dailyActions = recordTrainerAction(nextTrainer, 'race', prev.dayNumber);
@@ -8020,20 +8194,19 @@ export default function App() {
         category: outcome.isInternational ? 'international' : 'race',
         title: `${race.name} (${formattedGrade}) — #${outcome.finishPosition}/${outcome.fieldSize}`,
         text: outcome.reactionText,
-        detail: outcome.rivalNote || outcome.suitabilitySummary,
+        detail: [
+          `${race.surface} ${race.distance} (${simDateKey})`,
+          raceRewardLine,
+          outcome.rivalNote,
+          outcome.negativeConditionAcquired
+            ? `Acquired Negative Skill: ${outcome.negativeConditionAcquired.name}`
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        dedupeKey: `race:${params.charId}:${prev.dayNumber}:${outcome.occurrenceKey || race.id}`,
       });
-      for (const obj of objResult.newlyCompleted) {
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          simDateKey,
-          period: currentPeriod,
-          speaker: 'system',
-          charId: params.charId,
-          category: 'objective',
-          title: `Objective Completed: ${obj.title}`,
-          text: obj.description,
-        });
-      }
+
       const prevRaceRecList = Array.isArray(prev.raceRecords?.[race.id])
         ? prev.raceRecords[race.id]
         : [];
@@ -8052,6 +8225,18 @@ export default function App() {
         ],
       };
       const raceReason = `${race.name} finish #${outcome.finishPosition}/${outcome.fieldSize}`;
+      const rivalUpdates = (outcome.encounteredRivalIds || [])
+        .filter((rid) => rid !== params.charId && prev.relations[rid])
+        .slice(0, 2)
+        .map((rid) => ({
+          authorId: rid,
+          affinityDelta: outcome.finishPosition === 1 ? 0.6 : 0.4,
+          reason: `Raced against ${CHARACTER_BY_ID[params.charId]?.name || params.charId} in ${race.name}`,
+          memory: `Faced ${CHARACTER_BY_ID[params.charId]?.name || params.charId} at ${race.name} (${formattedGrade})`,
+          interactionType: 'casual_chat' as const,
+          triggerMessage: `${race.name} rival duel`,
+          currentDay: prev.dayNumber,
+        }));
       const raceApplied = applyRelationUpdatesToMap(prev.relations, [
         {
           authorId: params.charId,
@@ -8062,8 +8247,10 @@ export default function App() {
           triggerMessage: `${race.name} (${effectiveEncouragement} call)`,
           currentDay: prev.dayNumber,
         },
+        ...rivalUpdates,
       ]);
-      const nextRaceRel = raceApplied.relations[params.charId];
+      let nextRelationsAfterRace = raceApplied.relations;
+      const nextRaceRel = nextRelationsAfterRace[params.charId];
       const raceEvolved = nextRaceRel
         ? evolveRelationshipLabelAfterMilestone({
             relation: nextRaceRel,
@@ -8071,15 +8258,26 @@ export default function App() {
             milestoneKind: outcome.status === 'won' ? 'race-win' : 'bond-milestone',
           })
         : null;
-      const finalRaceRelations =
-        nextRaceRel && raceEvolved?.changed
-          ? { ...raceApplied.relations, [params.charId]: { ...nextRaceRel, statusLabel: raceEvolved.nextLabel } }
-          : raceApplied.relations;
+      if (nextRaceRel && raceEvolved?.changed) {
+        nextRelationsAfterRace = {
+          ...nextRelationsAfterRace,
+          [params.charId]: { ...nextRaceRel, statusLabel: raceEvolved.nextLabel },
+        };
+      }
+      nextRelationsAfterRace = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelationsAfterRace,
+        charId: params.charId,
+        objResult: combinedObjResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+        simDateKey,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
         raceRecords: nextRaceRecords,
-        relations: finalRaceRelations,
+        relations: nextRelationsAfterRace,
         activityLog: prependActivityLog(prev.activityLog, {
           kind: 'event',
           title: `${race.name} (${formattedGrade})`,
@@ -9433,6 +9631,7 @@ export default function App() {
               onInfirmary={handleTrainerInfirmary}
               onLearnSkill={handleTrainerLearnSkill}
               onEvolveSkill={handleTrainerEvolveSkill}
+              onRemoveNegativeSkill={handleTrainerRemoveNegativeSkill}
               onRetireTrainee={handleTrainerRetire}
               onCompleteScenario={handleTrainerCompleteScenario}
               onAdvanceRomanticScene={handleTrainerAdvanceRomanticScene}

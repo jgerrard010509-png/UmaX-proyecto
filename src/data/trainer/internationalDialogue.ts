@@ -980,6 +980,18 @@ export const EXPLICIT_INTL_DIALOGUE_BY_ID: Record<string, ExplicitIntlVoice> = {
       return: 'Home sweet Tracen with a neatly stamped passport from {country}!!',
     },
   },
+  'maurice': {
+    templates: {
+      invitation: 'Wait… {race} in {country}? Seriously? Well, if you think I’m ready, let’s give it an honest shot.',
+      discuss: 'Long flight to {country}, huh… as long as I can stay grounded and lock in on race day, I’m good.',
+      accept: 'Alright, pack light and keep expectations humble. Looking forward to running in {country}.',
+      decline: 'Fair call—building steady footing here in Japan first feels plenty smart to me.',
+      arrive: 'Made it to {country}. Nice air out here… kinda glad nobody’s shoving a camera in my face yet.',
+      win: 'Wait—we really took {race} in {country}? Huh… guess when it matters, everything just clicks.',
+      lose: '#{pos} in {race}… tough field in {country}, but honest lessons stick best. Let’s bounce back.',
+      return: 'Back from {country} with quiet pride—and please don’t show me the overseas headlines yet.',
+    },
+  },
   'mayano-top-gun': {
     templates: {
       invitation: 'COPY THAT!! Flight cleared to {country} for {race}!! Roger roger!!',

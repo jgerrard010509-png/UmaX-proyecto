@@ -114,7 +114,7 @@ await test('3. All 14 multi-month invitation templates reference valid race IDs'
 });
 
 await test('4. 146/146 career objectives pass calendar validation, uniqueness, and structure rules', () => {
-  assert.equal(CHARACTER_OBJECTIVES_LIST.length, 146);
+  assert.equal(CHARACTER_OBJECTIVES_LIST.length, 147);
   const val = validateCareerObjectivesAgainstCalendar();
   assert.equal(val.valid, true, `Broken refs: ${JSON.stringify(val.brokenReferences)}`);
 
@@ -154,9 +154,9 @@ await test('4. 146/146 career objectives pass calendar validation, uniqueness, a
   }
 
   assert.deepEqual(under8.sort(), ['agnes-tachyon', 'cesario', 'fuji-kiseki', 'ks-miracle', 'maruzensky', 'smart-falcon']);
-  assert.equal(totalCareer, 1218);
-  assert.equal(totalAll, 1656);
-  assert.equal(totalMandatory, 416);
+  assert.equal(totalCareer, 1229);
+  assert.equal(totalAll, 1981);
+  assert.equal(totalMandatory, 421);
 });
 
 await test('5. Historical accuracy spot checks across overseas champions & graded win counts', () => {

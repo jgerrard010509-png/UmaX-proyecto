@@ -17,7 +17,7 @@ import {
   selectRotatingScoutPool,
   type RecruitmentDifficulty,
 } from '../../data/trainer/traineeProfiles';
-import { CHARACTER_OBJECTIVES_BY_ID } from '../../data/trainer/characterObjectives';
+import { getScoutObjectivesPreview } from '../../data/trainer/characterObjectives';
 import type { CharacterRelation, TrainerState } from '../../types/social';
 import {
   buildTazunaInquiryAnswer,
@@ -145,7 +145,7 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
   );
 
   const selectedChar = selectedProfile ? getCharacterById(selectedProfile.charId) : undefined;
-  const selectedObjectives = selectedProfile ? CHARACTER_OBJECTIVES_BY_ID[selectedProfile.charId] : undefined;
+  const selectedObjectives = selectedProfile ? getScoutObjectivesPreview(selectedProfile.charId) : undefined;
   const selectedBond = selectedProfile ? Number(relations[selectedProfile.charId]?.affinity || 0) : 0;
   const existingRecord = selectedProfile ? trainer.trainees[selectedProfile.charId] : undefined;
   const isAlreadyTrainee = Boolean(existingRecord);
@@ -440,23 +440,54 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
 
           {/* Recruitment Preview: Career/Personal Goals, Rivalries & Challenges */}
           {selectedObjectives && (
-            <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-              <div>
-                <p className="font-bold text-[var(--x-text)] mb-1">Career Goals</p>
+            <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <p className="font-bold text-[var(--x-text)]">
+                  Career Goals ({selectedObjectives.career.length})
+                </p>
                 <ul className="space-y-0.5 text-[11px] text-[var(--x-muted)]">
                   {selectedObjectives.career.map((o) => (
-                    <li key={o.id}>• {o.title}</li>
+                    <li key={o.id} className="flex items-start justify-between gap-2">
+                      <span>• {o.title}</span>
+                      {o.isMandatory && (
+                        <span className="shrink-0 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                          Mandatory
+                        </span>
+                      )}
+                    </li>
                   ))}
                 </ul>
               </div>
-              <div>
-                <p className="font-bold text-[var(--x-text)] mb-1">Personal Goal & Rivals</p>
-                <p className="text-[11px] text-[var(--x-muted)]">
-                  {selectedObjectives.personal[0]?.title || 'Personal Growth'}
-                </p>
+              <div className="space-y-2">
+                <div>
+                  <p className="font-bold text-[var(--x-text)] mb-1">
+                    Personal Goals ({selectedObjectives.personal.length})
+                  </p>
+                  <ul className="space-y-1.5 text-[11px]">
+                    {selectedObjectives.personal.map((goal) => (
+                      <li
+                        key={goal.id}
+                        className="rounded-lg border border-[var(--x-border)] bg-[var(--x-surface)]/70 px-2.5 py-1.5 space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[var(--x-text)]">{goal.title}</span>
+                          {typeof goal.progressTarget === 'number' && goal.progressTarget > 0 && (
+                            <span className="shrink-0 text-[10px] font-semibold text-[var(--x-muted)] tabular-nums">
+                              0/{goal.progressTarget}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-[var(--x-muted)] leading-snug">
+                          {goal.description}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
                 {selectedObjectives.keyRivalNames.length > 0 && (
-                  <p className="text-[11px] text-[var(--x-muted)] mt-1">
-                    <strong className="text-[var(--x-text)]">Rivals:</strong> {selectedObjectives.keyRivalNames.join(', ')}
+                  <p className="text-[11px] text-[var(--x-muted)] pt-0.5">
+                    <strong className="text-[var(--x-text)]">Rivals:</strong>{' '}
+                    {selectedObjectives.keyRivalNames.join(', ')}
                   </p>
                 )}
               </div>

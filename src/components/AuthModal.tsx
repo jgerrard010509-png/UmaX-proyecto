@@ -307,7 +307,7 @@ export function AuthModal({
             Welcome to UmaX
           </h1>
           <p className="text-[13.5px] text-[#536471] dark:text-[#8B98A5] max-w-[320px]">
-            Zero energy limits. Independent universes, private accounts, and 175 Tracen Academy characters.
+            Zero energy limits. Independent universes, private accounts, and 176 Tracen Academy characters.
           </p>
         </div>
 

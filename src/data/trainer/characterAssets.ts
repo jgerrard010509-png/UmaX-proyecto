@@ -300,6 +300,12 @@ const PENDING_VISUAL_NOTES: Record<
     earNote: 'Distinctive emerald-green & cream pinned mismatched ears frame her tartan cap.',
     tailNote: 'Sways shyly behind her easel beside puppet Maru-chan.',
   },
+  'maurice': {
+    visualSignature:
+      'Warm rose-crimson (#B0495A) & pale gold (#F5E2A4) palette; relaxed gentle gaze, occasionally braided tail, unpretentious Miho Dorm styling.',
+    earNote: 'Circles and massages her ears softly right after moments of intense race-day concentration.',
+    tailNote: 'Occasionally wears a neat braid on calm mornings before track work.',
+  },
   'sakura-chitose-o': {
     visualSignature:
       'Wavy plum-brown hair with braided low tails, white fringe streak, and delicate pink sakura-blossom ear comb.',
@@ -347,6 +353,7 @@ const MOTION_OVERRIDES: Record<string, ChibiMotionArchetype> = {
   'marche-lorraine': 'shy-flutter',
   'maruzensky': 'graceful-glide',
   'matikanetannhauser': 'energetic-hop',
+  'maurice': 'fierce-focus',
   'mayano-top-gun': 'energetic-hop',
   'meisho-doto': 'shy-flutter',
   'mejiro-bright': 'sleepy-nod',

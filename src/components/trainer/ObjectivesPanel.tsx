@@ -144,6 +144,12 @@ export const ObjectivesPanel: React.FC<ObjectivesPanelProps> = ({ trainee }) => 
                         />
                       </div>
                     )}
+
+                    {obj.completed && obj.rewardSummary && (
+                      <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 pt-0.5 tabular-nums">
+                        Reward: {obj.rewardSummary}
+                      </div>
+                    )}
                   </div>
                 );
               })}

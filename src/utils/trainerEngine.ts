@@ -72,6 +72,7 @@ import {
 import { ROMANTIC_ROUTE_BY_ID, type RouteSceneDefinition } from '../data/trainer/romanticRoutes.js';
 import { TRAINING_DIALOGUE_BY_ID } from '../data/trainer/trainingDialogue.js';
 import { isProtectedCharacter } from '../data/relationships/protectedCharacters.js';
+import { getDocumentedRivalsForCharacter } from '../data/relationships/characterConnections.js';
 import type { RelationshipDimensionKey } from '../data/relationships/relationshipDimensions.js';
 
 export { getDynamicTazunaRecommendations, selectRotatingScoutPool };
@@ -172,8 +173,16 @@ export const STAT_LABELS: Record<TrainingStatKey, string> = {
   wit: 'Wit',
 };
 
+export type MedicalConditionId =
+  | 'practice-poor'
+  | 'migraine'
+  | 'night-owl'
+  | 'slacker'
+  | 'slow-metabolism'
+  | 'minor-strain';
+
 export const CONDITION_CATALOG: Record<
-  NegativeConditionId,
+  MedicalConditionId,
   Omit<TraineeActiveCondition, 'detectedDay' | 'recoveryDaysRemaining' | 'inInfirmary'>
 > = {
   'practice-poor': {
@@ -335,6 +344,263 @@ export function isTraineeRetired(trainee: Pick<TraineeRecord, 'careerStatus'> | 
   );
 }
 
+export const NEGATIVE_SKILL_REMOVE_SP_COST = 50;
+
+export const RACETRACK_HANDEDNESS: Record<string, 'left' | 'right'> = {
+  // Japan (Left / Counter-Clockwise)
+  Tokyo: 'left',
+  Chukyo: 'left',
+  Niigata: 'left',
+  Kawasaki: 'left',
+  Morioka: 'left',
+  Funabashi: 'left',
+  // Japan (Right / Clockwise)
+  Nakayama: 'right',
+  Hanshin: 'right',
+  Kyoto: 'right',
+  Fukushima: 'right',
+  Kokura: 'right',
+  Sapporo: 'right',
+  Hakodate: 'right',
+  Oi: 'right',
+  Mombetsu: 'right',
+  'Rotating NAR Track': 'right',
+  // USA (Left)
+  Aqueduct: 'left',
+  'Belmont Park': 'left',
+  'Churchill Downs': 'left',
+  'Colonial Downs': 'left',
+  'Del Mar': 'left',
+  'Gulfstream Park': 'left',
+  Keeneland: 'left',
+  Pimlico: 'left',
+  'Rotating US Host Track': 'left',
+  'Santa Anita': 'left',
+  Saratoga: 'left',
+  // UAE / Saudi Arabia (Left)
+  Meydan: 'left',
+  'King Abdulaziz (Riyadh)': 'left',
+  // Hong Kong (Right)
+  'Sha Tin': 'right',
+  'Happy Valley': 'right',
+  // France
+  ParisLongchamp: 'right',
+  Chantilly: 'right',
+  Deauville: 'right',
+  'Saint-Cloud': 'left',
+  // UK & Ireland
+  Ascot: 'right',
+  Goodwood: 'right',
+  Newmarket: 'right',
+  Sandown: 'right',
+  Windsor: 'right',
+  'The Curragh': 'right',
+  York: 'left',
+  Doncaster: 'left',
+  'Epsom Downs': 'left',
+  Newbury: 'left',
+  Haydock: 'left',
+  Leopardstown: 'left',
+  // Germany
+  'Baden-Baden (Iffezheim)': 'left',
+  Cologne: 'left',
+  Dusseldorf: 'left',
+  'Hamburg-Horn': 'left',
+  Munich: 'left',
+  Hoppegarten: 'right',
+  // Australia & New Zealand
+  Caulfield: 'left',
+  Flemington: 'left',
+  'Moonee Valley': 'left',
+  Randwick: 'right',
+  Rosehill: 'right',
+  'Eagle Farm': 'right',
+  Ellerslie: 'right',
+  'Pukekohe Park': 'right',
+  Awapuni: 'left',
+  Hastings: 'left',
+  'Riccarton Park': 'left',
+  'Te Rapa': 'left',
+  Trentham: 'left',
+  // South Africa
+  'Greyville (South Africa)': 'right',
+  Turffontein: 'right',
+  Kenilworth: 'left',
+};
+
+export function getRacetrackHandedness(racetrack?: string): 'left' | 'right' {
+  if (!racetrack) return 'right';
+  return RACETRACK_HANDEDNESS[racetrack] || 'right';
+}
+
+export function getRaceSeason(month: number): 'Spring' | 'Summer' | 'Fall' | 'Winter' {
+  if (month >= 3 && month <= 5) return 'Spring';
+  if (month >= 6 && month <= 8) return 'Summer';
+  if (month >= 9 && month <= 11) return 'Fall';
+  return 'Winter';
+}
+
+function slugifyTrackForId(track: string): string {
+  return track
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function createRaceNegativeCondition(params: {
+  id: NegativeConditionId;
+  name: string;
+  effectSummary: string;
+  affectedStat: TrainingStatKey;
+  statPenalty?: number;
+  raceContextTag: string;
+  detectedDay: number;
+  narrativeNote?: string;
+}): TraineeActiveCondition {
+  const penalty = params.statPenalty ?? 40;
+  return {
+    id: params.id,
+    name: params.name,
+    effectSummary: params.effectSummary,
+    detectedDay: params.detectedDay,
+    severity: 'mild',
+    isMedicalCondition: true,
+    isCareerEnding: false,
+    blocksTraining: false,
+    blocksRacing: false,
+    treatmentVisitsCompleted: 0,
+    treatmentVisitsRequired: 1,
+    recoveryDaysRemaining: 99,
+    source: 'gameplay',
+    category: 'race-negative',
+    isPurpleSkill: true,
+    affectedStat: params.affectedStat,
+    statPenalty: penalty,
+    raceContextTag: params.raceContextTag,
+    removableWithSp: true,
+    removeSpCost: NEGATIVE_SKILL_REMOVE_SP_COST,
+    narrativeNote: params.narrativeNote,
+  };
+}
+
+export function isNegativeRaceCondition(c: TraineeActiveCondition): boolean {
+  return Boolean(c.isPurpleSkill || c.category === 'race-negative');
+}
+
+export function getTraineeNegativeSkills(trainee: TraineeRecord): TraineeActiveCondition[] {
+  return (trainee.activeConditions || []).filter(isNegativeRaceCondition);
+}
+
+export function getTraineeStatModifiers(trainee: TraineeRecord): {
+  penalties: Record<TrainingStatKey, number>;
+  reasonsByStat: Record<TrainingStatKey, string[]>;
+} {
+  const penalties: Record<TrainingStatKey, number> = {
+    speed: 0,
+    stamina: 0,
+    power: 0,
+    guts: 0,
+    wit: 0,
+  };
+  const reasonsByStat: Record<TrainingStatKey, string[]> = {
+    speed: [],
+    stamina: [],
+    power: [],
+    guts: [],
+    wit: [],
+  };
+  for (const cond of trainee.activeConditions || []) {
+    if (!cond.affectedStat) continue;
+    const pen = Math.max(0, cond.statPenalty ?? (isNegativeRaceCondition(cond) ? 40 : 0));
+    if (pen <= 0) continue;
+    penalties[cond.affectedStat] += pen;
+    reasonsByStat[cond.affectedStat].push(`${cond.name} (-${pen})`);
+  }
+  return { penalties, reasonsByStat };
+}
+
+export function getTraineeEffectiveStats(trainee: TraineeRecord): TraineeStats {
+  const { penalties } = getTraineeStatModifiers(trainee);
+  return {
+    speed: Math.max(1, trainee.stats.speed - penalties.speed),
+    stamina: Math.max(1, trainee.stats.stamina - penalties.stamina),
+    power: Math.max(1, trainee.stats.power - penalties.power),
+    guts: Math.max(1, trainee.stats.guts - penalties.guts),
+    wit: Math.max(1, trainee.stats.wit - penalties.wit),
+  };
+}
+
+export function removeNegativeSkillWithSp(
+  trainee: TraineeRecord,
+  conditionId: string,
+  dayNumber: number,
+  period: 'morning' | 'afternoon' | 'night',
+  nowIso = new Date().toISOString()
+): {
+  ok: boolean;
+  reason?: string;
+  trainee: TraineeRecord;
+  removedCondition?: TraineeActiveCondition;
+  spSpent: number;
+  remainingSp: number;
+  summary: string;
+} {
+  const conditions = trainee.activeConditions || [];
+  const targetIdx = conditions.findIndex(
+    (c) => c.id === conditionId && isNegativeRaceCondition(c)
+  );
+  if (targetIdx < 0) {
+    return {
+      ok: false,
+      reason: 'This negative race condition is not active on this trainee.',
+      trainee,
+      spSpent: 0,
+      remainingSp: trainee.skillPoints,
+      summary: 'Negative skill not found on trainee.',
+    };
+  }
+  const target = conditions[targetIdx];
+  const cost = target.removeSpCost ?? NEGATIVE_SKILL_REMOVE_SP_COST;
+  if (trainee.skillPoints < cost) {
+    return {
+      ok: false,
+      reason: `Requires ${cost} SP to clear "${target.name}" (currently ${trainee.skillPoints} SP).`,
+      trainee,
+      spSpent: 0,
+      remainingSp: trainee.skillPoints,
+      summary: `Insufficient SP (${trainee.skillPoints}/${cost} SP).`,
+    };
+  }
+
+  const nextConditions = conditions.filter((_, idx) => idx !== targetIdx);
+  const nextSp = trainee.skillPoints - cost;
+  const statLabel = target.affectedStat ? STAT_LABELS[target.affectedStat] : 'Race Form';
+  const summary = `Cleared negative skill "${target.name}" for ${cost} SP (+${target.statPenalty || 40} ${statLabel} restored).`;
+
+  return {
+    ok: true,
+    trainee: {
+      ...trainee,
+      skillPoints: nextSp,
+      activeConditions: nextConditions,
+      history: appendHistory(trainee, {
+        id: makeId('tr-nskl'),
+        dayNumber,
+        period,
+        kind: 'skill',
+        title: `Cleared Negative Skill: ${target.name}`,
+        summary,
+        skillPointsDelta: -cost,
+        createdAt: nowIso,
+      }),
+    },
+    removedCondition: target,
+    spSpent: cost,
+    remainingSp: nextSp,
+    summary,
+  };
+}
+
 export function canVisitInfirmary(trainee: TraineeRecord | undefined): { ok: boolean; reason?: string } {
   if (!trainee) return { ok: false, reason: 'Select an active trainee first.' };
   if (trainee.careerStatus === 'retired-injury') {
@@ -344,12 +610,12 @@ export function canVisitInfirmary(trainee: TraineeRecord | undefined): { ok: boo
     return { ok: false, reason: 'This trainee has completed her active racing career.' };
   }
   const medicalConditions = (trainee.activeConditions || []).filter(
-    (c) => c.isMedicalCondition !== false && !c.isCareerEnding
+    (c) => (c.isMedicalCondition !== false || isNegativeRaceCondition(c)) && !c.isCareerEnding
   );
   if (medicalConditions.length === 0) {
     return {
       ok: false,
-      reason: 'No active injury or medical condition — normal fatigue is recovered with a Rest Day or Outing.',
+      reason: 'No active injury or negative condition — normal fatigue is recovered with a Rest Day or Outing.',
     };
   }
   return { ok: true };
@@ -500,6 +766,7 @@ export function canPerformTrainerAction(
         daily,
       };
     }
+    return { ok: true, code: 'ok', daily };
   }
   if (action === 'training' && trainee) {
     if (trainee.activeConditions.some((c) => c.blocksTraining)) {
@@ -578,9 +845,10 @@ export function recordTrainerAction(
     };
   }
   const isSpecial = action === 'shrine' || action === 'crane-game' || action === 'lottery';
+  const consumesTurn = action !== 'race';
   return {
     ...daily,
-    turnsUsed: daily.turnsUsed + 1,
+    turnsUsed: consumesTurn ? daily.turnsUsed + 1 : daily.turnsUsed,
     trainingCount: daily.trainingCount + (action === 'training' ? 1 : 0),
     recreationCount: daily.recreationCount + (action === 'recreation' ? 1 : 0),
     infirmaryCount: daily.infirmaryCount + (action === 'infirmary' ? 1 : 0),
@@ -597,6 +865,10 @@ export function appendCareerLog(
   trainer: TrainerState,
   entry: Omit<CareerLogEntry, 'id' | 'createdAt'> & { createdAt?: string }
 ): CareerLogEntry[] {
+  const existing = trainer.careerLog || [];
+  if (entry.dedupeKey && existing.some((item) => item.dedupeKey === entry.dedupeKey)) {
+    return existing;
+  }
   const created: CareerLogEntry = {
     id: makeId('clog'),
     createdAt: entry.createdAt || new Date().toISOString(),
@@ -610,8 +882,9 @@ export function appendCareerLog(
     text: entry.text,
     detail: entry.detail,
     expandedDialogue: entry.expandedDialogue,
+    dedupeKey: entry.dedupeKey,
   };
-  return [created, ...(trainer.careerLog || [])].slice(0, 500);
+  return [created, ...existing].slice(0, 500);
 }
 
 export interface MandatoryRaceDueInfo {
@@ -688,6 +961,39 @@ export function getMandatoryCareerRacesDueToday(
           eligibility,
           blockedReason: eligibility.canEnter ? undefined : eligibility.reason || eligibility.label,
         });
+      }
+    }
+
+    // Mandatory Make Debut deadline guard for EVERY active trainee who has not debuted yet
+    if (!hasCompletedDebut(tr)) {
+      const debutRace = getScheduledDebutRaceForTrainee(tr, epochDateKey);
+      if (debutRace && !seenRaceIds.has(debutRace.id)) {
+        const delta = getCyclicDayDelta(sim.month, sim.day, debutRace.month, debutRace.day);
+        const occurrenceKey = getRaceOccurrenceKey(debutRace.id, sim.year);
+        const alreadyRanThisYear =
+          (tr.completedRaceOccurrenceKeys || []).includes(occurrenceKey) ||
+          (tr.raceHistory || []).some(
+            (r) => resolveCanonicalRaceId(r.raceId) === debutRace.id && r.year === sim.year
+          );
+        if (delta === 0 && !alreadyRanThisYear) {
+          seenRaceIds.add(debutRace.id);
+          const eligibility = getRaceEligibility({
+            trainee: tr,
+            race: debutRace,
+            dayNumber,
+            epochDateKey,
+            trainer,
+          });
+          due.push({
+            charId: tr.charId,
+            charName,
+            objectiveId: `debut-gate-${tr.charId}`,
+            objectiveTitle: 'Complete Scheduled Make Debut (Unlocks G3/G2/G1 Races)',
+            race: debutRace,
+            eligibility,
+            blockedReason: eligibility.canEnter ? undefined : eligibility.reason || eligibility.label,
+          });
+        }
       }
     }
   }
@@ -1723,7 +2029,12 @@ export function retireTrainee(
   period: 'morning' | 'afternoon' | 'night',
   reason?: string,
   nowIso = new Date().toISOString()
-): { trainee: TraineeRecord; dmMessage: string; summary: string } {
+): {
+  trainee: TraineeRecord;
+  dmMessage: string;
+  summary: string;
+  objectiveResult: ReturnType<typeof evaluateTraineeObjectives>;
+} {
   const char = getCharacterById(trainee.charId);
   const name = char?.name || trainee.charId;
   const pool = TRAINING_DIALOGUE_BY_ID[trainee.charId];
@@ -1764,7 +2075,8 @@ export function retireTrainee(
     }),
   };
 
-  return { trainee: evaluateTraineeObjectives(updated, dayNumber).trainee, dmMessage, summary };
+  const objectiveResult = evaluateTraineeObjectives(updated, dayNumber);
+  return { trainee: objectiveResult.trainee, dmMessage, summary, objectiveResult };
 }
 
 export function completeScenario(
@@ -1773,7 +2085,12 @@ export function completeScenario(
   dayNumber: number,
   period: 'morning' | 'afternoon' | 'night',
   nowIso = new Date().toISOString()
-): { trainee: TraineeRecord; dmMessage: string; summary: string } {
+): {
+  trainee: TraineeRecord;
+  dmMessage: string;
+  summary: string;
+  objectiveResult: ReturnType<typeof evaluateTraineeObjectives>;
+} {
   const char = getCharacterById(trainee.charId);
   const name = char?.name || trainee.charId;
   const label = SCENARIO_LABELS[scenarioId] || scenarioId;
@@ -1800,90 +2117,264 @@ export function completeScenario(
     }),
   };
 
-  return { trainee: evaluateTraineeObjectives(updated, dayNumber).trainee, dmMessage, summary };
+  const objectiveResult = evaluateTraineeObjectives(updated, dayNumber);
+  return { trainee: objectiveResult.trainee, dmMessage, summary, objectiveResult };
+}
+
+export interface ObjectiveCompletionReward {
+  statDelta: Partial<TraineeStats>;
+  skillPointsDelta: number;
+  bondDelta: number;
+  reputationDelta: number;
+  moodStep: number;
+  dimensionDeltas: Partial<Record<RelationshipDimensionKey, number>>;
+  summary: string;
+}
+
+export function getObjectiveCompletionReward(
+  obj: Pick<TraineeObjective, 'id' | 'category' | 'title' | 'description' | 'targetRaceId' | 'targetRaceIds' | 'isMandatory' | 'progressTarget'>
+): ObjectiveCompletionReward {
+  let statDelta: Partial<TraineeStats> = {};
+  let skillPointsDelta = 15;
+  let bondDelta = 1.5;
+  let reputationDelta = 1.0;
+  let moodStep = 0;
+  let dimensionDeltas: Partial<Record<RelationshipDimensionKey, number>> = { trust: 2 };
+
+  if (obj.category === 'career') {
+    const linkedRaces = [
+      ...(obj.targetRaceId ? [getAnyRaceById(resolveCanonicalRaceId(obj.targetRaceId))] : []),
+      ...((obj.targetRaceIds || []).map((id) => getAnyRaceById(resolveCanonicalRaceId(id)))),
+    ].filter(Boolean);
+    const hasG1 = linkedRaces.some((r) => r?.grade === 'G1');
+    const isMajorMilestone =
+      (obj.targetRaceIds && obj.targetRaceIds.length >= 2) ||
+      hasG1 ||
+      (obj.progressTarget ?? 0) >= 4;
+
+    if (isMajorMilestone) {
+      statDelta = { speed: 8, stamina: 6, power: 6, guts: 5, wit: 5 };
+      skillPointsDelta = 35;
+      bondDelta = 2.5;
+      reputationDelta = 3.0;
+      moodStep = 1;
+      dimensionDeltas = { respect: 4, trust: 4, admiration: 4 };
+    } else if (obj.isMandatory || linkedRaces.length > 0) {
+      statDelta = { speed: 5, power: 4, guts: 3 };
+      skillPointsDelta = 22;
+      bondDelta = 1.6;
+      reputationDelta = 1.5;
+      moodStep = 0;
+      dimensionDeltas = { respect: 3, trust: 3 };
+    } else {
+      statDelta = { speed: 4, stamina: 4, guts: 2 };
+      skillPointsDelta = 18;
+      bondDelta = 1.3;
+      reputationDelta = 1.2;
+      dimensionDeltas = { trust: 3, respect: 2 };
+    }
+  } else if (obj.category === 'personal') {
+    const text = `${obj.title} ${obj.description}`.toLowerCase();
+    const isTrainingFocus =
+      /(pace|schedule|notebook|practice|stretch|alarm|routine|drill|form|sprint|warm-up|sleep|rest)/i.test(text);
+    if (isTrainingFocus) {
+      statDelta = { speed: 3, stamina: 3, wit: 3 };
+      skillPointsDelta = 18;
+      bondDelta = 1.6;
+      reputationDelta = 0.6;
+      moodStep = 0;
+      dimensionDeltas = { trust: 3, respect: 3, comfort: 2 };
+    } else {
+      statDelta = { wit: 3, guts: 2 };
+      skillPointsDelta = 14;
+      bondDelta = 2.2;
+      reputationDelta = 0.5;
+      moodStep = 1;
+      dimensionDeltas = { comfort: 4, affection: 3, trust: 3 };
+    }
+  } else if (obj.category === 'hidden') {
+    statDelta = { speed: 6, stamina: 6, power: 6, guts: 6, wit: 6 };
+    skillPointsDelta = 35;
+    bondDelta = 2.5;
+    reputationDelta = 2.5;
+    moodStep = 1;
+    dimensionDeltas = { emotionalCloseness: 4, admiration: 4, devotion: 3 };
+  } else {
+    // Legacy objective
+    statDelta = {};
+    skillPointsDelta = 30;
+    bondDelta = 3.0;
+    reputationDelta = 4.0;
+    moodStep = 1;
+    dimensionDeltas = { devotion: 5, trust: 4, comfort: 4 };
+  }
+
+  const statParts = (['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[])
+    .filter((k) => (statDelta[k] || 0) > 0)
+    .map((k) => `+${statDelta[k]} ${STAT_LABELS[k]}`);
+  const summaryParts = [
+    ...statParts,
+    `+${skillPointsDelta} SP`,
+    `+${bondDelta.toFixed(1)} Bond`,
+    ...(moodStep > 0 ? ['+Mood'] : []),
+  ];
+
+  return {
+    statDelta,
+    skillPointsDelta,
+    bondDelta,
+    reputationDelta,
+    moodStep,
+    dimensionDeltas,
+    summary: summaryParts.join(' · '),
+  };
 }
 
 export function evaluateTraineeObjectives(
   trainee: TraineeRecord,
   dayNumber: number,
   context?: { outingsCount?: number; hasOwnPlushie?: boolean; affinity?: number }
-): { trainee: TraineeRecord; newlyCompleted: TraineeObjective[] } {
+): {
+  trainee: TraineeRecord;
+  newlyCompleted: TraineeObjective[];
+  totalSkillPointsDelta: number;
+  totalBondDelta: number;
+  totalReputationDelta: number;
+  relationDimensionDeltas: Partial<Record<RelationshipDimensionKey, number>>;
+  rewardSummaries: string[];
+} {
   const base = initializeTraineeExtras(trainee);
   const newlyCompleted: TraineeObjective[] = [];
+  const claimedSet = new Set<string>(base.claimedObjectiveIds || []);
+  let totalSkillPointsDelta = 0;
+  let totalBondDelta = 0;
+  let totalReputationDelta = 0;
+  let totalMoodStep = 0;
+  const relationDimensionDeltas: Partial<Record<RelationshipDimensionKey, number>> = {};
+  const rewardSummaries: string[] = [];
+  const nextStats: TraineeStats = { ...base.stats };
+
   const raceHistory = base.raceHistory || [];
   const nextObjectives = (base.objectives || []).map((obj) => {
-    if (obj.completed) return obj;
     const next = { ...obj };
-    if (obj.category === 'career') {
-      if (obj.targetRaceIds && obj.targetRaceIds.length > 0) {
-        const targets = obj.targetRaceIds.map(resolveCanonicalRaceId);
-        const wonIds = targets.filter((tId) =>
-          raceHistory.some((r) => resolveCanonicalRaceId(r.raceId) === tId && r.status === 'won')
-        );
-        const target = obj.progressTarget || targets.length;
-        next.completedRaceIds = wonIds;
-        next.progressCurrent = Math.min(target, wonIds.length);
-        if (wonIds.length >= target) {
+    if (!next.completed) {
+      if (obj.category === 'career') {
+        if (obj.targetRaceIds && obj.targetRaceIds.length > 0) {
+          const targets = obj.targetRaceIds.map(resolveCanonicalRaceId);
+          const wonIds = targets.filter((tId) =>
+            raceHistory.some((r) => resolveCanonicalRaceId(r.raceId) === tId && r.status === 'won')
+          );
+          const target = obj.progressTarget || targets.length;
+          next.completedRaceIds = wonIds;
+          next.progressCurrent = Math.min(target, wonIds.length);
+          if (wonIds.length >= target) {
+            next.completed = true;
+            next.completedDay = dayNumber;
+            newlyCompleted.push(next);
+          }
+        } else if (obj.targetRaceId) {
+          const target = obj.progressTarget || 1;
+          const canonicalTarget = resolveCanonicalRaceId(obj.targetRaceId);
+          const wonTarget = raceHistory.some(
+            (r) => resolveCanonicalRaceId(r.raceId) === canonicalTarget && r.status === 'won'
+          );
+          const ranTarget = raceHistory.some(
+            (r) => resolveCanonicalRaceId(r.raceId) === canonicalTarget
+          );
+          next.progressCurrent = wonTarget ? target : ranTarget ? Math.max(0, target - 1) : 0;
+          if (wonTarget) {
+            next.completed = true;
+            next.completedDay = dayNumber;
+            newlyCompleted.push(next);
+          }
+        } else {
+          const target = obj.progressTarget || 1;
+          next.progressCurrent = Math.min(target, base.totalWins);
+          if (base.totalWins >= target) {
+            next.completed = true;
+            next.completedDay = dayNumber;
+            newlyCompleted.push(next);
+          }
+        }
+      } else if (obj.category === 'personal') {
+        const outings =
+          context?.outingsCount ??
+          base.history.filter(
+            (h) =>
+              h.kind === 'recreation' ||
+              h.kind === 'shrine' ||
+              h.kind === 'crane-game' ||
+              h.kind === 'lottery'
+          ).length;
+        const target = obj.progressTarget || 2;
+        next.progressCurrent = Math.min(target, outings);
+        if (outings >= target || (context?.affinity ?? 0) >= 30) {
           next.completed = true;
           next.completedDay = dayNumber;
           newlyCompleted.push(next);
         }
-      } else if (obj.targetRaceId) {
-        const target = obj.progressTarget || 1;
-        const canonicalTarget = resolveCanonicalRaceId(obj.targetRaceId);
-        const wonTarget = raceHistory.some(
-          (r) => resolveCanonicalRaceId(r.raceId) === canonicalTarget && r.status === 'won'
-        );
-        const ranTarget = raceHistory.some(
-          (r) => resolveCanonicalRaceId(r.raceId) === canonicalTarget
-        );
-        next.progressCurrent = wonTarget ? target : ranTarget ? Math.max(0, target - 1) : 0;
-        if (wonTarget) {
+      } else if (obj.category === 'hidden') {
+        const healthyBlock = base.totalTrainings >= 6 && base.activeConditions.length === 0;
+        const ownPlush = Boolean(context?.hasOwnPlushie || (base.ownPlushieReactionsSeen?.length || 0) > 0);
+        const intlWin = (base.internationalWins ?? 0) > 0;
+        if (healthyBlock || ownPlush || intlWin || (context?.affinity ?? 0) >= 45) {
+          next.revealed = true;
           next.completed = true;
           next.completedDay = dayNumber;
           newlyCompleted.push(next);
         }
-      } else {
-        const target = obj.progressTarget || 1;
-        next.progressCurrent = Math.min(target, base.totalWins);
-        if (base.totalWins >= target) {
+      } else if (obj.category === 'legacy') {
+        if (isTraineeRetired(base)) {
           next.completed = true;
           next.completedDay = dayNumber;
           newlyCompleted.push(next);
         }
       }
-    } else if (obj.category === 'personal') {
-      const outings = context?.outingsCount ?? base.history.filter((h) => h.kind === 'recreation' || h.kind === 'shrine' || h.kind === 'crane-game' || h.kind === 'lottery').length;
-      const target = obj.progressTarget || 2;
-      next.progressCurrent = Math.min(target, outings);
-      if (outings >= target || (context?.affinity ?? 0) >= 30) {
-        next.completed = true;
-        next.completedDay = dayNumber;
-        newlyCompleted.push(next);
+    }
+
+    // Strict duplicate-reward protection: grant completion rewards at most ONCE per objective ID
+    if (next.completed && !next.rewardClaimed && !claimedSet.has(next.id)) {
+      const reward = getObjectiveCompletionReward(next);
+      for (const statKey of ['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[]) {
+        const d = reward.statDelta[statKey] || 0;
+        if (d > 0) nextStats[statKey] = clamp(nextStats[statKey] + d, 50, 1200);
       }
-    } else if (obj.category === 'hidden') {
-      const healthyBlock = base.totalTrainings >= 6 && base.activeConditions.length === 0;
-      const ownPlush = Boolean(context?.hasOwnPlushie || (base.ownPlushieReactionsSeen?.length || 0) > 0);
-      const intlWin = (base.internationalWins ?? 0) > 0;
-      if (healthyBlock || ownPlush || intlWin || (context?.affinity ?? 0) >= 45) {
-        next.revealed = true;
-        next.completed = true;
-        next.completedDay = dayNumber;
-        newlyCompleted.push(next);
+      totalSkillPointsDelta += reward.skillPointsDelta;
+      totalBondDelta = Math.round((totalBondDelta + reward.bondDelta) * 10) / 10;
+      totalReputationDelta = Math.round((totalReputationDelta + reward.reputationDelta) * 10) / 10;
+      totalMoodStep += reward.moodStep;
+      for (const [dim, delta] of Object.entries(reward.dimensionDeltas) as Array<
+        [RelationshipDimensionKey, number]
+      >) {
+        if (typeof delta === 'number') {
+          relationDimensionDeltas[dim] = (relationDimensionDeltas[dim] || 0) + delta;
+        }
       }
-    } else if (obj.category === 'legacy') {
-      if (isTraineeRetired(base)) {
-        next.completed = true;
-        next.completedDay = dayNumber;
-        newlyCompleted.push(next);
-      }
+      next.rewardClaimed = true;
+      next.rewardSummary = reward.summary;
+      claimedSet.add(next.id);
+      rewardSummaries.push(`${next.title}: ${reward.summary}`);
     }
     return next;
   });
 
+  const nextMood = totalMoodStep > 0 ? shiftMood(base.mood, totalMoodStep, base.activeConditions) : base.mood;
+
   return {
-    trainee: { ...base, objectives: nextObjectives },
+    trainee: {
+      ...base,
+      stats: nextStats,
+      mood: nextMood,
+      skillPoints: base.skillPoints + totalSkillPointsDelta,
+      objectives: nextObjectives,
+      claimedObjectiveIds: Array.from(claimedSet),
+    },
     newlyCompleted,
+    totalSkillPointsDelta,
+    totalBondDelta,
+    totalReputationDelta,
+    relationDimensionDeltas,
+    rewardSummaries,
   };
 }
 
@@ -2279,7 +2770,7 @@ export function performTrainingSession(
   const nextConditions = [...trainee.activeConditions];
   let newCondition: TraineeActiveCondition | undefined;
   if (trainee.consecutiveTrainings >= 4 && trainee.energy < 40 && stat !== 'wit' && rng() < 0.35) {
-    const pickId: NegativeConditionId = rng() < 0.5 ? 'night-owl' : 'slow-metabolism';
+    const pickId: MedicalConditionId = rng() < 0.5 ? 'night-owl' : 'slow-metabolism';
     if (!nextConditions.some((c) => c.id === pickId)) {
       newCondition = {
         ...CONDITION_CATALOG[pickId],
@@ -2423,7 +2914,10 @@ export function visitInfirmary(
     }
     const visitsDone = (cond.treatmentVisitsCompleted || 0) + 1;
     const visitsReq = cond.treatmentVisitsRequired || (cond.severity === 'serious' ? 2 : 1);
-    const cleared = visitsDone >= visitsReq || (cond.severity !== 'serious' && rng() < 0.92);
+    const cleared =
+      isNegativeRaceCondition(cond) ||
+      visitsDone >= visitsReq ||
+      (cond.severity !== 'serious' && rng() < 0.92);
     if (cleared) {
       curedNames.push(cond.name);
     } else {
@@ -2620,8 +3114,10 @@ export function visitShrine(
   const fortune = pickWeighted(SHRINE_FORTUNES, rng);
   const nextConditions = [...trainee.activeConditions];
   let clearedNote = '';
-  if (fortune.clearsMinorCondition) {
-    const idx = nextConditions.findIndex((c) => c.severity === 'mild');
+  if (fortune.clearsMinorCondition || fortune.tempEffect.kind === 'buff') {
+    const idx = nextConditions.findIndex(
+      (c) => (fortune.clearsMinorCondition && c.severity === 'mild') || isNegativeRaceCondition(c)
+    );
     if (idx >= 0) {
       clearedNote = ` Cleared ${nextConditions[idx].name}!`;
       nextConditions.splice(idx, 1);
@@ -2827,10 +3323,20 @@ export function playCraneGameSession(
     reactionText = `Three swings and three close drops — still a fun breather by the arcade!`;
   }
 
+  const nextConditions = [...trainee.activeConditions];
+  let craneClearedNote = '';
+  if (tier === 'big-win' || gotOwn) {
+    const negIdx = nextConditions.findIndex((c) => isNegativeRaceCondition(c));
+    if (negIdx >= 0) {
+      craneClearedNote = ` Cleared negative condition ${nextConditions[negIdx].name}!`;
+      nextConditions.splice(negIdx, 1);
+    }
+  }
+
   const summary =
     tier === 'miss'
       ? `Crane Game (3 rounds): 0 prizes — shared a laugh at the arcade.`
-      : `Crane Game ${tier === 'big-win' ? 'BIG WIN!' : 'Success'}: ${ordinaryCount} Ordinary, ${giantCount} Giant (${totalPrizes} total).`;
+      : `Crane Game ${tier === 'big-win' ? 'BIG WIN!' : 'Success'}: ${ordinaryCount} Ordinary, ${giantCount} Giant (${totalPrizes} total).${craneClearedNote}`;
 
   const nextOwnSeen = ownPlushieReactionId
     ? Array.from(new Set([...seenLocal, ownPlushieReactionId]))
@@ -2840,6 +3346,7 @@ export function playCraneGameSession(
     ...trainee,
     mood: nextMood,
     skillPoints: trainee.skillPoints + skillPointsDelta,
+    activeConditions: nextConditions,
     ownPlushieReactionsSeen: nextOwnSeen,
     history: appendHistory(trainee, {
       id: makeId('tr-crn'),
@@ -2992,13 +3499,32 @@ export function drawLottery(
   const wonHotSpringTicket = Boolean(prize.grantsHotSpringTicket);
   const nextEnergy = clamp(trainee.energy + prize.energyDelta, 0, trainee.maxEnergy);
   const nextMood = shiftMood(trainee.mood, prize.moodStep, trainee.activeConditions);
-  const summary = `${prize.tier}: ${prize.name}! ${prize.description}`;
+  const nextConditions = [...trainee.activeConditions];
+  let lotteryClearedNote = '';
+  if (
+    wonHotSpringTicket ||
+    prize.tier === 'Secret Prize' ||
+    prize.tier === 'Mythical Grand Prize' ||
+    prize.tier === 'Legendary Prize' ||
+    prize.tier === 'Epic Prize' ||
+    prize.tier === 'Super Rare Prize' ||
+    prize.tier === '1st Prize' ||
+    prize.tier === '2nd Prize'
+  ) {
+    const negIdx = nextConditions.findIndex((c) => isNegativeRaceCondition(c));
+    if (negIdx >= 0) {
+      lotteryClearedNote = ` Cleared negative condition ${nextConditions[negIdx].name}!`;
+      nextConditions.splice(negIdx, 1);
+    }
+  }
+  const summary = `${prize.tier}: ${prize.name}! ${prize.description}${lotteryClearedNote}`;
 
   const nextTrainee: TraineeRecord = {
     ...trainee,
     energy: nextEnergy,
     mood: nextMood,
     skillPoints: trainee.skillPoints + prize.skillPointsDelta,
+    activeConditions: nextConditions,
     history: appendHistory(trainee, {
       id: makeId('tr-lot'),
       dayNumber,
@@ -3404,8 +3930,133 @@ export function evaluateRaceSuitability(
   };
 }
 
+export interface RacePreparationWarning {
+  id: string;
+  severity: 'warning' | 'caution';
+  title: string;
+  detail: string;
+}
+
+export function getRacePreparationWarnings(
+  trainee: TraineeRecord,
+  race: RaceEvent,
+  dayNumber: number,
+  epochDateKey?: string
+): RacePreparationWarning[] {
+  const warnings: RacePreparationWarning[] = [];
+  const suitability = evaluateRaceSuitability(trainee, race);
+  const effectiveStats = getTraineeEffectiveStats(trainee);
+  const handedness = getRacetrackHandedness(race.racetrack);
+  const sim = dayNumberToSimDate(dayNumber, epochDateKey);
+  const season = getRaceSeason(race.month || sim.month);
+  const distMeters = parseRaceDistanceMeters(race.distance);
+  const courseSlug = slugifyTrackForId(race.racetrack);
+
+  if (!isAptitudeAtLeast(suitability.surfaceRank, 'B')) {
+    warnings.push({
+      id: 'warn-surface',
+      severity: 'warning',
+      title: `Low ${race.surface} Aptitude (${suitability.surfaceRank})`,
+      detail: `${race.surface} rating is below B, increasing acceleration drag and underperformance risk.`,
+    });
+  }
+  if (!isAptitudeAtLeast(suitability.distanceRank, 'B')) {
+    warnings.push({
+      id: 'warn-distance',
+      severity: 'warning',
+      title: `Low ${suitability.distanceCategory.toUpperCase()} Aptitude (${suitability.distanceRank})`,
+      detail: `${race.distance} falls outside her strong distance band — finishing poorly here could instill "${suitability.distanceCategory[0].toUpperCase() + suitability.distanceCategory.slice(1)} ×".`,
+    });
+  }
+
+  for (const cond of getTraineeNegativeSkills(trainee)) {
+    const matchesHand =
+      (cond.id === 'right-handed-x' && handedness === 'right') ||
+      (cond.id === 'left-handed-x' && handedness === 'left');
+    const matchesSeason = cond.id === `${season.toLowerCase()}-runner-x`;
+    const matchesCourse = cond.id === `course-${courseSlug}-x`;
+    const matchesDistance = cond.id === `${suitability.distanceCategory}-x`;
+    const weatherDependent = cond.id === 'wet-conditions-x' || cond.id === 'heavy-track-x';
+
+    if (matchesHand || matchesSeason || matchesCourse || matchesDistance || weatherDependent) {
+      warnings.push({
+        id: `warn-neg-${cond.id}`,
+        severity: 'warning',
+        title: `Active Negative Skill: ${cond.name}`,
+        detail: weatherDependent
+          ? `${cond.effectSummary} — dangerous if race-day conditions turn wet or heavy.`
+          : `${cond.effectSummary} directly penalizes this ${race.racetrack} (${handedness}-handed, ${season}) entry.`,
+      });
+    }
+  }
+
+  const requiredStamina = Math.max(95, Math.round(distMeters * 0.056 * 0.85));
+  if (effectiveStats.stamina < requiredStamina) {
+    warnings.push({
+      id: 'warn-stamina',
+      severity: 'caution',
+      title: `Low Stamina for ${race.distance}`,
+      detail: `Effective Stamina (${effectiveStats.stamina}) is below recommended ~${requiredStamina} — risk of late-race fade.`,
+    });
+  }
+
+  if (trainee.energy < 35) {
+    warnings.push({
+      id: 'warn-energy',
+      severity: 'caution',
+      title: `Low Energy (${trainee.energy}/${trainee.maxEnergy})`,
+      detail: 'Racing below 35 Energy incurs mild fatigue drag.',
+    });
+  }
+
+  return warnings;
+}
+
 export function getRaceOccurrenceKey(raceId: string, year: number): string {
   return `${raceId}::${year}`;
+}
+
+export function hasCompletedDebut(trainee: TraineeRecord): boolean {
+  const history = Array.isArray(trainee.raceHistory) ? trainee.raceHistory : [];
+  if (history.some((r) => r.grade === 'Debut')) return true;
+  // Backward compatibility: pre-existing trainees who already ran graded races before the debut gate existed
+  if (history.some((r) => r.grade === 'G1' || r.grade === 'G2' || r.grade === 'G3')) return true;
+  return false;
+}
+
+export function getScheduledDebutRaceForTrainee(
+  trainee: TraineeRecord,
+  epochDateKey?: string
+): RaceEvent | undefined {
+  // 1) Prefer an explicit Debut career objective race if authored
+  for (const obj of trainee.objectives || []) {
+    if (obj.category !== 'career' || obj.completed) continue;
+    const ids = [
+      ...(obj.targetRaceId ? [resolveCanonicalRaceId(obj.targetRaceId)] : []),
+      ...(obj.targetRaceIds || []).map(resolveCanonicalRaceId),
+    ];
+    for (const id of ids) {
+      const r = getAnyRaceById(id);
+      if (r && r.grade === 'Debut') return r;
+    }
+  }
+
+  // 2) Otherwise choose the earliest scheduled Japanese Debut race on or after her recruitment date
+  const debutRaces = JRA_RACE_CALENDAR.filter((r) => r.grade === 'Debut');
+  if (debutRaces.length === 0) return undefined;
+  const profile = getTraineeProfile(trainee.charId);
+  const prefersDirt =
+    profile?.aptitudes.dirt === 'A' && profile?.aptitudes.turf !== 'A';
+  const surfaceMatches = debutRaces.filter((r) =>
+    prefersDirt ? r.surface === 'Dirt' : r.surface === 'Turf'
+  );
+  const pool = surfaceMatches.length > 0 ? surfaceMatches : debutRaces;
+  const recruitSim = dayNumberToSimDate(Math.max(1, trainee.recruitedDay || 1), epochDateKey);
+  return [...pool].sort(
+    (a, b) =>
+      getCyclicDayDelta(recruitSim.month, recruitSim.day, a.month, a.day) -
+      getCyclicDayDelta(recruitSim.month, recruitSim.day, b.month, b.day)
+  )[0];
 }
 
 export type RaceEligibilityBlockCode =
@@ -3416,6 +4067,7 @@ export type RaceEligibilityBlockCode =
   | 'future-race'
   | 'past-race'
   | 'wrong-country'
+  | 'debut-required'
   | 'race-done-today'
   | 'day-full'
   | 'energy-depleted';
@@ -3547,6 +4199,22 @@ export function getRaceEligibility(params: {
       year: sim.year,
     };
   }
+  if (
+    (race.grade === 'G1' || race.grade === 'G2' || race.grade === 'G3') &&
+    !hasCompletedDebut(trainee)
+  ) {
+    return {
+      canEnter: false,
+      code: 'debut-required',
+      label: 'Debut Required',
+      reason:
+        'Complete your scheduled Make Debut before entering G3, G2, or G1 races.',
+      daysAway,
+      signedDayOffset,
+      occurrenceKey,
+      year: sim.year,
+    };
+  }
   if (trainer) {
     const daily = getDailyActionState(trainer, dayNumber);
     if (daily.raceDone) {
@@ -3561,18 +4229,7 @@ export function getRaceEligibility(params: {
         year: sim.year,
       };
     }
-    if (daily.turnsUsed >= daily.maxTurnsPerDay) {
-      return {
-        canEnter: false,
-        code: 'day-full',
-        label: 'Day Full',
-        reason: `Daily turns exhausted (${daily.turnsUsed}/${daily.maxTurnsPerDay}). Rest Day advances to Day ${dayNumber + 1}.`,
-        daysAway,
-        signedDayOffset,
-        occurrenceKey,
-        year: sim.year,
-      };
-    }
+    // Races are intentionally separated from daily activity turns (0/3, 2/3, or 3/3 turns may still race).
   }
   if (trainee.energy < 15) {
     return {
@@ -3851,9 +4508,14 @@ export function simulateRaceDay(params: {
   dayNumber: number;
   epochDateKey?: string;
   simDateKey?: string;
+  affinity?: number;
   rng?: () => number;
   nowIso?: string;
-}): { trainee: TraineeRecord; outcome: RaceDayOutcome } {
+}): {
+  trainee: TraineeRecord;
+  outcome: RaceDayOutcome;
+  objectiveResult: ReturnType<typeof evaluateTraineeObjectives>;
+} {
   const { trainee, race, encouragement, dayNumber, epochDateKey, simDateKey } = params;
   const rng = params.rng || Math.random;
   const nowIso = params.nowIso || new Date().toISOString();
@@ -3864,6 +4526,9 @@ export function simulateRaceDay(params: {
   const char = getCharacterById(trainee.charId);
   const suitability = evaluateRaceSuitability(trainee, race);
   const distMeters = parseRaceDistanceMeters(race.distance);
+  const effectiveStats = getTraineeEffectiveStats(trainee);
+  const handedness = getRacetrackHandedness(race.racetrack);
+  const season = getRaceSeason(race.month || sim.month);
   const moodMult = MOOD_RACE_MULTIPLIER[trainee.mood];
   const surfaceMult = SURFACE_ACCEL_MULT[suitability.surfaceRank];
   const distMult = DISTANCE_SPEED_MULT[suitability.distanceRank];
@@ -3875,8 +4540,8 @@ export function simulateRaceDay(params: {
     evolvedIds.map((eid) => EVOLVED_SKILL_BY_ID[eid]?.baseSkillId).filter(Boolean) as string[]
   );
 
-  // Skill activation chance scaled by Wit
-  const witFactor = Math.max(0.32, 1 - 85 / (trainee.stats.wit + 140));
+  // Skill activation chance scaled by effective Wit
+  const witFactor = Math.max(0.32, 1 - 85 / (effectiveStats.wit + 140));
   const triggeredSkills: string[] = [];
   let skillScoreBonus = 0;
   let staminaSaveTotal = 0;
@@ -3921,7 +4586,7 @@ export function simulateRaceDay(params: {
     trainee.learnedSkillIds.some((id) => id === 'focus' || id === 'concentration') ||
     evolvedIds.includes('evo-zero-doubt');
   const rushedChance = clamp(
-    0.22 - trainee.stats.wit / 2400 - (encouragement === 'calm' ? 0.09 : 0) - (hasFocus ? 0.08 : 0),
+    0.22 - effectiveStats.wit / 2400 - (encouragement === 'calm' ? 0.09 : 0) - (hasFocus ? 0.08 : 0),
     0.01,
     0.28
   );
@@ -3931,16 +4596,16 @@ export function simulateRaceDay(params: {
   const hasWetSavvy = trainee.learnedSkillIds.includes('wet-track-savvy');
   const trackPenalty =
     conditions.trackCondition === 'Heavy'
-      ? hasWetSavvy ? 2 : Math.max(4, 14 - Math.round(trainee.stats.power / 40))
+      ? hasWetSavvy ? 2 : Math.max(4, 14 - Math.round(effectiveStats.power / 40))
       : conditions.trackCondition === 'Soft'
-        ? hasWetSavvy ? 0 : Math.max(2, 7 - Math.round(trainee.stats.power / 60))
+        ? hasWetSavvy ? 0 : Math.max(2, 7 - Math.round(effectiveStats.power / 60))
         : 0;
 
-  // Balanced Stamina HP check scaled to realistic career stat progression
+  // Balanced Stamina HP check using effective stamina (reflects -40 Stamina negative conditions!)
   const paceStaminaMult =
     conditions.paceTempo === 'High' ? 1.08 : conditions.paceTempo === 'Slow' ? 0.92 : 1.0;
   const staminaRequired = Math.max(95, Math.round(distMeters * 0.056 * paceStaminaMult));
-  const effectiveStamina = trainee.stats.stamina + staminaSaveTotal + (rushedPenalty ? -30 : 0);
+  const effectiveStamina = effectiveStats.stamina + staminaSaveTotal + (rushedPenalty ? -30 : 0);
   const staminaSufficient = effectiveStamina >= staminaRequired * 0.85;
   const staminaShortfallPenalty = staminaSufficient
     ? 0
@@ -3948,8 +4613,8 @@ export function simulateRaceDay(params: {
 
   // Guts duel on final straight
   const gutsDuelTriggered =
-    trainee.stats.guts >= 100 && rng() < 0.38 + (encouragement === 'hype' ? 0.22 : 0);
-  const gutsBonus = gutsDuelTriggered ? Math.round(trainee.stats.guts * 0.14) : 0;
+    effectiveStats.guts >= 100 && rng() < 0.38 + (encouragement === 'hype' ? 0.22 : 0);
+  const gutsBonus = gutsDuelTriggered ? Math.round(effectiveStats.guts * 0.14) : 0;
 
   // Overseas acclimation adjustment
   let acclimationMod = 0;
@@ -3964,14 +4629,47 @@ export function simulateRaceDay(params: {
     }
   }
 
-  // Effective rating scaled by surface, distance, mood, fatigue & temporary shrine effects
-  const baseStatScore = Math.round(
+  // Raw base stat rating vs effective stat rating (shows exact negative-condition impact cleanly)
+  const rawStatScore = Math.round(
     trainee.stats.speed * 0.35 * distMult +
       trainee.stats.stamina * 0.23 +
       trainee.stats.power * 0.22 * surfaceMult +
       trainee.stats.guts * 0.11 +
       trainee.stats.wit * 0.09
   );
+  const effectiveStatScore = Math.round(
+    effectiveStats.speed * 0.35 * distMult +
+      effectiveStats.stamina * 0.23 +
+      effectiveStats.power * 0.22 * surfaceMult +
+      effectiveStats.guts * 0.11 +
+      effectiveStats.wit * 0.09
+  );
+  const negativeStatScorePenalty = Math.max(0, rawStatScore - effectiveStatScore);
+
+  // Additional contextual drag if an active purple negative condition specifically matches today's track/weather/season
+  const courseSlug = slugifyTrackForId(race.racetrack);
+  const matchingNegativeNames: string[] = [];
+  let contextualNegativePenalty = 0;
+  for (const cond of getTraineeNegativeSkills(trainee)) {
+    const matchesHand =
+      (cond.id === 'right-handed-x' && handedness === 'right') ||
+      (cond.id === 'left-handed-x' && handedness === 'left');
+    const matchesWeather =
+      cond.id === 'wet-conditions-x' &&
+      (conditions.weather === 'Rainy' || conditions.weather === 'Snowy');
+    const matchesTrack =
+      cond.id === 'heavy-track-x' &&
+      (conditions.trackCondition === 'Heavy' || conditions.trackCondition === 'Soft');
+    const matchesSeason = cond.id === `${season.toLowerCase()}-runner-x`;
+    const matchesCourse = cond.id === `course-${courseSlug}-x`;
+    const matchesDist = cond.id === `${suitability.distanceCategory}-x`;
+    if (matchesHand || matchesWeather || matchesTrack || matchesSeason || matchesCourse || matchesDist) {
+      matchingNegativeNames.push(cond.name);
+      contextualNegativePenalty += 6;
+    }
+  }
+
+  const baseStatScore = rawStatScore;
   const fatiguePenalty = trainee.energy < 25 ? 16 : trainee.energy < 40 ? 7 : 0;
   const tempRaceMod = (trainee.tempEffects || []).reduce((sum, e) => sum + (e.raceScoreMod || 0), 0);
 
@@ -3999,6 +4697,8 @@ export function simulateRaceDay(params: {
     tempRaceMod +
     acclimationMod +
     luckVariance -
+    negativeStatScorePenalty -
+    contextualNegativePenalty -
     staminaShortfallPenalty -
     trackPenalty -
     fatiguePenalty -
@@ -4016,13 +4716,18 @@ export function simulateRaceDay(params: {
     rng,
   });
 
+  // Intentional simulator guarantee: manually entered Make Debut always wins 1st place cleanly
+  const topOpponentScore = opponents.reduce((max, o) => Math.max(max, o.estimatedScore), 0);
+  const debutGuaranteedScore =
+    race.grade === 'Debut' ? Math.max(finalScore, topOpponentScore + 12) : finalScore;
+
   const ranked = [
     {
       name: char?.name || trainee.charId,
       charId: trainee.charId,
       isMob: false,
       runningStyle: char?.runningStyle || 'Pace',
-      estimatedScore: finalScore,
+      estimatedScore: debutGuaranteedScore,
     },
     ...opponents,
   ]
@@ -4030,33 +4735,188 @@ export function simulateRaceDay(params: {
     .map((entry, idx) => ({ ...entry, finishPosition: idx + 1 }));
 
   const traineeEntry = ranked.find((r) => r.charId === trainee.charId);
-  const finishPosition = traineeEntry?.finishPosition || Math.min(fieldSize, Math.max(1, Math.round(fieldSize / 2)));
+  const finishPosition =
+    race.grade === 'Debut'
+      ? 1
+      : traineeEntry?.finishPosition || Math.min(fieldSize, Math.max(1, Math.round(fieldSize / 2)));
 
   const status: RaceDayOutcome['status'] =
     finishPosition === 1 ? 'won' : finishPosition <= 3 ? 'placed' : 'lost';
 
-  const winMult = status === 'won' ? 1.5 : status === 'placed' ? 1.15 : 0.75;
+  // Scaled rewards for EVERY race (including optional, G2, G3, OP, Pre-OP, Debut & International)
+  const formattedGrade = getRaceGradeLabel(race.grade, raceCountry);
+  const distanceCategory = getRaceDistanceCategory(distMeters);
+  const placementMult =
+    finishPosition === 1 ? 1.5 : finishPosition <= 3 ? 1.15 : finishPosition <= 5 ? 0.85 : 0.65;
+  const intlMult = isInternational ? 1.18 : 1.0;
+  const gradeSpBase =
+    race.grade === 'G1'
+      ? 54
+      : race.grade === 'G2'
+        ? 40
+        : race.grade === 'G3'
+          ? 32
+          : race.grade === 'OP'
+            ? 24
+            : race.grade === 'Pre-OP'
+              ? 19
+              : 20;
+  const gradeStatBase =
+    race.grade === 'G1'
+      ? 7
+      : race.grade === 'G2'
+        ? 6
+        : race.grade === 'G3'
+          ? 5
+          : 4;
+
   const statGain: Partial<TraineeStats> = {
-    speed: Math.round((isInternational ? 8 : 6) * winMult),
-    power: Math.round((isInternational ? 6 : 5) * winMult),
-    guts: Math.round((gutsDuelTriggered ? 7 : 4) * winMult),
+    speed: Math.max(2, Math.round(gradeStatBase * placementMult * intlMult)),
+    power: Math.max(2, Math.round((gradeStatBase - 1 + (race.surface === 'Dirt' ? 1 : 0)) * placementMult * intlMult)),
+    guts: Math.max(1, Math.round((gutsDuelTriggered ? 6 : 3.5) * placementMult)),
+    ...(distanceCategory === 'Long' || distanceCategory === 'Medium'
+      ? { stamina: Math.max(1, Math.round(3 * placementMult)) }
+      : {}),
   };
-  const skillPointsGain = Math.round(
-    (race.grade === 'G1' ? (isInternational ? 65 : 50) : race.grade === 'G2' ? 38 : race.grade === 'G3' ? 30 : 22) *
-      winMult
-  );
+  const skillPointsGain = Math.max(10, Math.round(gradeSpBase * placementMult * intlMult));
   const energyCost = race.grade === 'G1' ? (isInternational ? 26 : 24) : race.grade === 'G2' ? 20 : 18;
-  const bondDelta = status === 'won' ? (isInternational ? 3.4 : 2.8) : status === 'placed' ? 1.5 : 0.6;
+  const bondDelta =
+    finishPosition === 1
+      ? race.grade === 'G1'
+        ? isInternational ? 3.5 : 3.0
+        : isInternational ? 2.6 : 2.2
+      : finishPosition <= 3
+        ? 1.5
+        : finishPosition <= 5
+          ? 1.0
+          : 0.7;
   const reputationDelta =
-    status === 'won'
+    finishPosition === 1
       ? race.grade === 'G1'
         ? isInternational ? 12 : 8
         : race.grade === 'G2'
           ? isInternational ? 7 : 5
           : 3
-      : status === 'placed'
+      : finishPosition <= 3
         ? isInternational ? 3.5 : 2
-        : 0.4;
+        : 0.5;
+
+  // Negative Race Condition roll ONLY on 6th place or lower at ~20% chance; NEVER consecutive-race fatigue
+  const existingConditionIds = new Set((trainee.activeConditions || []).map((c) => c.id));
+  let negativeConditionAcquired: TraineeActiveCondition | undefined;
+  const nextConditions = [...(trainee.activeConditions || [])];
+
+  if (finishPosition >= 6 && rng() < 0.2) {
+    const candidates: TraineeActiveCondition[] = [];
+    // Handedness (never contradictory)
+    if (handedness === 'right' && !existingConditionIds.has('right-handed-x') && !existingConditionIds.has('left-handed-x')) {
+      candidates.push(
+        createRaceNegativeCondition({
+          id: 'right-handed-x',
+          name: 'Right-Handed ×',
+          effectSummary: 'Decreases Speed (-40) on right-handed tracks after struggling on clockwise bends.',
+          affectedStat: 'speed',
+          raceContextTag: `${race.racetrack} (Right-Handed)`,
+          detectedDay: dayNumber,
+          narrativeNote: `Struggled holding stride on ${race.racetrack}’s right-handed turns.`,
+        })
+      );
+    } else if (handedness === 'left' && !existingConditionIds.has('left-handed-x') && !existingConditionIds.has('right-handed-x')) {
+      candidates.push(
+        createRaceNegativeCondition({
+          id: 'left-handed-x',
+          name: 'Left-Handed ×',
+          effectSummary: 'Decreases Speed (-40) on left-handed tracks after losing balance on counter-clockwise bends.',
+          affectedStat: 'speed',
+          raceContextTag: `${race.racetrack} (Left-Handed)`,
+          detectedDay: dayNumber,
+          narrativeNote: `Felt off-balance around ${race.racetrack}’s left-handed corners.`,
+        })
+      );
+    }
+    // Weather (Rainy/Snowy)
+    if ((conditions.weather === 'Rainy' || conditions.weather === 'Snowy') && !hasWetSavvy && !existingConditionIds.has('wet-conditions-x')) {
+      candidates.push(
+        createRaceNegativeCondition({
+          id: 'wet-conditions-x',
+          name: 'Wet Conditions ×',
+          effectSummary: 'Decreases Power (-40) in wet weather after slipping under heavy skies.',
+          affectedStat: 'power',
+          raceContextTag: `${conditions.weather} (${race.name})`,
+          detectedDay: dayNumber,
+          narrativeNote: `Tiring footing under ${conditions.weather.toLowerCase()} skies rattled her confidence.`,
+        })
+      );
+    }
+    // Track condition (Soft/Heavy)
+    if ((conditions.trackCondition === 'Heavy' || conditions.trackCondition === 'Soft') && !hasWetSavvy && !existingConditionIds.has('heavy-track-x')) {
+      candidates.push(
+        createRaceNegativeCondition({
+          id: 'heavy-track-x',
+          name: 'Heavy Track ×',
+          effectSummary: 'Decreases Power (-40) when turf or dirt kicks up deep and slow.',
+          affectedStat: 'power',
+          raceContextTag: `${conditions.trackCondition} Track`,
+          detectedDay: dayNumber,
+          narrativeNote: `Got bogged down in ${conditions.trackCondition.toLowerCase()} ground at ${race.racetrack}.`,
+        })
+      );
+    }
+    // Season mismatch
+    const seasonId = `${season.toLowerCase()}-runner-x` as NegativeConditionId;
+    if (!existingConditionIds.has(seasonId)) {
+      candidates.push(
+        createRaceNegativeCondition({
+          id: seasonId,
+          name: `${season} Runner ×`,
+          effectSummary: `Decreases Speed (-40) during ${season} fixtures after an off-form seasonal run.`,
+          affectedStat: 'speed',
+          raceContextTag: `${season} Season`,
+          detectedDay: dayNumber,
+          narrativeNote: `${season} racing conditions left her stride feeling sluggish.`,
+        })
+      );
+    }
+    // Unfamiliar racetrack course condition
+    const courseId = `course-${courseSlug}-x` as NegativeConditionId;
+    if (!existingConditionIds.has(courseId)) {
+      candidates.push(
+        createRaceNegativeCondition({
+          id: courseId,
+          name: `${race.racetrack} ×`,
+          effectSummary: `Decreases Stamina (-40) when adapting to ${race.racetrack}’s layout and slopes.`,
+          affectedStat: 'stamina',
+          raceContextTag: race.racetrack,
+          detectedDay: dayNumber,
+          narrativeNote: `${race.racetrack}’s unfamiliar course undulations drained her late finish.`,
+        })
+      );
+    }
+    // Unfavorable distance aptitude (C or lower)
+    if (!isAptitudeAtLeast(suitability.distanceRank, 'B')) {
+      const distId = `${suitability.distanceCategory}-x` as NegativeConditionId;
+      const distTitle = `${suitability.distanceCategory[0].toUpperCase() + suitability.distanceCategory.slice(1)} ×`;
+      if (!existingConditionIds.has(distId)) {
+        candidates.push(
+          createRaceNegativeCondition({
+            id: distId,
+            name: distTitle,
+            effectSummary: `Decreases Speed (-40) over ${suitability.distanceCategory.toUpperCase()} distances until reconditioned.`,
+            affectedStat: 'speed',
+            raceContextTag: `${race.distance} (${suitability.distanceRank} aptitude)`,
+            detectedDay: dayNumber,
+            narrativeNote: `Pacing discomfort over ${race.distance} left hesitation at the ${suitability.distanceCategory} trip.`,
+          })
+        );
+      }
+    }
+
+    if (candidates.length > 0) {
+      const chosen = candidates[Math.floor(rng() * candidates.length) % candidates.length];
+      negativeConditionAcquired = chosen;
+      nextConditions.push(chosen);
+    }
+  }
 
   const reactionText = isInternational
     ? getCharacterInternationalDialogue(
@@ -4072,7 +4932,7 @@ export function simulateRaceDay(params: {
 
   const nextStats: TraineeStats = {
     speed: clamp(trainee.stats.speed + (statGain.speed || 0), 50, 1200),
-    stamina: trainee.stats.stamina,
+    stamina: clamp(trainee.stats.stamina + (statGain.stamina || 0), 50, 1200),
     power: clamp(trainee.stats.power + (statGain.power || 0), 50, 1200),
     guts: clamp(trainee.stats.guts + (statGain.guts || 0), 50, 1200),
     wit: trainee.stats.wit,
@@ -4081,11 +4941,17 @@ export function simulateRaceDay(params: {
   const nextMood = shiftMood(
     trainee.mood,
     status === 'won' ? 1 : status === 'lost' && finishPosition >= 10 ? -1 : 0,
-    trainee.activeConditions
+    nextConditions
   );
 
   const scoreBreakdown: Array<{ label: string; value: number }> = [
     { label: 'Core Stats & Aptitude', value: baseStatScore },
+    ...(negativeStatScorePenalty > 0
+      ? [{ label: 'Negative Skill Stat Penalty', value: -negativeStatScorePenalty }]
+      : []),
+    ...(contextualNegativePenalty > 0
+      ? [{ label: `Course/Condition Mismatch (${matchingNegativeNames.join(', ')})`, value: -contextualNegativePenalty }]
+      : []),
     ...(skillScoreBonus > 0 ? [{ label: 'Triggered Skills', value: skillScoreBonus }] : []),
     ...(gutsBonus > 0 ? [{ label: 'Guts Final Duel', value: gutsBonus }] : []),
     { label: `Paddock Call (${encouragement})`, value: encBonus },
@@ -4111,19 +4977,27 @@ export function simulateRaceDay(params: {
             ? 'Overseas Podium'
             : undefined;
 
-  const rivalNote = notableRivalName
-    ? finishPosition === 1
-      ? `Outkicked ${notableRivalName} and the ${fieldSize}-runner field!`
-      : `Notable rival in the field: ${notableRivalName}.`
-    : undefined;
+  const documentedRivalSet = new Set(getDocumentedRivalsForCharacter(trainee.charId));
+  const encounteredRivalEntries = ranked.filter(
+    (r) => !r.isMob && r.charId && documentedRivalSet.has(r.charId)
+  );
+  const encounteredRivalIds = encounteredRivalEntries.map((r) => r.charId!);
+
+  const primaryRivalEntry = encounteredRivalEntries[0];
+  const rivalNote = primaryRivalEntry
+    ? finishPosition < (primaryRivalEntry.finishPosition || 99)
+      ? `Outkicked rival ${primaryRivalEntry.name} (#${primaryRivalEntry.finishPosition}) in the ${fieldSize}-runner field!`
+      : `Tracked rival ${primaryRivalEntry.name} (#${primaryRivalEntry.finishPosition}) across ${race.racetrack}!`
+    : notableRivalName
+      ? finishPosition === 1
+        ? `Outkicked ${notableRivalName} and the ${fieldSize}-runner field!`
+        : `Notable contender in the field: ${notableRivalName}.`
+      : undefined;
 
   const notableRivals = ranked
     .filter((r) => !r.isMob && r.charId !== trainee.charId)
     .slice(0, 4)
     .map((r) => r.name);
-
-  const formattedGrade = getRaceGradeLabel(race.grade, raceCountry);
-  const distanceCategory = getRaceDistanceCategory(distMeters);
 
   const historyRecord: RaceHistoryRecord = {
     id: makeId('rh'),
@@ -4161,6 +5035,8 @@ export function simulateRaceDay(params: {
     score: finalScore,
     scoreBreakdown,
     milestoneTag,
+    negativeConditionAcquired,
+    encounteredRivalIds,
     recordedAt: nowIso,
   };
 
@@ -4209,6 +5085,8 @@ export function simulateRaceDay(params: {
     day: sim.day,
     milestoneTag,
     purseDisplay: race.purseDisplay || race.purseYen,
+    negativeConditionAcquired,
+    encounteredRivalIds,
   };
 
   const prevRaceHistory = Array.isArray(trainee.raceHistory) ? trainee.raceHistory : [];
@@ -4217,12 +5095,13 @@ export function simulateRaceDay(params: {
     : [];
   const nextKeys = prevKeys.includes(occurrenceKey) ? prevKeys : [...prevKeys, occurrenceKey];
 
-  const nextTrainee: TraineeRecord = {
+  const preObjectiveTrainee: TraineeRecord = {
     ...trainee,
     stats: nextStats,
     energy: nextEnergy,
     mood: nextMood,
     skillPoints: trainee.skillPoints + skillPointsGain,
+    activeConditions: nextConditions,
     totalRaces: trainee.totalRaces + 1,
     totalWins: trainee.totalWins + (status === 'won' ? 1 : 0),
     g1Wins: (trainee.g1Wins || 0) + (status === 'won' && race.grade === 'G1' ? 1 : 0),
@@ -4241,9 +5120,11 @@ export function simulateRaceDay(params: {
       period: 'afternoon',
       kind: isInternational ? 'international' : 'race',
       title: `${race.name} (${formattedGrade}) — #${finishPosition}`,
-      summary: `${raceCountry} · ${race.racetrack} · Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}). ${
-        triggeredSkills.length > 0 ? `Skills: ${triggeredSkills.join(', ')}. ` : ''
-      }${!staminaSufficient ? 'Low stamina fade late. ' : ''}${rushedPenalty ? 'Rushed early. ' : ''}`,
+      summary: `${raceCountry} · ${race.racetrack} (${race.surface} ${race.distance}) · Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}) · +${skillPointsGain} SP, +${bondDelta.toFixed(1)} Bond.${
+        triggeredSkills.length > 0 ? ` Skills: ${triggeredSkills.join(', ')}.` : ''
+      }${!staminaSufficient ? ' Low stamina fade late.' : ''}${rushedPenalty ? ' Rushed early.' : ''}${
+        negativeConditionAcquired ? ` Negative Skill Acquired: ${negativeConditionAcquired.name}.` : ''
+      }`,
       statDelta: statGain,
       energyDelta: nextEnergy - trainee.energy,
       skillPointsDelta: skillPointsGain,
@@ -4251,7 +5132,21 @@ export function simulateRaceDay(params: {
     }),
   };
 
-  return { trainee: evaluateTraineeObjectives(nextTrainee, dayNumber).trainee, outcome };
+  const objectiveResult = evaluateTraineeObjectives(preObjectiveTrainee, dayNumber, {
+    affinity: params.affinity,
+  });
+  if (objectiveResult.newlyCompleted.length > 0 && objectiveResult.trainee.raceHistory?.[0]) {
+    objectiveResult.trainee.raceHistory[0] = {
+      ...objectiveResult.trainee.raceHistory[0],
+      completedObjectiveTitles: objectiveResult.newlyCompleted.map((o) => o.title),
+    };
+  }
+
+  return {
+    trainee: objectiveResult.trainee,
+    outcome,
+    objectiveResult,
+  };
 }
 
 // ── International Invitations & Overseas Travel Lifecycle ────────────────────

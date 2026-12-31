@@ -1725,7 +1725,8 @@ export const UMAMUSUME_CHARACTERS: UmamusumeCharacter[] = [
     "closeFriends": [
       "almond-eye",
       "chrono-genesis",
-      "curren-bouquetdor"
+      "curren-bouquetdor",
+      "maurice"
     ],
     "baseFollowers": 59873,
     "verified": true
@@ -2660,6 +2661,40 @@ export const UMAMUSUME_CHARACTERS: UmamusumeCharacter[] = [
     "baseFollowers": 216960,
     "verified": true,
     "status": "playable"
+  },
+  {
+    "id": "maurice",
+    "gameId": 1152,
+    "name": "Maurice",
+    "jpName": "モーリス",
+    "handle": "maurice",
+    "dorm": "Miho Dorm",
+    "era": "Upcoming",
+    "runningStyle": "Pace",
+    "primaryColor": "#B0495A",
+    "secondaryColor": "#F5E2A4",
+    "accentColor": "#F5E2A4",
+    "initials": "MR",
+    "catchphrase": "Take it easy, lock in when it matters, and leave the rest to honest effort.",
+    "bio": "Gentle, laid-back powerhouse voiced by Saku Mizuno. Awkwardly humble off the turf, yet unleashes extraordinary emotion-fueled concentration in the biggest mile and 2000m moments.",
+    "personality": "gentle, laid-back, earnest, humble, quietly focused powerhouse who entertains kids with silly tongue-out faces",
+    "voiceStyle": "warm, unhurried, unpretentious, softly embarrassed when praised or reminded of her fame",
+    "tags": [
+      "Mile",
+      "Miho",
+      "Late Bloomer",
+      "Hong Kong"
+    ],
+    "closeFriends": [
+      "gran-alegria",
+      "grass-wonder",
+      "logotype",
+      "sounds-of-earth",
+      "still-in-love"
+    ],
+    "baseFollowers": 48500,
+    "verified": true,
+    "status": "upcoming"
   },
   {
     "id": "mayano-top-gun",
