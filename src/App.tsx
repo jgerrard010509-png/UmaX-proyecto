@@ -8126,6 +8126,7 @@ export default function App() {
       reputation: currentTrainer.reputation,
       dayNumber: state.dayNumber,
       epochDateKey: epoch,
+      forceRefreshMandatory: true,
     });
     if (res.newInvitations.length === 0) {
       setTrainerStatusBanner(

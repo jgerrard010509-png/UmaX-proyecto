@@ -10268,6 +10268,493 @@ var JRA_RACE_CALENDAR = [
     country: "Japan",
     region: "domestic",
     prestigeTier: "standard"
+  },
+  // ── Update D: Missing Historical JRA & NAR Japanese Races ─────────────────
+  {
+    id: "tck-jo-o-hai",
+    name: "TCK Jo-o Hai",
+    grade: "G3",
+    month: 1,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA530,000,000",
+    loreContext: "NAR JpnIII fillies-and-mares winter dirt fixture at Oi Racecourse, famously captured by Marche Lorraine in 2021.",
+    scheduleNotes: "Late January Wednesday evening/day card at Oi (NAR JpnIII).",
+    hashtag: "TCKJoOHai",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "alexandrite-stakes",
+    name: "Alexandrite Stakes",
+    grade: "OP",
+    month: 1,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA518,200,000",
+    loreContext: "Historic JRA Nakayama winter dirt 1800m stakes won by Casino Drive in January 2009 on the road to the February Stakes.",
+    scheduleNotes: "Late January Saturday at Nakayama.",
+    hashtag: "AlexandriteStakes",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "kawasaki-kinen",
+    name: "Kawasaki Kinen",
+    grade: "G1",
+    month: 1,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "2100m",
+    purseYen: "\xA5100,000,000",
+    loreContext: "Premier NAR JpnI dirt staying championship (historically late January, shifted to April in 2024). Won 3x by Hokko Tarumae and also by Smart Falcon and Furioso.",
+    scheduleNotes: "Historically late January (moved to April from 2024) at Kawasaki.",
+    hashtag: "KawasakiKinen",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  {
+    id: "diolite-kinen",
+    name: "Diolite Kinen",
+    grade: "G2",
+    month: 3,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "2400m",
+    purseYen: "\xA545,000,000",
+    loreContext: "Long-distance NAR JpnII dirt test at Funabashi Racecourse, a centerpiece of Funabashi legend Furioso\u2019s career.",
+    scheduleNotes: "Mid-March Wednesday at Funabashi (NAR JpnII).",
+    hashtag: "DioliteKinen",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major"
+  },
+  {
+    id: "kinko-sho",
+    name: "Kinko Sho",
+    grade: "G2",
+    month: 3,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA567,000,000",
+    loreContext: "Celebrated Chukyo 2000m G2 Osaka Hai prep, immortalized by Silence Suzuka\u2019s 11-length 1998 rout and Tap Dance City\u2019s 2003\u20132005 three-peat.",
+    scheduleNotes: "Mid-March Sunday at Chukyo (moved from late May in 2017).",
+    hashtag: "KinkoSho",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major"
+  },
+  {
+    id: "aichi-hai",
+    name: "Aichi Hai",
+    grade: "G3",
+    month: 3,
+    day: 21,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA538,000,000",
+    loreContext: "JRA fillies-and-mares graded turf test at Chukyo (shifted from winter 2000m to spring 1400m in 2025).",
+    scheduleNotes: "Late March Sunday at Chukyo.",
+    hashtag: "AichiHai",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "hanshin-himba-stakes",
+    name: "Hanshin Himba Stakes",
+    grade: "G2",
+    month: 4,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA555,000,000",
+    loreContext: "Premier spring Victoria Mile trial for older fillies and mares at Hanshin (formerly 1400m/December), won by Admire Groove (2005) and Curren Chan (2011).",
+    scheduleNotes: "Early-to-mid April Saturday at Hanshin.",
+    hashtag: "HanshinHimbaStakes",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "kashiwa-kinen",
+    name: "Kashiwa Kinen",
+    grade: "G1",
+    month: 5,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "\xA580,000,000",
+    loreContext: "Golden Week NAR JpnI dirt mile flagship at Funabashi. Won 3x each by Espoir City and Copano Rickey, plus Furioso, Hokko Tarumae, and Wonder Acute.",
+    scheduleNotes: "May 5 (Children\u2019s Day) at Funabashi (NAR JpnI).",
+    hashtag: "KashiwaKinen",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  {
+    id: "empress-hai",
+    name: "Empress Hai",
+    grade: "G2",
+    month: 5,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "2100m",
+    purseYen: "\xA545,000,000",
+    loreContext: "Historic NAR JpnII staying championship for fillies and mares at Kawasaki (historically late Feb/early Mar; shifted to May in 2024). Won by Marche Lorraine in 2021.",
+    scheduleNotes: "Mid-May at Kawasaki (formerly early March; NAR JpnII).",
+    hashtag: "EmpressHai",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "teio-sho",
+    name: "Teio Sho",
+    grade: "G1",
+    month: 6,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "\xA580,000,000",
+    loreContext: "Mid-year NAR JpnI dirt Grand Prix under Oi\u2019s Twinkle Race lights. Won twice by Furioso and Hokko Tarumae, plus Smart Falcon, Copano Rickey, and Wonder Acute.",
+    scheduleNotes: "Late June Wednesday evening at Oi (NAR JpnI).",
+    hashtag: "TeioSho",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  {
+    id: "hakodate-kinen",
+    name: "Hakodate Kinen",
+    grade: "G3",
+    month: 7,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Hakodate",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Summer Hokkaido 2000m turf handicap framing Hakodate\u2019s scenic coastal meet.",
+    scheduleNotes: "Late June / mid-July Sunday at Hakodate.",
+    hashtag: "HakodateKinen",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "tokai-stakes",
+    name: "Tokai Stakes",
+    grade: "G3",
+    month: 7,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Dirt",
+    distance: "1400m",
+    purseYen: "\xA538,000,000",
+    loreContext: "JRA Chukyo dirt graded stakes (shifted from January 1800m G2 to summer 1400m G3 in 2025).",
+    scheduleNotes: "Late July Sunday at Chukyo (historically January G2 1800m).",
+    hashtag: "TokaiStakes",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "kokura-kinen",
+    name: "Kokura Kinen",
+    grade: "G3",
+    month: 8,
+    day: 8,
+    datePrecision: "approximate",
+    racetrack: "Kokura",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Midsummer Kyushu 2000m turf handicap spotlighting blistering fast summer turf.",
+    scheduleNotes: "Mid-summer Sunday at Kokura.",
+    hashtag: "KokuraKinen",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "breeders-gold-cup",
+    name: "Breeders' Gold Cup",
+    grade: "G3",
+    month: 8,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Mombetsu",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "\xA531,000,000",
+    loreContext: "Hokkaido NAR JpnIII fillies-and-mares staying dirt test at Mombetsu, captured by Marche Lorraine in August 2021 ahead of her historic US Breeders\u2019 Cup trip.",
+    scheduleNotes: "Mid-to-late August at Mombetsu (NAR JpnIII).",
+    hashtag: "BreedersGoldCup",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "sapporo-nisai-stakes",
+    name: "Sapporo Nisai Stakes",
+    grade: "G3",
+    month: 9,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Sapporo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA531,000,000",
+    loreContext: "Key northern juvenile 1800m turf G3 launching Classic hopes from Hokkaido.",
+    scheduleNotes: "Early September Saturday at Sapporo.",
+    hashtag: "SapporoNisaiStakes",
+    sourceRef: "JRA / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "nippon-tv-hai",
+    name: "Nippon TV Hai",
+    grade: "G2",
+    month: 9,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA540,000,000",
+    loreContext: "Autumn Funabashi NAR JpnII middle-distance dirt showdown won by Smart Falcon, Wonder Acute, and Forever Young (2025).",
+    scheduleNotes: "Late September at Funabashi (NAR JpnII).",
+    hashtag: "NipponTVHai",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major"
+  },
+  {
+    id: "japan-dirt-classic",
+    name: "Japan Dirt Classic",
+    grade: "G1",
+    month: 10,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "\xA570,000,000",
+    loreContext: "Reorganized final leg of Japan\u2019s 3yo Dirt Triple Crown at Oi (formerly July\u2019s Japan Dirt Derby). Won by Furioso (2007) and Forever Young (2024).",
+    scheduleNotes: "Early October Wednesday evening at Oi (NAR JpnI; formerly Japan Dirt Derby).",
+    hashtag: "JapanDirtClassic",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "ladies-prelude",
+    name: "Ladies' Prelude",
+    grade: "G2",
+    month: 10,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA541,000,000",
+    loreContext: "NAR JpnII prep for the JBC Ladies\u2019 Classic at Oi Racecourse, launching Marche Lorraine\u2019s 2020 graded winning streak.",
+    scheduleNotes: "Early October evening card at Oi (NAR JpnII).",
+    hashtag: "LadiesPrelude",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "mile-championship-nambu-hai",
+    name: "Mile Championship Nambu Hai",
+    grade: "G1",
+    month: 10,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Morioka",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "\xA570,000,000",
+    loreContext: "Premier autumn NAR JpnI dirt mile championship at Morioka. Won 3x by Espoir City, 2x by Copano Rickey, and also by Agnes Digital.",
+    scheduleNotes: "Sports Day Monday in mid-October at Morioka (NAR JpnI).",
+    hashtag: "NambuHai",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  {
+    id: "jbc-nisai-yushun",
+    name: "JBC Nisai Yushun",
+    grade: "G3",
+    month: 11,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Mombetsu",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA535,000,000",
+    loreContext: "Culture Day NAR JpnIII juvenile dirt championship at Mombetsu, part of Forever Young\u2019s undefeated 2023 campaign.",
+    scheduleNotes: "November 3 (Culture Day) at Mombetsu (NAR JpnIII).",
+    hashtag: "JBCNisaiYushun",
+    sourceRef: "NAR / netkeiba",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "major",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "jbc-ladies-classic",
+    name: "JBC Ladies' Classic",
+    grade: "G1",
+    month: 11,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA560,000,000",
+    loreContext: "Itinerant Culture Day NAR JpnI championship for Japan\u2019s elite dirt fillies and mares; Marche Lorraine placed 3rd at Oi in 2020.",
+    scheduleNotes: "November 3 (Culture Day); rotating host track & slight distance variance.",
+    hashtag: "JBCLadiesClassic",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "jbc-sprint",
+    name: "JBC Sprint",
+    grade: "G1",
+    month: 11,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1200m",
+    purseYen: "\xA580,000,000",
+    loreContext: "Itinerant Culture Day NAR JpnI championship for dirt sprinters; memorably captured by Espoir City in 2013.",
+    scheduleNotes: "November 3 (Culture Day); rotating host track (typically 1000m\u20131400m).",
+    hashtag: "JBCSprint",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  {
+    id: "jbc-classic",
+    name: "JBC Classic",
+    grade: "G1",
+    month: 11,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "\xA5100,000,000",
+    loreContext: "Itinerant Culture Day NAR JpnI flagship dirt championship modeled on the Breeders\u2019 Cup. Won twice by Smart Falcon and Copano Rickey, plus Hokko Tarumae and Wonder Acute.",
+    scheduleNotes: "November 3 (Culture Day); rotating NAR host track.",
+    hashtag: "JBCClassic",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  {
+    id: "zen-nippon-nisai-yushun",
+    name: "Zen-Nippon Nisai Yushun",
+    grade: "G1",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "\xA545,000,000",
+    loreContext: "Japan\u2019s premier 2-year-old NAR JpnI dirt championship at Kawasaki, won by Furioso (2006) and undefeated Forever Young (2023).",
+    scheduleNotes: "Mid-December Wednesday evening at Kawasaki (NAR JpnI).",
+    hashtag: "ZenNipponNisaiYushun",
+    sourceRef: "NAR / JRA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "tokyo-daishoten",
+    name: "Tokyo Daishoten",
+    grade: "G1",
+    month: 12,
+    day: 29,
+    datePrecision: "exact",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "\xA5100,000,000",
+    loreContext: "Japan\u2019s iconic December 29 international G1 dirt finale at Oi Racecourse. Won twice by Smart Falcon and Hokko Tarumae, plus Copano Rickey (2017) and Forever Young (2024).",
+    scheduleNotes: "Fixed annual December 29 twilight finale at Oi.",
+    hashtag: "TokyoDaishoten",
+    sourceRef: "NAR / IFHA",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
   }
 ];
 var REF_YEAR = 2027;
@@ -18750,6 +19237,161 @@ var INTERNATIONAL_RACE_CALENDAR = [
     region: "international",
     prestigeTier: "standard",
     sourceRef: "NHA South Africa"
+  },
+  // ── Update D: Historically Relevant Missing International Races ───────────
+  {
+    id: "san-luis-rey-stakes",
+    name: "San Luis Rey Stakes",
+    grade: "G3",
+    gradeSystem: "US-Graded",
+    month: 3,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Santa Anita",
+    surface: "Turf",
+    distance: "2414m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Santa Anita Marathon Grade 3",
+    loreContext: "Historic 1\xBD-mile downhill turf marathon at Santa Anita (formerly Grade 1), memorably contested by Japanese Triple Crown legend Symboli Rudolf in 1986.",
+    scheduleNotes: "Late March Saturday at Santa Anita Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "jockey-club-gold-cup",
+    name: "Jockey Club Gold Cup",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 9,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Belmont Park",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders\u2019 Cup Classic Qualifier Grade 1",
+    loreContext: "Century-old New York 10-furlong dirt flagship (hosted at Saratoga 2021\u20132025 during Belmont rebuild); won by Forever Young in September 2026.",
+    scheduleNotes: "Early September weekend in New York (Belmont / Saratoga rotation).",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "prix-noailles",
+    name: "Prix Noailles",
+    grade: "G3",
+    month: 4,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2100m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French Classic Trial Group 3",
+    loreContext: "Classic ParisLongchamp three-year-old middle-distance stepping stone toward the Prix du Jockey Club.",
+    scheduleNotes: "Mid-April Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "sandown-mile",
+    name: "Sandown Mile",
+    grade: "G2",
+    month: 4,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Sandown",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "British Spring Mile Group 2",
+    loreContext: "Prestigious older-miler opener up Sandown Park\u2019s stiff uphill mile pointing toward the Lockinge Stakes.",
+    scheduleNotes: "Late April Friday at Sandown Park.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA"
+  },
+  {
+    id: "solonaway-stakes",
+    name: "Solonaway Stakes",
+    grade: "G2",
+    month: 9,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Leopardstown",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Champions Festival Group 2",
+    loreContext: "High-class one-mile Group 2 anchor of Leopardstown\u2019s Irish Champions Festival weekend.",
+    scheduleNotes: "Mid-September Saturday at Leopardstown.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HRI"
+  },
+  {
+    id: "badener-meile",
+    name: "Badener Meile",
+    grade: "G3",
+    month: 5,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Baden-Baden (Iffezheim)",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Baden-Baden Spring Mile Group 3",
+    loreContext: "Feature mile Group 3 of Baden-Baden\u2019s lively May spring meeting at Iffezheim.",
+    scheduleNotes: "Late May Sunday at Baden-Baden.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "waikato-cup",
+    name: "Waikato Cup",
+    grade: "G3",
+    month: 12,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Te Rapa",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "Waikato Staying Group 3",
+    loreContext: "Early-summer staying Group 3 at Hamilton\u2019s Te Rapa course feeding into New Year Cups.",
+    scheduleNotes: "Mid-December Saturday at Te Rapa.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "gauteng-guineas",
+    name: "Gauteng Guineas",
+    grade: "G2",
+    month: 2,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Turffontein",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "South African Triple Crown Leg 1",
+    loreContext: "Opening leg of Johannesburg\u2019s three-year-old Triple Crown over Turffontein\u2019s testing 1600m climb.",
+    scheduleNotes: "Early February Saturday at Turffontein.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "NHA South Africa"
   }
 ];
 var ALL_RACES_CALENDAR = [
@@ -23363,11 +24005,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ag-c1", category: "career", title: "Win the Queen Elizabeth II Cup", description: "Capture Kyoto\u2019s 2200m autumn filly-and-mare championship with aristocratic poise.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1, isMandatory: true },
       { id: "ag-c2", category: "career", title: "Defend the Queen Elizabeth II Cup", description: "Echo her historic 2003\u20132004 back-to-back Queen Elizabeth II Cup reign.", targetRaceId: "queen-elizabeth-ii-cup", conditionSummary: "Win twice across seasons", progressTarget: 1, isMandatory: false },
       { id: "ag-c3", category: "career", title: "Rose Stakes Classic Trial", description: "Dominate Hanshin\u2019s 2000m autumn filly trial as she did in 2003.", targetRaceId: "rose-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ag-c4", category: "career", title: "Sankei Sports Hai Hanshin Himba Double", description: "Honor her 2005 Hanshin spring sprint-mile mares victory with sharp tactical speed.", targetRaceId: "fillies-revue", progressTarget: 1, isMandatory: false },
+      { id: "ag-c4", category: "career", title: "Win the Hanshin Himba Stakes", description: "Honor her 2005 Hanshin spring mares G2 victory with sharp tactical speed.", targetRaceId: "hanshin-himba-stakes", progressTarget: 1, isMandatory: false },
       { id: "ag-c5", category: "career", title: "Challenge the Oka Sho", description: "Take on the 1600m first leg of the 2003 Triple Tiara where she placed 3rd.", targetRaceId: "oka-sho", progressTarget: 1, isMandatory: false },
       { id: "ag-c6", category: "career", title: "Challenge the Shuka Sho", description: "Duel Still in Love across Kyoto\u2019s 2000m final Tiara leg (2nd in 2003).", targetRaceId: "shuka-sho", progressTarget: 1, isMandatory: true },
       { id: "ag-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Contest Tokyo\u2019s 2000m older-horse showcase (3rd in 2004).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "ag-c8", category: "career", title: "Contend in the Queen Elizabeth II Stakes", description: "Test the Empress bloodline at 2000m-caliber overseas turf prestige like her late-career form.", targetRaceId: "prince-of-wales-stakes", progressTarget: 1, isMandatory: false },
+      { id: "ag-c8", category: "career", title: "Win the Mermaid Stakes", description: "Capture Hanshin\u2019s 2000m fillies-and-mares turf G3 as she did in 2004.", targetRaceId: "mermaid-stakes", progressTarget: 1, isMandatory: false },
       { id: "ag-c9", category: "career", title: "Graded Turf Sovereignty", description: "Secure 4 graded turf victories carrying her family\u2019s silver-blue standard.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
@@ -23503,12 +24145,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "as-c1", category: "career", title: "Win the Satsuki Sho", description: "Snatch Nakayama\u2019s 2000m Classic opener with grit and biting focus.", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "as-c2", category: "career", title: "Win the Kikuka Sho", description: "Outlast every challenger in Kyoto\u2019s 3000m autumn stamina Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "as-c3", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Relive the razor-thin 7cm classic duel against Agnes Flight (2nd in 2000).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
-      { id: "as-c4", category: "career", title: "King George VI & Queen Elizabeth Quest", description: "Travel to Ascot, UK to test his raw talent across 2406m European turf (contested 2000).", targetRaceId: "king-george-vi", progressTarget: 1, isMandatory: false },
+      { id: "as-c4", category: "career", title: "King George VI & Queen Elizabeth Quest", description: "Travel to Ascot, UK to test her raw talent across 2406m European turf (contested 2000).", targetRaceId: "king-george-vi", progressTarget: 1, isMandatory: false },
       { id: "as-c5", category: "career", title: "Challenge the Arima Kinen", description: "Square off with TM Opera O and Meisho Doto at Nakayama\u2019s winter finale.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "as-c6", category: "career", title: "Kobe Shimbun Hai Prep", description: "Contest Hanshin\u2019s 2400m Kikuka Sho stepping stone (2nd in 2000).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "as-c7", category: "career", title: "Yayoi Sho Trial", description: "Build Classic momentum at Nakayama\u2019s 2000m spring trial (3rd in 2000).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
       { id: "as-c8", category: "career", title: "Osaka Hai Older-Horse Challenge", description: "Test middle-distance sharpness at Hanshin (2nd in 2002).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
-      { id: "as-c9", category: "career", title: "Double-Crown Classic Resolve", description: "Complete at least 3 graded turf victories proving his thorny brilliance.", progressTarget: 3, isMandatory: false }
+      { id: "as-c9", category: "career", title: "Double-Crown Classic Resolve", description: "Complete at least 3 graded turf victories proving her thorny brilliance.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "ask-p1", category: "personal", title: "Debug the Off-Track Routine", description: "Share coding notes and low-key breaks where logic doesn\u2019t have to stay lonely.", progressTarget: 2 }
@@ -23574,8 +24216,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bm-c1", category: "career", title: "Win the Yasuda Kinen", description: "Outrun Japan\u2019s top milers in Tokyo\u2019s 1600m spring G1 (1989).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: true },
       { id: "bm-c2", category: "career", title: "Win the Sprinters Stakes", description: "Seize Nakayama\u2019s 1200m sprint crown with ferocious closing grit (1990).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
       { id: "bm-c3", category: "career", title: "Win the Swan Stakes", description: "Capture Kyoto\u2019s 1400m autumn sprint-mile G2 prep (1989).", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: false },
-      { id: "bm-c4", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor his 1990 Takamatsunomiya Hai victory (G2 in his era, now G1).", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
-      { id: "bm-c5", category: "career", title: "Challenge the Mile Championship", description: "Relive his razor-thin 1989 photo-finish duel with Oguri Cap (2nd).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
+      { id: "bm-c4", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor her 1990 Takamatsunomiya Hai victory (G2 in her era, now G1).", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
+      { id: "bm-c5", category: "career", title: "Challenge the Mile Championship", description: "Relive her razor-thin 1989 photo-finish duel with Oguri Cap (2nd).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
       { id: "bm-c6", category: "career", title: "Contend in the Keio Hai Spring Cup", description: "Sharpen sprint-mile sharpness over Tokyo\u2019s 1400m turf G2.", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false },
       { id: "bm-c7", category: "career", title: "Contend in the CBC Sho", description: "Keep up fighting discipline committee spirit across summer sprint company.", targetRaceId: "cbc-sho", progressTarget: 1, isMandatory: false },
       { id: "bm-c8", category: "career", title: "Iron Sprint-Mile Campaign", description: "Claim 5 graded wins across sprint and mile divisions.", progressTarget: 5, isMandatory: false }
@@ -23619,11 +24261,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "bp-c1", category: "career", title: "Win the Keisei Hai", description: "Deliver the sharp 1994 juvenile/3yo graded breakthrough at Nakayama.", targetRaceId: "keisei-hai", progressTarget: 1, isMandatory: true },
       { id: "bp-c2", category: "career", title: "Win the Centaur Stakes", description: "Strike late down the outside in the 1995 autumn sprint trial.", targetRaceId: "centaur-stakes", progressTarget: 1, isMandatory: true },
-      { id: "bp-c3", category: "career", title: "Challenge the Sprinters Stakes", description: "Chase his elusive G1 crown after back-to-back 2nd-place finishes (1994\u20131995).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
+      { id: "bp-c3", category: "career", title: "Challenge the Sprinters Stakes", description: "Chase her elusive G1 crown after back-to-back 2nd-place finishes (1994\u20131995).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
       { id: "bp-c4", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Push for redemption after finishing 2nd in 1996.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
-      { id: "bp-c5", category: "career", title: "Challenge the Yasuda Kinen", description: "Carry his hero\u2019s charge down Tokyo\u2019s 1600m straight (contested 1995\u20131997).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
+      { id: "bp-c5", category: "career", title: "Challenge the Yasuda Kinen", description: "Carry her hero\u2019s charge down Tokyo\u2019s 1600m straight (contested 1995\u20131997).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "bp-c6", category: "career", title: "Challenge the Mile Championship", description: "Stand tall against Japan\u2019s best autumn milers.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: false },
-      { id: "bp-c7", category: "career", title: "Contend in the Swan Stakes", description: "Sharpen his explosive sprint finish in Kyoto\u2019s 1400m G2.", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: false },
+      { id: "bp-c7", category: "career", title: "Contend in the Swan Stakes", description: "Sharpen her explosive sprint finish in Kyoto\u2019s 1400m G2.", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: false },
       { id: "bp-c8", category: "career", title: "Heroic Comeback Campaign", description: "Earn 3 graded victories while keeping fans cheering across seasons.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
@@ -23641,12 +24283,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "biwa-hayahide": {
     career: [
       { id: "bh-c1", category: "career", title: "Win the Kikuka Sho", description: "Dominate Kyoto\u2019s 3000m autumn Classic in record-setting fashion (1993).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
-      { id: "bh-c2", category: "career", title: "Win the Tenno Sho (Spring)", description: "Affirm his staying supremacy across Kyoto\u2019s 3200m marathon (1994).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
+      { id: "bh-c2", category: "career", title: "Win the Tenno Sho (Spring)", description: "Affirm her staying supremacy across Kyoto\u2019s 3200m marathon (1994).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "bh-c3", category: "career", title: "Win the Takarazuka Kinen", description: "Crush the Grand Prix field by five lengths (1994).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "bh-c4", category: "career", title: "Win the Kobe Shimbun Hai", description: "Take Hanshin\u2019s autumn Classic trial with clinical precision (1993).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
-      { id: "bh-c5", category: "career", title: "Win the Kyoto Kinen", description: "Open his 1994 Horse-of-the-Year defense with commanding poise.", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
+      { id: "bh-c5", category: "career", title: "Win the Kyoto Kinen", description: "Open her 1994 Horse-of-the-Year defense with commanding poise.", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
       { id: "bh-c6", category: "career", title: "Win the Sankei Sho All Comers", description: "Deliver a dominant autumn tune-up at Nakayama (1994).", targetRaceId: "all-comers", progressTarget: 1, isMandatory: false },
-      { id: "bh-c7", category: "career", title: "Win the Daily Hai Nisai Stakes", description: "Begin his flawless top-2 streak in the juvenile G2.", targetRaceId: "daily-hai-nisai-stakes", progressTarget: 1, isMandatory: false },
+      { id: "bh-c7", category: "career", title: "Win the Daily Hai Nisai Stakes", description: "Begin her flawless top-2 streak in the juvenile G2.", targetRaceId: "daily-hai-nisai-stakes", progressTarget: 1, isMandatory: false },
       { id: "bh-c8", category: "career", title: "BNW Classic Rivalry", description: "Duel Narita Taishin and Winning Ticket in Satsuki Sho & Tokyo Yushun (2nd in both).", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: false },
       { id: "bh-c9", category: "career", title: "Challenge the Arima Kinen", description: "Battle Tokai Teio in the unforgettable 1993 finale (2nd).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "bh-c10", category: "career", title: "Model Consistency Standard", description: "Claim 7 graded wins maintaining an unmatched podium streak.", progressTarget: 7, isMandatory: false }
@@ -23668,10 +24310,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bo-c1", category: "career", title: "Win the Arima Kinen", description: "Overpower older champions at Nakayama as a 3yo just like 2018.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "bo-c2", category: "career", title: "Win the Sapporo Kinen", description: "Capture Hokkaido\u2019s premier 2000m summer G2 (2019).", targetRaceId: "sapporo-kinen", progressTarget: 1, isMandatory: true },
       { id: "bo-c3", category: "career", title: "Win the American Jockey Club Cup", description: "Claim Nakayama\u2019s 2200m winter G2 with towering stride power (2020).", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
-      { id: "bo-c4", category: "career", title: "Win the Mainichi Hai", description: "Storm to his first graded title at Hanshin over 1800m (2018).", targetRaceId: "mainichi-hai", progressTarget: 1, isMandatory: false },
+      { id: "bo-c4", category: "career", title: "Win the Mainichi Hai", description: "Storm to her first graded title at Hanshin over 1800m (2018).", targetRaceId: "mainichi-hai", progressTarget: 1, isMandatory: false },
       { id: "bo-c5", category: "career", title: "Win the Niigata Kinen", description: "Demonstrate big-frame acceleration down Niigata\u2019s long summer straight (2018).", targetRaceId: "niigata-kinen", progressTarget: 1, isMandatory: false },
       { id: "bo-c6", category: "career", title: "Challenge the Kikuka Sho", description: "Test 3000m stamina against the 2018 Classic cohort (4th).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
-      { id: "bo-c7", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Journey to ParisLongchamp like his ambitious 2019 French expedition.", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
+      { id: "bo-c7", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Journey to ParisLongchamp like her ambitious 2019 French expedition.", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
       { id: "bo-c8", category: "career", title: "Contend in the Osaka Hai", description: "Clash with elite older runners at Hanshin\u2019s 2000m spring G1.", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
       { id: "bo-c9", category: "career", title: "Grand-Frame Graded Record", description: "Build 5 graded turf wins across 1800m\u20132500m tests.", progressTarget: 5, isMandatory: false }
     ],
@@ -23694,7 +24336,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "bgf-c3", category: "career", title: "Win the Spring Stakes", description: "Command Nakayama\u2019s 1800m Classic trial (1996).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
       { id: "bgf-c4", category: "career", title: "Win the Naruo Kinen", description: "Carry heavy older-horse form to victory in the 1997 G2 edition.", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
       { id: "bgf-c5", category: "career", title: "Win the Mainichi Okan", description: "Topple top middle-distance rivals in Tokyo\u2019s 1800m autumn G2 (1997).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
-      { id: "bgf-c6", category: "career", title: "Challenge the Japan Cup", description: "Test his brilliant turn of foot against global guests (2nd in 1997).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
+      { id: "bgf-c6", category: "career", title: "Challenge the Japan Cup", description: "Test her brilliant turn of foot against global guests (2nd in 1997).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "bgf-c7", category: "career", title: "Challenge the Yasuda Kinen", description: "Sprint home against top milers at Tokyo (3rd in 1997).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "bgf-c8", category: "career", title: "Golden-Era Middle-Distance Form", description: "Log 5 graded wins highlighting Sunday Silence\u2019s pioneer champion.", progressTarget: 5, isMandatory: false }
     ],
@@ -23738,13 +24380,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "calstone-light-o": {
     career: [
       { id: "clo-c1", category: "career", title: "Win the Sprinters Stakes", description: "Blast clear down Nakayama\u2019s 1200m G1 sprint straight (2004).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
-      { id: "clo-c2", category: "career", title: "Win the Ibis Summer Dash", description: "Honor his immortal 1000m Niigata straight record wins (2002 & 2004).", targetRaceId: "ibis-summer-dash", progressTarget: 1, isMandatory: true },
+      { id: "clo-c2", category: "career", title: "Win the Ibis Summer Dash", description: "Honor her immortal 1000m Niigata straight record wins (2002 & 2004).", targetRaceId: "ibis-summer-dash", progressTarget: 1, isMandatory: true },
       { id: "clo-c3", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Test maximum sprint velocity around Chukyo\u2019s 1200m G1.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
       { id: "clo-c4", category: "career", title: "Contend in the Silk Road Stakes", description: "Sharpen straight-line early speed in Kyoto\u2019s winter 1200m G3.", targetRaceId: "silk-road-stakes", progressTarget: 1, isMandatory: false },
-      { id: "clo-c5", category: "career", title: "Contend in the Centaur Stakes", description: "Take his front-running fury into Hanshin\u2019s 1200m autumn prep.", targetRaceId: "centaur-stakes", progressTarget: 1, isMandatory: false },
+      { id: "clo-c5", category: "career", title: "Contend in the Centaur Stakes", description: "Take her front-running fury into Hanshin\u2019s 1200m autumn prep.", targetRaceId: "centaur-stakes", progressTarget: 1, isMandatory: false },
       { id: "clo-c6", category: "career", title: "Challenge the Hong Kong Sprint", description: "Match blistering raw speed against Asia\u2019s finest at Sha Tin.", targetRaceId: "hk-sprint", progressTarget: 1, isMandatory: false },
       { id: "clo-c7", category: "career", title: "Contend in the Ocean Stakes", description: "Open spring sprint preparations briskly at Nakayama.", targetRaceId: "ocean-stakes", progressTarget: 1, isMandatory: false },
-      { id: "clo-c8", category: "career", title: "Idaten Straight-Line Legend", description: "Score 4 graded sprint wins upholding his blistering 1000m\u20131200m legacy.", progressTarget: 4, isMandatory: false }
+      { id: "clo-c8", category: "career", title: "Idaten Straight-Line Legend", description: "Score 4 graded sprint wins upholding her blistering 1000m\u20131200m legacy.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "clo-p1", category: "personal", title: "Corridor Sweeps & Simple Goals", description: "Keep training instructions direct and clear \u2014 quadratic equations need not apply.", progressTarget: 2 }
@@ -23760,13 +24402,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "casino-drive": {
     career: [
-      { id: "cd-c1", category: "career", title: "Win the Peter Pan / US Dirt Prep", description: "Echo his brilliant 2008 US 3yo graded dirt breakout (Peter Pan Stakes G2) on North American soil.", targetRaceId: "peter-pan-stakes", progressTarget: 1, isMandatory: true },
-      { id: "cd-c2", category: "career", title: "Challenge the Belmont Stakes", description: "Reach the 2414m US classic that injury scratched him from in 2008.", targetRaceId: "belmont-stakes", progressTarget: 1, isMandatory: true },
-      { id: "cd-c3", category: "career", title: "Challenge the Breeders\u2019 Cup Classic", description: "Test top-level US dirt class (contested 2008).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: false },
+      { id: "cd-c1", category: "career", title: "Win the Peter Pan Stakes", description: "Echo her brilliant 2008 Belmont Park 3yo breakout victory in the Grade 2 Peter Pan Stakes.", targetRaceId: "peter-pan-stakes", progressTarget: 1, isMandatory: true },
+      { id: "cd-c2", category: "career", title: "Challenge the Belmont Stakes", description: "Reach the 2414m US classic she was withdrawn from on race morning in 2008 due to a bruised foot.", targetRaceId: "belmont-stakes", progressTarget: 1, isMandatory: true },
+      { id: "cd-c3", category: "career", title: "Contend in the Breeders\u2019 Cup Classic", description: "Test top-level US dirt class at Santa Anita (12th in 2008 on synthetic).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: false },
       { id: "cd-c4", category: "career", title: "Challenge the February Stakes", description: "Stand tall against Japan\u2019s premier 1600m dirt stars (2nd in 2009).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "cd-c5", category: "career", title: "Challenge the Champions Cup", description: "Contest Japan\u2019s premier 1800m dirt championship.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false },
-      { id: "cd-c6", category: "career", title: "Contend in the Unicorn Stakes", description: "Sharpen Tokyo dirt mile speed against rising rivals.", targetRaceId: "unicorn-stakes", progressTarget: 1, isMandatory: false },
-      { id: "cd-c7", category: "career", title: "Contend in the Musashino Stakes", description: "Build autumn dirt consistency at Tokyo\u2019s 1600m G3.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
+      { id: "cd-c5", category: "career", title: "Win the Alexandrite Stakes", description: "Claim Nakayama\u2019s 1800m winter dirt Open fixture as she did in January 2009.", targetRaceId: "alexandrite-stakes", progressTarget: 1, isMandatory: false },
+      { id: "cd-c6", category: "career", title: "Contend in the Champions Cup (Japan Cup Dirt)", description: "Step onto Japan\u2019s premier 1800m dirt championship stage (6th in 2008).", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false },
+      { id: "cd-c7", category: "career", title: "Contend in the Dubai World Cup", description: "Experience Meydan\u2019s global dirt stage (8th in 2009 at Nad Al Sheba).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: false },
       { id: "cd-c8", category: "career", title: "Trans-Pacific Dirt Ambassador", description: "Claim 3+ dirt victories across Japan and the United States.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
@@ -23805,7 +24447,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "cheval-grand": {
     career: [
-      { id: "cg-c1", category: "career", title: "Win the Japan Cup", description: "Deliver his crowning 2017 Tokyo 2400m triumph over Kitasan Black and Rey de Oro.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
+      { id: "cg-c1", category: "career", title: "Win the Japan Cup", description: "Deliver her crowning 2017 Tokyo 2400m triumph over Kitasan Black and Rey de Oro.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "cg-c2", category: "career", title: "Win the Hanshin Daishoten", description: "Capture Hanshin\u2019s grueling 3000m spring stayers G2 (2016).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: false },
       { id: "cg-c3", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Kyoto\u2019s 3200m crown after repeated podium runs (3rd 2016, 2nd 2017 & 2018).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "cg-c4", category: "career", title: "Challenge the Dubai Sheema Classic", description: "Travel to Meydan, UAE for 2410m turf prestige (2nd in 2019).", targetRaceId: "dubai-sheema-classic", progressTarget: 1, isMandatory: false },
@@ -23853,14 +24495,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "copano-rickey": {
     career: [
-      { id: "cr-c1", category: "career", title: "Back-to-Back February Stakes", description: "Capture Tokyo\u2019s 1600m dirt G1 twice like his 2014\u20132015 history-maker.", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "cr-c2", category: "career", title: "Challenge the Champions Cup", description: "Purge bad luck and conquer Japan\u2019s 1800m autumn dirt G1.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
-      { id: "cr-c3", category: "career", title: "Win the Unicorn Stakes", description: "Show early three-year-old dirt power at Tokyo\u2019s 1600m G3.", targetRaceId: "unicorn-stakes", progressTarget: 1, isMandatory: false },
-      { id: "cr-c4", category: "career", title: "Win the Tokai / Antares-Class Dirt G3", description: "Build dirt momentum in spring graded sand fixtures (Antares Stakes).", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
-      { id: "cr-c5", category: "career", title: "Contend in the Procyon Stakes", description: "Keep blistering speed tuned across JRA dirt routes.", targetRaceId: "procyon-stakes", progressTarget: 1, isMandatory: false },
-      { id: "cr-c6", category: "career", title: "Contend in the Musashino Stakes", description: "Prove late-season Tokyo 1600m dirt readiness.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
-      { id: "cr-c7", category: "career", title: "Contend in the Sirius Stakes", description: "Add 2000m dirt toughness honoring his multi-distance JpnI reign.", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "cr-c8", category: "career", title: "Eleven-Crown Spirit on Sand", description: "Accumulate 7+ dirt victories celebrating his 11 G1/JpnI national record.", progressTarget: 7, isMandatory: false }
+      { id: "cr-c1", category: "career", title: "Win the February Stakes (Back-to-Back)", description: "Capture Tokyo\u2019s 1600m dirt G1 twice like her historic 2014\u20132015 double.", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
+      { id: "cr-c2", category: "career", title: "Win the Kashiwa Kinen", description: "Rule Funabashi\u2019s 1600m JpnI dirt flagship like her three wins (2014, 2016, 2017).", targetRaceId: "kashiwa-kinen", progressTarget: 1, isMandatory: true },
+      { id: "cr-c3", category: "career", title: "Win the JBC Classic", description: "Conquer Japan\u2019s premier 2000m JpnI dirt classic (2014 & 2015).", targetRaceId: "jbc-classic", progressTarget: 1, isMandatory: false },
+      { id: "cr-c4", category: "career", title: "Win the Mile Championship Nambu Hai", description: "Command Morioka\u2019s 1600m autumn JpnI dirt mile (2016 & 2017).", targetRaceId: "mile-championship-nambu-hai", progressTarget: 1, isMandatory: false },
+      { id: "cr-c5", category: "career", title: "Win the Teio Sho", description: "Seize Oi\u2019s 2000m mid-year JpnI dirt showdown (2016).", targetRaceId: "teio-sho", progressTarget: 1, isMandatory: false },
+      { id: "cr-c6", category: "career", title: "Win the Tokyo Daishoten", description: "Crown her record 11th G1/JpnI triumph under Oi\u2019s December 29 lights (2017).", targetRaceId: "tokyo-daishoten", progressTarget: 1, isMandatory: false },
+      { id: "cr-c7", category: "career", title: "Challenge the Champions Cup", description: "Purge past bad luck and chase Japan\u2019s 1800m autumn JRA dirt G1.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
+      { id: "cr-c8", category: "career", title: "Eleven-Crown Spirit on Sand", description: "Accumulate 7+ dirt victories celebrating her 11 G1/JpnI national record.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
       { id: "cr-p1", category: "personal", title: "Tidy Room, Clear Fortune", description: "Declutter the dorm desk and tend good-luck plants between heavy dirt blocks.", progressTarget: 2 }
@@ -23902,7 +24544,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "cc-c1", category: "career", title: "Win the Sprinters Stakes", description: "Turn heads across Nakayama\u2019s 1200m autumn sprint G1 (2011).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
       { id: "cc-c2", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Sweep Japan\u2019s sprint G1 crown at Chukyo (2012).", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
-      { id: "cc-c3", category: "career", title: "Win the Hanshin Himba Stakes", description: "Flash dazzling spring speed in Hanshin\u2019s mares trial.", targetRaceId: "fillies-revue", progressTarget: 1, isMandatory: false },
+      { id: "cc-c3", category: "career", title: "Win the Hanshin Himba Stakes", description: "Flash dazzling spring speed in Hanshin\u2019s mares G2 (2011).", targetRaceId: "hanshin-himba-stakes", progressTarget: 1, isMandatory: false },
       { id: "cc-c4", category: "career", title: "Win the Hakodate Sprint Stakes", description: "Open her iconic 2011 winning streak in Hokkaido.", targetRaceId: "hakodate-sprint-stakes", progressTarget: 1, isMandatory: false },
       { id: "cc-c5", category: "career", title: "Win the Keeneland Cup", description: "Stay adorable and invincible across Sapporo\u2019s 1200m summer G3.", targetRaceId: "keeneland-cup", progressTarget: 1, isMandatory: false },
       { id: "cc-c6", category: "career", title: "Challenge the Hong Kong Sprint", description: "Charm Sha Tin\u2019s packed grandstands over 1200m turf.", targetRaceId: "hk-sprint", progressTarget: 1, isMandatory: false },
@@ -23946,12 +24588,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "daitaku-helios": {
     career: [
-      { id: "dh-c1", category: "career", title: "Back-to-Back Mile Championship", description: "Rule Kyoto\u2019s 1600m autumn mile G1 twice like his 1991\u20131992 repeat.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
+      { id: "dh-c1", category: "career", title: "Back-to-Back Mile Championship", description: "Rule Kyoto\u2019s 1600m autumn mile G1 twice like her 1991\u20131992 repeat.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
       { id: "dh-c2", category: "career", title: "Win the Mainichi Okan", description: "Blast out front and hold off the field over Tokyo\u2019s 1800m G2 (1992).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: true },
-      { id: "dh-c3", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor his bold 1991 Takamatsunomiya Hai (G2 then, G1 today) conquest.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
+      { id: "dh-c3", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor her bold 1991 Takamatsunomiya Hai (G2 then, G1 today) conquest.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
       { id: "dh-c4", category: "career", title: "Challenge the Yasuda Kinen", description: "Bring maximum party-pace speed down Tokyo\u2019s 1600m straight.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "dh-c5", category: "career", title: "Contend in the Keio Hai Spring Cup", description: "Keep the front-running vibes electric over 1400m.", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false },
-      { id: "dh-c6", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Push his fearless early tempo against middle-distance kings.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
+      { id: "dh-c6", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Push her fearless early tempo against middle-distance kings.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "dh-c7", category: "career", title: "Challenge the Arima Kinen", description: "Partner with Mejiro Palmer for a wild front-running Christmas show.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "dh-c8", category: "career", title: "Bakushin-Level Mile Energy", description: "Rack up 5+ graded turf wins with unapologetic swagger.", progressTarget: 5, isMandatory: false }
     ],
@@ -23994,13 +24636,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "dantsu-flame": {
     career: [
       { id: "df-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Claim Hanshin\u2019s 2200m Grand Prix G1 at last (2002).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
-      { id: "df-c2", category: "career", title: "Win the Arlington Cup", description: "Secure his early 2001 three-year-old 1600m G3 breakthrough.", targetRaceId: "arlington-cup", progressTarget: 1, isMandatory: false },
+      { id: "df-c2", category: "career", title: "Win the Arlington Cup", description: "Secure her early 2001 three-year-old 1600m G3 breakthrough.", targetRaceId: "arlington-cup", progressTarget: 1, isMandatory: false },
       { id: "df-c3", category: "career", title: "Win the Niigata Daishoten", description: "Show veteran grit across Niigata\u2019s 2000m summer G3 (2003).", targetRaceId: "niigata-daishoten", progressTarget: 1, isMandatory: false },
       { id: "df-c4", category: "career", title: "Challenge the Satsuki Sho", description: "Duel Agnes Tachyon across Nakayama\u2019s 2000m Classic (2nd in 2001).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "df-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Battle Jungle Pocket in Tokyo\u2019s 2400m Derby (2nd in 2001).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "df-c6", category: "career", title: "Challenge the Yasuda Kinen", description: "Sprint down Tokyo\u2019s 1600m straight (2nd in 2002).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "df-c7", category: "career", title: "Kisaragi Sho Trial", description: "Build Classic promise at Kyoto\u2019s 1800m winter G3 (2nd in 2001).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
-      { id: "df-c8", category: "career", title: "Outlasting the Golden Trio", description: "Win 4 graded fixtures proving his quiet persistence never broke.", progressTarget: 4, isMandatory: false }
+      { id: "df-c8", category: "career", title: "Outlasting the Golden Trio", description: "Win 4 graded fixtures proving her quiet persistence never broke.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "df-p1", category: "personal", title: "Pick an Outfit She Truly Loves", description: "Help her make confident choices for herself without deferring to everyone else.", progressTarget: 2 }
@@ -24045,7 +24687,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dt-c4", category: "career", title: "Challenge the Takarazuka Kinen", description: "Show fierce comeback courage after injury (3rd in 2022).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "dt-c5", category: "career", title: "Challenge the Victoria Mile", description: "Test sharp mile speed down Tokyo\u2019s broad stretch.", targetRaceId: "victoria-mile", progressTarget: 1, isMandatory: false },
       { id: "dt-c6", category: "career", title: "Challenge the Queen Elizabeth II Cup (Kyoto)", description: "Aim for Japan\u2019s autumn mares crown over 2200m.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1, isMandatory: false },
-      { id: "dt-c7", category: "career", title: "Contend in the Kinko Sho / Spring Prep", description: "Keep sharp middle-distance comeback rhythm in spring graded races.", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
+      { id: "dt-c7", category: "career", title: "Contend in the Kinko Sho", description: "Keep sharp middle-distance comeback rhythm in Chukyo\u2019s spring 2000m G2.", targetRaceId: "kinko-sho", progressTarget: 1, isMandatory: false },
       { id: "dt-c8", category: "career", title: "Legacy of Unbroken Courage", description: "Record 5+ graded victories honoring Japan\u2019s first undefeated Triple Tiara.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
@@ -24068,9 +24710,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dj-c4", category: "career", title: "Win the Kobe Shimbun Hai", description: "Claim Hanshin\u2019s 2400m autumn Classic trial (2007).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "dj-c5", category: "career", title: "Win the Sankei Osaka Hai", description: "Capture Hanshin\u2019s 2000m spring championship (G2 in 2009).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
       { id: "dj-c6", category: "career", title: "Win the Asahi Challenge Cup", description: "Show blistering late acceleration over 2000m (2008).", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: false },
-      { id: "dj-c7", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Test his compact frame across 3200m (3rd in 2009).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
-      { id: "dj-c8", category: "career", title: "Challenge the Kikuka Sho", description: "Bring his razor end-closer kick to Kyoto\u2019s 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
-      { id: "dj-c9", category: "career", title: "Small Frame, Giant Heart", description: "Earn 6+ graded turf wins paving the road for his brother Orfevre.", progressTarget: 6, isMandatory: false }
+      { id: "dj-c7", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Test her compact frame across 3200m (3rd in 2009).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
+      { id: "dj-c8", category: "career", title: "Challenge the Kikuka Sho", description: "Bring her razor end-closer kick to Kyoto\u2019s 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
+      { id: "dj-c9", category: "career", title: "Small Frame, Giant Heart", description: "Earn 6+ graded turf wins paving the road for her sister Orfevre.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "dj-p1", category: "personal", title: "Carefully Packed Quiet Hours", description: "Share thoughtful, unhurried tea conversations free of deceit or rush.", progressTarget: 2 }
@@ -24090,8 +24732,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "dur-c2", category: "career", title: "Win the Nakayama Kinen", description: "Return from injury in triumphant fashion over 1800m (2016).", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: true },
       { id: "dur-c3", category: "career", title: "Challenge the Dubai Sheema Classic", description: "Travel to Meydan, UAE for 2410m turf prestige (2nd in 2016).", targetRaceId: "dubai-sheema-classic", progressTarget: 1, isMandatory: true },
       { id: "dur-c4", category: "career", title: "Challenge the Takarazuka Kinen", description: "Give everything in the dramatic 2016 Hanshin finale (2nd).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
-      { id: "dur-c5", category: "career", title: "Kyodo News Hai Trial", description: "Test his explosive stride at Tokyo\u2019s 1800m winter G3 (2nd in 2015).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
-      { id: "dur-c6", category: "career", title: "Complete the Triple Crown Dream", description: "Protect his legs enough to challenge the Kikuka Sho that injury stole.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
+      { id: "dur-c5", category: "career", title: "Kyodo News Hai Trial", description: "Test her explosive stride at Tokyo\u2019s 1800m winter G3 (2nd in 2015).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "dur-c6", category: "career", title: "Complete the Triple Crown Dream", description: "Protect her legs enough to challenge the Kikuka Sho that injury stole.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
       { id: "dur-c7", category: "career", title: "Dynamic Bloodline Supremacy", description: "Score 4+ graded wins celebrating King Kamehameha & Admire Groove\u2019s heir.", progressTarget: 4, isMandatory: false },
       { id: "dur-c8", category: "career", title: "Overseas Ambition Fulfilled", description: "Run in at least one elite international G1 fixture alongside domestic Classics.", targetRaceIds: ["dubai-sheema-classic", "prix-arc-de-triomphe"], progressTarget: 2, isMandatory: false }
     ],
@@ -24110,11 +24752,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "durandal": {
     career: [
       { id: "drl-c1", category: "career", title: "Win the Sprinters Stakes", description: "Unleash an impossible outside kick down Nakayama\u2019s 1200m G1 (2003).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
-      { id: "drl-c2", category: "career", title: "Back-to-Back Mile Championship", description: "Defend Kyoto\u2019s 1600m autumn mile G1 twice like his 2003\u20132004 double.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
+      { id: "drl-c2", category: "career", title: "Back-to-Back Mile Championship", description: "Defend Kyoto\u2019s 1600m autumn mile G1 twice like her 2003\u20132004 double.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
       { id: "drl-c3", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Sweep home late at Chukyo\u2019s 1200m sprint G1 (2nd in 2004).", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
       { id: "drl-c4", category: "career", title: "Challenge the Swan Stakes", description: "Test explosive closing speed at Kyoto\u2019s 1400m G2 (3rd in 2003).", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: false },
       { id: "drl-c5", category: "career", title: "Challenge the Centaur Stakes", description: "Kick from the clouds in Hanshin\u2019s 1200m sprint prep.", targetRaceId: "centaur-stakes", progressTarget: 1, isMandatory: false },
-      { id: "drl-c6", category: "career", title: "Contend in the Yasuda Kinen", description: "Match his lightning burst against Tokyo\u2019s premier spring milers.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
+      { id: "drl-c6", category: "career", title: "Contend in the Yasuda Kinen", description: "Match her lightning burst against Tokyo\u2019s premier spring milers.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "drl-c7", category: "career", title: "Challenge the Hong Kong Mile", description: "Bring the Holy Sword\u2019s closing speed to Sha Tin\u2019s 1600m G1.", targetRaceId: "hk-mile", progressTarget: 1, isMandatory: false },
       { id: "drl-c8", category: "career", title: "Master of the Final 600m", description: "Win 4+ graded sprint/mile races with dazzling end-closer execution.", progressTarget: 4, isMandatory: false }
     ],
@@ -24135,7 +24777,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "eff-c1", category: "career", title: "Win the Satsuki Sho", description: "Sweep unbeaten through Nakayama\u2019s 2000m Classic opener (2021).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "eff-c2", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Topple Contrail and Gran Alegria in Tokyo\u2019s 2000m G1 (2021).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
       { id: "eff-c3", category: "career", title: "Win the Arima Kinen", description: "Crown a Horse-of-the-Year season at Nakayama\u2019s 2500m finale (2021).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "eff-c4", category: "career", title: "Win the Kyodo News Hai", description: "Announce his Classic credentials over Tokyo\u2019s 1800m winter G3 (2021).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "eff-c4", category: "career", title: "Win the Kyodo News Hai", description: "Announce her Classic credentials over Tokyo\u2019s 1800m winter G3 (2021).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "eff-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Relive the heartbreaking nose battle against Shahryar (2nd in 2021).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
       { id: "eff-c6", category: "career", title: "Challenge the Osaka Hai", description: "Seek spring older-horse redemption over Hanshin\u2019s 2000m G1.", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
       { id: "eff-c7", category: "career", title: "Challenge the Takarazuka Kinen", description: "Fight back against mid-career adversity in Hanshin\u2019s Grand Prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
@@ -24157,13 +24799,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "ef-c1", category: "career", title: "Win the Tokyo Yushun (Japanese Derby)", description: "Deliver a razor-sharp 32.7s final 600m to stun Fuchu (2010).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "ef-c2", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Weave effortlessly down the rail to win Tokyo\u2019s 2000m G1 (2012).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
-      { id: "ef-c3", category: "career", title: "Win the Keisei Hai", description: "Secure his early graded breakthrough at Nakayama (2010).", targetRaceId: "keisei-hai", progressTarget: 1, isMandatory: false },
+      { id: "ef-c3", category: "career", title: "Win the Keisei Hai", description: "Secure her early graded breakthrough at Nakayama (2010).", targetRaceId: "keisei-hai", progressTarget: 1, isMandatory: false },
       { id: "ef-c4", category: "career", title: "Win the Mainichi Okan", description: "Execute clockwork precision in Tokyo\u2019s 1800m autumn G2 (2013).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
       { id: "ef-c5", category: "career", title: "Challenge the Arima Kinen", description: "Duel Orfevre across Nakayama\u2019s 2500m winter stage (2nd in 2011).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "ef-c6", category: "career", title: "Challenge the Dubai World Cup", description: "Bring disciplined German-bred versatility to Meydan\u2019s 2000m stage (contested 2012).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: false },
       { id: "ef-c7", category: "career", title: "Challenge the Queen Elizabeth II Cup (HK)", description: "Run abroad with clockwork poise at Sha Tin (3rd in 2013).", targetRaceId: "hk-qeii-cup", progressTarget: 1, isMandatory: false },
       { id: "ef-c8", category: "career", title: "Challenge the Satsuki Sho", description: "Show early Classic sharpness (3rd in 2010).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
-      { id: "ef-c9", category: "career", title: "Grosser Preis von Baden Pilgrimage", description: "Honor his German roots on Iffezheim\u2019s lush 2400m turf.", targetRaceId: "grosser-preis-von-baden", progressTarget: 1, isMandatory: false }
+      { id: "ef-c9", category: "career", title: "Grosser Preis von Baden Pilgrimage", description: "Honor her German roots on Iffezheim\u2019s lush 2400m turf.", targetRaceId: "grosser-preis-von-baden", progressTarget: 1, isMandatory: false }
     ],
     personal: [
       { id: "ef-p1", category: "personal", title: "Five Minutes Off-Schedule", description: "Allow herself a spontaneous coffee break without rewriting her entire planner.", progressTarget: 2 }
@@ -24181,13 +24823,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "ecp-c1", category: "career", title: "Win the NHK Mile Cup", description: "Power home unbeaten in Tokyo\u2019s 1600m three-year-old G1 (1998).", targetRaceId: "nhk-mile-cup", progressTarget: 1, isMandatory: true },
       { id: "ecp-c2", category: "career", title: "Win the Japan Cup", description: "Defeat Air Groove and Special Week on Tokyo\u2019s 2400m stage (1998).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
-      { id: "ecp-c3", category: "career", title: "Win the Grand Prix de Saint-Cloud", description: "Conquer Europe\u2019s 2400m French Group 1 as he did in 1999.", targetRaceId: "grand-prix-de-saint-cloud", progressTarget: 1, isMandatory: true },
+      { id: "ecp-c3", category: "career", title: "Win the Grand Prix de Saint-Cloud", description: "Conquer Europe\u2019s 2400m French Group 1 as she did in 1999.", targetRaceId: "grand-prix-de-saint-cloud", progressTarget: 1, isMandatory: true },
       { id: "ecp-c4", category: "career", title: "Win the Prix Foy", description: "Take ParisLongchamp\u2019s premier Arc trial (1999).", targetRaceId: "prix-foy", progressTarget: 1, isMandatory: false },
-      { id: "ecp-c5", category: "career", title: "Prix de l\u2019Arc de Triomphe Redemption", description: "Chase the crown he missed by half a length to Montjeu (2nd in 1999).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: true },
+      { id: "ecp-c5", category: "career", title: "Prix de l\u2019Arc de Triomphe Redemption", description: "Chase the crown she missed by half a length to Montjeu (2nd in 1999).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: true },
       { id: "ecp-c6", category: "career", title: "Win the New Zealand Trophy", description: "Claim the 1400m\u20131600m NHK Mile stepping stone (1998).", targetRaceId: "new-zealand-trophy", progressTarget: 1, isMandatory: false },
       { id: "ecp-c7", category: "career", title: "Challenge the Prix d\u2019Ispahan", description: "Test French spring middle-distance speed (2nd in 1999).", targetRaceId: "prix-dispahan", progressTarget: 1, isMandatory: false },
       { id: "ecp-c8", category: "career", title: "Contend in the Mainichi Okan", description: "Relive the legendary 1998 clash against Silence Suzuka & Grass Wonder (2nd).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
-      { id: "ecp-c9", category: "career", title: "Kyodo News Hai Dirt/Turf Origin", description: "Honor his flexible 1998 juvenile-to-3yo start.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "ecp-c9", category: "career", title: "Kyodo News Hai Dirt/Turf Origin", description: "Honor her flexible 1998 juvenile-to-3yo start.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "ecp-c10", category: "career", title: "World\u2019s Strongest Mask", description: "Amass 6+ graded victories across Japan and France.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
@@ -24205,7 +24847,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "epiphaneia": {
     career: [
       { id: "epi-c1", category: "career", title: "Win the Kikuka Sho", description: "Crush the 2013 3000m Classic by five lengths at Kyoto.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
-      { id: "epi-c2", category: "career", title: "Win the Japan Cup", description: "Deliver his breathtaking 4-length 2014 Tokyo 2400m coronation.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
+      { id: "epi-c2", category: "career", title: "Win the Japan Cup", description: "Deliver her breathtaking 4-length 2014 Tokyo 2400m coronation.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "epi-c3", category: "career", title: "Win the Kobe Shimbun Hai", description: "Take Hanshin\u2019s 2400m autumn Classic trial (2013).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "epi-c4", category: "career", title: "Classic Runner-Up Redemption", description: "Challenge Satsuki Sho and Tokyo Yushun (2nd in both 2013).", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
       { id: "epi-c5", category: "career", title: "Challenge the Dubai World Cup", description: "Test international dirt-era prestige at Meydan (contested 2015).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: false },
@@ -24230,13 +24872,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "ec-c1", category: "career", title: "Win the Champions Cup (Japan Cup Dirt)", description: "Lead aggressively to claim the 2009 1800m dirt G1.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
       { id: "ec-c2", category: "career", title: "Win the February Stakes", description: "Dominate Tokyo\u2019s 1600m dirt G1 from the front (2010).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "ec-c3", category: "career", title: "Win the March Stakes", description: "Secure his 2009 JRA graded dirt breakthrough at Nakayama.", targetRaceId: "march-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ec-c4", category: "career", title: "Challenge the Breeders\u2019 Cup Classic", description: "Carry Japanese dirt ambition to North America (contested 2010).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: true },
-      { id: "ec-c5", category: "career", title: "Contend in the Musashino Stakes", description: "Sharpen 1600m Tokyo dirt speed ahead of winter G1s.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ec-c6", category: "career", title: "Contend in the Sirius Stakes", description: "Add 2000m toughness against elite sand contenders.", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ec-c7", category: "career", title: "Contend in the Procyon Stakes", description: "Keep blistering sprint-mile dirt velocity razor-sharp.", targetRaceId: "procyon-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ec-c8", category: "career", title: "Contend in the Negishi Stakes", description: "Tune up early-spring Tokyo dirt sharpness.", targetRaceId: "negishi-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ec-c9", category: "career", title: "Nine-Time JpnI/G1 Dirt Ruler", description: "Accumulate 6+ dirt victories honoring his legendary durability.", progressTarget: 6, isMandatory: false }
+      { id: "ec-c3", category: "career", title: "Win the Kashiwa Kinen", description: "Capture Funabashi\u2019s 1600m JpnI flagship like her three victories (2009, 2010, 2012).", targetRaceId: "kashiwa-kinen", progressTarget: 1, isMandatory: false },
+      { id: "ec-c4", category: "career", title: "Win the Mile Championship Nambu Hai", description: "Rule Morioka\u2019s 1600m autumn JpnI mile (2009, 2012, 2013).", targetRaceId: "mile-championship-nambu-hai", progressTarget: 1, isMandatory: false },
+      { id: "ec-c5", category: "career", title: "Win the JBC Sprint", description: "Unleash blazing front-running speed to win the 2013 JBC Sprint (JpnI).", targetRaceId: "jbc-sprint", progressTarget: 1, isMandatory: false },
+      { id: "ec-c6", category: "career", title: "Win the March Stakes", description: "Secure her 2009 JRA graded dirt breakthrough at Nakayama.", targetRaceId: "march-stakes", progressTarget: 1, isMandatory: false },
+      { id: "ec-c7", category: "career", title: "Challenge the Breeders\u2019 Cup Classic", description: "Carry Japanese dirt ambition to North America (contested 2010).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: true },
+      { id: "ec-c8", category: "career", title: "Nine-Time JpnI/G1 Dirt Ruler", description: "Accumulate 6+ dirt victories honoring her 9 G1/JpnI titles.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "ec-p1", category: "personal", title: "Clean Room, Steady Temper", description: "Channel restless defiance into tidy focus and dice-stacking patience.", progressTarget: 2 }
@@ -24256,7 +24897,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "fen-c2", category: "career", title: "Win the Aoba Sho", description: "Dominate Tokyo\u2019s 2400m Derby trial (2012).", targetRaceId: "aoba-sho", progressTarget: 1, isMandatory: false },
       { id: "fen-c3", category: "career", title: "Win the St Lite Kinen", description: "Take Nakayama\u2019s 2200m autumn Classic trial (2012).", targetRaceId: "st-lite-kinen", progressTarget: 1, isMandatory: false },
       { id: "fen-c4", category: "career", title: "Win the Nikkei Sho", description: "Prove staying authority at Nakayama\u2019s 2500m spring prep (2013).", targetRaceId: "nikkei-sho", progressTarget: 1, isMandatory: true },
-      { id: "fen-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Relive his agonizing nose finish against Deep Brillante (2nd in 2012).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
+      { id: "fen-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Relive her agonizing nose finish against Deep Brillante (2nd in 2012).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "fen-c6", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Duel Eishin Flash down Tokyo\u2019s 2000m stretch (2nd in 2012).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "fen-c7", category: "career", title: "Challenge the Takarazuka Kinen", description: "Stand strong beside Gold Ship and Gentildonna.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "fen-c8", category: "career", title: "Disciplinary Staying Standard", description: "Win 5+ graded races honoring the 2013 world-top-rated stayer.", progressTarget: 5, isMandatory: false }
@@ -24298,15 +24939,17 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "forever-young": {
     career: [
-      { id: "fy-c1", category: "career", title: "Win the Saudi Derby (G3)", description: "Stay unbeaten in Riyadh\u2019s 1600m dirt G3 (2024).", targetRaceId: "saudi-derby", progressTarget: 1, isMandatory: true },
-      { id: "fy-c2", category: "career", title: "Win the UAE Derby (G2)", description: "Conquer Meydan\u2019s 1900m dirt classic to punch his US ticket (2024).", targetRaceId: "uae-derby", progressTarget: 1, isMandatory: true },
-      { id: "fy-c3", category: "career", title: "Challenge the Kentucky Derby", description: "Fight bravely to the wire at Churchill Downs (3rd by a nose in 2024).", targetRaceId: "kentucky-derby", progressTarget: 1, isMandatory: true },
-      { id: "fy-c4", category: "career", title: "Win the Saudi Cup (Back-to-Back)", description: "Capture the world\u2019s richest race in Riyadh (2025 & historic 2026 repeat).", targetRaceId: "saudi-cup", progressTarget: 1, isMandatory: true },
-      { id: "fy-c5", category: "career", title: "Win the Breeders\u2019 Cup Classic", description: "Make history as the first Japanese-trained Breeders\u2019 Cup Classic winner (2025).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: true },
-      { id: "fy-c6", category: "career", title: "Challenge the Dubai World Cup", description: "Test global supremacy on Meydan\u2019s 2000m dirt stage (3rd in 2025).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: false },
-      { id: "fy-c7", category: "career", title: "Custodian of the Two Holy Mosques Cup", description: "Experience Riyadh\u2019s flagship domestic Saudi Cup prep.", targetRaceId: "custodian-two-holy-mosques-cup", progressTarget: 1, isMandatory: false },
-      { id: "fy-c8", category: "career", title: "Al Maktoum Classic Trial", description: "Tune up over Meydan\u2019s 1900m Super Saturday dirt showcase.", targetRaceId: "al-maktoum-classic", progressTarget: 1, isMandatory: false },
-      { id: "fy-c9", category: "career", title: "Global Dirt Trailblazer", description: "Score victories across Saudi Arabia, UAE, and the United States.", targetRaceIds: ["saudi-cup", "uae-derby", "breeders-cup-classic"], progressTarget: 3, isMandatory: false }
+      { id: "fy-c1", category: "career", title: "Win the Zen-Nippon Nisai Yushun", description: "Cap her undefeated 2yo season at Kawasaki\u2019s 1600m JpnI (2023).", targetRaceId: "zen-nippon-nisai-yushun", progressTarget: 1, isMandatory: false },
+      { id: "fy-c2", category: "career", title: "Win the Saudi Derby (G3)", description: "Stay unbeaten in Riyadh\u2019s 1600m dirt G3 (2024).", targetRaceId: "saudi-derby", progressTarget: 1, isMandatory: true },
+      { id: "fy-c3", category: "career", title: "Win the UAE Derby (G2)", description: "Conquer Meydan\u2019s 1900m dirt classic to punch her US ticket (2024).", targetRaceId: "uae-derby", progressTarget: 1, isMandatory: true },
+      { id: "fy-c4", category: "career", title: "Challenge the Kentucky Derby", description: "Fight bravely to the wire at Churchill Downs (3rd by a nose in 2024).", targetRaceId: "kentucky-derby", progressTarget: 1, isMandatory: true },
+      { id: "fy-c5", category: "career", title: "Win the Japan Dirt Classic", description: "Claim Oi\u2019s 2000m 3yo Dirt Triple Crown finale (2024).", targetRaceId: "japan-dirt-classic", progressTarget: 1, isMandatory: false },
+      { id: "fy-c6", category: "career", title: "Win the Tokyo Daishoten", description: "Rule Oi\u2019s December 29 international dirt G1 finale (2024).", targetRaceId: "tokyo-daishoten", progressTarget: 1, isMandatory: false },
+      { id: "fy-c7", category: "career", title: "Win the Saudi Cup (Back-to-Back)", description: "Capture the world\u2019s richest race in Riyadh (2025 & historic 2026 repeat).", targetRaceId: "saudi-cup", progressTarget: 1, isMandatory: true },
+      { id: "fy-c8", category: "career", title: "Win the Breeders\u2019 Cup Classic", description: "Make history as the first Japanese-trained Breeders\u2019 Cup Classic winner (2025).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: true },
+      { id: "fy-c9", category: "career", title: "Win the Jockey Club Gold Cup (US Grade 1)", description: "Command New York\u2019s 2000m Grade 1 dirt flagship (2026).", targetRaceId: "jockey-club-gold-cup", progressTarget: 1, isMandatory: false },
+      { id: "fy-c10", category: "career", title: "Challenge the Dubai World Cup", description: "Chase global supremacy on Meydan\u2019s 2000m dirt stage (3rd in 2025, 2nd in 2026).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: false },
+      { id: "fy-c11", category: "career", title: "Global Dirt Trailblazer", description: "Score victories across Saudi Arabia, UAE, and the United States.", targetRaceIds: ["saudi-cup", "uae-derby", "breeders-cup-classic"], progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "fy-p1", category: "personal", title: "Fearless Style Across Time Zones", description: "Stay composed and upbeat through back-to-back desert travel windows.", progressTarget: 2 }
@@ -24324,8 +24967,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "fk-c1", category: "career", title: "Win the Asahi Hai Futurity Stakes", description: "Command the 1994 juvenile championship unbeaten.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1, isMandatory: true },
       { id: "fk-c2", category: "career", title: "Win the Yayoi Sho", description: "Display terrifying power in Nakayama\u2019s 2000m spring trial (1995).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: true },
-      { id: "fk-c3", category: "career", title: "Defend the Satsuki Sho Dream", description: "Step onto the Classic stage injury took from him in 1995.", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
-      { id: "fk-c4", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Carry his flawless 4-for-4 talent down Fuchu\u2019s 2400m straight.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
+      { id: "fk-c3", category: "career", title: "Defend the Satsuki Sho Dream", description: "Step onto the Classic stage injury took from her in 1995.", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
+      { id: "fk-c4", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Carry her flawless 4-for-4 talent down Fuchu\u2019s 2400m straight.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
       { id: "fk-c5", category: "career", title: "Protect the Tendon, Keep the Magic", description: "Complete 4+ turf victories without sustaining an injury.", progressTarget: 4, isMandatory: false },
       { id: "fk-c6", category: "career", title: "Mile Championship Showcase", description: "Unleash the dazzling speed Sunday Silence\u2019s first star promised.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: false },
       { id: "fk-c7", category: "career", title: "Phantom Classic Horizon", description: "Test older-horse class at Tokyo\u2019s 2000m Tenno Sho (Autumn).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false }
@@ -24344,14 +24987,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "furioso": {
     career: [
-      { id: "fur-c1", category: "career", title: "Win the Champions Cup (Dirt G1)", description: "Bring Funabashi local-hero fire to JRA\u2019s 1800m dirt crown.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
-      { id: "fur-c2", category: "career", title: "Challenge the February Stakes", description: "Stand toe-to-toe with JRA\u2019s elite milers (2nd in 2011).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "fur-c3", category: "career", title: "Unicorn Stakes Dirt Speed", description: "Test sharp three-year-old dirt pace against central rivals.", targetRaceId: "unicorn-stakes", progressTarget: 1, isMandatory: false },
-      { id: "fur-c4", category: "career", title: "Contend in the Sirius Stakes", description: "Carry heavyweight 2000m dirt stamina against national contenders.", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "fur-c5", category: "career", title: "Contend in the Antares Stakes", description: "Show relentless fighting spirit over 1800m sand.", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
-      { id: "fur-c6", category: "career", title: "Contend in the March Stakes", description: "Keep local pride roaring around Nakayama\u2019s dirt oval.", targetRaceId: "march-stakes", progressTarget: 1, isMandatory: false },
-      { id: "fur-c7", category: "career", title: "Contend in the Musashino Stakes", description: "Challenge Tokyo\u2019s crisp 1600m dirt G3.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
-      { id: "fur-c8", category: "career", title: "Four-Time NAR Hero Grit", description: "Log 5+ dirt victories honoring his 6 JpnI wins & 11 JpnI runner-ups.", progressTarget: 5, isMandatory: false }
+      { id: "fur-c1", category: "career", title: "Win the Zen-Nippon Nisai Yushun", description: "Seize Kawasaki\u2019s 1600m juvenile dirt G1 as she did in 2006.", targetRaceId: "zen-nippon-nisai-yushun", progressTarget: 1, isMandatory: false },
+      { id: "fur-c2", category: "career", title: "Win the Japan Dirt Classic", description: "Claim Oi\u2019s 2000m 3yo dirt crown (2007 Japan Dirt Derby record).", targetRaceId: "japan-dirt-classic", progressTarget: 1, isMandatory: true },
+      { id: "fur-c3", category: "career", title: "Win the Teio Sho (Twice)", description: "Conquer Oi\u2019s 2000m JpnI dirt Grand Prix (2008 & 2010).", targetRaceId: "teio-sho", progressTarget: 1, isMandatory: true },
+      { id: "fur-c4", category: "career", title: "Win the Kawasaki Kinen", description: "Lift Kawasaki\u2019s 2100m JpnI dirt staying title (2011).", targetRaceId: "kawasaki-kinen", progressTarget: 1, isMandatory: false },
+      { id: "fur-c5", category: "career", title: "Win the Kashiwa Kinen", description: "Celebrate victory right at home in Funabashi (2011).", targetRaceId: "kashiwa-kinen", progressTarget: 1, isMandatory: false },
+      { id: "fur-c6", category: "career", title: "Win the Diolite Kinen", description: "Dominate Funabashi\u2019s 2400m staying JpnII dirt test.", targetRaceId: "diolite-kinen", progressTarget: 1, isMandatory: false },
+      { id: "fur-c7", category: "career", title: "Challenge the February Stakes", description: "Stand toe-to-toe with JRA\u2019s elite milers (2nd in 2011).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
+      { id: "fur-c8", category: "career", title: "Four-Time NAR Hero Grit", description: "Log 5+ dirt victories honoring her 6 G1/JpnI wins & fierce local pride.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "fur-p1", category: "personal", title: "Handmade Funabashi Tour", description: "Share her hand-drawn hometown map and quiet pride with her Trainer.", progressTarget: 2 }
@@ -24414,7 +25057,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "gold-city": {
     career: [
-      { id: "gc-c1", category: "career", title: "Win the Hanshin Juvenile Fillies / Sansai", description: "Honor his 1986 Hanshin Sansai Stakes G1 triumph.", targetRaceId: "hanshin-juvenile-fillies", progressTarget: 1, isMandatory: true },
+      { id: "gc-c1", category: "career", title: "Win the Hanshin Juvenile Fillies / Sansai", description: "Honor her 1986 Hanshin Sansai Stakes G1 triumph.", targetRaceId: "hanshin-juvenile-fillies", progressTarget: 1, isMandatory: true },
       { id: "gc-c2", category: "career", title: "Challenge the Satsuki Sho", description: "Push for redemption after finishing a sharp 2nd in 1987.", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "gc-c3", category: "career", title: "Challenge the Kikuka Sho", description: "Duel the 1987 Classic field across Kyoto\u2019s 3000m (2nd).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "gc-c4", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Shine under Fuchu\u2019s spotlight with poised stride control.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
@@ -24441,10 +25084,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "gs-c2", category: "career", title: "Win the Arima Kinen", description: "Sweep Nakayama\u2019s 2500m winter festival as a 3yo (2012).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "gs-c3", category: "career", title: "Back-to-Back Takarazuka Kinen", description: "Defend Hanshin\u2019s 2200m Grand Prix twice (2013 & 2014).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "gs-c4", category: "career", title: "Win the Tenno Sho (Spring)", description: "Conquer Kyoto\u2019s 3200m marathon in wild 2015 fashion.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
-      { id: "gs-c5", category: "career", title: "Win the Kyodo News Hai", description: "Launch his 2012 Classic spring at Tokyo (1800m G3).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "gs-c5", category: "career", title: "Win the Kyodo News Hai", description: "Launch her 2012 Classic spring at Tokyo (1800m G3).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "gs-c6", category: "career", title: "Win the Kobe Shimbun Hai", description: "Take Hanshin\u2019s 2400m autumn Classic trial (2012).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "gs-c7", category: "career", title: "Back-to-Back Hanshin Daishoten", description: "Command Hanshin\u2019s 3000m spring marathon three times (2013\u20132015).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: false },
-      { id: "gs-c8", category: "career", title: "Challenge the Japan Cup", description: "Deliver his unforgettable full-crowd spectacle at Tokyo.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
+      { id: "gs-c8", category: "career", title: "Challenge the Japan Cup", description: "Deliver her unforgettable full-crowd spectacle at Tokyo.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "gs-c9", category: "career", title: "Pure Unpredictable Legend", description: "Rack up 7+ graded wins keeping fans laughing and gasping.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
@@ -24489,10 +25132,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "gw-c2", category: "career", title: "Back-to-Back Arima Kinen", description: "Hold off Special Week in legendary Nakayama finales (1998 & 1999).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "gw-c3", category: "career", title: "Win the Takarazuka Kinen", description: "Topple Special Week in the 1999 Hanshin Grand Prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "gw-c4", category: "career", title: "Win the Keio Hai Spring Cup", description: "Sharpen sprint-mile power at Tokyo\u2019s 1400m G2 (1999).", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false },
-      { id: "gw-c5", category: "career", title: "Win the Mainichi Okan", description: "Claim Tokyo\u2019s 1800m autumn G2 in his 1999 peak.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
+      { id: "gw-c5", category: "career", title: "Win the Mainichi Okan", description: "Claim Tokyo\u2019s 1800m autumn G2 in her 1999 peak.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
       { id: "gw-c6", category: "career", title: "Challenge the Yasuda Kinen", description: "Duel Air Jihad down Tokyo\u2019s 1600m straight (narrow 2nd in 1999).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
-      { id: "gw-c7", category: "career", title: "Keisei Hai Juvenile Test", description: "Recall his blazing 1997 unbeaten juvenile streak.", targetRaceId: "keisei-hai", progressTarget: 1, isMandatory: false },
-      { id: "gw-c8", category: "career", title: "Challenge the Japan Cup", description: "Test his steel against the Golden Generation at 2400m.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
+      { id: "gw-c7", category: "career", title: "Keisei Hai Juvenile Test", description: "Recall her blazing 1997 unbeaten juvenile streak.", targetRaceId: "keisei-hai", progressTarget: 1, isMandatory: false },
+      { id: "gw-c8", category: "career", title: "Challenge the Japan Cup", description: "Test her steel against the Golden Generation at 2400m.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "gw-c9", category: "career", title: "Golden Generation Duelist", description: "Secure 6+ graded victories across 1400m\u20132500m.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
@@ -24512,7 +25155,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "hu-c1", category: "career", title: "Make Debut With a Smile", description: "Finish her very first official race with bright spirit and zero regret.", targetRaceId: "hanshin-make-debut-dirt", progressTarget: 1, isMandatory: true },
       { id: "hu-c2", category: "career", title: "Keep Running Through the Slumps", description: "Start 5 races regardless of finishing position \u2014 never stop smiling.", progressTarget: 5, isMandatory: false },
       { id: "hu-c3", category: "career", title: "Chase the Miraculous First Win", description: "Secure a very first victory in any official race fixture.", conditionSummary: "Win 1 official race", progressTarget: 1, isMandatory: false },
-      { id: "hu-c4", category: "career", title: "Brave the Negishi Stakes", description: "Challenge central Tokyo dirt sprinters with pure Kochi heart.", targetRaceId: "negishi-stakes", progressTarget: 1, isMandatory: false },
+      { id: "hu-c4", category: "career", title: "Brave the Negishi Stakes", description: "Dream of challenging central Tokyo dirt sprinters with the pure Kochi heart of her 113 official starts.", targetRaceId: "negishi-stakes", progressTarget: 1, isMandatory: false },
       { id: "hu-c5", category: "career", title: "Stand Tall at the February Stakes", description: "Dream big on Japan\u2019s grandest 1600m dirt stage.", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
       { id: "hu-c6", category: "career", title: "Test the Capella Stakes", description: "Bring cheerful stubborn sprint energy to Nakayama\u2019s 1200m dirt G3.", targetRaceId: "capella-stakes", progressTarget: 1, isMandatory: false },
       { id: "hu-c7", category: "career", title: "Defy the 113-Start Myth", description: "Build stamina and morale across 8+ starts without letting fatigue break her spirit.", progressTarget: 8, isMandatory: false },
@@ -24534,10 +25177,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "ha-c1", category: "career", title: "Win the Sprinters Stakes", description: "Thunder down Nakayama\u2019s 1200m G1 as the heaviest turf G1 winner (560kg, 1995).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
       { id: "ha-c2", category: "career", title: "Win the Swan Stakes", description: "Show astonishing agile sprint speed at Kyoto\u2019s 1400m G2 (1995).", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: true },
-      { id: "ha-c3", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Push his towering sprint frame at Chukyo\u2019s 1200m G1.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
+      { id: "ha-c3", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Push her towering sprint frame at Chukyo\u2019s 1200m G1.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
       { id: "ha-c4", category: "career", title: "Challenge the Mile Championship", description: "Finish boldly over Kyoto\u2019s 1600m (3rd in 1995).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: false },
       { id: "ha-c5", category: "career", title: "Challenge the Yasuda Kinen", description: "Sprint fiercely against Tokyo\u2019s premier milers (3rd in 1995).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
-      { id: "ha-c6", category: "career", title: "Contend in the Keio Hai Spring Cup", description: "Carry his warm powerhouse speed over Tokyo\u2019s 1400m.", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false },
+      { id: "ha-c6", category: "career", title: "Contend in the Keio Hai Spring Cup", description: "Carry her warm powerhouse speed over Tokyo\u2019s 1400m.", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false },
       { id: "ha-c7", category: "career", title: "Contend in the Silk Road Stakes", description: "Keep winter sprint conditioning bright and buoyant.", targetRaceId: "silk-road-stakes", progressTarget: 1, isMandatory: false },
       { id: "ha-c8", category: "career", title: "Gentle Giant Sprint Record", description: "Win 4+ sprint/mile fixtures proving size and grace go hand-in-hand.", progressTarget: 4, isMandatory: false }
     ],
@@ -24603,14 +25246,15 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "hokko-tarumae": {
     career: [
-      { id: "ht-c1", category: "career", title: "Win the Champions Cup", description: "Capture Chukyo\u2019s 1800m dirt G1 like his 2014 crowning run.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
-      { id: "ht-c2", category: "career", title: "Win the Antares Stakes", description: "Dominate Hanshin\u2019s 1800m spring dirt G3 (2013).", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ht-c3", category: "career", title: "Challenge the February Stakes", description: "Strive for victory at Tokyo\u2019s 1600m dirt G1 (2nd in 2014, 3rd in 2013).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "ht-c4", category: "career", title: "Challenge the Dubai World Cup", description: "Represent Tomakomai and Japan at Meydan\u2019s 2000m dirt G1 (contested 2014\u20132015).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: true },
-      { id: "ht-c5", category: "career", title: "Contend in the Al Maktoum Challenge", description: "Prepare for Dubai World Cup Night on Meydan\u2019s sandy oval.", targetRaceId: "al-maktoum-challenge", progressTarget: 1, isMandatory: false },
-      { id: "ht-c6", category: "career", title: "Contend in the Musashino Stakes", description: "Build Tokyo 1600m dirt confidence.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ht-c7", category: "career", title: "Contend in the Sirius Stakes", description: "Add 2000m dirt stamina tests across central sand venues.", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ht-c8", category: "career", title: "Ten-G1/JpnI Record Holder", description: "Secure 7+ dirt victories honoring Japan\u2019s first 10-G1/JpnI dirt titan.", progressTarget: 7, isMandatory: false }
+      { id: "ht-c1", category: "career", title: "Win the Champions Cup", description: "Capture Chukyo\u2019s 1800m dirt G1 like her 2014 crowning run.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
+      { id: "ht-c2", category: "career", title: "Win the Kawasaki Kinen (Three-Peat)", description: "Dominate Kawasaki\u2019s 2100m JpnI staying fixture (2014\u20132016).", targetRaceId: "kawasaki-kinen", progressTarget: 1, isMandatory: true },
+      { id: "ht-c3", category: "career", title: "Win the Tokyo Daishoten", description: "Rule Oi\u2019s December 29 international dirt G1 finale (2013 & 2014).", targetRaceId: "tokyo-daishoten", progressTarget: 1, isMandatory: false },
+      { id: "ht-c4", category: "career", title: "Win the Teio Sho", description: "Capture Oi\u2019s 2000m mid-year JpnI crown (2013 & 2015).", targetRaceId: "teio-sho", progressTarget: 1, isMandatory: false },
+      { id: "ht-c5", category: "career", title: "Win the Kashiwa Kinen", description: "Kick off her JpnI haul at Funabashi\u2019s 1600m flagship (2013).", targetRaceId: "kashiwa-kinen", progressTarget: 1, isMandatory: false },
+      { id: "ht-c6", category: "career", title: "Win the JBC Classic", description: "Conquer Japan\u2019s itinerant 2000m JpnI dirt championship (2013).", targetRaceId: "jbc-classic", progressTarget: 1, isMandatory: false },
+      { id: "ht-c7", category: "career", title: "Challenge the February Stakes", description: "Strive for victory at Tokyo\u2019s 1600m dirt G1 (2nd in 2014, 3rd in 2013).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: false },
+      { id: "ht-c8", category: "career", title: "Challenge the Dubai World Cup", description: "Represent Tomakomai and Japan at Meydan\u2019s 2000m dirt G1 (contested 2014\u20132015).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: true },
+      { id: "ht-c9", category: "career", title: "Ten-G1/JpnI Record Holder", description: "Secure 7+ dirt victories honoring Japan\u2019s first 10-G1/JpnI dirt titan.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
       { id: "ht-p1", category: "personal", title: "Hometown Tourism Broadcasts", description: "Share Tomakomai pride and calm study notes between intense sand sessions.", progressTarget: 2 }
@@ -24655,7 +25299,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "io-c4", category: "career", title: "Challenge the Mainichi Okan", description: "Join the legendary 1989 clash with Oguri Cap (2nd).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
       { id: "io-c5", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Stand tall with the Heisei Big Three (3rd in 1989).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "io-c6", category: "career", title: "Challenge the Hanshin Daishoten", description: "Prove staying toughness over 3000m.", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: false },
-      { id: "io-c7", category: "career", title: "Challenge the Champions Cup", description: "Honor his Oi regional dirt origins on JRA\u2019s top sand stage.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false },
+      { id: "io-c7", category: "career", title: "Challenge the Champions Cup", description: "Honor her Oi regional dirt origins on JRA\u2019s top sand stage.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false },
       { id: "io-c8", category: "career", title: "Heisei Big Three Legend", description: "Score 5+ graded wins uniting dirt toughness and turf majesty.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
@@ -24675,9 +25319,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "if-c1", category: "career", title: "Win the Asahi Hai Futurity Stakes", description: "Take the 1989 juvenile turf G1 crown with fearless front-running pace.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1, isMandatory: true },
       { id: "if-c2", category: "career", title: "Win the Kyodo News Hai", description: "Command Tokyo\u2019s 1800m winter Classic trial (1990).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "if-c3", category: "career", title: "Win the Tokyo Yushun (Japanese Derby)", description: "Lead wire-to-wire before 196,517 roaring fans (1990).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
-      { id: "if-c4", category: "career", title: "Challenge the Satsuki Sho", description: "Relive his fierce Classic battle against Haku Taisei (2nd in 1990).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
+      { id: "if-c4", category: "career", title: "Challenge the Satsuki Sho", description: "Relive her fierce Classic battle against Haku Taisei (2nd in 1990).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "if-c5", category: "career", title: "Yayoi Sho Trial", description: "Build spring momentum over Nakayama\u2019s 2000m.", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
-      { id: "if-c6", category: "career", title: "Defend the Kikuka Sho Horizon", description: "Aim for the autumn Classic stage his short 8-start career missed.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
+      { id: "if-c6", category: "career", title: "Defend the Kikuka Sho Horizon", description: "Aim for the autumn Classic stage her short 8-start career missed.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
       { id: "if-c7", category: "career", title: "Protect Her Hard-Working Legs", description: "Record 4+ graded wins while avoiding overwork injuries.", progressTarget: 4, isMandatory: false },
       { id: "if-c8", category: "career", title: "Nakayama Call Across Seasons", description: "Test older-horse endurance at the Arima Kinen.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false }
     ],
@@ -24697,7 +25341,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "jp-c1", category: "career", title: "Win the Tokyo Yushun (Japanese Derby)", description: "Roar down Fuchu\u2019s 2400m straight to conquer the 2001 Derby.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "jp-c2", category: "career", title: "Win the Japan Cup", description: "Defeat TM Opera O in Tokyo\u2019s 2400m autumn championship (2001).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
-      { id: "jp-c3", category: "career", title: "Win the Kyodo News Hai", description: "Launch his 2001 Classic year at Tokyo (1800m G3).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "jp-c3", category: "career", title: "Win the Kyodo News Hai", description: "Launch her 2001 Classic year at Tokyo (1800m G3).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "jp-c4", category: "career", title: "Challenge the Satsuki Sho", description: "Battle Agnes Tachyon over Nakayama\u2019s 2000m (3rd in 2001).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "jp-c5", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Kyoto\u2019s 3200m crown (2nd in 2002).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "jp-c6", category: "career", title: "Challenge the Kikuka Sho", description: "Show relentless heart across Kyoto\u2019s 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
@@ -24721,7 +25365,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ksm-c1", category: "career", title: "Win the Swan Stakes", description: "Burn up Kyoto\u2019s 1400m in blazing record time (1991).", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: true },
       { id: "ksm-c2", category: "career", title: "Challenge the Mile Championship", description: "Run bravely against Daitaku Helios & Daiichi Ruby (3rd in 1991).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
       { id: "ksm-c3", category: "career", title: "Challenge the Sprinters Stakes", description: "Rewrite fate safely and cross Nakayama\u2019s 1200m finish line victorious.", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
-      { id: "ksm-c4", category: "career", title: "Challenge the Yasuda Kinen", description: "Show Tokyo milers his fragile, radiant sprint-mile genius.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
+      { id: "ksm-c4", category: "career", title: "Challenge the Yasuda Kinen", description: "Show Tokyo milers her fragile, radiant sprint-mile genius.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "ksm-c5", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Chase Chukyo\u2019s 1200m sprint crown with healthy stride care.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
       { id: "ksm-c6", category: "career", title: "Keep the Miracle Alive", description: "Score 3+ graded sprint/mile wins without sustaining a single injury.", progressTarget: 3, isMandatory: false },
       { id: "ksm-c7", category: "career", title: "Keio Hai Spring Cup Trial", description: "Build dazzling spring velocity down Tokyo\u2019s 1400m stretch.", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false }
@@ -24746,8 +25390,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ka-c4", category: "career", title: "Win the Mainichi Okan", description: "Blast out front across Tokyo\u2019s 1800m G2 (1984).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
       { id: "ka-c5", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Take the classic autumn 3yo trial (1983).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "ka-c6", category: "career", title: "Win the Keihan Hai", description: "Flash middle-distance versatility in Kyoto\u2019s 1984 G3.", targetRaceId: "keihan-hai", progressTarget: 1, isMandatory: false },
-      { id: "ka-c7", category: "career", title: "Challenge the Arima Kinen", description: "Relive his bold battle with Symboli Rudolf (2nd in 1984).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "ka-c8", category: "career", title: "Pioneer of Japan\u2019s World Stage", description: "Claim 6+ graded turf victories honoring his trailblazing 1984 campaign.", progressTarget: 6, isMandatory: false }
+      { id: "ka-c7", category: "career", title: "Challenge the Arima Kinen", description: "Relive her bold battle with Symboli Rudolf (2nd in 1984).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
+      { id: "ka-c8", category: "career", title: "Pioneer of Japan\u2019s World Stage", description: "Claim 6+ graded turf victories honoring her trailblazing 1984 campaign.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "ka-p1", category: "personal", title: "Simple Meals & Honest Grit", description: "Keep her feet grounded and spirits blazing between monumental G1 showdowns.", progressTarget: 2 }
@@ -24786,15 +25430,15 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "king-halo": {
     career: [
-      { id: "kh-c1", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Claim his unforgettable emotional 2000 G1 sprint victory at Chukyo.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
+      { id: "kh-c1", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Claim her unforgettable emotional 2000 G1 sprint victory at Chukyo.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
       { id: "kh-c2", category: "career", title: "Win the Nakayama Kinen", description: "Display classy versatility over 1800m (1999).", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
       { id: "kh-c3", category: "career", title: "Win the Tokyo Shimbun Hai", description: "Storm to victory in Tokyo\u2019s 1600m winter G3 (1999).", targetRaceId: "tokyo-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "kh-c4", category: "career", title: "Challenge the Satsuki Sho", description: "Battle Special Week & Seiun Sky (2nd in 1998).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "kh-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Stand tall in the Golden Generation\u2019s 2400m Classic.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "kh-c6", category: "career", title: "Challenge the Mile Championship", description: "Sprint late in Kyoto\u2019s 1600m autumn G1 (2nd in 1999).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: false },
       { id: "kh-c7", category: "career", title: "Challenge the Sprinters Stakes", description: "Push for a sprint G1 double (3rd in 1999 & 2000).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: false },
-      { id: "kh-c8", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Prove his grit against middle-distance kings.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "kh-c9", category: "career", title: "First-Rate King\u2019s Pride", description: "Claim 5+ graded victories silencing every doubt about his lineage.", progressTarget: 5, isMandatory: false }
+      { id: "kh-c8", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Prove her grit against middle-distance kings.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
+      { id: "kh-c9", category: "career", title: "First-Rate King\u2019s Pride", description: "Claim 5+ graded victories silencing every doubt about her lineage.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "kh-p1", category: "personal", title: "Running for Her Own Applause", description: "Release the sting of her mother\u2019s expectations and celebrate her own triumph.", progressTarget: 2 }
@@ -24816,9 +25460,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "kis-c4", category: "career", title: "Challenge the Osaka Hai", description: "Lead fiercely across Hanshin\u2019s 2000m spring G1 (2nd in 2019).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
       { id: "kis-c5", category: "career", title: "Challenge the Takarazuka Kinen", description: "Show relentless front-running spirit (2nd in 2019 & 2020).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "kis-c6", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Set brave fractions across Tokyo\u2019s 2000m (3rd in 2018).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "kis-c7", category: "career", title: "Challenge the Hong Kong Vase", description: "Test his staying heart at Sha Tin\u2019s 2400m G1.", targetRaceId: "hk-vase", progressTarget: 1, isMandatory: false },
+      { id: "kis-c7", category: "career", title: "Challenge the Hong Kong Vase", description: "Test her staying heart at Sha Tin\u2019s 2400m G1.", targetRaceId: "hk-vase", progressTarget: 1, isMandatory: false },
       { id: "kis-c8", category: "career", title: "Contend in the Kobe Shimbun Hai", description: "Build autumn Classic momentum at Hanshin (2nd in 2017).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
-      { id: "kis-c9", category: "career", title: "Relentless Iron Pacemaker", description: "Record 4+ graded wins celebrating his unforgettable heart.", progressTarget: 4, isMandatory: false }
+      { id: "kis-c9", category: "career", title: "Relentless Iron Pacemaker", description: "Record 4+ graded wins celebrating her unforgettable heart.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "ksk-p1", category: "personal", title: "Creative Sketches & Clear Pace", description: "Channel passionate creative energy into disciplined pacing rather than burning out early.", progressTarget: 2 }
@@ -24839,10 +25483,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "kb-c3", category: "career", title: "Win the Japan Cup", description: "Command Tokyo\u2019s 2400m championship from the front (2016).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "kb-c4", category: "career", title: "Win the Osaka Hai", description: "Capture Hanshin\u2019s inaugural 2000m G1 Osaka Hai (2017).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
       { id: "kb-c5", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Prevail through epic Tokyo mud and rain (2017).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "kb-c6", category: "career", title: "Win the Arima Kinen", description: "Close out his 7-G1 legend with a festival finale (2017).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "kb-c7", category: "career", title: "Win the Spring Stakes", description: "Announce his Classic arrival at Nakayama (2015).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
+      { id: "kb-c6", category: "career", title: "Win the Arima Kinen", description: "Close out her 7-G1 legend with a festival finale (2017).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
+      { id: "kb-c7", category: "career", title: "Win the Spring Stakes", description: "Announce her Classic arrival at Nakayama (2015).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
       { id: "kb-c8", category: "career", title: "Win the St Lite Kinen", description: "Take Nakayama\u2019s 2200m Kikuka Sho prep (2015).", targetRaceId: "st-lite-kinen", progressTarget: 1, isMandatory: false },
-      { id: "kb-c9", category: "career", title: "Win the Kyoto Daishoten", description: "Kick off his soaring 2016 autumn in effortless control.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
+      { id: "kb-c9", category: "career", title: "Win the Kyoto Daishoten", description: "Kick off her soaring 2016 autumn in effortless control.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
       { id: "kb-c10", category: "career", title: "Matsuri Legend of Seven Crowns", description: "Accumulate 8+ graded victories worthy of a two-time Horse of the Year.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
@@ -24863,10 +25507,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "log-c2", category: "career", title: "Win the Satsuki Sho", description: "Smash the race record across Nakayama\u2019s 2000m Classic (2013).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "log-c3", category: "career", title: "Win the Spring Stakes", description: "Command Nakayama\u2019s 1800m Classic trial (2013).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
       { id: "log-c4", category: "career", title: "Win the Yasuda Kinen", description: "Stun Maurice to end a 3-year drought in Tokyo\u2019s 1600m G1 (2016).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: true },
-      { id: "log-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Test 2400m stamina against his 2013 Classic peers.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
+      { id: "log-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Test 2400m stamina against her 2013 Classic peers.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
       { id: "log-c6", category: "career", title: "Challenge the Nakayama Kinen", description: "Show strong middle-distance poise over 1800m (2nd in 2015).", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
-      { id: "log-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Take his gutsy front-running craft onto Tokyo\u2019s 2000m G1 stage.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "log-c8", category: "career", title: "Comeback Champion Spirit", description: "Record 5+ graded wins celebrating his enduring fighting heart.", progressTarget: 5, isMandatory: false }
+      { id: "log-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Take her gutsy front-running craft onto Tokyo\u2019s 2000m G1 stage.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
+      { id: "log-c8", category: "career", title: "Comeback Champion Spirit", description: "Record 5+ graded wins celebrating her enduring fighting heart.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "lgt-p1", category: "personal", title: "Patience Through Long Droughts", description: "Stay resilient and proud through quiet seasons before hitting peak form again.", progressTarget: 2 }
@@ -24932,7 +25576,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "mc-c1", category: "career", title: "Win the Kikuka Sho", description: "Emerge from the autumn shadows to conquer Kyoto\u2019s 3000m Classic (2001).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "mc-c2", category: "career", title: "Win the Arima Kinen", description: "Defeat TM Opera O in Nakayama\u2019s 2500m winter finale (2001).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "mc-c3", category: "career", title: "Win the Tenno Sho (Spring)", description: "Affirm his staying reign across Kyoto\u2019s 3200m marathon (2002).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
+      { id: "mc-c3", category: "career", title: "Win the Tenno Sho (Spring)", description: "Affirm her staying reign across Kyoto\u2019s 3200m marathon (2002).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "mc-c4", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Journey to ParisLongchamp\u2019s shadowed turf stage (contested 2002).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
       { id: "mc-c5", category: "career", title: "Contend in the St Lite Kinen", description: "Test autumn staying awakening at Nakayama (4th in 2001).", targetRaceId: "st-lite-kinen", progressTarget: 1, isMandatory: false },
       { id: "mc-c6", category: "career", title: "Contend in the Nikkei Sho", description: "Keep disciplined long-distance rhythm in Nakayama\u2019s 2500m G2.", targetRaceId: "nikkei-sho", progressTarget: 1, isMandatory: false },
@@ -24954,13 +25598,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "marche-lorraine": {
     career: [
       { id: "ml-c1", category: "career", title: "Win the Breeders\u2019 Cup Distaff (US Grade 1)", description: "Shock the racing world at Del Mar over 1811m dirt (2021).", targetRaceId: "breeders-cup-distaff", progressTarget: 1, isMandatory: true },
-      { id: "ml-c2", category: "career", title: "Challenge the Champions Cup", description: "Honor her historic dirt breakthrough on Japan\u2019s premier 1800m sand G1.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
-      { id: "ml-c3", category: "career", title: "Contend in the February Stakes", description: "Test Tokyo\u2019s 1600m dirt G1 grit against Japan\u2019s best.", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ml-c4", category: "career", title: "Contend in the La Canada Stakes (US G3)", description: "Experience California dirt mares stakes at Santa Anita.", targetRaceId: "la-canada-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ml-c5", category: "career", title: "Contend in the Gulfstream Park Oaks", description: "Test bold North American dirt stamina.", targetRaceId: "gulfstream-park-oaks", progressTarget: 1, isMandatory: false },
-      { id: "ml-c6", category: "career", title: "Contend in the Sirius Stakes", description: "Sharpen 2000m JRA dirt endurance.", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ml-c7", category: "career", title: "Contend in the Antares Stakes", description: "Build late-blooming sand confidence at Hanshin.", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
-      { id: "ml-c8", category: "career", title: "World-Shocking Sand Queen", description: "Score 4+ dirt victories across Japan and the United States.", progressTarget: 4, isMandatory: false }
+      { id: "ml-c2", category: "career", title: "Win the Ladies' Prelude", description: "Launch her 2020 graded winning streak at Oi (NAR JpnII).", targetRaceId: "ladies-prelude", progressTarget: 1, isMandatory: false },
+      { id: "ml-c3", category: "career", title: "Win the TCK Jo-o Hai", description: "Seize Oi\u2019s winter 1800m fillies-and-mares dirt title (2021, NAR JpnIII).", targetRaceId: "tck-jo-o-hai", progressTarget: 1, isMandatory: false },
+      { id: "ml-c4", category: "career", title: "Win the Empress Hai", description: "Conquer Kawasaki\u2019s 2100m dirt mares championship (2021, NAR JpnII).", targetRaceId: "empress-hai", progressTarget: 1, isMandatory: true },
+      { id: "ml-c5", category: "career", title: "Win the Breeders' Gold Cup", description: "Command Mombetsu\u2019s 2000m dirt mares test ahead of Del Mar (2021, NAR JpnIII).", targetRaceId: "breeders-gold-cup", progressTarget: 1, isMandatory: false },
+      { id: "ml-c6", category: "career", title: "Challenge the JBC Ladies' Classic", description: "Battle for the NAR JpnI mares crown where she placed 3rd in 2020.", targetRaceId: "jbc-ladies-classic", progressTarget: 1, isMandatory: true },
+      { id: "ml-c7", category: "career", title: "Challenge the Heian Stakes", description: "Face top male JRA dirt contenders where she placed 3rd (2021, G3).", targetRaceId: "heian-stakes", progressTarget: 1, isMandatory: false },
+      { id: "ml-c8", category: "career", title: "Contend in the Saudi Cup", description: "Cap her bold career on Riyadh\u2019s global dirt stage (6th in 2022, G1).", targetRaceId: "saudi-cup", progressTarget: 1, isMandatory: false },
+      { id: "ml-c9", category: "career", title: "World-Shocking Sand Queen", description: "Score 4+ graded dirt victories honoring her 5 G1/JpnI\u2013JpnIII wins.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "ml-p1", category: "personal", title: "Quiet Confidence Beyond the Puppet", description: "Speak her own bold dreams aloud without hiding behind shy jokes.", progressTarget: 2 }
@@ -24977,11 +25622,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "maruzensky": {
     career: [
       { id: "mz-c1", category: "career", title: "Win the Asahi Hai Futurity Stakes", description: "Crush the 1976 juvenile championship by 13 lengths like the Supercar.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1, isMandatory: true },
-      { id: "mz-c2", category: "career", title: "Claim the Forbidden Tokyo Yushun", description: "Run the 2400m Derby foreign-bred rules barred him from in 1977.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
+      { id: "mz-c2", category: "career", title: "Claim the Forbidden Tokyo Yushun", description: "Run the 2400m Derby foreign-bred rules barred her from in 1977.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "mz-c3", category: "career", title: "Claim the Satsuki Sho", description: "Unleash unmatched speed down Nakayama\u2019s Classic stretch.", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
       { id: "mz-c4", category: "career", title: "Command the Yasuda Kinen", description: "Show Tokyo\u2019s 1600m mile division what pure perfection looks like.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "mz-c5", category: "career", title: "Challenge the Arima Kinen", description: "Bring vintage flair to Nakayama\u2019s grand winter festival.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
-      { id: "mz-c6", category: "career", title: "Unbeaten 8-for-8 Spirit", description: "Win 6+ turf races with dominant speed honoring his flawless 8-start record.", progressTarget: 6, isMandatory: false },
+      { id: "mz-c6", category: "career", title: "Unbeaten 8-for-8 Spirit", description: "Win 6+ turf races with dominant speed honoring her flawless 8-start record.", progressTarget: 6, isMandatory: false },
       { id: "mz-c7", category: "career", title: "Mainichi Okan Turbo Test", description: "Cruise ahead effortlessly over Tokyo\u2019s 1800m turf G2.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false }
     ],
     personal: [
@@ -24999,13 +25644,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "marvelous-sunday": {
     career: [
       { id: "ms-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Claim Hanshin\u2019s 2200m Grand Prix crown in marvelous style (1997).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
-      { id: "ms-c2", category: "career", title: "Win the Epsom Cup", description: "Secure his 1996 graded breakthrough over Tokyo\u2019s 1800m G3.", targetRaceId: "epsom-cup", progressTarget: 1, isMandatory: false },
+      { id: "ms-c2", category: "career", title: "Win the Epsom Cup", description: "Secure her 1996 graded breakthrough over Tokyo\u2019s 1800m G3.", targetRaceId: "epsom-cup", progressTarget: 1, isMandatory: false },
       { id: "ms-c3", category: "career", title: "Back-to-Back Sapporo Kinen", description: "Dominate Hokkaido\u2019s 2000m summer feature twice (1996 & 1997).", targetRaceId: "sapporo-kinen", progressTarget: 1, isMandatory: true },
-      { id: "ms-c4", category: "career", title: "Win the Asahi Challenge Cup", description: "Keep his sensational 1996 streak rolling at 2000m.", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: false },
+      { id: "ms-c4", category: "career", title: "Win the Asahi Challenge Cup", description: "Keep her sensational 1996 streak rolling at 2000m.", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: false },
       { id: "ms-c5", category: "career", title: "Challenge the Arima Kinen", description: "Stand proudly with Mayano Top Gun & Sakura Laurel (2nd in 1996 & 1997).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "ms-c6", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Kyoto\u2019s 3200m crown (3rd in 1997).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "ms-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Clash fiercely with Air Groove & Bubble Gum Fellow.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "ms-c8", category: "career", title: "Marvelous Ten-Win Spirit", description: "Log 5+ graded victories celebrating his radiant 10-for-15 consistency.", progressTarget: 5, isMandatory: false }
+      { id: "ms-c8", category: "career", title: "Marvelous Ten-Win Spirit", description: "Log 5+ graded victories celebrating her radiant 10-for-15 consistency.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "ms-p1", category: "personal", title: "Marvelous Mood Check-Ins", description: "Keep her sunny worldview balanced with real hydration and sleep.", progressTarget: 2 }
@@ -25023,8 +25668,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "mf-c1", category: "career", title: "Win the Kikuka Sho", description: "Follow the omens straight to Kyoto\u2019s 3000m Classic crown (1997).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "mf-c2", category: "career", title: "Win the Kobe Shimbun Hai", description: "Take Hanshin\u2019s 2400m autumn Classic trial (1997).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: true },
-      { id: "mf-c3", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Keep his miraculous 1997 autumn surge blazing at Kyoto (G2).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
-      { id: "mf-c4", category: "career", title: "Challenge the Kinko Sho / Spring Return", description: "Test older-horse fortune in spring middle-distance G2s.", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
+      { id: "mf-c3", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Keep her miraculous 1997 autumn surge blazing at Kyoto (G2).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
+      { id: "mf-c4", category: "career", title: "Challenge the Kinko Sho", description: "Test older-horse fortune in Chukyo\u2019s spring 2000m G2.", targetRaceId: "kinko-sho", progressTarget: 1, isMandatory: false },
       { id: "mf-c5", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Aim for a second long-distance blessing at Kyoto\u2019s 3200m.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "mf-c6", category: "career", title: "Challenge the Arima Kinen", description: "Wrap the season under lucky winter stars at Nakayama.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "mf-c7", category: "career", title: "Challenge the Takarazuka Kinen", description: "Bring cheerful fortune to Hanshin\u2019s summer Grand Prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
@@ -25047,7 +25692,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mt-c1", category: "career", title: "Win the Diamond Stakes", description: "Claim Tokyo\u2019s 3400m winter staying G3 (1993).", targetRaceId: "diamond-stakes", progressTarget: 1, isMandatory: true },
       { id: "mt-c2", category: "career", title: "Win the Meguro Kinen", description: "Show Tokyo 2500m staying class in the 1993 G2.", targetRaceId: "meguro-kinen", progressTarget: 1, isMandatory: true },
       { id: "mt-c3", category: "career", title: "Win the American Jockey Club Cup", description: "Triumph over Nakayama\u2019s 2200m winter G2 (1994).", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
-      { id: "mt-c4", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor his 1995 Takamatsunomiya Hai victory (G2 2000m era).", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
+      { id: "mt-c4", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor her 1995 Takamatsunomiya Hai victory (G2 2000m era).", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: false },
       { id: "mt-c5", category: "career", title: "Challenge the Kikuka Sho", description: "Show earnest heart behind Rice Shower & Mihono Bourbon (3rd in 1992).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
       { id: "mt-c6", category: "career", title: "Challenge the Japan Cup", description: "Stand tall alongside global guests at Tokyo (3rd in 1994).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "mt-c7", category: "career", title: "Challenge the Arima Kinen", description: 'Bring cheerful "Ei, Ei, Mun!" grit to Nakayama\u2019s winter stage.', targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
@@ -25115,7 +25760,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "mejiro-ardan": {
     career: [
       { id: "ma-c1", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Duel Sakura Chiyono O in the unforgettable 1988 Derby (2nd).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
-      { id: "ma-c2", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor his 1989 Takamatsunomiya Hai (G2 2000m era) triumph.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
+      { id: "ma-c2", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor her 1989 Takamatsunomiya Hai (G2 2000m era) triumph.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
       { id: "ma-c3", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Strive for G1 redemption across Tokyo\u2019s 2000m (3rd 1989, 2nd 1990).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
       { id: "ma-c4", category: "career", title: "Challenge the Japan Cup", description: "Display poised strength against global turf stars.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "ma-c5", category: "career", title: "Challenge the Yasuda Kinen", description: "Bring sharp mile-to-middle form down Tokyo\u2019s broad stretch.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
@@ -25142,7 +25787,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mb-c3", category: "career", title: "Win the American Jockey Club Cup", description: "Claim Nakayama\u2019s 2200m winter G2 (1998).", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
       { id: "mb-c4", category: "career", title: "Win the Hanshin Daishoten", description: "Command Hanshin\u2019s 3000m spring marathon prep (1998).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: true },
       { id: "mb-c5", category: "career", title: "Win the Nikkei Shinshun Hai", description: "Take Kyoto\u2019s 2400m winter G2 in relaxed closing rhythm (1999).", targetRaceId: "nikkei-shinshun-hai", progressTarget: 1, isMandatory: false },
-      { id: "mb-c6", category: "career", title: "Win the Kyodo News Hai", description: "Secure his early 1997 three-year-old 1800m G3.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "mb-c6", category: "career", title: "Win the Kyodo News Hai", description: "Secure her early 1997 three-year-old 1800m G3.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "mb-c7", category: "career", title: "Challenge the Kikuka Sho", description: "Show unhurried stamina across Kyoto\u2019s 3000m (3rd in 1997).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
       { id: "mb-c8", category: "career", title: "Challenge the Arima Kinen", description: "Close the season battling the Golden Generation (2nd in 1998).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "mb-c9", category: "career", title: "Unfazed Stayer\u2019s Seven Crowns", description: "Collect 6+ graded turf victories across long-distance classics.", progressTarget: 6, isMandatory: false }
@@ -25211,11 +25856,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "mp-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Stun the nation with a fearless wire-to-wire escape (1992).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "mp-c2", category: "career", title: "Win the Arima Kinen", description: "Complete the outrageous 1992 Grand Prix front-running sweep at Nakayama.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "mp-c3", category: "career", title: "Win the Sapporo Kinen", description: "Open his turf comeback in Hokkaido\u2019s 2000m feature (1991).", targetRaceId: "sapporo-kinen", progressTarget: 1, isMandatory: false },
+      { id: "mp-c3", category: "career", title: "Win the Sapporo Kinen", description: "Open her turf comeback in Hokkaido\u2019s 2000m feature (1991).", targetRaceId: "sapporo-kinen", progressTarget: 1, isMandatory: false },
       { id: "mp-c4", category: "career", title: "Win the Niigata Daishoten", description: "Take the 1992 2000m summer G3 from the front.", targetRaceId: "niigata-daishoten", progressTarget: 1, isMandatory: false },
       { id: "mp-c5", category: "career", title: "Win the Hanshin Daishoten", description: "Shock stayers with brave front-running grit over 3000m (1993).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: true },
       { id: "mp-c6", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Hold bold tempo over Kyoto\u2019s 3200m marathon (3rd in 1993).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
-      { id: "mp-c7", category: "career", title: "Contend in the Kyoto Daishoten", description: "Keep his joyful bold escapes flowing through autumn.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
+      { id: "mp-c7", category: "career", title: "Contend in the Kyoto Daishoten", description: "Keep her joyful bold escapes flowing through autumn.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
       { id: "mp-c8", category: "career", title: "Underdog Escape Legend", description: "Earn 5+ graded wins proving courage turns chaos into glory.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
@@ -25255,14 +25900,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "mejiro-ryan": {
     career: [
-      { id: "mry-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Defeat Mejiro McQueen to seize his crowning 1991 Grand Prix G1.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
+      { id: "mry-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Defeat Mejiro McQueen to seize her crowning 1991 Grand Prix G1.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "mry-c2", category: "career", title: "Win the Yayoi Sho", description: "Break through Nakayama\u2019s 2000m Classic trial (1990).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
       { id: "mry-c3", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Take Kyoto\u2019s 2200m autumn Classic trial (1990).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "mry-c4", category: "career", title: "Win the Nikkei Sho", description: "Prove late-career staying strength at Nakayama (1992).", targetRaceId: "nikkei-sho", progressTarget: 1, isMandatory: false },
       { id: "mry-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Relive the 1990 Derby duel against Ines Fujin (2nd).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "mry-c6", category: "career", title: "Challenge the Arima Kinen", description: "Stand brave against Oguri Cap\u2019s miracle finale (2nd in 1990).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "mry-c7", category: "career", title: "Challenge the Satsuki Sho", description: "Battle his strong 1990 Classic cohort (3rd).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
-      { id: "mry-c8", category: "career", title: "Honest Muscle & Heart", description: "Secure 5+ graded wins celebrating his steadfast work ethic.", progressTarget: 5, isMandatory: false }
+      { id: "mry-c7", category: "career", title: "Challenge the Satsuki Sho", description: "Battle her strong 1990 Classic cohort (3rd).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
+      { id: "mry-c8", category: "career", title: "Honest Muscle & Heart", description: "Secure 5+ graded wins celebrating her steadfast work ethic.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "mr-p1", category: "personal", title: "Manga Breaks & Confidence Boosts", description: "Balance earnest weight-room discipline with cozy romance-manga afternoons.", progressTarget: 2 }
@@ -25281,7 +25926,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mbn-c1", category: "career", title: "Win the Asahi Hai Futurity Stakes", description: "Charge unbeaten to the 1991 juvenile turf G1 crown.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1, isMandatory: false },
       { id: "mbn-c2", category: "career", title: "Win the Satsuki Sho & Tokyo Yushun", description: "Dominate the 1992 Classic Double wire-to-wire.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
       { id: "mbn-c3", category: "career", title: "Win the Spring Stakes", description: "Crush Nakayama\u2019s 1800m Classic trial (1992).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
-      { id: "mbn-c4", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Extend his unbeaten streak in Kyoto\u2019s 2200m trial (1992).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
+      { id: "mbn-c4", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Extend her unbeaten streak in Kyoto\u2019s 2200m trial (1992).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "mbn-c5", category: "career", title: "Kikuka Sho Triple Crown Duel", description: "Stand against Rice Shower across Kyoto\u2019s 3000m (2nd in 1992).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "mbn-c6", category: "career", title: "Defy the Injury Cutoff", description: "Stay sound beyond 1992 to test older stars in the Takarazuka Kinen.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "mbn-c7", category: "career", title: "Slope-Training Supremacy", description: "Complete 5+ graded turf victories with flawless pacing discipline.", progressTarget: 5, isMandatory: false },
@@ -25305,10 +25950,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "mrcb-c2", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Sweep Tokyo\u2019s 2000m older-horse crown (1984).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
       { id: "mrcb-c3", category: "career", title: "Win the Yayoi Sho", description: "Command Nakayama\u2019s 2000m spring trial (1983).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
       { id: "mrcb-c4", category: "career", title: "Challenge the Japan Cup", description: "Face Symboli Rudolf & Katsuragi Ace on the 1984 global stage.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
-      { id: "mrcb-c5", category: "career", title: "Challenge the Arima Kinen", description: "Run his free-spirited race in Nakayama\u2019s 2500m winter test (3rd in 1984).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
-      { id: "mrcb-c6", category: "career", title: "Kyodo News Hai Origin", description: "Begin his soaring Classic tale over Tokyo\u2019s 1800m.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
-      { id: "mrcb-c7", category: "career", title: "Contend in the Tenno Sho (Spring)", description: "Honor his carefree spirit across Kyoto\u2019s 3200m marathon.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
-      { id: "mrcb-c8", category: "career", title: "Free-Spirited Triple Crown Legend", description: "Accumulate 6+ graded turf victories on his own terms.", progressTarget: 6, isMandatory: false }
+      { id: "mrcb-c5", category: "career", title: "Challenge the Arima Kinen", description: "Run her free-spirited race in Nakayama\u2019s 2500m winter test (3rd in 1984).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
+      { id: "mrcb-c6", category: "career", title: "Kyodo News Hai Origin", description: "Begin her soaring Classic tale over Tokyo\u2019s 1800m.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "mrcb-c7", category: "career", title: "Contend in the Tenno Sho (Spring)", description: "Honor her carefree spirit across Kyoto\u2019s 3200m marathon.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
+      { id: "mrcb-c8", category: "career", title: "Free-Spirited Triple Crown Legend", description: "Accumulate 6+ graded turf victories on her own terms.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "mcb-p1", category: "personal", title: "Wanderer\u2019s Sky & Open Maps", description: "Give her room to breathe instead of trapping her in rigid lectures.", progressTarget: 2 }
@@ -25325,8 +25970,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "nakayama-festa": {
     career: [
       { id: "nf-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Outduel Buena Vista to capture Hanshin\u2019s 2200m Grand Prix (2010).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
-      { id: "nf-c2", category: "career", title: "French Arc Campaign (Prix Foy & Arc)", description: "Conquer both ParisLongchamp milestones after his unforgettable 2010 runner-up double.", targetRaceId: "prix-arc-de-triomphe", targetRaceIds: ["prix-foy", "prix-arc-de-triomphe"], progressTarget: 2, isMandatory: true },
-      { id: "nf-c3", category: "career", title: "Win the Tokyo Sports Hai Nisai Stakes", description: "Land his sharp 2008 juvenile G3 breakthrough.", targetRaceId: "tokyo-sports-hai-nisai-stakes", progressTarget: 1, isMandatory: false },
+      { id: "nf-c2", category: "career", title: "French Arc Campaign (Prix Foy & Arc)", description: "Conquer both ParisLongchamp milestones after her unforgettable 2010 runner-up double.", targetRaceId: "prix-arc-de-triomphe", targetRaceIds: ["prix-foy", "prix-arc-de-triomphe"], progressTarget: 2, isMandatory: true },
+      { id: "nf-c3", category: "career", title: "Win the Tokyo Sports Hai Nisai Stakes", description: "Land her sharp 2008 juvenile G3 breakthrough.", targetRaceId: "tokyo-sports-hai-nisai-stakes", progressTarget: 1, isMandatory: false },
       { id: "nf-c4", category: "career", title: "Win the St Lite Kinen", description: "Claim Nakayama\u2019s 2200m autumn Classic trial (2009).", targetRaceId: "st-lite-kinen", progressTarget: 1, isMandatory: false },
       { id: "nf-c5", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Finish bravely in Japan\u2019s 2400m Classic (4th in 2009).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "nf-c6", category: "career", title: "Challenge the Satsuki Sho", description: "Defy the odds in Nakayama\u2019s 2000m Classic (8th in 2009).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
@@ -25351,9 +25996,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nb-c2", category: "career", title: "Win the Asahi Hai Futurity Stakes", description: "Command the 1993 juvenile turf G1 crown.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1, isMandatory: false },
       { id: "nb-c3", category: "career", title: "Win the Arima Kinen", description: "Beat Hishi Amazon and older heroes in Nakayama\u2019s 1994 finale.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "nb-c4", category: "career", title: "Win the Spring Stakes", description: "Crush Nakayama\u2019s 1800m Classic trial (1994).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
-      { id: "nb-c5", category: "career", title: "Back-to-Back Hanshin Daishoten", description: "Relive his immortal 1996 nose duel against Mayano Top Gun (1995 & 1996).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: true },
+      { id: "nb-c5", category: "career", title: "Back-to-Back Hanshin Daishoten", description: "Relive her immortal 1996 nose duel against Mayano Top Gun (1995 & 1996).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: true },
       { id: "nb-c6", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Kyoto\u2019s 3200m crown (2nd in 1996).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
-      { id: "nb-c7", category: "career", title: "Win the Kyodo News Hai", description: "Open his 1994 Triple Crown year effortlessly at Tokyo.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
+      { id: "nb-c7", category: "career", title: "Win the Kyodo News Hai", description: "Open her 1994 Triple Crown year effortlessly at Tokyo.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "nb-c8", category: "career", title: "Shadow-Roll Monolith", description: "Secure 8+ graded wins worthy of Japan\u2019s fiercest Triple Crown beast.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
@@ -25374,10 +26019,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "nt-c2", category: "career", title: "Win the Meguro Kinen", description: "Display decisive older-horse stamina at Tokyo (1994).", targetRaceId: "meguro-kinen", progressTarget: 1, isMandatory: false },
       { id: "nt-c3", category: "career", title: "BNW Tokyo Yushun Clash", description: "Face Winning Ticket & Biwa Hayahide in Fuchu\u2019s 2400m Derby (3rd in 1993).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "nt-c4", category: "career", title: "Challenge the Kikuka Sho", description: "Show unyielding grit across Kyoto\u2019s 3000m (returning from illness).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
-      { id: "nt-c5", category: "career", title: "Challenge the Takarazuka Kinen", description: "Push Biwa Hayahide hard (2nd in 1994).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
+      { id: "nt-c5", category: "career", title: "Challenge the Takarazuka Kinen", description: "Make a gritty comeback push against Biwa Hayahide (2nd in 1994).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "nt-c6", category: "career", title: "Contend in the Yayoi Sho", description: "Sharpen early Classic finish at Nakayama (2nd in 1993).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
       { id: "nt-c7", category: "career", title: "Contend in the Tenno Sho (Autumn)", description: "Unleash razor closing speed down Tokyo\u2019s 2000m stretch.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "nt-c8", category: "career", title: "Tiny Titan End-Closer", description: "Collect 4+ graded wins silencing every doubt about his size.", progressTarget: 4, isMandatory: false }
+      { id: "nt-c8", category: "career", title: "Tiny Titan End-Closer", description: "Collect 4+ graded wins silencing every doubt about her size.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "nt-p1", category: "personal", title: "Cool Trust Beneath the Guard", description: "Let her friends celebrate her without retreating into a solitary corner.", progressTarget: 2 }
@@ -25394,14 +26039,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "narita-top-road": {
     career: [
       { id: "ntr-c1", category: "career", title: "Win the Kikuka Sho", description: "Edge out Admire Vega and TM Opera O in Kyoto\u2019s 3000m Classic (1999).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
-      { id: "ntr-c2", category: "career", title: "Win the Yayoi Sho", description: "Secure his 1999 Classic-trial breakthrough at Nakayama.", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
-      { id: "ntr-c3", category: "career", title: "Win the Kisaragi Sho", description: "Kick off his soaring three-year-old campaign at Kyoto (1999).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
+      { id: "ntr-c2", category: "career", title: "Win the Yayoi Sho", description: "Secure her 1999 Classic-trial breakthrough at Nakayama.", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
+      { id: "ntr-c3", category: "career", title: "Win the Kisaragi Sho", description: "Kick off her soaring three-year-old campaign at Kyoto (1999).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
       { id: "ntr-c4", category: "career", title: "Win the Hanshin Daishoten", description: "Command Hanshin\u2019s 3000m spring marathon twice (2001 & 2002).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: true },
       { id: "ntr-c5", category: "career", title: "Win the Kyoto Daishoten", description: "Dominate Kyoto\u2019s 2400m autumn staying prep (2002).", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
       { id: "ntr-c6", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Relive the heartbreaking 1999 duel against Admire Vega (2nd).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "ntr-c7", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Kyoto\u2019s 3200m crown (3rd in 2000, 2nd in 2001 & 2002).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "ntr-c8", category: "career", title: "Challenge the Japan Cup", description: "Stand bravely beside TM Opera O & Meisho Doto.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
-      { id: "ntr-c9", category: "career", title: "Earnest Captain\u2019s Record", description: "Win 6+ graded turf fixtures carrying his whole generation\u2019s trust.", progressTarget: 6, isMandatory: false }
+      { id: "ntr-c9", category: "career", title: "Earnest Captain\u2019s Record", description: "Win 6+ graded turf fixtures carrying her whole generation\u2019s trust.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "ntr-p1", category: "personal", title: "Lead Her Own Story", description: "Stop calling herself a supporting character and embrace the spotlight she earned.", progressTarget: 2 }
@@ -25418,13 +26063,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "neo-universe": {
     career: [
       { id: "nu-c1", category: "career", title: "Win the Satsuki Sho & Tokyo Yushun", description: "Claim the 2003 Classic Double across Nakayama and Tokyo.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
-      { id: "nu-c2", category: "career", title: "Win the Kisaragi Sho", description: "Open his Classic spring at Kyoto (1800m G3, 2003).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
+      { id: "nu-c2", category: "career", title: "Win the Kisaragi Sho", description: "Open her Classic spring at Kyoto (1800m G3, 2003).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
       { id: "nu-c3", category: "career", title: "Win the Spring Stakes", description: "Dominate Nakayama\u2019s 1800m Classic trial (2003).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
       { id: "nu-c4", category: "career", title: "Win the Osaka Hai", description: "Capture Hanshin\u2019s 2000m spring championship (G2 in 2004).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: true },
       { id: "nu-c5", category: "career", title: "Challenge the Kikuka Sho", description: "Chase the Triple Crown across Kyoto\u2019s 3000m (3rd in 2003).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "nu-c6", category: "career", title: "Challenge the Japan Cup", description: "Test international turf stars down Tokyo\u2019s 2400m straight.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "nu-c7", category: "career", title: "Challenge the Arima Kinen", description: "Show cosmic composure in Nakayama\u2019s winter finale.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
-      { id: "nu-c8", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Honor his late-career Kyoto 3200m test.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
+      { id: "nu-c8", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Honor her late-career Kyoto 3200m test.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "nu-c9", category: "career", title: "Starlit Double-Crown Record", description: "Score 5+ graded turf victories linking worlds across timelines.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
@@ -25442,9 +26087,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "nice-nature": {
     career: [
       { id: "nn-c1", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Take Kyoto\u2019s 2200m autumn Classic trial (1991).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: true },
-      { id: "nn-c2", category: "career", title: "Win the Naruo Kinen", description: "Deliver his 1991 autumn older-horse breakthrough G2.", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
-      { id: "nn-c3", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor his 1994 Takamatsunomiya Hai (G2 2000m era) triumph.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
-      { id: "nn-c4", category: "career", title: "Arima Kinen Three-Peat Redemption", description: "Aim past his iconic three consecutive 3rds (1991\u20131993) at Nakayama.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
+      { id: "nn-c2", category: "career", title: "Win the Naruo Kinen", description: "Deliver her 1991 autumn older-horse breakthrough G2.", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
+      { id: "nn-c3", category: "career", title: "Win the Takamatsunomiya Kinen", description: "Honor her 1994 Takamatsunomiya Hai (G2 2000m era) triumph.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1, isMandatory: true },
+      { id: "nn-c4", category: "career", title: "Arima Kinen Three-Peat Redemption", description: "Aim past her iconic three consecutive 3rds (1991\u20131993) at Nakayama.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "nn-c5", category: "career", title: "Challenge the Mile Championship", description: "Finish boldly on Kyoto\u2019s 1600m stage (3rd in 1992).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: false },
       { id: "nn-c6", category: "career", title: "Contend in the Kikuka Sho", description: "Show underdog grit in Kyoto\u2019s 3000m Classic (4th in 1991).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
       { id: "nn-c7", category: "career", title: "Contend in the Mainichi Okan", description: "Keep cheerful reliability sharp in autumn Tokyo G2s.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
@@ -25488,13 +26133,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "no-reason": {
     career: [
       { id: "nr-c1", category: "career", title: "Win the Satsuki Sho", description: "Pull off a thunderous 15th-favorite upset at Nakayama (2002).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
-      { id: "nr-c2", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Follow his Classic shock down Fuchu\u2019s 2400m straight.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
+      { id: "nr-c2", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Follow her Classic shock down Fuchu\u2019s 2400m straight.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "nr-c3", category: "career", title: "Kikuka Sho Gate Redemption", description: "Stay composed at the Kyoto gate and complete the 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "nr-c4", category: "career", title: "Contend in the Wakagoma / Spring Trial", description: "Build Classic grit across early 2000m tests (Wakagoma Stakes).", targetRaceId: "wakagoma-stakes", progressTarget: 1, isMandatory: false },
       { id: "nr-c5", category: "career", title: "Contend in the Kobe Shimbun Hai", description: "Take Hanshin\u2019s 2400m autumn trial (2nd in 2002).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
-      { id: "nr-c6", category: "career", title: "Contend in the Nakayama Kinen", description: "Test older-horse sharpness at his lucky Nakayama venue.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
+      { id: "nr-c6", category: "career", title: "Contend in the Nakayama Kinen", description: "Test older-horse sharpness at her lucky Nakayama venue.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
       { id: "nr-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Prove the lightning bolt can strike twice.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "nr-c8", category: "career", title: "Defy the One-Hit Label", description: "Score 3+ graded turf victories rewriting his wild reputation.", progressTarget: 3, isMandatory: false }
+      { id: "nr-c8", category: "career", title: "Defy the One-Hit Label", description: "Score 3+ graded turf victories rewriting her wild reputation.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "nr-p1", category: "personal", title: "Channel Bold Chaos Smartly", description: "Focus dramatic ambition into crisp gate breaks and clean pacing.", progressTarget: 2 }
@@ -25533,14 +26178,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "oguri-cap": {
     career: [
-      { id: "oc-c1", category: "career", title: "Win the Mile Championship", description: "Deliver his legendary razor-thin 1989 Kyoto 1600m victory over Bamboo Memory.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
+      { id: "oc-c1", category: "career", title: "Win the Mile Championship", description: "Deliver her legendary razor-thin 1989 Kyoto 1600m victory over Bamboo Memory.", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
       { id: "oc-c2", category: "career", title: "Win the Yasuda Kinen", description: "Crush the mile record down Tokyo\u2019s 1600m straight (1990).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "oc-c3", category: "career", title: "Win the Mainichi Okan", description: "Capture back-to-back Tokyo 1800m thrills (1988 & 1989).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
       { id: "oc-c4", category: "career", title: "Win the All Comers", description: "Claim Nakayama\u2019s 2200m autumn prep (1989).", targetRaceId: "all-comers", progressTarget: 1, isMandatory: false },
       { id: "oc-c5", category: "career", title: "Win the Arima Kinen (Miracle Finale)", description: "Sweep Nakayama\u2019s winter G1 twice (1988 & unforgettable 1990 farewell).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "oc-c6", category: "career", title: "Challenge the Japan Cup", description: "Push Horlicks to a world record (narrow 2nd in 1989).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "oc-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Stand tall with Tamamo Cross & Super Creek (2nd in 1988 & 1989).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "oc-c8", category: "career", title: "Win the New Zealand Trophy", description: "Launch his iconic 1988 central JRA surge.", targetRaceId: "new-zealand-trophy", progressTarget: 1, isMandatory: false },
+      { id: "oc-c8", category: "career", title: "Win the New Zealand Trophy", description: "Launch her iconic 1988 central JRA surge.", targetRaceId: "new-zealand-trophy", progressTarget: 1, isMandatory: false },
       { id: "oc-c9", category: "career", title: "Ashen Beast\u2019s Ten-Graded Tour", description: "Win 8+ graded races carrying Kasamatsu\u2019s pride to national legend.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
@@ -25564,8 +26209,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "orf-c5", category: "career", title: "Prix de l\u2019Arc de Triomphe Redemption", description: "Conquer ParisLongchamp\u2019s 2400m after consecutive 2nds (2012 & 2013).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: true },
       { id: "orf-c6", category: "career", title: "Win the Spring Stakes", description: "Command Nakayama\u2019s 1800m Classic trial (2011).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: false },
       { id: "orf-c7", category: "career", title: "Win the Kobe Shimbun Hai", description: "Take Hanshin\u2019s 2400m autumn Classic trial (2011).", targetRaceId: "kobe-shimbun-hai", progressTarget: 1, isMandatory: false },
-      { id: "orf-c8", category: "career", title: "Win the Sankei Osaka Hai", description: "Open his final 2013 year over Hanshin\u2019s 2000m.", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
-      { id: "orf-c9", category: "career", title: "Challenge the Japan Cup", description: "Relive his titanic 2012 duel with Gentildonna (2nd).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
+      { id: "orf-c8", category: "career", title: "Win the Sankei Osaka Hai", description: "Open her final 2013 year over Hanshin\u2019s 2000m.", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
+      { id: "orf-c9", category: "career", title: "Challenge the Japan Cup", description: "Relive her titanic 2012 duel with Gentildonna (2nd).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "orf-c10", category: "career", title: "Golden Tyrant\u2019s Reign", description: "Accumulate 8+ graded victories across Japan and France.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
@@ -25687,10 +26332,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rsk-p1", category: "personal", title: "Honoring the Family Crest Gently", description: "Balance noble duty with relaxed laughs beside Victoire Pisa and Eishin Flash.", progressTarget: 2 }
     ],
     hidden: [
-      { id: "rsk-h1", category: "hidden", title: "A Rose Without Thorns", description: "Claim the Japan Cup proud of his own relentless stride.", conditionSummary: "Win the Japan Cup or earn 3+ graded wins" }
+      { id: "rsk-h1", category: "hidden", title: "A Rose Without Thorns", description: "Claim the Japan Cup proud of her own relentless stride.", conditionSummary: "Win the Japan Cup or earn 3+ graded wins" }
     ],
     legacy: [
-      { id: "rsk-l1", category: "legacy", title: "Prince of Perseverance", description: "Leave behind a cherished legacy of dignity and hard-earned silver-to-gold grit." }
+      { id: "rsk-l1", category: "legacy", title: "Crown of Perseverance", description: "Leave behind a cherished legacy of dignity and hard-earned silver-to-gold grit." }
     ],
     potentialChallenges: ["Carries lofty family expectations; celebrate progress steadily after tough finishes."],
     keyRivalNames: ["Victoire Pisa", "Eishin Flash"]
@@ -25704,7 +26349,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rr-c5", category: "career", title: "Contend in the Kyodo News Hai", description: "Test sharp early three-year-old Tokyo turf speed (2nd in 1994).", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "rr-c6", category: "career", title: "Contend in the All Comers", description: "Fight bravely in Nakayama\u2019s 2200m autumn G2.", targetRaceId: "all-comers", progressTarget: 1, isMandatory: false },
       { id: "rr-c7", category: "career", title: "Contend in the Arima Kinen", description: "Finish the season battling Japan\u2019s legends.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
-      { id: "rr-c8", category: "career", title: "Beyond the Bronze-Collector Legend", description: "Earn his elusive first 3 graded victories through pure persistence.", progressTarget: 3, isMandatory: false }
+      { id: "rr-c8", category: "career", title: "Beyond the Bronze-Collector Legend", description: "Earn her elusive first 3 graded victories through pure persistence.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "rr-p1", category: "personal", title: "Self-Produced Victory Scrapbook", description: "Channel flashy originality into disciplined fundamentals that hold past the curve.", progressTarget: 2 }
@@ -25723,7 +26368,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "rul-c1", category: "career", title: "Win the Queen Elizabeth II Cup (HK)", description: "Conquer Sha Tin\u2019s 2000m G1 in crushing style (2012).", targetRaceId: "hk-qeii-cup", progressTarget: 1, isMandatory: true },
       { id: "rul-c2", category: "career", title: "Win the Nikkei Shinshun Hai", description: "Capture Kyoto\u2019s 2400m winter G2 (2011).", targetRaceId: "nikkei-shinshun-hai", progressTarget: 1, isMandatory: false },
       { id: "rul-c3", category: "career", title: "Win the American Jockey Club Cup", description: "Dominate Nakayama\u2019s 2200m winter G2 (2012).", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: true },
-      { id: "rul-c4", category: "career", title: "Win the Naruo Kinen", description: "Launch his graded breakthrough over 1800m\u20132000m (2010).", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
+      { id: "rul-c4", category: "career", title: "Win the Naruo Kinen", description: "Launch her graded breakthrough over 1800m\u20132000m (2010).", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
       { id: "rul-c5", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Master clean starts on Tokyo\u2019s 2000m G1 (3rd in 2012).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "rul-c6", category: "career", title: "Challenge the Japan Cup", description: "Push Gentildonna & Orfevre hard (3rd in 2012).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "rul-c7", category: "career", title: "Challenge the Arima Kinen", description: "Close strong at Nakayama\u2019s 2500m winter finale (3rd in 2012).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
@@ -25768,13 +26413,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "sakura-chitose-o": {
     career: [
       { id: "sco-c1", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Outkick the field to claim Tokyo\u2019s 2000m G1 (1995).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
-      { id: "sco-c2", category: "career", title: "Win the Nakayama Kinen", description: "Secure his 1995 spring 1800m G2 breakthrough.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: true },
+      { id: "sco-c2", category: "career", title: "Win the Nakayama Kinen", description: "Secure her 1995 spring 1800m G2 breakthrough.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: true },
       { id: "sco-c3", category: "career", title: "Challenge the Yasuda Kinen", description: "Test brisk mile closing power down Tokyo\u2019s 1600m stretch (3rd in 1995).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "sco-c4", category: "career", title: "Challenge the Arima Kinen", description: "Stand brave at Nakayama\u2019s winter finale (3rd in 1995).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "sco-c5", category: "career", title: "Contend in the Mainichi Okan", description: "Build autumn rhythm at Tokyo\u2019s 1800m G2.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
       { id: "sco-c6", category: "career", title: "Contend in the American Jockey Club Cup", description: "Prove durable middle-distance authority.", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
-      { id: "sco-c7", category: "career", title: "Contend in the Japan Cup", description: "Represent the 1995 Best Older Male on Tokyo\u2019s global turf.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
-      { id: "sco-c8", category: "career", title: "Nine-Win Quiet Strength", description: "Claim 4+ graded turf victories upholding his proud Sakura name.", progressTarget: 4, isMandatory: false }
+      { id: "sco-c7", category: "career", title: "Contend in the Japan Cup", description: "Represent the 1995 Champion Older Turf Star on Tokyo\u2019s global stage.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
+      { id: "sco-c8", category: "career", title: "Nine-Win Quiet Strength", description: "Claim 4+ graded turf victories upholding her proud Sakura name.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "sco-p1", category: "personal", title: "Food as Medicine Rituals", description: "Share thoughtful herbal meals and calm tea discussions keeping everyone healthy.", progressTarget: 2 }
@@ -25794,7 +26439,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sch-c2", category: "career", title: "Win the Yayoi Sho", description: "Command Nakayama\u2019s 2000m Classic trial (1988).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
       { id: "sch-c3", category: "career", title: "Win the Tokyo Yushun (Japanese Derby)", description: "Hold off Mejiro Ardan as Showa\u2019s final Derby winner (1988).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "sch-c4", category: "career", title: "Challenge the Satsuki Sho", description: "Fight fiercely in Nakayama\u2019s 2000m opener (3rd in 1988).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
-      { id: "sch-c5", category: "career", title: "Challenge the Kikuka Sho", description: "Bring his earnest notebook heart to Kyoto\u2019s 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
+      { id: "sch-c5", category: "career", title: "Challenge the Kikuka Sho", description: "Bring her earnest notebook heart to Kyoto\u2019s 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
       { id: "sch-c6", category: "career", title: "Challenge the Japan Cup", description: "Test older-horse class against international turf guests.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "sch-c7", category: "career", title: "Contend in the Kyodo News Hai", description: "Sharpen early Classic Tokyo composure.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
       { id: "sch-c8", category: "career", title: "Defy the Injury Early Exit", description: "Earn 4+ graded wins while staying strong past age three.", progressTarget: 4, isMandatory: false }
@@ -25815,11 +26460,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "sl-c1", category: "career", title: "Win the Tenno Sho (Spring)", description: "Storm past Narita Brian across Kyoto\u2019s 3200m crown (1996).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "sl-c2", category: "career", title: "Win the Arima Kinen", description: "Sweep Nakayama\u2019s 2500m winter finale (1996).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
-      { id: "sl-c3", category: "career", title: "Win the Nakayama Kimpai", description: "Launch his comeback tale in Nakayama\u2019s New Year 2000m G3 (1995).", targetRaceId: "nakayama-kimpai", progressTarget: 1, isMandatory: false },
+      { id: "sl-c3", category: "career", title: "Win the Nakayama Kimpai", description: "Launch her comeback tale in Nakayama\u2019s New Year 2000m G3 (1995).", targetRaceId: "nakayama-kimpai", progressTarget: 1, isMandatory: false },
       { id: "sl-c4", category: "career", title: "Win the Nakayama Kinen", description: "Return from severe fracture to win 1996\u2019s 1800m G2.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
       { id: "sl-c5", category: "career", title: "Win the Sankei Sho All Comers", description: "Command Nakayama\u2019s 2200m autumn G2 (1996).", targetRaceId: "all-comers", progressTarget: 1, isMandatory: false },
       { id: "sl-c6", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Stand fiercely in Tokyo\u2019s 2000m showcase (3rd in 1996).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "sl-c7", category: "career", title: "Challenge the Prix Foy & Arc", description: "Protect his legs and realize the French expedition injured him in 1997.", targetRaceId: "prix-foy", progressTarget: 1, isMandatory: true },
+      { id: "sl-c7", category: "career", title: "Challenge the Prix Foy & Arc", description: "Protect her legs and realize the French expedition injured her in 1997.", targetRaceId: "prix-foy", progressTarget: 1, isMandatory: true },
       { id: "sl-c8", category: "career", title: "1996 Horse of the Year Comeback", description: "Record 6+ graded turf victories proving patience blooms gloriously.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
@@ -25836,7 +26481,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "samson-big": {
     career: [
-      { id: "sb-c1", category: "career", title: "Win the Kisaragi Sho", description: "Capture Kyoto\u2019s 1800m winter G3 \u2014 his real-life graded triumph (1994).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: true },
+      { id: "sb-c1", category: "career", title: "Win the Kisaragi Sho", description: "Capture Kyoto\u2019s 1800m winter G3 \u2014 her real-life graded triumph (1994).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: true },
       { id: "sb-c2", category: "career", title: "Challenge the Satsuki Sho", description: "Face Narita Brian across Nakayama\u2019s 2000m Classic.", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "sb-c3", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Finish bravely beside Narita Brian across Fuchu\u2019s 2400m.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "sb-c4", category: "career", title: "Challenge the Kikuka Sho", description: "Bring small-body giant spirit to Kyoto\u2019s 3000m Classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
@@ -25862,7 +26507,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sc-c1", category: "career", title: "Win the Hong Kong Vase", description: "Topple Highland Reel at Sha Tin\u2019s 2400m G1 (2016).", targetRaceId: "hk-vase", progressTarget: 1, isMandatory: true },
       { id: "sc-c2", category: "career", title: "Win the Takarazuka Kinen", description: "Surge past Kitasan Black at Hanshin\u2019s 2200m Grand Prix (2017).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "sc-c3", category: "career", title: "Win the Yayoi Sho", description: "Command Nakayama\u2019s 2000m Classic trial (2015).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
-      { id: "sc-c4", category: "career", title: "Win the Tokyo Sports Hai Nisai Stakes", description: "Land his sharp 2014 juvenile G3 triumph.", targetRaceId: "tokyo-sports-hai-nisai-stakes", progressTarget: 1, isMandatory: false },
+      { id: "sc-c4", category: "career", title: "Win the Tokyo Sports Hai Nisai Stakes", description: "Land her sharp 2014 juvenile G3 triumph.", targetRaceId: "tokyo-sports-hai-nisai-stakes", progressTarget: 1, isMandatory: false },
       { id: "sc-c5", category: "career", title: "Win the Kyoto Kinen", description: "Show supreme soft-ground 2200m mastery (2016 & 2017).", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
       { id: "sc-c6", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Finish fiercely behind Duramente (3rd in 2015).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "sc-c7", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Clash with Kitasan Black through Tokyo\u2019s dramatic rain (2nd in 2017).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
@@ -25958,7 +26603,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sw-c4", category: "career", title: "Contend in the Negishi Stakes", description: "Flash fierce Tokyo 1400m dirt speed.", targetRaceId: "negishi-stakes", progressTarget: 1, isMandatory: false },
       { id: "sw-c5", category: "career", title: "Contend in the Procyon Stakes", description: "Keep mischievous sand momentum roaring.", targetRaceId: "procyon-stakes", progressTarget: 1, isMandatory: false },
       { id: "sw-c6", category: "career", title: "Contend in the Musashino Stakes", description: "Battle older dirt stars over Tokyo\u2019s 1600m.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
-      { id: "sw-c7", category: "career", title: "Challenge the Champions Cup", description: "Bring his wild bite-first grin to Japan\u2019s 1800m autumn dirt G1.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false },
+      { id: "sw-c7", category: "career", title: "Challenge the Champions Cup", description: "Bring her wild bite-first grin to Japan\u2019s 1800m autumn dirt G1.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: false },
       { id: "sw-c8", category: "career", title: "Pioneer of JRA Dirt G1s", description: "Secure 4+ dirt victories without getting suspended for biting.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
@@ -25978,8 +26623,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ssz-c1", category: "career", title: "Win the Takarazuka Kinen", description: "Lead every magical stride in Hanshin\u2019s 2200m Grand Prix (1998).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "ssz-c2", category: "career", title: "Win the Mainichi Okan", description: "Outrun El Condor Pasa and Grass Wonder across Tokyo\u2019s 1800m (1998).", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: true },
       { id: "ssz-c3", category: "career", title: "Win the Nakayama Kinen", description: "Command Nakayama\u2019s 1800m spring G2 (1998).", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
-      { id: "ssz-c4", category: "career", title: "Win the Kinko / Winter 2000m Front-Run", description: "Echo his unforgettable 11-length 1998 Kinko Sho mastery.", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
-      { id: "ssz-c5", category: "career", title: "Win the Hong Kong / Overseas Sprint-Mile", description: "Recall his bold 1997 Hong Kong journey at Sha Tin.", targetRaceId: "hk-cup", progressTarget: 1, isMandatory: false },
+      { id: "ssz-c4", category: "career", title: "Win the Kinko Sho", description: "Echo her unforgettable 11-length 1998 Chukyo 2000m G2 front-running rout.", targetRaceId: "kinko-sho", progressTarget: 1, isMandatory: false },
+      { id: "ssz-c5", category: "career", title: "Win the Hong Kong / Overseas Sprint-Mile", description: "Recall her bold 1997 Hong Kong journey at Sha Tin.", targetRaceId: "hk-cup", progressTarget: 1, isMandatory: false },
       { id: "ssz-c6", category: "career", title: "Tenno Sho (Autumn) Miracle Finish", description: "Glide past the 4th corner in front and cross Tokyo\u2019s 2000m wire untouched.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
       { id: "ssz-c7", category: "career", title: "Challenge the Yasuda Kinen", description: "Sprint solo down Tokyo\u2019s broad 1600m straight.", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: false },
       { id: "ssz-c8", category: "career", title: "Unreachable View in Front", description: "Win 6+ graded turf fixtures defending pure front-running beauty.", progressTarget: 6, isMandatory: false }
@@ -25999,13 +26644,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "sirius-symboli": {
     career: [
       { id: "srs-c1", category: "career", title: "Win the Tokyo Yushun (Japanese Derby)", description: "Seize Fuchu\u2019s 2400m Classic with rebellious flair (1985).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
-      { id: "srs-c2", category: "career", title: "Challenge the Prix Ganay (France)", description: "Relive his pioneering 1986 French G1 voyage.", targetRaceId: "prix-ganay", progressTarget: 1, isMandatory: false },
+      { id: "srs-c2", category: "career", title: "Challenge the Prix Ganay (France)", description: "Relive her pioneering 1986 French G1 voyage.", targetRaceId: "prix-ganay", progressTarget: 1, isMandatory: false },
       { id: "srs-c3", category: "career", title: "Challenge the Prix Foy (France)", description: "Stand fiercely at ParisLongchamp (3rd in 1986).", targetRaceId: "prix-foy", progressTarget: 1, isMandatory: false },
       { id: "srs-c4", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Run boldly in Europe\u2019s crown jewel (1986).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: true },
-      { id: "srs-c5", category: "career", title: "Grosser Preis von Baden Challenge", description: "Honor his European touring grit on German 2400m turf.", targetRaceId: "grosser-preis-von-baden", progressTarget: 1, isMandatory: false },
+      { id: "srs-c5", category: "career", title: "Grosser Preis von Baden Challenge", description: "Honor her European touring grit on German 2400m turf.", targetRaceId: "grosser-preis-von-baden", progressTarget: 1, isMandatory: false },
       { id: "srs-c6", category: "career", title: "Challenge the Arima Kinen", description: "Return home to Nakayama\u2019s winter showdown.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "srs-c7", category: "career", title: "Challenge the Mainichi Okan", description: "Prove rebellious speed sharpens over 1800m.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
-      { id: "srs-c8", category: "career", title: "Lone Star Across Continents", description: "Earn 3+ graded wins proving his trailblazing pride across Japan & Europe.", progressTarget: 3, isMandatory: false }
+      { id: "srs-c8", category: "career", title: "Lone Star Across Continents", description: "Earn 3+ graded wins proving her trailblazing pride across Japan & Europe.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "ssy-p1", category: "personal", title: "Honest Ambition Beneath Swagger", description: "Show the loyalty hiding behind her teasing Lone-Star exterior.", progressTarget: 2 }
@@ -26021,14 +26666,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "smart-falcon": {
     career: [
-      { id: "sf-c1", category: "career", title: "Win the February Stakes", description: "Bring his dominant NAR/JRA sand speed to Tokyo\u2019s 1600m dirt G1.", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "sf-c2", category: "career", title: "Win the Champions Cup", description: "Stand undisputed on Japan\u2019s 1800m autumn dirt summit.", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
-      { id: "sf-c3", category: "career", title: "Challenge the Dubai World Cup", description: "Shine like Silence Suzuka on Meydan\u2019s global sand stage (contested 2012).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: true },
-      { id: "sf-c4", category: "career", title: "Contend in the Sirius Stakes", description: "Wire central dirt rivals over 2000m.", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "sf-c5", category: "career", title: "Contend in the Antares Stakes", description: "Dominate Hanshin\u2019s 1800m spring sand G3.", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
-      { id: "sf-c6", category: "career", title: "Contend in the Procyon Stakes", description: "Keep blistering idol-grade dirt fractions roaring.", targetRaceId: "procyon-stakes", progressTarget: 1, isMandatory: false },
-      { id: "sf-c7", category: "career", title: "Contend in the Elm Stakes", description: "Stay flawless across summer northern dirt tracks.", targetRaceId: "elm-stakes", progressTarget: 1, isMandatory: false },
-      { id: "sf-c8", category: "career", title: "Nineteen-Graded Sand Idol", description: "Score 7+ dirt victories honoring his phenomenal 23-win career.", progressTarget: 7, isMandatory: false }
+      { id: "sf-c1", category: "career", title: "Win the JBC Classic (Back-to-Back)", description: "Lead Japan\u2019s premier 2000m JpnI dirt championship twice (2010 & 2011).", targetRaceId: "jbc-classic", progressTarget: 1, isMandatory: true },
+      { id: "sf-c2", category: "career", title: "Win the Tokyo Daishoten (Back-to-Back)", description: "Rule Oi\u2019s December 29 international dirt G1 finale (2010 & 2011).", targetRaceId: "tokyo-daishoten", progressTarget: 1, isMandatory: true },
+      { id: "sf-c3", category: "career", title: "Win the Teio Sho", description: "Capture Oi\u2019s 2000m mid-year JpnI dirt showdown (2011).", targetRaceId: "teio-sho", progressTarget: 1, isMandatory: false },
+      { id: "sf-c4", category: "career", title: "Win the Kawasaki Kinen", description: "Deliver a dazzling wire-to-wire triumph at Kawasaki (2012, JpnI).", targetRaceId: "kawasaki-kinen", progressTarget: 1, isMandatory: false },
+      { id: "sf-c5", category: "career", title: "Win the Nippon TV Hai", description: "Command Funabashi\u2019s 1800m autumn JpnII dirt test (2011).", targetRaceId: "nippon-tv-hai", progressTarget: 1, isMandatory: false },
+      { id: "sf-c6", category: "career", title: "Challenge the Dubai World Cup", description: "Shine like a sand idol on Meydan\u2019s global dirt stage (contested 2012).", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: true },
+      { id: "sf-c7", category: "career", title: "Nineteen-Graded Sand Idol", description: "Score 7+ dirt victories honoring her phenomenal 23-win career.", progressTarget: 7, isMandatory: false }
     ],
     personal: [
       { id: "sf-p1", category: "personal", title: "Live Prep & Real Rest", description: "Balance idol choreography and fan letters with genuine leg recovery.", progressTarget: 2 }
@@ -26051,7 +26695,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "soe-c5", category: "career", title: "Challenge the Kyoto Shimbun Hai", description: "Show musical early promise (2nd in 2014).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "soe-c6", category: "career", title: "Challenge the Nikkei Sho", description: "Keep consistent 2500m harmony (2nd in 2016).", targetRaceId: "nikkei-sho", progressTarget: 1, isMandatory: false },
       { id: "soe-c7", category: "career", title: "Challenge the Kyoto Daishoten", description: "Stay razor-sharp in autumn staying preps.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
-      { id: "soe-c8", category: "career", title: "Crescendo Past Two Wins", description: 'Claim 3+ graded wins breaking his famous "strongest 2-win horse" curse.', progressTarget: 3, isMandatory: false }
+      { id: "soe-c8", category: "career", title: "Crescendo Past Two Wins", description: 'Claim 3+ graded wins breaking her famous "strongest 2-win horse" curse.', progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "soe-p1", category: "personal", title: "Duet Rehearsals After Dusk", description: "Share expressive musical enthusiasm keeping practice vibrant and inspired.", progressTarget: 2 }
@@ -26071,12 +26715,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "swk-c2", category: "career", title: "Win the Tenno Sho (Spring)", description: "Conquer Kyoto\u2019s 3200m marathon (1999).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "swk-c3", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Outkick Stay Gold in Tokyo\u2019s 2000m record run (1999).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "swk-c4", category: "career", title: "Win the Japan Cup", description: "Defeat Montjeu to claim global pride at Tokyo (1999).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
-      { id: "swk-c5", category: "career", title: "Win the Kisaragi Sho", description: "Kick off his 1998 Classic year at Kyoto (1800m G3).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
+      { id: "swk-c5", category: "career", title: "Win the Kisaragi Sho", description: "Kick off her 1998 Classic year at Kyoto (1800m G3).", targetRaceId: "kisaragi-sho", progressTarget: 1, isMandatory: false },
       { id: "swk-c6", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Claim autumn Classic prep momentum (1998).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
-      { id: "swk-c7", category: "career", title: "Win the American Jockey Club Cup", description: "Open his glorious 1999 older-horse season (2200m G2).", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
+      { id: "swk-c7", category: "career", title: "Win the American Jockey Club Cup", description: "Open her glorious 1999 older-horse season (2200m G2).", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
       { id: "swk-c8", category: "career", title: "Win the Hanshin Daishoten", description: "Dominate Hanshin\u2019s 3000m spring marathon (1999).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: false },
       { id: "swk-c9", category: "career", title: "Challenge the Arima Kinen", description: "Relive the legendary 4cm finale against Grass Wonder (2nd in 1999).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
-      { id: "swk-c10", category: "career", title: "Supreme General of Japan", description: "Accumulate 8+ graded turf victories upholding his timeless legacy.", progressTarget: 8, isMandatory: false }
+      { id: "swk-c10", category: "career", title: "Supreme General of Japan", description: "Accumulate 8+ graded turf victories upholding her timeless legacy.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
       { id: "spw-p1", category: "personal", title: "Letters Home & Shared Meals", description: "Keep her big country heart warm beside Suzuka and the Golden Generation.", progressTarget: 2 }
@@ -26094,8 +26738,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "sg-c1", category: "career", title: "Win the Dubai Sheema Classic", description: "Claim Japan\u2019s historic first Dubai World Cup night victory (2001).", targetRaceId: "dubai-sheema-classic", progressTarget: 1, isMandatory: true },
       { id: "sg-c2", category: "career", title: "Win the Hong Kong Vase", description: "Retire on top with a miraculous Sha Tin 2400m G1 sweep (2001).", targetRaceId: "hk-vase", progressTarget: 1, isMandatory: true },
-      { id: "sg-c3", category: "career", title: "Win the Meguro Kinen", description: "Break his 28-race winless streak in Tokyo\u2019s 2500m G2 (2000).", targetRaceId: "meguro-kinen", progressTarget: 1, isMandatory: false },
-      { id: "sg-c4", category: "career", title: "Win the Nikkei Shinshun Hai", description: "Carry momentum into his golden 2001 farewell tour.", targetRaceId: "nikkei-shinshun-hai", progressTarget: 1, isMandatory: false },
+      { id: "sg-c3", category: "career", title: "Win the Meguro Kinen", description: "Break her 28-race winless streak in Tokyo\u2019s 2500m G2 (2000).", targetRaceId: "meguro-kinen", progressTarget: 1, isMandatory: false },
+      { id: "sg-c4", category: "career", title: "Win the Nikkei Shinshun Hai", description: "Carry momentum into her golden 2001 farewell tour.", targetRaceId: "nikkei-shinshun-hai", progressTarget: 1, isMandatory: false },
       { id: "sg-c5", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Push Special Week to the limit (2nd in 1999).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "sg-c6", category: "career", title: "Challenge the Takarazuka Kinen", description: "Fight fiercely in Hanshin\u2019s summer Grand Prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "sg-c7", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Kyoto\u2019s 3200m crown (2nd in 1998).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
@@ -26141,10 +26785,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "sc2-c1", category: "career", title: "Win the Kikuka Sho", description: "Take Kyoto\u2019s 3000m Classic with Yutaka Take\u2019s first G1 (1988).", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
       { id: "sc2-c2", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Outlast Oguri Cap down Tokyo\u2019s 2000m stretch (1989).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
-      { id: "sc2-c3", category: "career", title: "Win the Tenno Sho (Spring)", description: "Affirm his staying throne across Kyoto\u2019s 3200m marathon (1990).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
+      { id: "sc2-c3", category: "career", title: "Win the Tenno Sho (Spring)", description: "Affirm her staying throne across Kyoto\u2019s 3200m marathon (1990).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "sc2-c4", category: "career", title: "Win the Kyoto Daishoten", description: "Command Kyoto\u2019s 2400m autumn staying prep twice (1989 & 1990).", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
       { id: "sc2-c5", category: "career", title: "Win the Sankei Osaka Hai", description: "Sweep Hanshin\u2019s 2000m spring championship (G2 in 1990).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
-      { id: "sc2-c6", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Launch his 1988 Classic autumn at Kyoto (2200m G2).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
+      { id: "sc2-c6", category: "career", title: "Win the Kyoto Shimbun Hai", description: "Launch her 1988 Classic autumn at Kyoto (2200m G2).", targetRaceId: "kyoto-shimbun-hai", progressTarget: 1, isMandatory: false },
       { id: "sc2-c7", category: "career", title: "Challenge the Arima Kinen", description: "Stand brave beside Oguri Cap & Inari One (2nd in 1989).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "sc2-c8", category: "career", title: "Heisei Big Three Caretaker", description: "Claim 6+ graded turf victories balancing tenderness with staying steel.", progressTarget: 6, isMandatory: false }
     ],
@@ -26215,7 +26859,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "sr-c5", category: "career", title: "Win the Yayoi Sho", description: "Command Nakayama\u2019s 2000m Classic trial (1984).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
       { id: "sr-c6", category: "career", title: "Win the St Lite Kinen", description: "Take Nakayama\u2019s 2200m autumn Classic prep (1984).", targetRaceId: "st-lite-kinen", progressTarget: 1, isMandatory: false },
       { id: "sr-c7", category: "career", title: "Win the Nikkei Sho", description: "Showcase flawless spring form over 2500m (1985).", targetRaceId: "nikkei-sho", progressTarget: 1, isMandatory: false },
-      { id: "sr-c8", category: "career", title: "Challenge the San Luis Rey / US Turf", description: "Honor his 1986 American expedition at Santa Anita.", targetRaceId: "john-henry-turf-championship", progressTarget: 1, isMandatory: false },
+      { id: "sr-c8", category: "career", title: "Challenge the San Luis Rey Stakes", description: "Honor her 1986 American expedition at Santa Anita Park (6th in the 2414m turf marathon).", targetRaceId: "san-luis-rey-stakes", progressTarget: 1, isMandatory: false },
       { id: "sr-c9", category: "career", title: "Emperor\u2019s Seven-G1 Standard", description: "Collect 8+ graded victories embodying the immortal Emperor.", progressTarget: 8, isMandatory: false }
     ],
     personal: [
@@ -26235,10 +26879,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "ts-c1", category: "career", title: "Win the Mile Championship (2x)", description: "Dominate Kyoto\u2019s 1600m autumn G1 twice (1997 & 1998).", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
       { id: "ts-c2", category: "career", title: "Win the Yasuda Kinen", description: "Rule Tokyo\u2019s 1600m spring G1 by 2.5 lengths (1998).", targetRaceId: "yasuda-kinen", progressTarget: 1, isMandatory: true },
       { id: "ts-c3", category: "career", title: "Win the Prix Jacques le Marois (France)", description: "Conquer Deauville\u2019s straight mile G1 on the world stage (1998).", targetRaceId: "prix-jacques-le-marois", progressTarget: 1, isMandatory: true },
-      { id: "ts-c4", category: "career", title: "Win the Unicorn Stakes", description: "Open his blazing graded ledger on dirt over 1600m (1997).", targetRaceId: "unicorn-stakes", progressTarget: 1, isMandatory: false },
+      { id: "ts-c4", category: "career", title: "Win the Unicorn Stakes", description: "Open her blazing graded ledger on dirt over 1600m (1997).", targetRaceId: "unicorn-stakes", progressTarget: 1, isMandatory: false },
       { id: "ts-c5", category: "career", title: "Win the Swan Stakes", description: "Blast clear over Kyoto\u2019s 1400m G2 (1997).", targetRaceId: "swan-stakes", progressTarget: 1, isMandatory: false },
       { id: "ts-c6", category: "career", title: "Win the Keio Hai Spring Cup", description: "Sharpen Tokyo 1400m speed for France (1998).", targetRaceId: "keio-hai-spring-cup", progressTarget: 1, isMandatory: false },
-      { id: "ts-c7", category: "career", title: "Challenge the Sprinters Stakes", description: "Honor his final 1998 sprint farewell at Nakayama (3rd).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: false },
+      { id: "ts-c7", category: "career", title: "Challenge the Sprinters Stakes", description: "Honor her final 1998 sprint farewell at Nakayama (3rd).", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: false },
       { id: "ts-c8", category: "career", title: "Unbeaten Miler Across Continents", description: "Win 6+ graded sprint/mile fixtures across Japan and France.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
@@ -26258,9 +26902,9 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tc-c1", category: "career", title: "Win the Tenno Sho (Spring)", description: "Storm home through Kyoto\u2019s 3200m marathon (1988).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "tc-c2", category: "career", title: "Win the Takarazuka Kinen", description: "Claim Hanshin\u2019s 2200m Grand Prix crown (1988).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
       { id: "tc-c3", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Outduel Oguri Cap across Tokyo\u2019s 2000m (1988).", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
-      { id: "tc-c4", category: "career", title: "Win the Naruo Kinen", description: "Open his meteoric 1987\u20131988 winning streak.", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
+      { id: "tc-c4", category: "career", title: "Win the Naruo Kinen", description: "Open her meteoric 1987\u20131988 winning streak.", targetRaceId: "naruo-kinen", progressTarget: 1, isMandatory: false },
       { id: "tc-c5", category: "career", title: "Win the Hanshin Daishoten", description: "Command Hanshin\u2019s 3000m spring marathon prep (1988).", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: false },
-      { id: "tc-c6", category: "career", title: "Win the Nikkei Shinshun Hai / Winter G2", description: "Honor his thunderous early 1988 Kyoto Kimpai victory.", targetRaceId: "kyoto-kimpai", progressTarget: 1, isMandatory: false },
+      { id: "tc-c6", category: "career", title: "Win the Nikkei Shinshun Hai / Winter G2", description: "Honor her thunderous early 1988 Kyoto Kimpai victory.", targetRaceId: "kyoto-kimpai", progressTarget: 1, isMandatory: false },
       { id: "tc-c7", category: "career", title: "Challenge the Arima Kinen", description: "Stand brave against Oguri Cap in Nakayama\u2019s 1988 finale (2nd).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
       { id: "tc-c8", category: "career", title: "White Lightning\u2019s Eight-Win Streak", description: "Log 6+ graded turf victories electrifying every grandstand.", progressTarget: 6, isMandatory: false }
     ],
@@ -26280,12 +26924,12 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "tg-c1", category: "career", title: "Win the Tokyo Yushun (Japanese Derby)", description: "Charge through Fuchu\u2019s 2400m straight like a wrecking ball (2002).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
       { id: "tg-c2", category: "career", title: "Win the Spring Stakes", description: "Claim Nakayama\u2019s 1800m Classic trial (2002).", targetRaceId: "spring-stakes", progressTarget: 1, isMandatory: true },
-      { id: "tg-c3", category: "career", title: "Win the Shinzan Kinen", description: "Blast to his first graded title at Kyoto (1600m G3, 2002).", targetRaceId: "shinzan-kinen", progressTarget: 1, isMandatory: false },
+      { id: "tg-c3", category: "career", title: "Win the Shinzan Kinen", description: "Blast to her first graded title at Kyoto (1600m G3, 2002).", targetRaceId: "shinzan-kinen", progressTarget: 1, isMandatory: false },
       { id: "tg-c4", category: "career", title: "Win the Arlington Cup", description: "Stay ferocious over Hanshin\u2019s 1600m G3 (2002).", targetRaceId: "arlington-cup", progressTarget: 1, isMandatory: false },
-      { id: "tg-c5", category: "career", title: "Challenge the Satsuki Sho", description: "Relive his surging 3rd behind No Reason (2002).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
+      { id: "tg-c5", category: "career", title: "Challenge the Satsuki Sho", description: "Relive her surging 3rd behind No Reason (2002).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
       { id: "tg-c6", category: "career", title: "Challenge the NHK Mile Cup", description: "Finish fiercely over Tokyo\u2019s 1600m (3rd in 2002).", targetRaceId: "nhk-mile-cup", progressTarget: 1, isMandatory: false },
       { id: "tg-c7", category: "career", title: "Beyond the 8-Start Derby Exit", description: "Stay sound past age three to contest the Kikuka Sho.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false },
-      { id: "tg-c8", category: "career", title: "Father of Vodka Standard", description: "Score 5+ graded turf victories keeping every fence standing.", progressTarget: 5, isMandatory: false }
+      { id: "tg-c8", category: "career", title: "Vodka\u2019s Fierce Legacy", description: "Score 5+ graded turf victories keeping every fence standing.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "tg-p1", category: "personal", title: "Leave the Paddock Fences Standing", description: "Channel theatrical dramatic flair into clean finishes rather than kicked wooden posts.", progressTarget: 2 }
@@ -26303,11 +26947,11 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
     career: [
       { id: "tdc-c1", category: "career", title: "Win the Japan Cup", description: "Lead wire-to-wire by a record 9 lengths in Tokyo\u2019s 2400m rain (2003).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "tdc-c2", category: "career", title: "Win the Takarazuka Kinen", description: "Control Hanshin\u2019s 2200m Grand Prix from the front (2004).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
-      { id: "tdc-c3", category: "career", title: "Win the Kyoto Daishoten", description: "Kick off his soaring 2003 autumn over 2400m.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
-      { id: "tdc-c4", category: "career", title: "Win the Asahi Challenge Cup", description: "Secure his 2002 graded breakthrough over 2000m.", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: false },
+      { id: "tdc-c3", category: "career", title: "Win the Kyoto Daishoten", description: "Kick off her soaring 2003 autumn over 2400m.", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
+      { id: "tdc-c4", category: "career", title: "Win the Asahi Challenge Cup", description: "Secure her 2002 graded breakthrough over 2000m.", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: false },
       { id: "tdc-c5", category: "career", title: "Challenge the Arima Kinen", description: "Stand tall against Symboli Kris S & Zenno Rob Roy (2nd in 2004).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "tdc-c6", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Bring fearless Japanese front-running to ParisLongchamp (contested 2004).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
-      { id: "tdc-c7", category: "career", title: "Contend in the American Jockey Club Cup", description: "Keep durable American-bred rhythm rolling.", targetRaceId: "american-jcc", progressTarget: 1, isMandatory: false },
+      { id: "tdc-c7", category: "career", title: "Win the Kinko Sho (Three-Peat)", description: "Honor her unforgettable 2003\u20132005 Chukyo 2000m G2 three-peat.", targetRaceId: "kinko-sho", progressTarget: 1, isMandatory: false },
       { id: "tdc-c8", category: "career", title: "Billion-Yen Front-Runner", description: "Accumulate 5+ graded victories dancing solo ahead of the pack.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
@@ -26331,8 +26975,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "th-c5", category: "career", title: "Back-to-Back Nikkei Sho", description: "Rule Nakayama\u2019s 2500m spring G2 twice (2022 & 2023).", targetRaceId: "nikkei-sho", progressTarget: 1, isMandatory: false },
       { id: "th-c6", category: "career", title: "Challenge the Satsuki Sho", description: "Fight bravely behind Efforia (2nd in 2021).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
       { id: "th-c7", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Set courageous fractions at ParisLongchamp (contested 2022).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
-      { id: "th-c8", category: "career", title: "Challenge the Arima Kinen", description: "Conclude his career with a brave 3rd-place stand (2023).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
-      { id: "th-c9", category: "career", title: "Front-Running Iron Champion", description: "Collect 6+ graded turf victories honoring Duramente\u2019s proudest son.", progressTarget: 6, isMandatory: false }
+      { id: "th-c8", category: "career", title: "Challenge the Arima Kinen", description: "Conclude her career with a brave 3rd-place stand (2023).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: false },
+      { id: "th-c9", category: "career", title: "Front-Running Iron Champion", description: "Collect 6+ graded turf victories honoring Duramente\u2019s proudest heir.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "th-p1", category: "personal", title: "Unbreakable Front Pace", description: "Refine even breathing and recovery so aggressive early splits stay sustainable.", progressTarget: 2 }
@@ -26351,7 +26995,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tmo-c1", category: "career", title: "Win the Satsuki Sho", description: "Announce the Overlord\u2019s rise at Nakayama (1999).", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: false },
       { id: "tmo-c2", category: "career", title: "Back-to-Back Tenno Sho (Spring)", description: "Rule Kyoto\u2019s 3200m marathon twice (2000 & 2001).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: true },
       { id: "tmo-c3", category: "career", title: "Win the Takarazuka Kinen", description: "Seize Hanshin\u2019s 2200m summer Grand Prix (2000).", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
-      { id: "tmo-c4", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Sweep Tokyo\u2019s 2000m G1 during his undefeated 2000 Grand Slam.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
+      { id: "tmo-c4", category: "career", title: "Win the Tenno Sho (Autumn)", description: "Sweep Tokyo\u2019s 2000m G1 during her undefeated 2000 Grand Slam.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
       { id: "tmo-c5", category: "career", title: "Win the Japan Cup", description: "Complete the Tokyo 2400m jewel over Meisho Doto (2000).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: false },
       { id: "tmo-c6", category: "career", title: "Win the Arima Kinen", description: "Thread the needle to finish 8-for-8 in 2000.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "tmo-c7", category: "career", title: "Back-to-Back Kyoto Daishoten", description: "Command Kyoto\u2019s 2400m autumn G2 twice (2000 & 2001).", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: false },
@@ -26372,14 +27016,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "tokai-teio": {
     career: [
-      { id: "tt-c1", category: "career", title: "Win the Satsuki Sho & Tokyo Yushun", description: "Sweep the 1991 Classic Double unbeaten like his father Rudolf.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
+      { id: "tt-c1", category: "career", title: "Win the Satsuki Sho & Tokyo Yushun", description: "Sweep the 1991 Classic Double unbeaten like her legend Symboli Rudolf.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
       { id: "tt-c2", category: "career", title: "Win the Japan Cup", description: "Topple international champions in Tokyo\u2019s 2400m G1 (1992).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "tt-c3", category: "career", title: "Miracle Arima Kinen Comeback", description: "Win after 364 days off to stun Biwa Hayahide (1993).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "tt-c4", category: "career", title: "Win the Osaka Hai", description: "Capture Hanshin\u2019s 2000m spring championship (G2 in 1992).", targetRaceId: "osaka-hai", progressTarget: 1, isMandatory: false },
       { id: "tt-c5", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Chase Rudolf\u2019s legacy across Kyoto\u2019s 3200m marathon.", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "tt-c6", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Outrun the bitter 1992 defeat with healthy stride rhythm.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "tt-c7", category: "career", title: "Protect the Fragile Fractures", description: "Keep his springy Teio Step sound across 5+ graded turf victories.", progressTarget: 5, isMandatory: false },
-      { id: "tt-c8", category: "career", title: "Beyond the Double Crown", description: "Reach the Kikuka Sho his fractured 1991 autumn stole away.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false }
+      { id: "tt-c7", category: "career", title: "Protect the Fragile Fractures", description: "Keep her springy Teio Step sound across 5+ graded turf victories.", progressTarget: 5, isMandatory: false },
+      { id: "tt-c8", category: "career", title: "Beyond the Double Crown", description: "Reach the Kikuka Sho her fractured 1991 autumn stole away.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: false }
     ],
     personal: [
       { id: "tt-p1", category: "personal", title: "Bouncing High Without Skipping Rest", description: "Keep playful honey-drink energy smartly balanced with careful leg checks.", progressTarget: 2 }
@@ -26401,8 +27045,8 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "tj-c4", category: "career", title: "Challenge the Japan Cup", description: "Push Buena Vista to the wire in Tokyo (2nd in 2011, 3rd in 2013).", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
       { id: "tj-c5", category: "career", title: "Challenge the Tenno Sho (Spring)", description: "Test delicate hooves across Kyoto\u2019s 3200m (2nd in 2012).", targetRaceId: "tenno-sho-spring", progressTarget: 1, isMandatory: false },
       { id: "tj-c6", category: "career", title: "Contend in the Kyodo News Hai", description: "Sharpen early Classic composure at Tokyo.", targetRaceId: "kyodo-news-hai", progressTarget: 1, isMandatory: false },
-      { id: "tj-c7", category: "career", title: "Contend in the Mainichi Okan", description: "Protect his hooves while gearing up for autumn G1 glory.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
-      { id: "tj-c8", category: "career", title: "Record-Breaking Care Routine", description: "Secure 4+ graded wins while keeping his hooves healthy.", progressTarget: 4, isMandatory: false }
+      { id: "tj-c7", category: "career", title: "Contend in the Mainichi Okan", description: "Protect her hooves while gearing up for autumn G1 glory.", targetRaceId: "mainichi-okan", progressTarget: 1, isMandatory: false },
+      { id: "tj-c8", category: "career", title: "Record-Breaking Care Routine", description: "Secure 4+ graded wins while keeping her hooves healthy.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "tj-p1", category: "personal", title: "Nail Care & Smart Warm-Ups", description: "Keep hooves immaculate and training steady even when Gold Ship acts chaotic.", progressTarget: 2 }
@@ -26425,7 +27069,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "trn-c5", category: "career", title: "Contend in the Musashino Stakes", description: "Sharpen 1600m dirt sharpness ahead of winter G1s.", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
       { id: "trn-c6", category: "career", title: "Contend in the Antares Stakes", description: "Prove steady 1800m sand strength at Hanshin.", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
       { id: "trn-c7", category: "career", title: "Contend in the Negishi Stakes", description: "Keep blistering early dirt speed tuned.", targetRaceId: "negishi-stakes", progressTarget: 1, isMandatory: false },
-      { id: "trn-c8", category: "career", title: "2011 Best Dirt Horse Standard", description: "Claim 5+ dirt victories honoring his electric front-running prime.", progressTarget: 5, isMandatory: false }
+      { id: "trn-c8", category: "career", title: "2011 Best Dirt Horse Standard", description: "Claim 5+ dirt victories honoring her electric front-running prime.", progressTarget: 5, isMandatory: false }
     ],
     personal: [
       { id: "trn-p1", category: "personal", title: "Thrills Worth Chasing Safely", description: "Channel playful info-broker curiosity into sharp tactical edge and rest.", progressTarget: 2 }
@@ -26442,13 +27086,13 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   "tsurumaru-tsuyoshi": {
     career: [
       { id: "tst-c1", category: "career", title: "Win the Kyoto Daishoten", description: "Stun TM Opera O & Mejiro Bright in Kyoto\u2019s 2400m G2 (1999).", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: true },
-      { id: "tst-c2", category: "career", title: "Win the Asahi Challenge Cup", description: "Secure his 1999 2000m G3 breakthrough victory.", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: true },
+      { id: "tst-c2", category: "career", title: "Win the Asahi Challenge Cup", description: "Secure her 1999 2000m G3 breakthrough victory.", targetRaceId: "challenge-cup", progressTarget: 1, isMandatory: true },
       { id: "tst-c3", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Run bravely in Tokyo\u2019s 2000m showcase.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
       { id: "tst-c4", category: "career", title: "Challenge the Arima Kinen", description: "Show fragile-body iron heart against the Golden Generation.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "tst-c5", category: "career", title: "Challenge the Takarazuka Kinen", description: "Step up to Hanshin\u2019s 2200m summer Grand Prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: false },
       { id: "tst-c6", category: "career", title: "Contend in the Kyoto Kinen", description: "Stay steady and injury-free across winter 2200m G2s.", targetRaceId: "kyoto-kinen", progressTarget: 1, isMandatory: false },
-      { id: "tst-c7", category: "career", title: "Keep His Delicate Body Whole", description: "Log 4+ graded runs without sustaining a single breakdown.", progressTarget: 4, isMandatory: false },
-      { id: "tst-c8", category: "career", title: "Prove Heart Beats Frailty", description: "Win 3+ graded turf races honoring his unforgettable 1999 flare.", progressTarget: 3, isMandatory: false }
+      { id: "tst-c7", category: "career", title: "Keep Her Delicate Body Whole", description: "Log 4+ graded runs without sustaining a single breakdown.", progressTarget: 4, isMandatory: false },
+      { id: "tst-c8", category: "career", title: "Prove Her Heart Beats Frailty", description: "Win 3+ graded turf races honoring her unforgettable 1999 flare.", progressTarget: 3, isMandatory: false }
     ],
     personal: [
       { id: "ttz-p1", category: "personal", title: "Pacing Heart Before Fever", description: "Learn to rest proudly before pushing too hard on dizzy days.", progressTarget: 2 }
@@ -26464,14 +27108,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "twin-turbo": {
     career: [
-      { id: "twt-c1", category: "career", title: "Win the Radio Nikkei Sho", description: "Kick off his fearless front-running legend at Fukushima (1991).", targetRaceId: "radio-nikkei-sho", progressTarget: 1, isMandatory: true },
+      { id: "twt-c1", category: "career", title: "Win the Radio Nikkei Sho", description: "Kick off her fearless front-running legend at Fukushima (1991).", targetRaceId: "radio-nikkei-sho", progressTarget: 1, isMandatory: true },
       { id: "twt-c2", category: "career", title: "Win the Tanabata Sho", description: "Bolt clear over 2000m summer turf at Fukushima (1993).", targetRaceId: "tanabata-sho", progressTarget: 1, isMandatory: false },
-      { id: "twt-c3", category: "career", title: "Win the Sankei Sho All Comers", description: "Deliver his unforgettable 5-length front-running upset (1993).", targetRaceId: "all-comers", progressTarget: 1, isMandatory: true },
+      { id: "twt-c3", category: "career", title: "Win the Sankei Sho All Comers", description: "Deliver her unforgettable 5-length front-running upset (1993).", targetRaceId: "all-comers", progressTarget: 1, isMandatory: true },
       { id: "twt-c4", category: "career", title: "Challenge the Arima Kinen", description: 'Bring maximum "FULL THROTTLE" chaos to Nakayama\u2019s winter stage.', targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "twt-c5", category: "career", title: "Challenge the Tenno Sho (Autumn)", description: "Push outrageous early fractions down Tokyo\u2019s 2000m straight.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: false },
-      { id: "twt-c6", category: "career", title: "Contend in the Fukushima Kinen", description: "Own his beloved Fukushima home course.", targetRaceId: "fukushima-kinen", progressTarget: 1, isMandatory: false },
+      { id: "twt-c6", category: "career", title: "Contend in the Fukushima Kinen", description: "Own her beloved Fukushima home course.", targetRaceId: "fukushima-kinen", progressTarget: 1, isMandatory: false },
       { id: "twt-c7", category: "career", title: "Contend in the Niigata Kinen", description: "Never lift off the throttle over summer middle distances.", targetRaceId: "niigata-kinen", progressTarget: 1, isMandatory: false },
-      { id: "twt-c8", category: "career", title: "All-Gas Heartbreaker", description: "Win 4+ graded races honoring his immortal all-or-nothing style.", progressTarget: 4, isMandatory: false }
+      { id: "twt-c8", category: "career", title: "All-Gas Heartbreaker", description: "Win 4+ graded races honoring her immortal all-or-nothing style.", progressTarget: 4, isMandatory: false }
     ],
     personal: [
       { id: "twt-p1", category: "personal", title: "Pit Stops Count as Strategy", description: "Keep her boundless Junior-Division cheer healthy with real rest stops.", progressTarget: 2 }
@@ -26514,10 +27158,10 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
       { id: "vp-c2", category: "career", title: "Win the Arima Kinen", description: "Topple Buena Vista by a nose at Nakayama (2010).", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
       { id: "vp-c3", category: "career", title: "Win the Dubai World Cup", description: "Make history at Meydan for Japan in 2011.", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: true },
       { id: "vp-c4", category: "career", title: "Win the Yayoi Sho", description: "Command Nakayama\u2019s 2000m spring trial (2010).", targetRaceId: "yayoi-sho", progressTarget: 1, isMandatory: false },
-      { id: "vp-c5", category: "career", title: "Win the Nakayama Kinen", description: "Open his 2011 world-beating campaign over 1800m.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
+      { id: "vp-c5", category: "career", title: "Win the Nakayama Kinen", description: "Open her 2011 world-beating campaign over 1800m.", targetRaceId: "nakayama-kinen", progressTarget: 1, isMandatory: false },
       { id: "vp-c6", category: "career", title: "Challenge the Tokyo Yushun (Derby)", description: "Finish fiercely on Fuchu\u2019s 2400m Classic podium (3rd in 2010).", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: false },
-      { id: "vp-c7", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Journey to ParisLongchamp like his 2010 French adventure (contested).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
-      { id: "vp-c8", category: "career", title: "Win the Hopeful-Era Juvenile Classic", description: "Honor his 2009 Radio Nikkei Hai Nisai Stakes breakthrough.", targetRaceId: "hopeful-stakes", progressTarget: 1, isMandatory: false },
+      { id: "vp-c7", category: "career", title: "Challenge the Prix de l\u2019Arc de Triomphe", description: "Journey to ParisLongchamp like her 2010 French adventure (contested).", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: false },
+      { id: "vp-c8", category: "career", title: "Win the Hopeful-Era Juvenile Classic", description: "Honor her 2009 Radio Nikkei Hai Nisai Stakes breakthrough.", targetRaceId: "hopeful-stakes", progressTarget: 1, isMandatory: false },
       { id: "vp-c9", category: "career", title: "Hope Across Oceans", description: "Collect 6+ graded victories spanning Japan, France, and the UAE.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
@@ -26650,14 +27294,14 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "wonder-acute": {
     career: [
-      { id: "wa-c1", category: "career", title: "Win the Sirius Stakes", description: "Launch his long graded dirt climb at Hanshin (2009).", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
-      { id: "wa-c2", category: "career", title: "Win the Musashino Stakes", description: "Claim Tokyo\u2019s 1600m dirt G3 (2009).", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
-      { id: "wa-c3", category: "career", title: "Challenge the Champions Cup", description: "Fight to the wire across 1800m dirt (2nd in 2011\u20132013).", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
-      { id: "wa-c4", category: "career", title: "Challenge the February Stakes", description: "Stand strong at Tokyo\u2019s 1600m dirt G1 (3rd in 2012 & 2014).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
-      { id: "wa-c5", category: "career", title: "Contend in the Antares Stakes", description: "Demonstrate ageless sand grit over Hanshin\u2019s 1800m.", targetRaceId: "antares-stakes", progressTarget: 1, isMandatory: false },
-      { id: "wa-c6", category: "career", title: "Contend in the March Stakes", description: "Keep veteran consistency steady around Nakayama.", targetRaceId: "march-stakes", progressTarget: 1, isMandatory: false },
-      { id: "wa-c7", category: "career", title: "Challenge the Dubai World Cup", description: "Dream bold on Meydan\u2019s global sand oval.", targetRaceId: "dubai-world-cup", progressTarget: 1, isMandatory: false },
-      { id: "wa-c8", category: "career", title: "Oldest Flat G1/JpnI Champion Spirit", description: "Log 6+ dirt victories honoring his miraculous 9-year-old Kashiwa Kinen win.", progressTarget: 6, isMandatory: false }
+      { id: "wa-c1", category: "career", title: "Win the JBC Classic", description: "Claim Japan\u2019s premier 2000m JpnI dirt championship (2012).", targetRaceId: "jbc-classic", progressTarget: 1, isMandatory: true },
+      { id: "wa-c2", category: "career", title: "Win the Teio Sho", description: "Seize Oi\u2019s 2000m mid-year JpnI dirt title (2014).", targetRaceId: "teio-sho", progressTarget: 1, isMandatory: false },
+      { id: "wa-c3", category: "career", title: "Win the Kashiwa Kinen", description: "Write history at Funabashi as a 9-year-old JpnI winner (2015).", targetRaceId: "kashiwa-kinen", progressTarget: 1, isMandatory: true },
+      { id: "wa-c4", category: "career", title: "Win the Sirius Stakes", description: "Launch her long graded dirt climb at Hanshin (2009).", targetRaceId: "sirius-stakes", progressTarget: 1, isMandatory: false },
+      { id: "wa-c5", category: "career", title: "Win the Musashino Stakes", description: "Claim Tokyo\u2019s 1600m dirt G3 (2009).", targetRaceId: "musashino-stakes", progressTarget: 1, isMandatory: false },
+      { id: "wa-c6", category: "career", title: "Challenge the Champions Cup", description: "Fight to the wire across 1800m dirt (2nd in 2011\u20132013).", targetRaceId: "champions-cup", progressTarget: 1, isMandatory: true },
+      { id: "wa-c7", category: "career", title: "Challenge the February Stakes", description: "Stand strong at Tokyo\u2019s 1600m dirt G1 (3rd in 2012 & 2014).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: false },
+      { id: "wa-c8", category: "career", title: "Oldest Flat G1/JpnI Champion Spirit", description: "Log 6+ dirt victories honoring her miraculous 9-year-old Kashiwa Kinen win.", progressTarget: 6, isMandatory: false }
     ],
     personal: [
       { id: "wa-p1", category: "personal", title: "Warm Tea & Mentoring Rookies", description: "Share calm encouragement with younger teammates while respecting her own rest.", progressTarget: 2 }

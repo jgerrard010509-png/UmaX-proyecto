@@ -699,11 +699,16 @@ export function formatMandatoryRaceBlockMessage(dueRaces: MandatoryRaceDueInfo[]
   if (dueRaces.length === 0) return '';
   const first = dueRaces[0];
   const gradeLabel = getRaceGradeLabel(first.race.grade, first.race.country);
+  const raceCountry = first.race.country || 'Japan';
   if (first.blockedReason) {
-    return `Mandatory Race Day TODAY: ${first.charName} has ${first.race.name} (${gradeLabel} · ${first.race.country || 'Japan'}) for "${first.objectiveTitle}", but entry is currently blocked — ${first.blockedReason}`;
+    const needsTravelHint =
+      raceCountry !== 'Japan' && /currently in|travel to|wrong country|in japan/i.test(first.blockedReason)
+        ? ` Check International Invitations on Race Day to accept & travel to ${raceCountry}.`
+        : '';
+    return `Mandatory Race Day TODAY: ${first.charName} has ${first.race.name} (${gradeLabel} · ${raceCountry}) for "${first.objectiveTitle}", but entry is currently blocked — ${first.blockedReason}${needsTravelHint}`;
   }
   const extraCount = dueRaces.length - 1;
-  return `Mandatory Race Day TODAY: ${first.charName} must compete in ${first.race.name} (${gradeLabel} · ${first.race.country || 'Japan'}) for "${first.objectiveTitle}"${extraCount > 0 ? ` (+${extraCount} more)` : ''}. Go to Race Day to run the race before resting, training, or advancing.`;
+  return `Mandatory Race Day TODAY: ${first.charName} must compete in ${first.race.name} (${gradeLabel} · ${raceCountry}) for "${first.objectiveTitle}"${extraCount > 0 ? ` (+${extraCount} more)` : ''}. Go to Race Day to run the race before resting, training, or advancing.`;
 }
 
 export function canAdvanceTrainerDay(
@@ -789,7 +794,8 @@ export function advanceTrainerDay(
                 const race = getAnyRaceById(cId);
                 if (!race || (race.country || 'Japan') !== tripCountry) return false;
                 const delta = getCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
-                return delta >= 0 && delta <= 21;
+                const isMandatory = obj.isMandatory ?? Boolean(obj.targetRaceId || obj.targetRaceIds?.length);
+                return delta >= 0 && delta <= (isMandatory ? 30 : 21);
               });
             }));
 
@@ -824,7 +830,7 @@ export function advanceTrainerDay(
       }
     }
 
-    nextTrainees[id] = {
+    const updatedBase: TraineeRecord = {
       ...tr,
       tempEffects: nextTempEffects,
       activeConditions: nextConditions,
@@ -842,6 +848,16 @@ export function advanceTrainerDay(
       dailyRecreationCount: 0,
       dailyInfirmaryCount: 0,
     };
+
+    // Proactively surface invitations for approaching mandatory overseas career objectives
+    const inviteRes = generateInternationalInvitationsForTrainee({
+      trainee: updatedBase,
+      reputation: trainer.reputation || 0,
+      dayNumber: nextDay,
+      epochDateKey: options?.epochDateKey,
+      mandatoryOnly: true,
+    });
+    nextTrainees[id] = inviteRes.trainee;
   }
   return {
     ...trainer,
@@ -4240,68 +4256,236 @@ export function simulateRaceDay(params: {
 
 // ── International Invitations & Overseas Travel Lifecycle ────────────────────
 
+export interface UpcomingMandatoryOverseasRace {
+  objectiveId: string;
+  objectiveTitle: string;
+  race: RaceEvent;
+  country: string;
+  daysUntil: number;
+}
+
+export function getUpcomingMandatoryOverseasRaces(
+  trainee: TraineeRecord,
+  dayNumber: number,
+  epochDateKey?: string,
+  windowDays = 120
+): UpcomingMandatoryOverseasRace[] {
+  const base = initializeTraineeExtras(trainee);
+  if (isTraineeRetired(base)) return [];
+  const sim = dayNumberToSimDate(dayNumber, epochDateKey);
+  const seenRaceIds = new Set<string>();
+  const upcoming: UpcomingMandatoryOverseasRace[] = [];
+
+  for (const obj of base.objectives || []) {
+    if (obj.category !== 'career' || obj.completed) continue;
+    const isMandatory = obj.isMandatory ?? Boolean(obj.targetRaceId || obj.targetRaceIds?.length);
+    if (!isMandatory) continue;
+
+    const completedSet = new Set((obj.completedRaceIds || []).map(resolveCanonicalRaceId));
+    const candidateIds =
+      obj.targetRaceIds && obj.targetRaceIds.length > 0
+        ? obj.targetRaceIds.map(resolveCanonicalRaceId).filter((id) => !completedSet.has(id))
+        : obj.targetRaceId
+          ? [resolveCanonicalRaceId(obj.targetRaceId)]
+          : [];
+
+    for (const raceId of candidateIds) {
+      if (!raceId || seenRaceIds.has(raceId)) continue;
+      const race = getAnyRaceById(raceId);
+      if (!race) continue;
+      const country = race.country || 'Japan';
+      if (country === 'Japan') continue;
+
+      const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
+      const alreadyRanThisYear =
+        (base.completedRaceOccurrenceKeys || []).includes(occurrenceKey) ||
+        (base.raceHistory || []).some(
+          (r) => resolveCanonicalRaceId(r.raceId) === race.id && r.year === sim.year
+        );
+      if (alreadyRanThisYear) continue;
+
+      const daysUntil = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
+      if (daysUntil >= 0 && daysUntil <= windowDays) {
+        seenRaceIds.add(race.id);
+        upcoming.push({
+          objectiveId: obj.id,
+          objectiveTitle: obj.title,
+          race,
+          country,
+          daysUntil,
+        });
+      }
+    }
+  }
+
+  return upcoming.sort((a, b) => a.daysUntil - b.daysUntil);
+}
+
 export function generateInternationalInvitationsForTrainee(params: {
   trainee: TraineeRecord;
   reputation: number;
   dayNumber: number;
   epochDateKey?: string;
+  mandatoryOnly?: boolean;
+  forceRefreshMandatory?: boolean;
 }): { trainee: TraineeRecord; newInvitations: InternationalInvitation[] } {
-  const { reputation, dayNumber } = params;
+  const { reputation, dayNumber, epochDateKey, mandatoryOnly, forceRefreshMandatory } = params;
   const base = initializeTraineeExtras(params.trainee);
   if (isTraineeRetired(base)) {
     return { trainee: base, newInvitations: [] };
   }
   const existing = base.internationalInvitations || [];
-  const activeTitles = new Set(
-    existing
-      .filter((i) => i.status === 'pending' || i.status === 'discussed' || i.status === 'accepted')
-      .map((i) => i.title)
+  // Drop stale pending/discussed invitations whose expiry has passed UNLESS they are mandatory & still needed
+  const prunedExisting = existing.filter((i) => {
+    if (i.status === 'accepted' || i.status === 'completed' || i.status === 'declined') return true;
+    if (i.isMandatoryForObjective) return true;
+    return i.expiresDay >= dayNumber;
+  });
+
+  const activeInvs = prunedExisting.filter(
+    (i) => i.status === 'pending' || i.status === 'discussed' || i.status === 'accepted'
+  );
+  const activeTitles = new Set(activeInvs.map((i) => i.title));
+  const activeRaceIds = new Set(
+    activeInvs.flatMap((i) => (i.targetRaceIds || []).map(resolveCanonicalRaceId))
+  );
+  const declinedRaceCooldown = new Set(
+    prunedExisting
+      .filter((i) => i.status === 'declined' && dayNumber - i.issuedDay < 14 && !forceRefreshMandatory)
+      .flatMap((i) => (i.targetRaceIds || []).map(resolveCanonicalRaceId))
   );
   const newInvitations: InternationalInvitation[] = [];
 
-  for (const tpl of INTERNATIONAL_INVITATION_TEMPLATES) {
-    if (activeTitles.has(tpl.title)) continue;
-    const isPreferred = Boolean(tpl.preferredCharIds?.includes(base.charId));
-    const repReq = isPreferred ? Math.max(0, tpl.minRep - 8) : tpl.minRep;
-    const winReq = isPreferred ? 0 : tpl.minWins;
-    if (reputation < repReq && (base.totalWins || 0) < winReq + 1 && !isPreferred) continue;
-    if ((base.totalWins || 0) < winReq) continue;
-    // Cap active offers so panel remains clean and purposeful
-    if (existing.filter((i) => i.status === 'pending' || i.status === 'discussed').length + newInvitations.length >= 4) {
-      break;
-    }
+  // Pass 1: Mandatory overseas career objectives (never crowded out by optional cap or rep gates)
+  const upcomingMandatory = getUpcomingMandatoryOverseasRaces(base, dayNumber, epochDateKey, 120);
+  const byCountry = new Map<string, UpcomingMandatoryOverseasRace[]>();
+  for (const entry of upcomingMandatory) {
+    if (activeRaceIds.has(entry.race.id)) continue;
+    // Allow re-surfacing declined mandatory invites once the race is within 60 days or manually refreshed
+    if (declinedRaceCooldown.has(entry.race.id) && entry.daysUntil > 60) continue;
+    const list = byCountry.get(entry.country) || [];
+    list.push(entry);
+    byCountry.set(entry.country, list);
+  }
+
+  for (const [country, entries] of byCountry.entries()) {
+    const entryRaceIds = entries.map((e) => e.race.id);
+    const linkedObjectiveIds = [...new Set(entries.map((e) => e.objectiveId))];
+    const maxDelta = Math.max(...entries.map((e) => e.daysUntil));
+    const minDelta = Math.min(...entries.map((e) => e.daysUntil));
+    const matchingTpl = INTERNATIONAL_INVITATION_TEMPLATES.find(
+      (tpl) =>
+        tpl.country === country &&
+        entryRaceIds.every((id) => tpl.targetRaceIds.map(resolveCanonicalRaceId).includes(id))
+    );
+
+    const raceNames = entries.map((e) => e.race.name).join(' & ');
+    const objNames = [...new Set(entries.map((e) => e.objectiveTitle))].join('; ');
+    const mergedTargetIds = matchingTpl
+      ? [...new Set([...matchingTpl.targetRaceIds.map(resolveCanonicalRaceId), ...entryRaceIds])]
+      : entryRaceIds;
+    const stayDays = Math.max(
+      matchingTpl?.seasonLengthDays || 45,
+      maxDelta + 21
+    );
+    const baseTitle =
+      matchingTpl?.title ||
+      (entries.length > 1
+        ? `${country} Mandatory Career Campaign`
+        : `${entries[0].race.name} Official Entry`);
+    const title = activeTitles.has(baseTitle) ? `${baseTitle} (Objective)` : baseTitle;
 
     const inv: InternationalInvitation = {
       id: makeId('inv'),
       charId: base.charId,
-      invitationType: tpl.invitationType,
-      title: tpl.title,
-      country: tpl.country,
-      description: tpl.description,
-      targetRaceIds: [...tpl.targetRaceIds],
+      invitationType: entries.length > 1 ? 'tournament' : matchingTpl?.invitationType || 'single-race',
+      title,
+      country,
+      description:
+        matchingTpl?.description ||
+        `Official international entry covering mandatory career objective race(s): ${raceNames} in ${country}.`,
+      targetRaceIds: mergedTargetIds,
       issuedDay: dayNumber,
-      expiresDay: dayNumber + 30,
-      travelDurationDays: COUNTRY_RACING_PROFILES[tpl.country]?.travelDays || 2,
-      seasonLengthDays: tpl.seasonLengthDays,
+      expiresDay: Math.max(dayNumber + 30, dayNumber + maxDelta + 1),
+      travelDurationDays: COUNTRY_RACING_PROFILES[country]?.travelDays || 2,
+      seasonLengthDays: stayDays,
       status: 'pending',
-      prestigeReason: isPreferred
-        ? `Special character invitation inspired by ${getCharacterById(base.charId)?.name || base.charId}’s real-world overseas legacy.`
-        : tpl.prestigeReason,
+      prestigeReason:
+        minDelta === 0
+          ? `Urgent mandatory career objective TODAY (${objNames}).`
+          : `Mandatory career objective in ${minDelta}d (${objNames}).`,
       reactionLine: getCharacterInternationalDialogue(base.charId, 'invitation', {
-        country: tpl.country,
+        country,
+        raceName: entries[0].race.name,
       }),
+      linkedObjectiveIds,
+      isMandatoryForObjective: true,
     };
+    activeTitles.add(title);
+    for (const rId of mergedTargetIds) activeRaceIds.add(rId);
     newInvitations.push(inv);
   }
 
-  if (newInvitations.length === 0) {
+  // Pass 2: Standard optional/prestige invitation templates (keeps 4-invite cap for optional offers)
+  if (!mandatoryOnly) {
+    const optionalActiveCount = prunedExisting.filter(
+      (i) => !i.isMandatoryForObjective && (i.status === 'pending' || i.status === 'discussed')
+    ).length;
+    let addedOptional = 0;
+
+    for (const tpl of INTERNATIONAL_INVITATION_TEMPLATES) {
+      if (activeTitles.has(tpl.title)) continue;
+      const isPreferred = Boolean(tpl.preferredCharIds?.includes(base.charId));
+      const repReq = isPreferred ? Math.max(0, tpl.minRep - 8) : tpl.minRep;
+      const winReq = isPreferred ? 0 : tpl.minWins;
+      if (reputation < repReq && (base.totalWins || 0) < winReq + 1 && !isPreferred) continue;
+      if ((base.totalWins || 0) < winReq) continue;
+      if (optionalActiveCount + addedOptional >= 4) break;
+
+      const inv: InternationalInvitation = {
+        id: makeId('inv'),
+        charId: base.charId,
+        invitationType: tpl.invitationType,
+        title: tpl.title,
+        country: tpl.country,
+        description: tpl.description,
+        targetRaceIds: [...tpl.targetRaceIds],
+        issuedDay: dayNumber,
+        expiresDay: dayNumber + 30,
+        travelDurationDays: COUNTRY_RACING_PROFILES[tpl.country]?.travelDays || 2,
+        seasonLengthDays: tpl.seasonLengthDays,
+        status: 'pending',
+        prestigeReason: isPreferred
+          ? `Special character invitation inspired by ${getCharacterById(base.charId)?.name || base.charId}’s real-world overseas legacy.`
+          : tpl.prestigeReason,
+        reactionLine: getCharacterInternationalDialogue(base.charId, 'invitation', {
+          country: tpl.country,
+        }),
+      };
+      activeTitles.add(tpl.title);
+      newInvitations.push(inv);
+      addedOptional++;
+    }
+  }
+
+  const unchanged = newInvitations.length === 0 && prunedExisting.length === existing.length;
+  if (unchanged) {
     return { trainee: base, newInvitations: [] };
   }
+
+  // Always preserve active mandatory invitations when capping history size at 24
+  const combined = [...newInvitations, ...prunedExisting];
+  const mandatoryKeep = combined.filter(
+    (i) => i.isMandatoryForObjective && (i.status === 'pending' || i.status === 'discussed' || i.status === 'accepted')
+  );
+  const mandatoryIds = new Set(mandatoryKeep.map((i) => i.id));
+  const restKeep = combined.filter((i) => !mandatoryIds.has(i.id));
+  const finalInvs = [...mandatoryKeep, ...restKeep].slice(0, Math.max(24, mandatoryKeep.length));
 
   return {
     trainee: {
       ...base,
-      internationalInvitations: [...newInvitations, ...existing].slice(0, 24),
+      internationalInvitations: finalInvs,
     },
     newInvitations,
   };
@@ -4368,13 +4552,14 @@ export function acceptInternationalInvitation(params: {
       reason: 'Retired trainees cannot embark on new racing expeditions.',
     };
   }
-  if (base.overseasTrip?.active) {
+  const blockingInjury = (base.activeConditions || []).find((c) => c.blocksRacing);
+  if (blockingInjury) {
     return {
       ok: false,
       trainee: base,
       dialogue: '',
       energyCost: 0,
-      reason: `Already traveling in ${base.overseasTrip.country}. Return to Japan before accepting another overseas tour.`,
+      reason: `Cannot depart while sidelined with ${blockingInjury.name}. Visit the Infirmary to recover before international travel.`,
     };
   }
   const inv = (base.internationalInvitations || []).find((i) => i.id === invitationId);
@@ -4388,6 +4573,65 @@ export function acceptInternationalInvitation(params: {
       dialogue: '',
       energyCost: 0,
       reason: `Invitation is already ${inv.status}.`,
+    };
+  }
+
+  // Already overseas in a different country: require returning first
+  if (base.overseasTrip?.active && base.overseasTrip.country !== inv.country) {
+    return {
+      ok: false,
+      trainee: base,
+      dialogue: '',
+      energyCost: 0,
+      reason: `Already traveling in ${base.overseasTrip.country}. Return to Japan before accepting an overseas tour to ${inv.country}.`,
+    };
+  }
+
+  // Already overseas in the SAME country: seamlessly extend stay with zero redundant flight fatigue
+  if (base.overseasTrip?.active && base.overseasTrip.country === inv.country) {
+    const mergedTargetIds = [
+      ...new Set([
+        ...(base.overseasTrip.targetRaceIds || []).map(resolveCanonicalRaceId),
+        ...(inv.targetRaceIds || []).map(resolveCanonicalRaceId),
+      ]),
+    ];
+    const desiredReturn = dayNumber + inv.seasonLengthDays;
+    const nextReturnDay = Math.max(base.overseasTrip.returnDay, desiredReturn);
+    const addedDays = Math.max(0, nextReturnDay - base.overseasTrip.returnDay);
+    const trip: OverseasTripState = {
+      ...base.overseasTrip,
+      invitationId: inv.id,
+      returnDay: nextReturnDay,
+      targetRaceIds: mergedTargetIds,
+      extendedDaysCount: (base.overseasTrip.extendedDaysCount || 0) + addedDays,
+    };
+    const acceptLine = getCharacterInternationalDialogue(base.charId, 'accept', {
+      country: inv.country,
+    });
+    const nextInvs = (base.internationalInvitations || []).map((i) =>
+      i.id === invitationId ? { ...i, status: 'accepted' as const, reactionLine: acceptLine } : i
+    );
+    const nextTrainee: TraineeRecord = {
+      ...base,
+      overseasTrip: trip,
+      internationalInvitations: nextInvs,
+      history: appendHistory(base, {
+        id: makeId('tr-ov-ext'),
+        dayNumber,
+        period: 'morning',
+        kind: 'travel',
+        title: `Added ${inv.title} in ${inv.country}`,
+        summary: `Already based in ${inv.country} — added target races with 0 extra travel fatigue (return Day ${nextReturnDay}). "${acceptLine}"`,
+        energyDelta: 0,
+        createdAt: nowIso,
+      }),
+    };
+    return {
+      ok: true,
+      trainee: nextTrainee,
+      dialogue: acceptLine,
+      trip,
+      energyCost: 0,
     };
   }
 
@@ -4420,6 +4664,10 @@ export function acceptInternationalInvitation(params: {
     i.id === invitationId ? { ...i, status: 'accepted' as const, reactionLine: acceptLine } : i
   );
   const nextEnergy = clamp(base.energy - energyCost, 0, base.maxEnergy);
+  const fatigueNote =
+    nextEnergy === 0
+      ? ' (Exhausted after travel — consider resting or using an energy item before racing!)'
+      : '';
 
   const nextTrainee: TraineeRecord = {
     ...base,
@@ -4433,7 +4681,7 @@ export function acceptInternationalInvitation(params: {
       period: 'morning',
       kind: 'travel',
       title: `Departed for ${inv.country}`,
-      summary: `${inv.title}: arrived in ${inv.country} (-${base.energy - nextEnergy} Energy travel fatigue, Acclimation ${trip.acclimationLevel}%). "${arriveLine}"`,
+      summary: `${inv.title}: arrived in ${inv.country} (-${base.energy - nextEnergy} Energy travel fatigue, Acclimation ${trip.acclimationLevel}%).${fatigueNote} "${arriveLine}"`,
       energyDelta: nextEnergy - base.energy,
       createdAt: nowIso,
     }),
@@ -4442,7 +4690,7 @@ export function acceptInternationalInvitation(params: {
   return {
     ok: true,
     trainee: nextTrainee,
-    dialogue: `${acceptLine} — ${arriveLine}`,
+    dialogue: `${acceptLine} — ${arriveLine}${fatigueNote}`,
     trip,
     energyCost: base.energy - nextEnergy,
   };

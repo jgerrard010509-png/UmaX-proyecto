@@ -210,21 +210,54 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
               Mandatory Career Race Scheduled Today for {char?.name || trainee.charId}
             </span>
           </div>
-          {dueMandatoryToday.map((item) => (
-            <div key={item.race.id} className="text-[11px] text-[var(--x-text)] leading-relaxed">
-              <strong>{item.race.name}</strong> ({getRaceGradeLabel(item.race.grade, item.race.country)} ·{' '}
-              {item.race.country || 'Japan'}) — Objective: {item.objectiveTitle}.
-              {item.blockedReason ? (
-                <span className="ml-1 font-semibold text-rose-600 dark:text-rose-400">
-                  Blocked: {item.blockedReason}
+          {dueMandatoryToday.map((item) => {
+            const raceCountry = item.race.country || 'Japan';
+            const wrongCountry = Boolean(item.blockedReason && raceCountry !== currentCountry);
+            const matchingInvite = wrongCountry
+              ? invitations.find(
+                  (inv) =>
+                    inv.country === raceCountry &&
+                    inv.targetRaceIds.includes(item.race.id) &&
+                    inv.status !== 'accepted'
+                )
+              : undefined;
+            return (
+              <div key={item.race.id} className="text-[11px] text-[var(--x-text)] leading-relaxed flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>
+                  <strong>{item.race.name}</strong> ({getRaceGradeLabel(item.race.grade, item.race.country)} ·{' '}
+                  {raceCountry}) — Objective: {item.objectiveTitle}.
+                  {item.blockedReason ? (
+                    <span className="ml-1 font-semibold text-rose-600 dark:text-rose-400">
+                      Blocked: {item.blockedReason}
+                    </span>
+                  ) : (
+                    <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                      Ready to enter below.
+                    </span>
+                  )}
                 </span>
-              ) : (
-                <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-300">
-                  Ready to enter below.
-                </span>
-              )}
-            </div>
-          ))}
+                {wrongCountry && matchingInvite && onAcceptInvitation && (
+                  <button
+                    type="button"
+                    disabled={Boolean(activeTrip && activeTrip.country !== raceCountry)}
+                    onClick={() => onAcceptInvitation(trainee.charId, matchingInvite.id)}
+                    className="rounded-lg bg-sky-600 px-2.5 py-0.5 text-[10.5px] font-bold text-white hover:bg-sky-500 disabled:opacity-45"
+                  >
+                    Accept & Travel to {raceCountry}
+                  </button>
+                )}
+                {wrongCountry && !matchingInvite && onCheckInvitations && (
+                  <button
+                    type="button"
+                    onClick={() => onCheckInvitations(trainee.charId)}
+                    className="rounded-lg border border-sky-500/45 bg-sky-500/15 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-500/25"
+                  >
+                    Request {raceCountry} Invite
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -488,6 +521,11 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                         {inv.country}
                       </span>
                       <span className="text-xs font-bold text-[var(--x-text)]">{inv.title}</span>
+                      {inv.isMandatoryForObjective && (
+                        <span className="rounded-full border border-amber-500/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:text-amber-300">
+                          Mandatory Objective
+                        </span>
+                      )}
                       <span className="rounded-full border border-[var(--x-border)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--x-muted)]">
                         {inv.invitationType.replace(/-/g, ' ')}
                       </span>
@@ -502,7 +540,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                   <div className="text-[10.5px] text-[var(--x-muted)] tabular-nums">
                     Stay: {inv.seasonLengthDays}d · Travel fatigue:{' '}
                     <strong className="text-rose-600 dark:text-rose-400">
-                      -{profile?.travelFatigue ?? 18} Energy
+                      -{activeTrip && activeTrip.country === inv.country ? 0 : profile?.travelFatigue ?? 18} Energy
                     </strong>{' '}
                     · Acclimation: ~{inv.travelDurationDays}d · {inv.prestigeReason}
                   </div>
@@ -528,11 +566,13 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                       {onAcceptInvitation && (
                         <button
                           type="button"
-                          disabled={Boolean(activeTrip)}
+                          disabled={Boolean(activeTrip && activeTrip.country !== inv.country)}
                           onClick={() => onAcceptInvitation(trainee.charId, inv.id)}
                           className="rounded-lg bg-sky-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-sky-500 disabled:opacity-45 disabled:cursor-not-allowed"
                         >
-                          Accept & Travel to {inv.country}
+                          {activeTrip && activeTrip.country === inv.country
+                            ? `Add Campaign in ${inv.country}`
+                            : `Accept & Travel to ${inv.country}`}
                         </button>
                       )}
                       {onDeclineInvitation && (

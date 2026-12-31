@@ -808,6 +808,8 @@ export interface InternationalInvitation {
   prestigeReason: string;
   discussionNote?: string;
   reactionLine?: string;
+  linkedObjectiveIds?: string[];
+  isMandatoryForObjective?: boolean;
 }
 
 export interface OverseasTripState {

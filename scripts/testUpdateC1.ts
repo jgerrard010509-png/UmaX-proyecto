@@ -43,10 +43,10 @@ async function test(name: string, fn: () => void | Promise<void>) {
 
 console.log('\n=== Update C.1: Career Objectives & International Calendar Enrichment ===\n');
 
-await test('1. Global race calendar counts (129 JRA + 307 Intl = 436), zero duplicates, valid dates', () => {
-  assert.equal(JRA_RACE_CALENDAR.length, 129);
-  assert.equal(INTERNATIONAL_RACE_CALENDAR.length, 307);
-  assert.equal(ALL_RACES_CALENDAR.length, 436);
+await test('1. Global race calendar counts (154 JP + 315 Intl = 469), zero duplicates, valid dates', () => {
+  assert.equal(JRA_RACE_CALENDAR.length, 154);
+  assert.equal(INTERNATIONAL_RACE_CALENDAR.length, 315);
+  assert.equal(ALL_RACES_CALENDAR.length, 469);
 
   const ids = new Set<string>();
   const maxDaysByMonth = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -78,7 +78,7 @@ await test('2. All 11 overseas countries have G1, G2, and G3 coverage plus Austr
   }
 
   const us = INTERNATIONAL_RACE_CALENDAR.filter((r) => r.country === 'United States');
-  assert.equal(us.length, 47);
+  assert.equal(us.length, 49);
   assert.ok(getAnyRaceById('wood-memorial'), 'wood-memorial must remain independently available');
   assert.ok(getAnyRaceById('peter-pan-stakes'), 'peter-pan-stakes must exist');
   const usMonths = new Set(us.map((r) => r.month));
@@ -153,10 +153,10 @@ await test('4. 146/146 career objectives pass calendar validation, uniqueness, a
     totalAll += b.career.length + b.personal.length + b.hidden.length + b.legacy.length;
   }
 
-  assert.deepEqual(under8.sort(), ['agnes-tachyon', 'cesario', 'fuji-kiseki', 'ks-miracle', 'maruzensky']);
-  assert.equal(totalCareer, 1216);
-  assert.equal(totalAll, 1654);
-  assert.equal(totalMandatory, 412);
+  assert.deepEqual(under8.sort(), ['agnes-tachyon', 'cesario', 'fuji-kiseki', 'ks-miracle', 'maruzensky', 'smart-falcon']);
+  assert.equal(totalCareer, 1218);
+  assert.equal(totalAll, 1656);
+  assert.equal(totalMandatory, 416);
 });
 
 await test('5. Historical accuracy spot checks across overseas champions & graded win counts', () => {
