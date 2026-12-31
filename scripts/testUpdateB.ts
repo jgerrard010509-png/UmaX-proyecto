@@ -80,7 +80,7 @@ test('Career objectives: 146/146 explicit, strict A–Z, zero duplicates, valid 
       }
     }
   }
-  assert.equal(totalObjectives, 876);
+  assert.equal(totalObjectives, 1654);
 
   // Rulership historical accuracy
   const rulershipText = JSON.stringify(CHARACTER_OBJECTIVES_BY_ID['rulership']);
