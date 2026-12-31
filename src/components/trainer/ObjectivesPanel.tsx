@@ -1,6 +1,8 @@
 import React from 'react';
 import { CheckCircle2, Lock, Target, Trophy, Heart, Sparkles } from 'lucide-react';
+import { resolveCanonicalRaceId } from '../../data/racesLorebook';
 import { CHARACTER_OBJECTIVES_BY_ID } from '../../data/trainer/characterObjectives';
+import { getAnyRaceById } from '../../data/trainer/internationalRaces';
 import type { TraineeObjective, TraineeRecord } from '../../types/social';
 
 interface ObjectivesPanelProps {
@@ -66,7 +68,7 @@ export const ObjectivesPanel: React.FC<ObjectivesPanelProps> = ({ trainee }) => 
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         {obj.completed ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                         ) : isHiddenLocked ? (
@@ -77,6 +79,11 @@ export const ObjectivesPanel: React.FC<ObjectivesPanelProps> = ({ trainee }) => 
                         <span className="font-bold text-[var(--x-text)]">
                           {isHiddenLocked ? 'Hidden Milestone' : obj.title}
                         </span>
+                        {!obj.completed && !isHiddenLocked && obj.isMandatory && (
+                          <span className="rounded-full border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-700 dark:text-amber-300">
+                            Mandatory
+                          </span>
+                        )}
                       </div>
                       {obj.completed ? (
                         <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -94,6 +101,38 @@ export const ObjectivesPanel: React.FC<ObjectivesPanelProps> = ({ trainee }) => 
                         ? obj.conditionSummary || 'Reveals through steady bond and career milestones.'
                         : obj.description}
                     </p>
+
+                    {!isHiddenLocked &&
+                      (obj.targetRaceIds?.length || obj.targetRaceId) && (() => {
+                        const raceIds = obj.targetRaceIds?.length
+                          ? obj.targetRaceIds.map(resolveCanonicalRaceId)
+                          : obj.targetRaceId
+                            ? [resolveCanonicalRaceId(obj.targetRaceId)]
+                            : [];
+                        const doneSet = new Set(
+                          (obj.completedRaceIds || []).map(resolveCanonicalRaceId)
+                        );
+                        return (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {raceIds.map((rId) => {
+                              const race = getAnyRaceById(rId);
+                              const isDone = obj.completed || doneSet.has(rId);
+                              return (
+                                <span
+                                  key={rId}
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    isDone
+                                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                      : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]'
+                                  }`}
+                                >
+                                  {isDone ? '✓' : '○'} {race?.name || rId}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
 
                     {target > 0 && !isHiddenLocked && (
                       <div className="h-1.5 rounded-full bg-[var(--x-bg)] overflow-hidden">

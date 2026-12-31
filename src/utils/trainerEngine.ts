@@ -15,7 +15,14 @@
  */
 
 import { UMAMUSUME_CHARACTERS, getCharacterById } from '../data/characters.js';
-import { JRA_RACE_CALENDAR, getCyclicDayDelta, type RaceEvent } from '../data/racesLorebook.js';
+import {
+  JRA_RACE_CALENDAR,
+  getCyclicDayDelta,
+  getRaceDistanceCategory,
+  getRaceGradeLabel,
+  resolveCanonicalRaceId,
+  type RaceEvent,
+} from '../data/racesLorebook.js';
 import {
   ALL_RACES_CALENDAR,
   COUNTRY_RACING_PROFILES,
@@ -58,7 +65,10 @@ import {
   ORDINARY_PLUSHIE_BY_CHAR_ID,
   pickNonRepeatingOwnPlushieReaction,
 } from '../data/trainer/plushieCatalog.js';
-import { buildInitialObjectivesForTrainee } from '../data/trainer/characterObjectives.js';
+import {
+  CHARACTER_OBJECTIVES_BY_ID,
+  buildInitialObjectivesForTrainee,
+} from '../data/trainer/characterObjectives.js';
 import { ROMANTIC_ROUTE_BY_ID, type RouteSceneDefinition } from '../data/trainer/romanticRoutes.js';
 import { TRAINING_DIALOGUE_BY_ID } from '../data/trainer/trainingDialogue.js';
 import { isProtectedCharacter } from '../data/relationships/protectedCharacters.js';
@@ -125,6 +135,7 @@ export type TrainerEventKind =
   | 'race-win'
   | 'race-placed'
   | 'race-lost'
+  | 'overseas-arrival'
   | 'plan-completed';
 
 export const MOOD_ORDER: TraineeMood[] = ['Awful', 'Bad', 'Normal', 'Good', 'Great'];
@@ -311,7 +322,8 @@ export type TrainerActionBlockCode =
   | 'infirmary-limit'
   | 'infirmary-ineligible'
   | 'race-done'
-  | 'energy-depleted';
+  | 'energy-depleted'
+  | 'mandatory-race-due';
 
 export function isTraineeRetired(trainee: Pick<TraineeRecord, 'careerStatus'> | undefined): boolean {
   if (!trainee) return false;
@@ -421,9 +433,21 @@ export function canPerformTrainerAction(
   trainer: TrainerState,
   action: TrainerActionKind,
   dayNumber: number,
-  trainee?: TraineeRecord
+  trainee?: TraineeRecord,
+  epochDateKey?: string
 ): { ok: boolean; code: TrainerActionBlockCode; reason?: string; daily: DailyActionState } {
   const daily = getDailyActionState(trainer, dayNumber);
+  if (epochDateKey && (action === 'training' || action === 'rest')) {
+    const dueRaces = getMandatoryCareerRacesDueToday(trainer, dayNumber, epochDateKey);
+    if (dueRaces.length > 0) {
+      return {
+        ok: false,
+        code: 'mandatory-race-due',
+        reason: formatMandatoryRaceBlockMessage(dueRaces),
+        daily,
+      };
+    }
+  }
   if (action === 'rest') {
     return { ok: true, code: 'ok', daily };
   }
@@ -590,6 +614,114 @@ export function appendCareerLog(
   return [created, ...(trainer.careerLog || [])].slice(0, 500);
 }
 
+export interface MandatoryRaceDueInfo {
+  charId: string;
+  charName: string;
+  objectiveId: string;
+  objectiveTitle: string;
+  race: RaceEvent;
+  eligibility: RaceEligibilityResult;
+  blockedReason?: string;
+}
+
+/**
+ * Inspects every active (non-retired) trainee and returns any incomplete
+ * mandatory career objective races scheduled on TODAY's simulated date.
+ */
+export function getMandatoryCareerRacesDueToday(
+  trainer: TrainerState,
+  dayNumber: number,
+  epochDateKey?: string
+): MandatoryRaceDueInfo[] {
+  const sim = dayNumberToSimDate(dayNumber, epochDateKey);
+  const due: MandatoryRaceDueInfo[] = [];
+
+  for (const rawTr of Object.values(trainer.trainees || {})) {
+    const tr = initializeTraineeExtras(rawTr);
+    if (isTraineeRetired(tr)) continue;
+    const char = getCharacterById(tr.charId);
+    const charName = char?.name || tr.charId;
+    const seenRaceIds = new Set<string>();
+
+    for (const obj of tr.objectives || []) {
+      if (obj.category !== 'career' || obj.completed) continue;
+      const isMandatory = obj.isMandatory ?? Boolean(obj.targetRaceId || obj.targetRaceIds?.length);
+      if (!isMandatory) continue;
+
+      const completedSet = new Set((obj.completedRaceIds || []).map(resolveCanonicalRaceId));
+      const candidateIds =
+        obj.targetRaceIds && obj.targetRaceIds.length > 0
+          ? obj.targetRaceIds.map(resolveCanonicalRaceId).filter((id) => !completedSet.has(id))
+          : obj.targetRaceId
+            ? [resolveCanonicalRaceId(obj.targetRaceId)]
+            : [];
+
+      for (const raceId of candidateIds) {
+        if (!raceId || seenRaceIds.has(raceId)) continue;
+        const race = getAnyRaceById(raceId);
+        if (!race) continue;
+        const delta = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
+        if (delta !== 0) continue;
+
+        const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
+        const alreadyRanThisYear =
+          (tr.completedRaceOccurrenceKeys || []).includes(occurrenceKey) ||
+          (tr.raceHistory || []).some(
+            (r) => resolveCanonicalRaceId(r.raceId) === race.id && r.year === sim.year
+          );
+        if (alreadyRanThisYear) continue;
+
+        seenRaceIds.add(race.id);
+        const eligibility = getRaceEligibility({
+          trainee: tr,
+          race,
+          dayNumber,
+          epochDateKey,
+          trainer,
+        });
+        due.push({
+          charId: tr.charId,
+          charName,
+          objectiveId: obj.id,
+          objectiveTitle: obj.title,
+          race,
+          eligibility,
+          blockedReason: eligibility.canEnter ? undefined : eligibility.reason || eligibility.label,
+        });
+      }
+    }
+  }
+
+  return due;
+}
+
+export function formatMandatoryRaceBlockMessage(dueRaces: MandatoryRaceDueInfo[]): string {
+  if (dueRaces.length === 0) return '';
+  const first = dueRaces[0];
+  const gradeLabel = getRaceGradeLabel(first.race.grade, first.race.country);
+  if (first.blockedReason) {
+    return `Mandatory Race Day TODAY: ${first.charName} has ${first.race.name} (${gradeLabel} · ${first.race.country || 'Japan'}) for "${first.objectiveTitle}", but entry is currently blocked — ${first.blockedReason}`;
+  }
+  const extraCount = dueRaces.length - 1;
+  return `Mandatory Race Day TODAY: ${first.charName} must compete in ${first.race.name} (${gradeLabel} · ${first.race.country || 'Japan'}) for "${first.objectiveTitle}"${extraCount > 0 ? ` (+${extraCount} more)` : ''}. Go to Race Day to run the race before resting, training, or advancing.`;
+}
+
+export function canAdvanceTrainerDay(
+  trainer: TrainerState,
+  currentDay: number,
+  epochDateKey?: string
+): { allowed: boolean; reason?: string; dueRaces: MandatoryRaceDueInfo[] } {
+  const dueRaces = getMandatoryCareerRacesDueToday(trainer, currentDay, epochDateKey);
+  if (dueRaces.length === 0) {
+    return { allowed: true, dueRaces: [] };
+  }
+  return {
+    allowed: false,
+    reason: formatMandatoryRaceBlockMessage(dueRaces),
+    dueRaces,
+  };
+}
+
 /**
  * Advances every trainee's temporary buffs/debuffs (e.g. Shrine Omikuji) and
  * resets daily action slots when a Rest Day moves the calendar to nextDay.
@@ -597,10 +729,21 @@ export function appendCareerLog(
  */
 export function advanceTrainerDay(
   trainer: TrainerState,
-  nextDay: number
+  nextDay: number,
+  options?: { currentDay?: number; epochDateKey?: string; forceSkipMandatory?: boolean }
 ): TrainerState {
+  if (options?.epochDateKey && !options.forceSkipMandatory) {
+    const checkDay = options.currentDay ?? Math.max(1, nextDay - 1);
+    const guard = canAdvanceTrainerDay(trainer, checkDay, options.epochDateKey);
+    if (!guard.allowed) {
+      throw new Error(guard.reason || 'Cannot advance day while a mandatory career race is due today.');
+    }
+  }
+
+  const nextSim = dayNumberToSimDate(nextDay, options?.epochDateKey);
   const nextTrainees: Record<string, TraineeRecord> = {};
-  for (const [id, tr] of Object.entries(trainer.trainees)) {
+  for (const [id, rawTr] of Object.entries(trainer.trainees)) {
+    const tr = initializeTraineeExtras(rawTr);
     const nextTempEffects = (tr.tempEffects || [])
       .map((eff) => ({ ...eff, daysRemaining: eff.daysRemaining - 1 }))
       .filter((eff) => eff.daysRemaining > 0);
@@ -612,29 +755,68 @@ export function advanceTrainerDay(
       )
       .filter((c) => !(c.inInfirmary && !c.isCareerEnding && c.recoveryDaysRemaining <= 0));
 
-    // Tick active overseas trip acclimation & automatic return when trip window ends
+    // Tick active overseas trip acclimation & guard against premature forced return
     let nextTrip: OverseasTripState | null | undefined = tr.overseasTrip;
     let nextLocation = tr.currentLocationCountry || 'Japan';
     let nextHistory = tr.history;
     if (nextTrip && nextTrip.active) {
+      const nextAcclimation = Math.min(100, (nextTrip.acclimationLevel || 0) + 25);
       if (nextDay >= nextTrip.returnDay) {
-        const returnedCountry = nextTrip.country;
-        const returnLine = getCharacterInternationalDialogue(tr.charId, 'return', {
-          country: returnedCountry,
-        });
-        nextTrip = null;
-        nextLocation = 'Japan';
-        nextHistory = appendHistory(tr, {
-          id: makeId('tr-ret-jp'),
-          dayNumber: nextDay,
-          period: 'morning',
-          kind: 'travel',
-          title: `Returned from ${returnedCountry}`,
-          summary: `Completed the overseas campaign in ${returnedCountry} and returned safely to Tracen Academy. "${returnLine}"`,
-          createdAt: new Date().toISOString(),
-        });
+        const tripCountry = nextTrip.country;
+        const tripDuration = nextTrip.returnDay - nextTrip.departDay;
+        const completedRaceIds = new Set(
+          (tr.raceHistory || []).map((r) => resolveCanonicalRaceId(r.raceId))
+        );
+        const upcomingCampaignRaceSoon =
+          tripDuration < 180 &&
+          ((nextTrip.targetRaceIds || []).some((tId) => {
+            const cId = resolveCanonicalRaceId(tId);
+            if (completedRaceIds.has(cId)) return false;
+            const race = getAnyRaceById(cId);
+            if (!race || (race.country || 'Japan') !== tripCountry) return false;
+            const delta = getCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
+            return delta >= 0 && delta <= 21;
+          }) ||
+            (tr.objectives || []).some((obj) => {
+              if (obj.category !== 'career' || obj.completed) return false;
+              const objCompleted = new Set((obj.completedRaceIds || []).map(resolveCanonicalRaceId));
+              const ids = obj.targetRaceIds?.length
+                ? obj.targetRaceIds.map(resolveCanonicalRaceId).filter((r) => !objCompleted.has(r))
+                : obj.targetRaceId
+                  ? [resolveCanonicalRaceId(obj.targetRaceId)]
+                  : [];
+              return ids.some((cId) => {
+                const race = getAnyRaceById(cId);
+                if (!race || (race.country || 'Japan') !== tripCountry) return false;
+                const delta = getCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
+                return delta >= 0 && delta <= 21;
+              });
+            }));
+
+        if (upcomingCampaignRaceSoon) {
+          nextTrip = {
+            ...nextTrip,
+            returnDay: nextTrip.returnDay + 14,
+            extendedDaysCount: (nextTrip.extendedDaysCount || 0) + 14,
+            acclimationLevel: nextAcclimation,
+          };
+        } else {
+          const returnLine = getCharacterInternationalDialogue(tr.charId, 'return', {
+            country: tripCountry,
+          });
+          nextTrip = null;
+          nextLocation = 'Japan';
+          nextHistory = appendHistory(tr, {
+            id: makeId('tr-ret-jp'),
+            dayNumber: nextDay,
+            period: 'morning',
+            kind: 'travel',
+            title: `Returned from ${tripCountry}`,
+            summary: `Completed the overseas campaign in ${tripCountry} and returned safely to Tracen Academy. "${returnLine}"`,
+            createdAt: new Date().toISOString(),
+          });
+        }
       } else {
-        const nextAcclimation = Math.min(100, (nextTrip.acclimationLevel || 0) + 25);
         nextTrip = {
           ...nextTrip,
           acclimationLevel: nextAcclimation,
@@ -783,16 +965,59 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
   const thirdsFromHistory = raceHistory.filter((r) => r.finishPosition === 3).length;
   const othersFromHistory = raceHistory.filter((r) => r.finishPosition > 3).length;
 
+  const canonicalCareerById = new Map(
+    (CHARACTER_OBJECTIVES_BY_ID[tr.charId]?.career || []).map((o) => [o.id, o])
+  );
+  const hydratedObjectives =
+    Array.isArray(tr.objectives) && tr.objectives.length > 0
+      ? tr.objectives.map((obj) => {
+          if (obj.category !== 'career') return obj;
+          const canonical = canonicalCareerById.get(obj.id);
+          const targetRaceId = obj.targetRaceId
+            ? resolveCanonicalRaceId(obj.targetRaceId)
+            : canonical?.targetRaceId
+              ? resolveCanonicalRaceId(canonical.targetRaceId)
+              : undefined;
+          const rawTargetIds = obj.targetRaceIds?.length
+            ? obj.targetRaceIds
+            : canonical?.targetRaceIds;
+          const targetRaceIds = rawTargetIds?.map(resolveCanonicalRaceId);
+          const wonInHistory = targetRaceIds
+            ? targetRaceIds.filter((tid) =>
+                raceHistory.some((r) => resolveCanonicalRaceId(r.raceId) === tid && r.status === 'won')
+              )
+            : undefined;
+          const existingCompletedIds = Array.isArray(obj.completedRaceIds)
+            ? obj.completedRaceIds.map(resolveCanonicalRaceId)
+            : [];
+          const completedRaceIds = targetRaceIds
+            ? Array.from(new Set([...existingCompletedIds, ...(wonInHistory || [])]))
+            : obj.completedRaceIds;
+          const progressTarget = targetRaceIds?.length
+            ? Math.max(obj.progressTarget || 1, targetRaceIds.length)
+            : (obj.progressTarget ?? canonical?.progressTarget);
+          const isMandatory =
+            obj.isMandatory ??
+            canonical?.isMandatory ??
+            Boolean(targetRaceId || (targetRaceIds && targetRaceIds.length > 0));
+          return {
+            ...obj,
+            targetRaceId,
+            targetRaceIds,
+            completedRaceIds,
+            progressTarget,
+            isMandatory,
+          };
+        })
+      : buildInitialObjectivesForTrainee(tr.charId);
+
   return {
     ...tr,
     careerId: tr.careerId || `career-${tr.charId}-${tr.recruitedDay || 1}`,
     scenarioId: tr.scenarioId || 'ura-finals',
     careerStatus: tr.careerStatus || 'active',
     partnershipLabel: tr.partnershipLabel || 'New Trainer Partnership',
-    objectives:
-      Array.isArray(tr.objectives) && tr.objectives.length > 0
-        ? tr.objectives
-        : buildInitialObjectivesForTrainee(tr.charId),
+    objectives: hydratedObjectives,
     romanticRoute: initialRoute,
     ownPlushieReactionsSeen: Array.isArray(tr.ownPlushieReactionsSeen)
       ? tr.ownPlushieReactionsSeen
@@ -1574,12 +1799,28 @@ export function evaluateTraineeObjectives(
     if (obj.completed) return obj;
     const next = { ...obj };
     if (obj.category === 'career') {
-      const target = obj.progressTarget || 1;
-      if (obj.targetRaceId) {
-        const wonTarget = raceHistory.some(
-          (r) => r.raceId === obj.targetRaceId && r.status === 'won'
+      if (obj.targetRaceIds && obj.targetRaceIds.length > 0) {
+        const targets = obj.targetRaceIds.map(resolveCanonicalRaceId);
+        const wonIds = targets.filter((tId) =>
+          raceHistory.some((r) => resolveCanonicalRaceId(r.raceId) === tId && r.status === 'won')
         );
-        const ranTarget = raceHistory.some((r) => r.raceId === obj.targetRaceId);
+        const target = obj.progressTarget || targets.length;
+        next.completedRaceIds = wonIds;
+        next.progressCurrent = Math.min(target, wonIds.length);
+        if (wonIds.length >= target) {
+          next.completed = true;
+          next.completedDay = dayNumber;
+          newlyCompleted.push(next);
+        }
+      } else if (obj.targetRaceId) {
+        const target = obj.progressTarget || 1;
+        const canonicalTarget = resolveCanonicalRaceId(obj.targetRaceId);
+        const wonTarget = raceHistory.some(
+          (r) => resolveCanonicalRaceId(r.raceId) === canonicalTarget && r.status === 'won'
+        );
+        const ranTarget = raceHistory.some(
+          (r) => resolveCanonicalRaceId(r.raceId) === canonicalTarget
+        );
         next.progressCurrent = wonTarget ? target : ranTarget ? Math.max(0, target - 1) : 0;
         if (wonTarget) {
           next.completed = true;
@@ -1587,6 +1828,7 @@ export function evaluateTraineeObjectives(
           newlyCompleted.push(next);
         }
       } else {
+        const target = obj.progressTarget || 1;
         next.progressCurrent = Math.min(target, base.totalWins);
         if (base.totalWins >= target) {
           next.completed = true;
@@ -3388,8 +3630,11 @@ export function computeCareerRaceStats(trainee: TraineeRecord): CareerRaceStats 
 
   const gradeRank: Record<string, number> = {
     G1: 6,
+    'Grade 1': 6,
     G2: 5,
+    'Grade 2': 5,
     G3: 4,
+    'Grade 3': 4,
     OP: 3,
     'Pre-OP': 2,
     Debut: 1,
@@ -3407,10 +3652,11 @@ export function computeCareerRaceStats(trainee: TraineeRecord): CareerRaceStats 
     countrySet.add(r.country || 'Japan');
     if (r.score > highestScore) highestScore = r.score;
     if (r.finishPosition === 1) {
-      const rank = gradeRank[r.grade] || 0;
+      const formattedGrade = r.gradeLabel || getRaceGradeLabel(r.grade, r.country);
+      const rank = gradeRank[r.grade] || gradeRank[formattedGrade] || 0;
       if (rank > bestRank) {
         bestRank = rank;
-        bestGradeWon = r.grade;
+        bestGradeWon = formattedGrade;
       }
       const m = parseRaceDistanceMeters(r.distance);
       if (m < shortestMeters) {
@@ -3860,16 +4106,22 @@ export function simulateRaceDay(params: {
     .slice(0, 4)
     .map((r) => r.name);
 
+  const formattedGrade = getRaceGradeLabel(race.grade, raceCountry);
+  const distanceCategory = getRaceDistanceCategory(distMeters);
+
   const historyRecord: RaceHistoryRecord = {
     id: makeId('rh'),
     occurrenceKey,
     raceId: race.id,
     raceName: race.name,
     grade: race.grade,
+    gradeLabel: formattedGrade,
     country: raceCountry,
     racetrack: race.racetrack,
     surface: race.surface,
     distance: race.distance,
+    distanceMeters: distMeters,
+    distanceCategory,
     isInternational,
     year: sim.year,
     month: sim.month,
@@ -3900,6 +4152,7 @@ export function simulateRaceDay(params: {
     raceId: race.id,
     raceName: race.name,
     grade: race.grade,
+    gradeLabel: formattedGrade,
     charId: trainee.charId,
     finishPosition,
     fieldSize,
@@ -3931,6 +4184,8 @@ export function simulateRaceDay(params: {
     racetrack: race.racetrack,
     surface: race.surface,
     distance: race.distance,
+    distanceMeters: distMeters,
+    distanceCategory,
     isInternational,
     occurrenceKey,
     year: sim.year,
@@ -3969,7 +4224,7 @@ export function simulateRaceDay(params: {
       dayNumber,
       period: 'afternoon',
       kind: isInternational ? 'international' : 'race',
-      title: `${race.name} (${race.grade}) — #${finishPosition}`,
+      title: `${race.name} (${formattedGrade}) — #${finishPosition}`,
       summary: `${raceCountry} · ${race.racetrack} · Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}). ${
         triggeredSkills.length > 0 ? `Skills: ${triggeredSkills.join(', ')}. ` : ''
       }${!staminaSufficient ? 'Low stamina fade late. ' : ''}${rushedPenalty ? 'Rushed early. ' : ''}`,
@@ -4255,6 +4510,44 @@ export function returnFromOverseasTrip(
   return { ok: true, trainee: nextTrainee, dialogue, previousCountry };
 }
 
+export function extendOverseasTrip(
+  trainee: TraineeRecord,
+  extraDays = 30,
+  dayNumber = 1,
+  nowIso = new Date().toISOString()
+): { ok: boolean; trainee: TraineeRecord; newReturnDay?: number; addedDays: number; reason?: string } {
+  const base = initializeTraineeExtras(trainee);
+  if (!base.overseasTrip?.active) {
+    return {
+      ok: false,
+      trainee: base,
+      addedDays: 0,
+      reason: 'Trainee is not currently on an overseas campaign.',
+    };
+  }
+  const safeExtra = Math.max(7, Math.min(90, Math.round(extraDays)));
+  const newReturnDay = base.overseasTrip.returnDay + safeExtra;
+  const nextTrip: OverseasTripState = {
+    ...base.overseasTrip,
+    returnDay: newReturnDay,
+    extendedDaysCount: (base.overseasTrip.extendedDaysCount || 0) + safeExtra,
+  };
+  const nextTrainee: TraineeRecord = {
+    ...base,
+    overseasTrip: nextTrip,
+    history: appendHistory(base, {
+      id: makeId('tr-ext-ov'),
+      dayNumber,
+      period: 'morning',
+      kind: 'travel',
+      title: `Extended Stay in ${base.overseasTrip.country}`,
+      summary: `Extended overseas training camp in ${base.overseasTrip.country} by +${safeExtra} days (new scheduled return: Day ${newReturnDay}).`,
+      createdAt: nowIso,
+    }),
+  };
+  return { ok: true, trainee: nextTrainee, newReturnDay, addedDays: safeExtra };
+}
+
 /**
  * Character-voiced DM fallback reactions (strictly individual, alphabetical key order).
  * Used whenever Gemini isn't available AND as seed flavor for AI prompts.
@@ -4333,8 +4626,15 @@ export function buildCharacterEventDmFallback(
     pitchStyle?: string;
     reason?: string;
     planTitle?: string;
+    country?: string;
+    racetrack?: string;
   } = {}
 ): string {
+  if (eventKind === 'overseas-arrival') {
+    const dest = context.country || 'France';
+    return getCharacterInternationalDialogue(charId, 'arrive', { country: dest });
+  }
+
   const specific = CHARACTER_SPECIFIC_REACTIONS[charId]?.[eventKind];
   if (specific) return specific;
 
@@ -4367,7 +4667,7 @@ export function buildCharacterEventDmFallback(
     case 'skill':
       return `New technique is finally clicking into place! Can't wait to test it out on the track next race.`;
     case 'recreation':
-      return `Thanks for today's ${context.activityLabel || 'outing'}! It felt really good to step away from the stopwatch for a bit — I'm glad we went together.`;
+      return `Thanks for today's ${context.activityLabel || 'outing'}${context.country && context.country !== 'Japan' ? ` in ${context.country}` : ''}! It felt really good to step away from the stopwatch for a bit — I'm glad we went together.`;
     case 'shrine':
       return `Still thinking about that ${context.fortuneLabel || 'fortune'} at the shrine earlier. Somehow everything feels calmer after going with you.`;
     case 'crane-game':

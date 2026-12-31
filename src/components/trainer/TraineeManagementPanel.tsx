@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BatteryCharging,
+  Flag,
   HeartPulse,
   History,
   Sparkles,
@@ -30,6 +32,7 @@ import {
   calculateTrainingFailureRate,
   canVisitInfirmary,
   isTraineeRetired,
+  type MandatoryRaceDueInfo,
 } from '../../utils/trainerEngine';
 import { TraineeSpriteStage } from './TraineeSpriteStage';
 import { ObjectivesPanel } from './ObjectivesPanel';
@@ -41,6 +44,7 @@ interface TraineeManagementPanelProps {
   dimensions?: Partial<Record<RelationshipDimensionKey, number>>;
   dayNumber: number;
   dailyActions?: DailyActionState;
+  mandatoryDueToday?: MandatoryRaceDueInfo[];
   mode: 'training' | 'infirmary';
   onTrain: (charId: string, stat: TrainingStatKey) => void;
   onRest: (charId: string) => void;
@@ -51,6 +55,7 @@ interface TraineeManagementPanelProps {
   onCompleteScenario?: (charId: string, scenarioId: ScenarioId) => void;
   onAdvanceRomanticScene?: (charId: string, sceneId: string, choiceId: string) => void;
   onOpenRaceHistory?: () => void;
+  onGoToRaceDay?: () => void;
 }
 
 const STATS: TrainingStatKey[] = ['speed', 'stamina', 'power', 'guts', 'wit'];
@@ -69,6 +74,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   dimensions,
   dayNumber,
   dailyActions,
+  mandatoryDueToday = [],
   mode,
   onTrain,
   onRest,
@@ -79,6 +85,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   onCompleteScenario,
   onAdvanceRomanticScene,
   onOpenRaceHistory,
+  onGoToRaceDay,
 }) => {
   const [showSkills, setShowSkills] = useState(false);
   const [skillTab, setSkillTab] = useState<'standard' | 'evolved'>('standard');
@@ -94,10 +101,12 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   const retired = isTraineeRetired(trainee);
   const hasBlockingInjury = trainee.activeConditions.some((c) => c.blocksTraining || c.blocksRacing);
   const infirmaryEligibility = canVisitInfirmary(trainee);
+  const hasMandatoryDue = mandatoryDueToday.length > 0;
 
   const trainingLocked = Boolean(
     retired ||
       hasBlockingInjury ||
+      hasMandatoryDue ||
       trainee.energy <= 0 ||
       (dailyActions &&
         (dailyActions.trainingCount >= dailyActions.maxTrainingsPerDay ||
@@ -327,10 +336,18 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
             <button
               type="button"
               onClick={() => onRest(trainee.charId)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--x-border)] px-4 py-2.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)]"
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-bold ${
+                hasMandatoryDue
+                  ? 'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                  : 'border-[var(--x-border)] text-[var(--x-text)] hover:bg-[var(--x-hover)]'
+              }`}
             >
               <BatteryCharging className="w-4 h-4" />
-              <span>Rest Day → Day {dayNumber + 1}</span>
+              <span>
+                {hasMandatoryDue
+                  ? `Rest Locked (Mandatory Race Today)`
+                  : `Rest Day → Day ${dayNumber + 1}`}
+              </span>
             </button>
           </div>
         </div>
@@ -350,6 +367,27 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
               <span>Streak: {trainee.consecutiveTrainings}</span>
             </div>
           </div>
+
+          {hasMandatoryDue && (
+            <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-200 font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+                <span>
+                  Mandatory race today ({mandatoryDueToday[0].charName}: {mandatoryDueToday[0].race.name}). Complete it on Race Day before training or advancing!
+                </span>
+              </div>
+              {onGoToRaceDay && (
+                <button
+                  type="button"
+                  onClick={onGoToRaceDay}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-500"
+                >
+                  <Flag className="w-3 h-3" />
+                  <span>Go to Race Day</span>
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {STATS.map((stat) => {
@@ -407,14 +445,30 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
             <button
               type="button"
               onClick={() => onRest(trainee.charId)}
-              className="text-left rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 hover:bg-emerald-500/20 transition"
+              className={`text-left rounded-xl border p-3 transition ${
+                hasMandatoryDue
+                  ? 'border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/15'
+                  : 'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20'
+              }`}
             >
-              <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+              <div
+                className={`flex items-center gap-1.5 text-sm font-bold ${
+                  hasMandatoryDue
+                    ? 'text-amber-800 dark:text-amber-300'
+                    : 'text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
                 <BatteryCharging className="w-4 h-4" />
-                <span>Rest Day → Day {dayNumber + 1}</span>
+                <span>
+                  {hasMandatoryDue
+                    ? 'Rest Locked (Mandatory Race Today)'
+                    : `Rest Day → Day ${dayNumber + 1}`}
+                </span>
               </div>
               <div className="text-[11px] text-[var(--x-muted)] mt-1">
-                Recover +28–58 Energy (capped at 100), reset 3 daily turns & advance day
+                {hasMandatoryDue
+                  ? 'Complete today’s mandatory objective race on Race Day first (click for details).'
+                  : 'Recover +28–58 Energy (capped at 100), reset 3 daily turns & advance day'}
               </div>
             </button>
           </div>

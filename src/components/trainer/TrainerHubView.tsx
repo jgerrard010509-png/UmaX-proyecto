@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Award,
   Backpack,
   BatteryCharging,
@@ -16,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
+import { getRaceGradeLabel } from '../../data/racesLorebook';
 import { TRAINEE_PROFILE_BY_ID } from '../../data/trainer/traineeProfiles';
 import {
   RARITY_LABELS,
@@ -36,6 +38,7 @@ import type {
 import type { RelationshipDimensionKey } from '../../data/relationships/relationshipDimensions';
 import {
   MOOD_LABELS,
+  getMandatoryCareerRacesDueToday,
   isTraineeRetired,
   type PitchStyle,
 } from '../../utils/trainerEngine';
@@ -112,6 +115,7 @@ interface TrainerHubViewProps {
   onDiscussInvitation?: (charId: string, invitationId: string) => void;
   onAcceptInvitation?: (charId: string, invitationId: string) => void;
   onDeclineInvitation?: (charId: string, invitationId: string) => void;
+  onExtendOverseasTrip?: (charId: string, extraDays?: number) => void;
   onReturnToJapan?: (charId: string) => void;
   onScoutPoolRotated?: (poolIds: string[], nextRefreshCount: number) => void;
 }
@@ -182,6 +186,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   onDiscussInvitation,
   onAcceptInvitation,
   onDeclineInvitation,
+  onExtendOverseasTrip,
   onReturnToJapan,
   onScoutPoolRotated,
 }) => {
@@ -222,6 +227,10 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
 
   const activeEvent = trainer.activeCareerEvent || null;
   const activeEventChar = activeEvent ? getCharacterById(activeEvent.charId) : undefined;
+  const mandatoryDueToday = useMemo(
+    () => getMandatoryCareerRacesDueToday(trainer, dayNumber, epochDateKey),
+    [trainer, dayNumber, epochDateKey]
+  );
 
   const handleCheckEvent = async () => {
     if (!activeTrainee || !onTriggerCareerEvent) return;
@@ -272,11 +281,21 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
               <button
                 type="button"
                 onClick={onAdvanceDay}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
-                title="End today, recover Energy, reset daily caps, and advance calendar"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white ${
+                  mandatoryDueToday.length > 0
+                    ? 'bg-amber-600 hover:bg-amber-500'
+                    : 'bg-emerald-600 hover:bg-emerald-500'
+                }`}
+                title={
+                  mandatoryDueToday.length > 0
+                    ? `Blocked: Mandatory career race scheduled today (${mandatoryDueToday[0].charName}: ${mandatoryDueToday[0].race.name})`
+                    : 'End today, recover Energy, reset daily caps, and advance calendar'
+                }
               >
                 <BatteryCharging className="w-3.5 h-3.5" />
-                <span>Next Day</span>
+                <span>
+                  {mandatoryDueToday.length > 0 ? 'Next Day (Race Due!)' : 'Next Day'}
+                </span>
               </button>
             )}
           </div>
@@ -305,6 +324,40 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Mandatory Career Race Day Lock Banner */}
+      {mandatoryDueToday.length > 0 && (
+        <div className="rounded-2xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="font-black text-amber-800 dark:text-amber-200">
+                Mandatory Career Race Day — Day Advance Locked
+              </div>
+              <div className="text-[11px] text-[var(--x-text)]">
+                <strong>{mandatoryDueToday[0].charName}</strong> must compete in{' '}
+                <strong>{mandatoryDueToday[0].race.name}</strong> (
+                {getRaceGradeLabel(mandatoryDueToday[0].race.grade, mandatoryDueToday[0].race.country)} ·{' '}
+                {mandatoryDueToday[0].race.country || 'Japan'})
+                {mandatoryDueToday[0].blockedReason
+                  ? ` — Blocker: ${mandatoryDueToday[0].blockedReason}`
+                  : ' today before resting, training, or advancing the calendar.'}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTraineeId(mandatoryDueToday[0].charId);
+              setSubTab('raceday');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 shrink-0"
+          >
+            <Flag className="w-3.5 h-3.5" />
+            <span>Go to Race Day</span>
+          </button>
+        </div>
+      )}
 
       {/* Transient Feedback Banner */}
       {statusBanner && (
@@ -749,6 +802,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           dimensions={activeRelation?.advancedDimensions as Partial<Record<RelationshipDimensionKey, number>> | undefined}
           dayNumber={dayNumber}
           dailyActions={dailyActions}
+          mandatoryDueToday={mandatoryDueToday}
           mode={subTab}
           onTrain={onTrain}
           onRest={onRest}
@@ -759,6 +813,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onCompleteScenario={onCompleteScenario}
           onAdvanceRomanticScene={onAdvanceRomanticScene}
           onOpenRaceHistory={() => setHistoryModalCharId(activeTrainee.charId)}
+          onGoToRaceDay={() => setSubTab('raceday')}
         />
       ) : subTab === 'recreation' ? (
         <RecreationPanel
@@ -787,6 +842,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onDiscussInvitation={onDiscussInvitation}
           onAcceptInvitation={onAcceptInvitation}
           onDeclineInvitation={onDeclineInvitation}
+          onExtendOverseasTrip={onExtendOverseasTrip}
           onReturnToJapan={onReturnToJapan}
         />
       )}

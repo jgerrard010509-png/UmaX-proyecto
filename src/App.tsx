@@ -140,7 +140,7 @@ import {
   extractClipboardImageFiles,
   type PreparedAttachment,
 } from './utils/attachments';
-import { getTrendingHashtagsForSimDate } from './data/racesLorebook';
+import { getRaceGradeLabel, getTrendingHashtagsForSimDate } from './data/racesLorebook';
 import { getConfirmedRaceIds, summarizeRecordedRaceResults } from './utils/raceSeason';
 import {
   DEFAULT_SIMULATION_START_DATE,
@@ -211,6 +211,7 @@ import {
   appendCareerLog,
   buildCharacterEventDmFallback,
   buildTazunaOnboardingMessage,
+  canAdvanceTrainerDay,
   canPerformTrainerAction,
   completeScenario,
   createTraineeRecord,
@@ -222,6 +223,7 @@ import {
   evaluateRecruitmentAttempt,
   evaluateTraineeObjectives,
   evolveTraineeSkill,
+  extendOverseasTrip,
   generateInternationalInvitationsForTrainee,
   getDailyActionState,
   getRaceEligibility,
@@ -6862,6 +6864,9 @@ export default function App() {
         pitchStyle:
           typeof params.context?.pitchStyle === 'string' ? params.context.pitchStyle : undefined,
         reason: typeof params.context?.reason === 'string' ? params.context.reason : undefined,
+        country: typeof params.context?.country === 'string' ? params.context.country : undefined,
+        racetrack:
+          typeof params.context?.racetrack === 'string' ? params.context.racetrack : undefined,
       });
 
     void (async () => {
@@ -7142,10 +7147,11 @@ export default function App() {
     const currentTrainer = ensureTrainerState(state);
     const tr = currentTrainer.trainees[charId];
     if (!tr) return;
-    const gate = canPerformTrainerAction(currentTrainer, 'training', state.dayNumber, tr);
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const gate = canPerformTrainerAction(currentTrainer, 'training', state.dayNumber, tr, epoch);
     if (!gate.ok) {
       setTrainerStatusBanner(gate.reason || 'Daily training limit reached.');
-      showToast(gate.reason || 'Daily training limit reached.');
+      showToast(gate.code === 'mandatory-race-due' ? 'Mandatory race due today!' : (gate.reason || 'Daily training limit reached.'));
       return;
     }
     const res = performTrainingSession(tr, stat, state.dayNumber, currentPeriod);
@@ -7214,6 +7220,14 @@ export default function App() {
 
   const handleAdvanceTrainerDay = (charId?: string) => {
     const currentTrainer = ensureTrainerState(state);
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const guard = canAdvanceTrainerDay(currentTrainer, state.dayNumber, epoch);
+    if (!guard.allowed) {
+      const msg = guard.reason || 'Cannot advance day while a mandatory career race is scheduled today.';
+      setTrainerStatusBanner(msg);
+      showToast('Mandatory race due today!');
+      return;
+    }
     const targetCharId = charId || Object.keys(currentTrainer.trainees)[0];
     const targetTr = targetCharId ? currentTrainer.trainees[targetCharId] : undefined;
     const nextDay = state.dayNumber + 1;
@@ -7222,6 +7236,8 @@ export default function App() {
 
     setState((prev) => {
       let nextTrainer = ensureTrainerState(prev);
+      const innerGuard = canAdvanceTrainerDay(nextTrainer, prev.dayNumber, epoch);
+      if (!innerGuard.allowed) return prev;
       if (targetTr && targetCharId) {
         const res = performRestDay(targetTr, prev.dayNumber, currentPeriod);
         restEnergyDelta = res.energyDelta;
@@ -7229,7 +7245,10 @@ export default function App() {
         nextTrainer.trainees[targetCharId] = res.trainee;
         nextTrainer.totalActionsCompleted += 1;
       }
-      nextTrainer = advanceTrainerDay(nextTrainer, nextDay);
+      nextTrainer = advanceTrainerDay(nextTrainer, nextDay, {
+        currentDay: prev.dayNumber,
+        epochDateKey: epoch,
+      });
       const restLine = targetCharId
         ? buildCharacterEventDmFallback(targetCharId, 'rest', {})
         : 'Fresh morning at Tracen Academy — all daily slots are open again.';
@@ -7985,6 +8004,7 @@ export default function App() {
       affinity: (state.relations[params.charId]?.affinity || 0) + outcome.bondDelta,
     });
     setTrainerLastRaceOutcome(outcome);
+    const formattedGrade = outcome.gradeLabel || getRaceGradeLabel(race.grade, outcome.country);
     setState((prev) => {
       const nextTrainer = ensureTrainerState({ trainer: lockedRes.trainer });
       nextTrainer.trainees[params.charId] = objResult.trainee;
@@ -7998,7 +8018,7 @@ export default function App() {
         speaker: 'trainee',
         charId: params.charId,
         category: outcome.isInternational ? 'international' : 'race',
-        title: `${race.name} (${race.grade}) — #${outcome.finishPosition}/${outcome.fieldSize}`,
+        title: `${race.name} (${formattedGrade}) — #${outcome.finishPosition}/${outcome.fieldSize}`,
         text: outcome.reactionText,
         detail: outcome.rivalNote || outcome.suitabilitySummary,
       });
@@ -8014,6 +8034,23 @@ export default function App() {
           text: obj.description,
         });
       }
+      const prevRaceRecList = Array.isArray(prev.raceRecords?.[race.id])
+        ? prev.raceRecords[race.id]
+        : [];
+      const nextRaceRecords: WorldState['raceRecords'] = {
+        ...(prev.raceRecords || {}),
+        [race.id]: [
+          ...prevRaceRecList.filter((rec) => rec.charId !== params.charId),
+          {
+            charId: params.charId,
+            raceId: race.id,
+            status: outcome.status,
+            finishPosition: outcome.finishPosition,
+            simDateKey,
+            recordedAt: outcome.recordedAt,
+          },
+        ],
+      };
       const raceReason = `${race.name} finish #${outcome.finishPosition}/${outcome.fieldSize}`;
       const raceApplied = applyRelationUpdatesToMap(prev.relations, [
         {
@@ -8041,10 +8078,11 @@ export default function App() {
       return {
         ...prev,
         trainer: nextTrainer,
+        raceRecords: nextRaceRecords,
         relations: finalRaceRelations,
         activityLog: prependActivityLog(prev.activityLog, {
           kind: 'event',
-          title: `${race.name} (${race.grade})`,
+          title: `${race.name} (${formattedGrade})`,
           promptText: `Entered ${CHARACTER_BY_ID[params.charId]?.name || params.charId} in ${race.name} (${race.distance})`,
           featuredCharId: params.charId,
           summary: outcome.suitabilitySummary || raceReason,
@@ -8056,15 +8094,22 @@ export default function App() {
         }),
       };
     });
-    setTrainerStatusBanner(`${race.name} (${race.grade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`);
+    setTrainerStatusBanner(`${race.name} (${formattedGrade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`);
     showToast(`${race.name}: #${outcome.finishPosition}!`);
     // Only send DM on race victories to keep routine race feedback in-menu
     if (outcome.status === 'won') {
       dispatchTrainerEventDm({
         charId: params.charId,
         eventKind: 'race-win',
-        eventSummary: `${race.name} (${race.grade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}.`,
-        context: { raceName: race.name, finishPosition: outcome.finishPosition },
+        eventSummary: `${race.name} (${formattedGrade}, ${outcome.country || 'Japan'} — ${outcome.racetrack || race.racetrack}): Finished #${outcome.finishPosition}/${outcome.fieldSize}.`,
+        context: {
+          raceName: race.name,
+          finishPosition: outcome.finishPosition,
+          country: outcome.country || 'Japan',
+          racetrack: outcome.racetrack || race.racetrack,
+          gradeLabel: formattedGrade,
+          isInternational: outcome.isInternational ? 1 : 0,
+        },
         immediateFallback: outcome.reactionText,
         milestoneKind: 'race-win',
       });
@@ -8172,8 +8217,13 @@ export default function App() {
     showToast(`Traveled to ${res.trip.country}`);
     dispatchTrainerEventDm({
       charId,
-      eventKind: 'recreation',
+      eventKind: 'overseas-arrival',
       eventSummary: `Accepted overseas invitation and arrived in ${res.trip.country} for ${res.trip.seasonLabel}.`,
+      context: {
+        country: res.trip.country,
+        seasonLabel: res.trip.seasonLabel,
+        isInternational: 1,
+      },
       immediateFallback: res.trip.arrivalReaction || res.dialogue,
     });
   };
@@ -8200,6 +8250,37 @@ export default function App() {
     });
     setTrainerStatusBanner(`"${res.dialogue}"`);
     showToast('Invitation declined');
+  };
+
+  const handleExtendOverseasTrip = (charId: string, extraDays = 30) => {
+    const currentTrainer = ensureTrainerState(state);
+    const tr = currentTrainer.trainees[charId];
+    if (!tr) return;
+    const res = extendOverseasTrip(tr, extraDays, state.dayNumber);
+    if (!res.ok) {
+      setTrainerStatusBanner(res.reason || 'Could not extend overseas stay.');
+      showToast(res.reason || 'Extension unavailable');
+      return;
+    }
+    const tripCountry = res.trainee.overseasTrip?.country || 'Overseas';
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+        speaker: 'system',
+        charId,
+        category: 'travel',
+        title: `Extended Stay in ${tripCountry} (+${res.addedDays}d)`,
+        text: `Extended overseas training camp in ${tripCountry}. New scheduled return: Day ${res.newReturnDay}.`,
+      });
+      return { ...prev, trainer: nextTrainer };
+    });
+    setTrainerStatusBanner(
+      `Extended overseas stay in ${tripCountry} by +${res.addedDays} days (Return Day ${res.newReturnDay}).`
+    );
+    showToast(`Extended stay in ${tripCountry} (+${res.addedDays}d)`);
   };
 
   const handleReturnToJapan = (charId: string) => {
@@ -9367,6 +9448,7 @@ export default function App() {
               onDiscussInvitation={handleDiscussInvitation}
               onAcceptInvitation={handleAcceptInvitation}
               onDeclineInvitation={handleDeclineInvitation}
+              onExtendOverseasTrip={handleExtendOverseasTrip}
               onReturnToJapan={handleReturnToJapan}
               onScoutPoolRotated={(poolIds, nextRefreshCount) => {
                 setState((prev) => {

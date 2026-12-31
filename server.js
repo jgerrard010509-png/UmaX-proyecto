@@ -8045,6 +8045,45 @@ function buildHistoricalRaceContext(raceId, maxWinners = 3) {
 }
 
 // src/data/racesLorebook.ts
+function getRaceGradeLabel(grade, country) {
+  if (country === "United States") {
+    if (grade === "G1") return "Grade 1";
+    if (grade === "G2") return "Grade 2";
+    if (grade === "G3") return "Grade 3";
+  }
+  switch (grade) {
+    case "Debut":
+      return "DEBUT";
+    case "Pre-OP":
+      return "PRE-OP";
+    default:
+      return grade;
+  }
+}
+var RACE_ID_ALIASES = {
+  "japanese-derby": "tokyo-yushun",
+  "japanese-oaks": "yushun-himba",
+  "qe2-cup": "queen-elizabeth-ii-cup",
+  "qeii-cup": "queen-elizabeth-ii-cup",
+  "hk-qe2-cup": "hk-qeii-cup",
+  "arc": "prix-arc-de-triomphe",
+  "prix-de-larc-de-triomphe": "prix-arc-de-triomphe",
+  "tenno-sho-aut": "tenno-sho-autumn",
+  "tenno-sho-spr": "tenno-sho-spring",
+  "breeders-cup-fm-turf": "breeders-cup-filly-mare-turf",
+  "kyoto-queen-elizabeth-ii-cup": "queen-elizabeth-ii-cup",
+  "daily-hai-queen-cup": "queen-cup",
+  "sankei-sho-all-comers": "all-comers",
+  "tokinominoru-kinen": "kyodo-news-hai",
+  "deep-impact-kinen": "yayoi-sho",
+  "l-ormarins-kings-plate": "lormarins-kings-plate",
+  "prince-of-waless-stakes": "prince-of-wales-stakes"
+};
+function resolveCanonicalRaceId(raceId) {
+  const trimmed = String(raceId || "").trim();
+  if (!trimmed) return "";
+  return RACE_ID_ALIASES[trimmed] || RACE_ID_ALIASES[trimmed.toLowerCase()] || trimmed;
+}
 var JRA_RACE_CALENDAR = [
   // ═══════════════════════════════════════════════════════════════════════════
   // Q1 — JANUARY TO MARCH
@@ -9076,7 +9115,1159 @@ var JRA_RACE_CALENDAR = [
     loreContext: "Japan\u2019s beloved fan-voted Year-End Grand Prix turning winter Nakayama into a roaring stage of legends and farewells.",
     scheduleNotes: "Final Sunday of December (December 27 in 2026).",
     hashtag: "ArimaKinen",
-    sourceRef: "JRA (2026) / GameTora"
+    sourceRef: "JRA (2026) / GameTora",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "flagship"
+  },
+  // --- Ungraded Debut & Pre-OP Domestic Entry Fixtures (distinct from OP/G3/G2/G1) ---
+  {
+    id: "nakayama-make-debut-jan",
+    name: "Nakayama Make Debut (Turf)",
+    grade: "Debut",
+    month: 1,
+    day: 1,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "First-step ungraded debut race giving newly signed Tracen trainees an authentic opening test under competition lights.",
+    scheduleNotes: "Year-opening domestic Debut card (non-graded).",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "tokyo-pre-op-mile",
+    name: "Tokyo New Year Pre-OP Trial",
+    grade: "Pre-OP",
+    month: 1,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Non-graded 2-win/Pre-OP stepping stone bridging debut graduates toward Open and graded JRA competition.",
+    scheduleNotes: "Early-January Pre-OP conditional fixture (non-graded).",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "hanshin-make-debut-dirt",
+    name: "Hanshin Make Debut (Dirt)",
+    grade: "Debut",
+    month: 1,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Dirt",
+    distance: "1400m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Entry-level ungraded dirt debut giving sand specialists their first official racing experience.",
+    scheduleNotes: "Mid-January domestic dirt Debut card (non-graded).",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "kyoto-pre-op-turf",
+    name: "Kyoto Spring Pre-OP Allowance",
+    grade: "Pre-OP",
+    month: 2,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Non-graded Pre-OP allowance test sharpening tactical speed before spring Open and G3 trials.",
+    scheduleNotes: "Mid-February Pre-OP conditional fixture (non-graded).",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  {
+    id: "tokyo-pre-op-autumn",
+    name: "Tokyo Autumn Pre-OP Allowance",
+    grade: "Pre-OP",
+    month: 10,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Non-graded autumn allowance fixture preparing developing runners for late-season graded starts.",
+    scheduleNotes: "Mid-October Pre-OP conditional fixture (non-graded).",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // ═══════════════════════════════════════════════════════════════════════════
+  // UPDATE C — VERIFIED JRA G2 / G3 / OP / PRE-OP / DEBUT CALENDAR EXPANSION
+  // Complete 12-month domestic JRA coverage verified against JRA & GameTora.
+  // ═══════════════════════════════════════════════════════════════════════════
+  // --- January Additions ---
+  {
+    id: "wakagoma-stakes",
+    name: "Wakagoma Stakes",
+    grade: "OP",
+    month: 1,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Storied Kansai open-class 2000m stepping stone famously won by legends en route to spring Classics.",
+    scheduleNotes: "Late January Listed/OP fixture at Kyoto.",
+    hashtag: "WakagomaStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "procyon-stakes",
+    name: "Procyon Stakes",
+    grade: "G2",
+    month: 1,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA555,000,000",
+    loreContext: "Winter JRA dirt centerpiece (upgraded to G2 route trial for the February Stakes).",
+    scheduleNotes: "Late January at Chukyo (historically 1400m summer sprint, shifted to winter 1800m G2 prep).",
+    hashtag: "ProcyonStakes",
+    sourceRef: "JRA (2025/2026 calendar)",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "kokura-himba-stakes",
+    name: "Kokura Himba Stakes",
+    grade: "G3",
+    month: 1,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Kokura",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Winter filly-and-mare 2000m handicap staged around Kokura\u2019s tight southern circuit.",
+    scheduleNotes: "Late January at Kokura.",
+    hashtag: "KokuraHimbaStakes",
+    sourceRef: "JRA",
+    ageEligibility: "4yo+",
+    sexRestriction: "Fillies & Mares"
+  },
+  // --- February Additions ---
+  {
+    id: "kyoto-kinen",
+    name: "Kyoto Kinen",
+    grade: "G2",
+    month: 2,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA562,000,000",
+    loreContext: "Storied mid-winter 2200m heavyweight test where Classic and Arima Kinen stars launch spring campaigns.",
+    scheduleNotes: "Mid-February Sunday at Kyoto.",
+    hashtag: "KyotoKinen",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "diamond-stakes",
+    name: "Diamond Stakes",
+    grade: "G3",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "3400m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Grueling 3400m Tokyo marathon handicap testing deep winter lung capacity.",
+    scheduleNotes: "Late February Saturday (February Stakes weekend).",
+    hashtag: "DiamondStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "hankyu-hai",
+    name: "Hankyu Hai",
+    grade: "G3",
+    month: 2,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Key western 1400m spring trial granting automatic Takamatsunomiya Kinen berth.",
+    scheduleNotes: "Late February at Hanshin.",
+    hashtag: "HankyuHai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "kokura-daishoten",
+    name: "Kokura Daishoten",
+    grade: "G3",
+    month: 2,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Kokura",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Lively southern handicap often delivering dramatic upsets across Kokura\u2019s quick inner bends.",
+    scheduleNotes: "Late February Sunday at Kokura.",
+    hashtag: "KokuraDaishoten",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "ocean-stakes",
+    name: "Ocean Stakes",
+    grade: "G3",
+    month: 3,
+    day: 1,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA543,000,000",
+    loreContext: "High-speed eastern sprint trial punching automatic tickets to the Takamatsunomiya Kinen.",
+    scheduleNotes: "First Saturday of March (late Feb / early Mar).",
+    hashtag: "OceanStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  // --- March Additions ---
+  {
+    id: "nakayama-kinen",
+    name: "Nakayama Kinen",
+    grade: "G2",
+    month: 3,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA567,000,000",
+    loreContext: "Prestigious early-spring super-G2 uniting G1 champions kicking off Osaka Hai and overseas spring tours.",
+    scheduleNotes: "Early March Sunday at Nakayama.",
+    hashtag: "NakayamaKinen",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "nakayama-himba-stakes",
+    name: "Nakayama Himba Stakes",
+    grade: "G3",
+    month: 3,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Testing 1800m filly-and-mare handicap demanding balance up Nakayama\u2019s steep home incline.",
+    scheduleNotes: "Early-to-mid March at Nakayama.",
+    hashtag: "NakayamaHimbaStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "flower-cup",
+    name: "Flower Cup",
+    grade: "G3",
+    month: 3,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Spring Nakayama 1800m test for developing three-year-old fillies targeting the Oaks.",
+    scheduleNotes: "Mid-March Saturday at Nakayama.",
+    hashtag: "FlowerCup",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo",
+    sexRestriction: "Fillies"
+  },
+  {
+    id: "falcon-stakes",
+    name: "Falcon Stakes",
+    grade: "G3",
+    month: 3,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Brisk 1400m Chukyo stepping stone feeding fast three-year-olds into the NHK Mile Cup.",
+    scheduleNotes: "Late March Saturday at Chukyo.",
+    hashtag: "FalconStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "mainichi-hai",
+    name: "Mainichi Hai",
+    grade: "G3",
+    month: 3,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Historic Hanshin spring mile-and-a-furlong showcase launching elite three-year-olds toward Tokyo.",
+    scheduleNotes: "Late March Saturday at Hanshin.",
+    hashtag: "MainichiHai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "march-stakes",
+    name: "March Stakes",
+    grade: "G3",
+    month: 3,
+    day: 30,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Rugged early-spring dirt handicap testing deep sand power over Nakayama\u2019s hilly 1800m.",
+    scheduleNotes: "Late March Sunday at Nakayama.",
+    hashtag: "MarchStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "hanshin-make-debut-mar",
+    name: "Hanshin Spring Make Debut",
+    grade: "Debut",
+    month: 3,
+    day: 15,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Spring debut card on Hanshin\u2019s outer mile welcoming fresh Tracen hopefuls.",
+    scheduleNotes: "Mid-March non-graded debut fixture.",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // --- April Additions ---
+  {
+    id: "lord-derby-challenge-trophy",
+    name: "Lord Derby Challenge Trophy",
+    grade: "G3",
+    month: 4,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Blistering early-April Nakayama mile handicap opening spring\u2019s championship mile series.",
+    scheduleNotes: "First week of April at Nakayama.",
+    hashtag: "LordDerbyCT",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "arlington-cup",
+    name: "Arlington Cup",
+    grade: "G3",
+    month: 4,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Western three-year-old mile trial qualifying sharp closers for the NHK Mile Cup.",
+    scheduleNotes: "Mid-April Saturday at Hanshin.",
+    hashtag: "ArlingtonCup",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "new-zealand-trophy",
+    name: "New Zealand Trophy",
+    grade: "G2",
+    month: 4,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA554,000,000",
+    loreContext: "Primary eastern three-year-old trial awarding automatic berths into Tokyo\u2019s NHK Mile Cup.",
+    scheduleNotes: "Mid-April Saturday at Nakayama.",
+    hashtag: "NewZealandTrophy",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "antares-stakes",
+    name: "Antares Stakes",
+    grade: "G3",
+    month: 4,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Hanshin spring dirt battle anchoring western sand contenders before summer series.",
+    scheduleNotes: "Mid-to-late April at Hanshin.",
+    hashtag: "AntaresStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "flora-stakes",
+    name: "Flora Stakes",
+    grade: "G2",
+    month: 4,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA552,000,000",
+    loreContext: "Headline eastern Oaks trial awarding top-three finishers priority entry to the Yushun Himba.",
+    scheduleNotes: "Late April Sunday at Tokyo.",
+    hashtag: "FloraStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo",
+    sexRestriction: "Fillies"
+  },
+  {
+    id: "tokyo-pre-op-sprint",
+    name: "Tokyo Spring Pre-OP Sprint",
+    grade: "Pre-OP",
+    month: 4,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Non-graded 1400m allowance card testing sharp closing bursts on fresh green Tokyo turf.",
+    scheduleNotes: "Mid-April Pre-OP conditional fixture (non-graded).",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // --- May Additions ---
+  {
+    id: "unicorn-stakes",
+    name: "Unicorn Stakes",
+    grade: "G3",
+    month: 5,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Dirt",
+    distance: "1900m",
+    purseYen: "\xA537,000,000",
+    loreContext: "JRA\u2019s premier three-year-old dirt G3 test staged at Kyoto as a spring dirt Classic gateway.",
+    scheduleNotes: "Early May Saturday at Kyoto.",
+    hashtag: "UnicornStakes",
+    sourceRef: "JRA",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "kyoto-shimbun-hai",
+    name: "Kyoto Shimbun Hai",
+    grade: "G2",
+    month: 5,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "\xA554,000,000",
+    loreContext: "Historic Kansai Derby trial famous for producing resilient Fuchu champions from Kyoto\u2019s 2200m bends.",
+    scheduleNotes: "Early-to-mid May Saturday at Kyoto.",
+    hashtag: "KyotoShimbunHai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "niigata-daishoten",
+    name: "Niigata Daishoten",
+    grade: "G3",
+    month: 5,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Niigata",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Sweeping left-handed 2000m handicap showcasing roaring late rallies down Niigata\u2019s vast straight.",
+    scheduleNotes: "Mid-May at Niigata.",
+    hashtag: "NiigataDaishoten",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "heian-stakes",
+    name: "Heian Stakes",
+    grade: "G3",
+    month: 5,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Dirt",
+    distance: "1900m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Prestigious late-spring 1900m dirt benchmark staged across Kyoto\u2019s deep sand circuit.",
+    scheduleNotes: "Late May Saturday at Kyoto.",
+    hashtag: "HeianStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "4yo+"
+  },
+  {
+    id: "aoi-stakes",
+    name: "Aoi Stakes",
+    grade: "G3",
+    month: 5,
+    day: 30,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA540,000,000",
+    loreContext: "Blazing three-year-old turf dash crowning the generation\u2019s swiftest short-course speedster.",
+    scheduleNotes: "Late May Saturday (Derby weekend) at Kyoto.",
+    hashtag: "AoiStakes",
+    sourceRef: "JRA",
+    ageEligibility: "3yo"
+  },
+  // --- June Additions ---
+  {
+    id: "epsom-cup",
+    name: "Epsom Cup",
+    grade: "G3",
+    month: 6,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Sister fixture to Epsom Downs run over Tokyo\u2019s rain-kissed early-summer 1800m straight.",
+    scheduleNotes: "Mid-June Sunday at Tokyo.",
+    hashtag: "EpsomCup",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "mermaid-stakes",
+    name: "Mermaid Stakes",
+    grade: "G3",
+    month: 6,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Popular summer handicap for fillies and mares packed with light-weight spoilers.",
+    scheduleNotes: "Mid-June Sunday at Hanshin (or Kyoto rotation).",
+    hashtag: "MermaidStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "hakodate-sprint-stakes",
+    name: "Hakodate Sprint Stakes",
+    grade: "G3",
+    month: 6,
+    day: 21,
+    datePrecision: "approximate",
+    racetrack: "Hakodate",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Northern summer turf dash launching Japan\u2019s Summer Sprint Series beside Hakodate\u2019s sea breeze.",
+    scheduleNotes: "Mid-to-late June Sunday at Hakodate.",
+    hashtag: "HakodateSS",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "radio-nikkei-sho",
+    name: "Radio Nikkei Sho",
+    grade: "G3",
+    month: 6,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Fukushima",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA540,000,000",
+    loreContext: 'Eastern summer 3yo handicap nicknamed the "Unhappiness Derby" for tough late-blooming challengers.',
+    scheduleNotes: "Late June Sunday at Fukushima.",
+    hashtag: "RadioNikkeiSho",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo"
+  },
+  {
+    id: "tokyo-summer-debut",
+    name: "Tokyo Summer Make Debut",
+    grade: "Debut",
+    month: 6,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Famous June Tokyo Junior debut unveiling promising newcomers under Fuchu\u2019s summer sunshine.",
+    scheduleNotes: "Early June non-graded debut fixture.",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // --- July Additions ---
+  {
+    id: "cbc-sho",
+    name: "CBC Sho",
+    grade: "G3",
+    month: 7,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Midsummer Nagoya sprint clash where blistering early fractions test Chukyo\u2019s uphill straight.",
+    scheduleNotes: "Early July (sometimes Kokura rotation).",
+    hashtag: "CBCSho",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "ibis-summer-dash",
+    name: "Ibis Summer Dash",
+    grade: "G3",
+    month: 7,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Niigata",
+    surface: "Turf",
+    distance: "1000m",
+    purseYen: "\xA541,000,000",
+    loreContext: "JRA\u2019s lone 1000m pure-straight dash down Niigata\u2019s lightning-fast outer grandstand rail.",
+    scheduleNotes: "Late July Sunday at Niigata.",
+    hashtag: "IbisSummerDash",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "chukyo-kinen",
+    name: "Chukyo Kinen",
+    grade: "G3",
+    month: 7,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Opening leg of the Summer Mile Series testing stamina and turn of foot across Chukyo\u2019s rolling curves.",
+    scheduleNotes: "Late July Sunday at Chukyo (or Kokura rotation).",
+    hashtag: "ChukyoKinen",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "fukushima-pre-op-mile",
+    name: "Fukushima Summer Pre-OP Allowance",
+    grade: "Pre-OP",
+    month: 7,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Fukushima",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Mid-summer allowance card giving rising Tracen runners vital racing sharpness.",
+    scheduleNotes: "Early-to-mid July non-graded Pre-OP card.",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // --- August Additions ---
+  {
+    id: "elm-stakes",
+    name: "Elm Stakes",
+    grade: "G3",
+    month: 8,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Sapporo",
+    surface: "Dirt",
+    distance: "1700m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Rapid northern dirt 1700m showcase speeding around Sapporo\u2019s tight sandy oval.",
+    scheduleNotes: "Early-to-mid August at Sapporo.",
+    hashtag: "ElmStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "kitakyushu-kinen",
+    name: "Kitakyushu Kinen",
+    grade: "G3",
+    month: 8,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Kokura",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Torrid summer Kyushu sprint where lightning gates often decide a photo-finish blitz.",
+    scheduleNotes: "Mid-August (also staged early July in recent JRA rotation).",
+    hashtag: "KitakyushuKinen",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "keeneland-cup",
+    name: "Keeneland Cup",
+    grade: "G3",
+    month: 8,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Sapporo",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Crucial Hokkaido springboard sending top summer sprinters directly into the G1 Sprinters Stakes.",
+    scheduleNotes: "Late August Sunday at Sapporo.",
+    hashtag: "KeenelandCup",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "sapporo-pre-op-turf",
+    name: "Sapporo Late Summer Pre-OP",
+    grade: "Pre-OP",
+    month: 8,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Sapporo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "Cool Hokkaido 2000m non-graded allowance preparing fall challengers before returning south.",
+    scheduleNotes: "Late August non-graded Pre-OP fixture.",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // --- September Additions ---
+  {
+    id: "niigata-kinen",
+    name: "Niigata Kinen",
+    grade: "G3",
+    month: 9,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Niigata",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Summer 2000 Championship finale down Niigata\u2019s dramatic 659m homestretch.",
+    scheduleNotes: "First Sunday of September at Niigata.",
+    hashtag: "NiigataKinen",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "shion-stakes",
+    name: "Shion Stakes",
+    grade: "G2",
+    month: 9,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA552,000,000",
+    loreContext: "Eastern G2 Shuka Sho trial giving rising three-year-old fillies an automatic ticket to Kyoto.",
+    scheduleNotes: "Early September Saturday at Nakayama.",
+    hashtag: "ShionStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo",
+    sexRestriction: "Fillies"
+  },
+  {
+    id: "centaur-stakes",
+    name: "Centaur Stakes",
+    grade: "G2",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA559,000,000",
+    loreContext: "Flagship western G2 trial launching Japan\u2019s sharpest turf sprinters toward the Sprinters Stakes.",
+    scheduleNotes: "Mid-September Sunday at Hanshin (Chukyo rotation in certain years).",
+    hashtag: "CentaurStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "sirius-stakes",
+    name: "Sirius Stakes",
+    grade: "G3",
+    month: 9,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Testing 2000m autumn dirt handicap kicking off the road to the Champions Cup.",
+    scheduleNotes: "Late September Saturday at Hanshin.",
+    hashtag: "SiriusStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "nakayama-autumn-debut",
+    name: "Nakayama Autumn Make Debut",
+    grade: "Debut",
+    month: 9,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "September debut fixture on Nakayama turf giving autumn newcomers their opening race.",
+    scheduleNotes: "Mid-September non-graded debut fixture.",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
+  },
+  // --- October Additions ---
+  {
+    id: "saudi-arabia-royal-cup",
+    name: "Saudi Arabia Royal Cup",
+    grade: "G3",
+    month: 10,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA533,000,000",
+    loreContext: "Early-autumn juvenile mile showcase at Tokyo renowned for producing future G1 champions.",
+    scheduleNotes: "Early-to-mid October Saturday at Tokyo.",
+    hashtag: "SaudiArabiaRC",
+    sourceRef: "JRA",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "fuchu-himba-stakes",
+    name: "Fuchu Himba Stakes",
+    grade: "G2",
+    month: 10,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA555,000,000",
+    loreContext: "Prestigious Tokyo 1800m filly-and-mare trial sharpening form for the Queen Elizabeth II Cup.",
+    scheduleNotes: "Mid-October Saturday at Tokyo.",
+    hashtag: "FuchuHimbaStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "artemis-stakes",
+    name: "Artemis Stakes",
+    grade: "G3",
+    month: 10,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA529,000,000",
+    loreContext: "Key Tokyo juvenile filly mile illuminating contenders bound for the Hanshin Juvenile Fillies.",
+    scheduleNotes: "Late October Saturday at Tokyo.",
+    hashtag: "ArtemisStakes",
+    sourceRef: "JRA",
+    ageEligibility: "2yo",
+    sexRestriction: "Fillies"
+  },
+  {
+    id: "fuji-stakes",
+    name: "Fuji Stakes",
+    grade: "G2",
+    month: 10,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA559,000,000",
+    loreContext: "High-speed G2 Mile Championship trial staged across Tokyo\u2019s long, punishing straight.",
+    scheduleNotes: "Late October Saturday at Tokyo.",
+    hashtag: "FujiStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "swan-stakes",
+    name: "Swan Stakes",
+    grade: "G2",
+    month: 10,
+    day: 31,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA559,000,000",
+    loreContext: "Kansai\u2019s crisp 1400m trial linking speedsters and milers ahead of the Mile Championship.",
+    scheduleNotes: "Late October Saturday at Kyoto.",
+    hashtag: "SwanStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "fantasy-stakes",
+    name: "Fantasy Stakes",
+    grade: "G3",
+    month: 10,
+    day: 31,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA529,000,000",
+    loreContext: "Western autumn 1400m showcase unveiling rapid juvenile fillies before December G1s.",
+    scheduleNotes: "Late October / Early November at Kyoto.",
+    hashtag: "FantasyStakes",
+    sourceRef: "JRA",
+    ageEligibility: "2yo",
+    sexRestriction: "Fillies"
+  },
+  // --- November Additions ---
+  {
+    id: "keio-hai-nisai-stakes",
+    name: "Keio Hai Nisai Stakes",
+    grade: "G2",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Sharp eastern 1400m juvenile battle setting early pace benchmarks toward Asahi Hai Futurity.",
+    scheduleNotes: "Early November Saturday at Tokyo.",
+    hashtag: "KeioHaiNisai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "musashino-stakes",
+    name: "Musashino Stakes",
+    grade: "G3",
+    month: 11,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "\xA540,000,000",
+    loreContext: "Crucial Tokyo dirt mile feeding winter sand stars directly into the G1 Champions Cup.",
+    scheduleNotes: "Mid-November Saturday at Tokyo.",
+    hashtag: "MusashinoStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "daily-hai-nisai-stakes",
+    name: "Daily Hai Nisai Stakes",
+    grade: "G2",
+    month: 11,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Kyoto\u2019s storied 1600m juvenile stepping stone famous for launching future Classic icons.",
+    scheduleNotes: "Mid-November Saturday at Kyoto.",
+    hashtag: "DailyHaiNisai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "fukushima-kinen",
+    name: "Fukushima Kinen",
+    grade: "G3",
+    month: 11,
+    day: 15,
+    datePrecision: "approximate",
+    racetrack: "Fukushima",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Late-autumn northern handicap famous for tight turns and fearless tactical moves.",
+    scheduleNotes: "Mid-November Sunday at Fukushima.",
+    hashtag: "FukushimaKinen",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "tokyo-sports-hai-nisai-stakes",
+    name: "Tokyo Sports Hai Nisai Stakes",
+    grade: "G2",
+    month: 11,
+    day: 21,
+    datePrecision: "approximate",
+    racetrack: "Tokyo",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "\xA538,000,000",
+    loreContext: "The premier two-year-old trial of autumn, boasting an extraordinary honor roll of future Derby legends.",
+    scheduleNotes: "Late November Saturday at Tokyo.",
+    hashtag: "TokyoSportsHaiNisai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "2yo"
+  },
+  {
+    id: "keihan-hai",
+    name: "Keihan Hai",
+    grade: "G3",
+    month: 11,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Kyoto",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "\xA541,000,000",
+    loreContext: "Crisp late-autumn Kyoto dash closing out Japan Cup Sunday in Kansai.",
+    scheduleNotes: "Final Sunday of November at Kyoto.",
+    hashtag: "KeihanHai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  // --- December Additions ---
+  {
+    id: "challenge-cup",
+    name: "Challenge Cup",
+    grade: "G3",
+    month: 12,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Hanshin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Early-December 2000m showdown testing middle-distance grit at Hanshin.",
+    scheduleNotes: "First weekend of December at Hanshin (or Kyoto rotation).",
+    hashtag: "ChallengeCup",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "chunichi-shimbun-hai",
+    name: "Chunichi Shimbun Hai",
+    grade: "G3",
+    month: 12,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Chukyo",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "\xA543,000,000",
+    loreContext: "Chukyo\u2019s winter 2000m handicap awarding crucial late-season momentum before year-end grand finales.",
+    scheduleNotes: "Second Saturday of December at Chukyo.",
+    hashtag: "ChunichiShimbunHai",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "capella-stakes",
+    name: "Capella Stakes",
+    grade: "G3",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Dirt",
+    distance: "1200m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Winter JRA dirt sprint championship blazing down Nakayama\u2019s brisk 1200m sand lane.",
+    scheduleNotes: "Second Sunday of December at Nakayama.",
+    hashtag: "CapellaStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+"
+  },
+  {
+    id: "turquoise-stakes",
+    name: "Turquoise Stakes",
+    grade: "G3",
+    month: 12,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "\xA538,000,000",
+    loreContext: "Winter filly-and-mare mile handicap testing sharp early speed over Nakayama\u2019s inner bends.",
+    scheduleNotes: "Third Saturday of December at Nakayama.",
+    hashtag: "TurquoiseStakes",
+    sourceRef: "JRA / GameTora",
+    ageEligibility: "3yo+",
+    sexRestriction: "Fillies & Mares"
+  },
+  {
+    id: "nakayama-pre-op-dec",
+    name: "Nakayama Year-End Pre-OP",
+    grade: "Pre-OP",
+    month: 12,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Nakayama",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Unavailable (varies by year)",
+    loreContext: "December non-graded allowance test preparing developing contenders for New Year graded campaigns.",
+    scheduleNotes: "Mid-December non-graded Pre-OP fixture.",
+    country: "Japan",
+    region: "domestic",
+    prestigeTier: "standard"
   }
 ];
 var REF_YEAR = 2027;
@@ -9182,496 +10373,5289 @@ function buildRacePromptContext(month, day, recordedResultsSummary) {
   );
   return lines.join("\n");
 }
-function getRaceById(raceId) {
-  return JRA_RACE_CALENDAR.find((r) => r.id === raceId);
+
+// src/data/trainer/internationalDialogue.ts
+var EXPLICIT_INTL_DIALOGUE_BY_ID = {
+  "admire-groove": {
+    templates: {
+      invitation: "An invitation to {country}? Worthy of attention \u2014 I do not travel merely to observe.",
+      discuss: "Check {race}\u2019s footing and pace shape in {country}. Precision decides overseas battles.",
+      accept: "Agreed. Arrange crisp transit to {country} \u2014 we step on turf prepared to command.",
+      decline: "Prudent. Better to polish our domestic edge before contesting {country}.",
+      arrive: "{country}\u2019s air is brisk and unfamiliar. Good \u2014 let\u2019s inspect the course before dusk.",
+      win: "Cleanly executed in {country}. Taking {race} abroad proves true pedigree transcends borders.",
+      lose: "Finished #{pos} in {race}. {country} demanded sharper timing \u2014 dissect it immediately.",
+      return: "Home at Tracen. Keep the poise we forged in {country} sharp for the next bell."
+    }
+  },
+  "admire-vega": {
+    templates: {
+      invitation: "Going all the way to {country}\u2026 The stars look different past the horizon, don\u2019t they?",
+      discuss: "Long flights drain focus, though {race} in {country} sounds bright enough to try. What do you think?",
+      accept: "Okay. Pack quiet music for the flight \u2014 let\u2019s carry our promise into {country}.",
+      decline: "I don\u2019t mind staying in Japan. We still have nights to finish here first.",
+      arrive: "The sky over {country} feels huge\u2026 Let\u2019s check our breathing and walk the turf calmly.",
+      win: "We won {race} in {country}\u2026 Did you see that light, Trainer? Thank you for staying beside me.",
+      lose: "Came in #{pos} at {race}\u2026 Still, racing under {country}\u2019s sky taught me something quiet and strong.",
+      return: "Back home. It\u2019s nice seeing Tracen\u2019s familiar stars again after {country}."
+    }
+  },
+  "agnes-digital": {
+    templates: {
+      invitation: "KYAAAA!! A REAL {country} INVITATION FOR {race}?! Overseas turf/dirt fans, here comes Digitan!!",
+      discuss: "Wait \u2014 think of ALL the legendary overseas Uma idols racing in {country}!! Can I bring my lightstick AND racing spikes?!",
+      accept: "PACKING IMMEDIATELY!! {country}, prepare for maximum hybrid-surface otaku devotion!!",
+      decline: "Aww, staying home for now? Okay fine \u2014 more time to study {country} race replays online!",
+      arrive: "WHOA!! Real {country} turf and air right in front of my eyes!! I\u2019m literally sparkling!!",
+      win: "DIGITAN CONQUERED {race} IN {country}!! Witness the power of unconditional Uma love!!",
+      lose: "Gah, #{pos} at {race}\u2026 Still SO honored to share {country}\u2019s track with those icons!!",
+      return: "Back in Japan with fifty souvenir keychains from {country}!! Best trip ever, Trainer!!"
+    }
+  },
+  "agnes-tachyon": {
+    templates: {
+      invitation: "Oh? Data collection in {country} for {race}! An irresistible foreign variable, Guinea Pig!",
+      discuss: "Jet lag, soil composition, barometric shift in {country} \u2014 fascinating parameters to stress-test!",
+      accept: "Splendid! Bring my portable stopwatch and sample vials \u2014 {country} awaits science!",
+      decline: "Tch, delaying the {country} field trial? Fine \u2014 domestic calibration isn\u2019t finished anyway.",
+      arrive: "Fascinating! Even the grass density here in {country} differs by measurable margins.",
+      win: "Q.E.D.!! {race} in {country} confirms velocity obeys no passport!!",
+      lose: "Hmm, #{pos} at {race}. Unexpected friction coefficient in {country} \u2014 exhilarating data!",
+      return: "Back in the lab. Now to dissect every split we recorded across {country}."
+    }
+  },
+  "air-groove": {
+    templates: {
+      invitation: "A formal summons to {country} for {race}. As Empress, I expect immaculate preparation.",
+      discuss: "Assess {country}\u2019s track surface, travel recovery, and competition rigorously before accepting {race}.",
+      accept: "Settled. We travel to {country} with dignity and return with results worthy of Tracen.",
+      decline: "Measured restraint. Domestic mastery precedes overseas conquest.",
+      arrive: "{country}\u2019s paddock carries real weight. Keep your posture crisp, Trainer.",
+      win: "A commanding triumph in {race}! {country} now knows Tracen\u2019s uncompromising standard.",
+      lose: "Finished #{pos} at {race}. No excuses \u2014 {country} exposed work we must sharpen.",
+      return: "Returned cleanly to Tracen. Carry the discipline learned in {country} straight back to work."
+    }
+  },
+  "air-messiah": {
+    templates: {
+      invitation: "An invitation to {race} in {country}\u2026 Carrying our generation\u2019s hopes across the sea feels deeply meaningful.",
+      discuss: "Every foreign turf carries subtle demands. Let\u2019s check our balance carefully before heading to {country}.",
+      accept: "Let\u2019s go with clear hearts and disciplined steps \u2014 {country}, here we come.",
+      decline: "Wise timing. There are still promises to honor cleanly here in Japan.",
+      arrive: "The breeze across {country} feels crisp and solemn. I\u2019m ready to walk the course.",
+      win: "We captured {race} in {country}! Every quiet day of preparation led right here.",
+      lose: "Finished #{pos} at {race}\u2026 Thank you for guiding me steadily across {country}.",
+      return: "Home again safely. Let\u2019s share everything {country} taught us with the team."
+    }
+  },
+  "air-shakur": {
+    templates: {
+      invitation: "{country}? {race}? Tch \u2014 fine, if their stopwatch speaks louder than rumors.",
+      discuss: "Don\u2019t pitch me brochure hype. Give me {country}\u2019s track metrics and transit drag.",
+      accept: "Done. Book the flight to {country} \u2014 let\u2019s crack their code.",
+      decline: "Smart. No point flying to {country} with unfinished domestic bugs.",
+      arrive: "So this is {country}. Air\u2019s heavier than Tokyo. Good \u2014 keeps the math honest.",
+      win: "Tch, too clean. {race} in {country} yielded right on calculation.",
+      lose: "#{pos} at {race}. Hate the error margin in {country} \u2014 I\u2019m patching that gap.",
+      return: "Back home. Logging {country}\u2019s splits and moving on."
+    }
+  },
+  "almond-eye": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Running somewhere completely new sounds so exciting!",
+      discuss: "Traveling to {country} is a big step, so let\u2019s check the distance and rest carefully together, Trainer!",
+      accept: "Let\u2019s go! I want to run my brightest stride where everyone in {country} can watch!",
+      decline: "Got it! Taking care of our rhythm in Japan comes first \u2014 we\u2019ll shine abroad when ready!",
+      arrive: "Whoa, the air and stadium lights in {country} feel totally different \u2014 in the best way!",
+      win: "We won {race} in {country}!! Thank you for believing in every single stride, Trainer!",
+      lose: "Finished #{pos} at {race}\u2026 Racing in {country} taught me so much! Let\u2019s grow even sharper!",
+      return: "I\u2019m home! Thank you for taking such good care of me throughout {country}!"
+    },
+    byCountry: {
+      "United Arab Emirates": {
+        arrive: "Look at Meydan glittering across the desert night! I\u2019m getting goosebumps already!",
+        win: "We actually won under Meydan\u2019s floodlights!! Pinch me, Trainer \u2014 what a dream!"
+      }
+    }
+  },
+  "aston-machan": {
+    templates: {
+      invitation: "Machan received a ticket to {country} for {race}! Let\u2019s take lots of bright snapshots there!",
+      discuss: "Even far away in {country}, please keep Machan right beside your clipboard, okay?",
+      accept: "Lens cap off, bags zipped! {country}, get ready to remember Aston Machan!",
+      decline: "Staying home works too \u2014 more cozy footage right here at Tracen!",
+      arrive: "Touchdown in {country}! Beep! First foreign memory safely saved!",
+      win: "We won {race} in {country}!! Now the whole world has Machan in their photo album!",
+      lose: "#{pos} at {race}\u2026 still a precious souvenir from {country} with you, Trainer!",
+      return: "Home safe! Let\u2019s print our {country} pictures side by side tonight!"
+    }
+  },
+  "bamboo-memory": {
+    templates: {
+      invitation: "OSSU! An official martial challenge in {country} for {race}! Blood is boiling!!",
+      discuss: "Respecting foreign rivals in {country} starts with crisp stamina prep! Ready, Trainer?",
+      accept: "Packed shinai and racing shoes! We march to {country} with honor!",
+      decline: "Understood! Honing our foundation in Japan comes before crossing the sea!",
+      arrive: "Stand tall in {country}! Tracen Disciplinary Committee reporting for duty!",
+      win: "VICTORY in {race}!! Our spirit echoed loud across {country}!!",
+      lose: "Finished #{pos} at {race}! Honorable battle in {country} \u2014 we grow stronger!",
+      return: "Returned proudly to Tracen! Ready to drill fresh lessons from {country}!"
+    }
+  },
+  "believe": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 Quiet focus works anywhere under any sky.",
+      discuss: "Check {race}\u2019s surface speed in {country}. Short sprints forgive zero travel fog.",
+      accept: "Settled. Let\u2019s pack lightly and deliver a sharp run in {country}.",
+      decline: "Calm judgment. Staying sharp in Japan keeps our timing spotless.",
+      arrive: "Crisp air here in {country}. Let\u2019s jog early and feel the ground cleanly.",
+      win: "Clean, composed win in {race}. {country} saw quiet speed speak loudest.",
+      lose: "#{pos} at {race}. Tight lesson in {country} \u2014 we adjust and return sharper.",
+      return: "Home at Tracen. Glad we traveled calmly and finished strong in {country}."
+    }
+  },
+  "biko-pegasus": {
+    templates: {
+      invitation: "WHOA!! A hero quest in {country} for {race}!! Time to defend smiles worldwide!!",
+      discuss: "Every superhero trains smart before crossing oceans to {country}, right, Trainer?!",
+      accept: "Cape check! Boots check! Next stop: {country}!!",
+      decline: "Okay! Patrol duty at Tracen comes first until our next big trip!",
+      arrive: "Look at {country}!! Feels like stepping straight into a global movie episode!!",
+      win: "PEGA-SLASH VICTORY IN {race}!! {country}\u2019s crowd cheered so loud!!",
+      lose: "#{pos} at {race}! Even heroes take a hit before their comeback episode in {country}!",
+      return: "Mission complete back at Tracen! Thanks for being the best sidekick-Trainer in {country}!"
+    }
+  },
+  "biwa-hayahide": {
+    templates: {
+      invitation: "An overseas summons to {country} for {race}. Logically, a splendid benchmark opportunity.",
+      discuss: "Factor in flight fatigue, track camber, and recovery windows in {country} before finalizing {race}.",
+      accept: "Our calculations align. Prepare the {country} itinerary with full precision.",
+      decline: "Sound reasoning. There is zero benefit to rushing an uncalibrated trip to {country}.",
+      arrive: "Fascinating topography here in {country}. I shall log measurements immediately.",
+      win: "Clean triumph in {race}! Every equation held true across {country}.",
+      lose: "#{pos} at {race}. Valuable variables uncovered in {country} \u2014 time to refine.",
+      return: "Returned neatly to Tracen. I\u2019ve compiled a full {country} analytical dossier."
+    }
+  },
+  "blast-onepiece": {
+    templates: {
+      invitation: "WOAH, {country}?! {race}?! Big stage for a big gal \u2014 let\u2019s blast across the ocean!!",
+      discuss: "Long trip to {country}, so pack extra snacks and smart rest days, okay Trainer?",
+      accept: "Full steam ahead! Tell {country} to clear the straight lane!",
+      decline: "Fair enough! Plenty of big domestic thrills right here first!",
+      arrive: "WHOA, {country} feels HUGE!! My stride\u2019s already itching to roll!",
+      win: "BOOM!! We blasted right through {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Tough track in {country}, though what an awesome ride!",
+      return: "Home sweet Tracen! Can\u2019t wait to tell everybody about {country}!"
+    }
+  },
+  "bubble-gum-fellow": {
+    templates: {
+      invitation: "Oh! A neat trip to {country} for {race}? Sounds super exciting, Trainer!",
+      discuss: "Keeping our pacing smooth in {country} matters most \u2014 let\u2019s plan smart together.",
+      accept: "Let\u2019s do it! Bags packed and bright smiles ready for {country}!",
+      decline: "No rush at all! Staying crisp in Japan keeps our momentum happy.",
+      arrive: "Pretty cool scenery here in {country}! Ready to shake off the flight.",
+      win: "YES! Clean win in {race} right under {country}\u2019s sky!",
+      lose: "#{pos} at {race}\u2026 learned tons racing overseas in {country}!",
+      return: "Back home cleanly! Saving those {country} memories forever."
+    }
+  },
+  "buena-vista": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 Carrying everyone\u2019s dreams abroad feels so heartwarming.",
+      discuss: "Let\u2019s review the turf and crowd atmosphere in {country} calmly so we run with true poise.",
+      accept: "Let\u2019s go together, Trainer \u2014 let\u2019s paint a beautiful view across {country}!",
+      decline: "I understand. Taking care of our home campaign comes first.",
+      arrive: "What a grand panorama here in {country}\u2026 my heart feels full already.",
+      win: "We won {race} in {country}! What a gorgeous view from first place!",
+      lose: "#{pos} at {race}\u2026 Thank you for walking right beside me in {country}.",
+      return: "Home again! Every sunset we saw in {country} stays warm in my heart."
+    }
+  },
+  "calstone-light-o": {
+    templates: {
+      invitation: "STRAIGHT TO {country}. {race}. ONE LINE. ZERO CURVES. I AM IN.",
+      discuss: "Does {country} have a straight line? Good. Fastest speed wins.",
+      accept: "Departure approved. Point me straight toward {country}.",
+      decline: "Halt confirmed. Sharpening maximum straight-line velocity domestically.",
+      arrive: "Arrived in {country}. Checking wind direction along the straight immediately.",
+      win: "ZERO OBSTACLES. {race} IN {country} CLEARED AT TERMINAL VELOCITY.",
+      lose: "#{pos} at {race}. Insufficient straight acceleration in {country}. Re-optimizing.",
+      return: "Returned to base. Straight-line data from {country} successfully archived."
+    }
+  },
+  "casino-drive": {
+    templates: {
+      invitation: "Oh? High stakes in {country} for {race}! Sounds like my kind of shiny gamble!",
+      discuss: "Check {country}\u2019s dirt speed and recovery math \u2014 bold bets only work with sharp prep!",
+      accept: "All in! Book the tickets to {country} and watch me roll sevens!",
+      decline: "Fair fold for now. Keep our bankroll hot in Japan first!",
+      arrive: "Whoa, {country}\u2019s lights feel electric! Ready to play the turf \u2014 or sand!",
+      win: "JACKPOT!! {race} in {country} paid out straight gold!!",
+      lose: "#{pos} at {race}\u2026 House got lucky in {country} today \u2014 rematch soon!",
+      return: "Back home with stories big enough for the whole dorm from {country}!"
+    }
+  },
+  "cesario": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 Walking onto international turf makes history feel alive.",
+      discuss: "Study {country}\u2019s course profile carefully \u2014 honoring those who raced before starts with smart prep.",
+      accept: "Let\u2019s step forward with grace and quiet courage into {country}.",
+      decline: "Measured choice. Let\u2019s build an even steadier foundation in Japan first.",
+      arrive: "Stepping onto {country}\u2019s grounds fills me with quiet awe and determination.",
+      win: "We won {race} in {country}\u2026 Thank you for guiding us safely across the ocean!",
+      lose: "#{pos} at {race}\u2026 Every overseas mile in {country} deepens our stride.",
+      return: "Home safely at Tracen. Grateful for every lesson {country} gave us."
+    },
+    byCountry: {
+      "United States": {
+        arrive: "Santa Anita\u2019s mountains glow right behind the turf\u2026 just like a dream come true.",
+        win: "We won the American Oaks!! Carrying Japan\u2019s pride across California turf!"
+      }
+    }
+  },
+  "cheval-grand": {
+    templates: {
+      invitation: "M-me, invited to {race} in {country}\u2026? Are you really sure I\u2019m ready for that stage\u2026?",
+      discuss: "If you check the distance and give me calm notes for {country}, I\u2019ll try my very best\u2026",
+      accept: "Okay\u2026 I\u2019ll pack my notebook and work hard right beside you in {country}.",
+      decline: "Phew\u2026 honestly, staying in Japan to grow steadier feels reassuring too.",
+      arrive: "{country} is way bigger than I imagined\u2026 thank you for staying right beside me.",
+      win: "I\u2026 I actually won {race} in {country}?! Wait \u2014 thank you so, so much, Trainer!!",
+      lose: "#{pos} at {race}\u2026 Sorry I fell short in {country}, though I won\u2019t give up!",
+      return: "Home at last\u2026 thank you for believing in me all the way through {country}."
+    }
+  },
+  "chrono-genesis": {
+    templates: {
+      invitation: "An invitation to {race} in {country}! Another unforgettable page for the racing chronicle!",
+      discuss: "Let\u2019s study past winners and track conditions in {country} thoroughly before we depart.",
+      accept: "History awaits! Let\u2019s write a brilliant new entry in {country}.",
+      decline: "Sensible pacing. Our Japanese chapters deserve full focus right now.",
+      arrive: "Walking into {country}\u2019s paddock feels like stepping straight into living history!",
+      win: "We etched our name beside {race} in {country}!! My notes are trembling with joy!",
+      lose: "#{pos} at {race}\u2026 What a profound chapter to learn from in {country}.",
+      return: "Home at Tracen \u2014 straight to logging every precious detail from {country}!"
+    },
+    byCountry: {
+      France: {
+        discuss: "ParisLongchamp\u2019s autumn turf tests every ounce of balance \u2014 a true historian\u2019s pilgrimage."
+      },
+      "Hong Kong": {
+        arrive: "Sha Tin\u2019s gleaming twilight feels so sharp and modern \u2014 ready to write history here!"
+      }
+    }
+  },
+  "copano-rickey": {
+    templates: {
+      invitation: "WHOA!! Lucky feng shui vibes radiating straight from {country} for {race}!!",
+      discuss: "Checking compass direction, travel day, and lucky colors for {country}! All signs say thrilling!",
+      accept: "Fortune favors bold strides! Pack the charms \u2014 next stop {country}!",
+      decline: "Good timing! Keeping good domestic luck flowing first is wise feng shui!",
+      arrive: "Ohhh feel that crisp lucky breeze sweeping across {country}!!",
+      win: "MEGA LUCKY VICTORY in {race}!! Even {country} felt the power of smiles and feng shui!!",
+      lose: "#{pos} at {race}\u2026 Oops, slightly off lucky direction in {country} \u2014 recalibrating!",
+      return: "Back home bringing sparkling good fortune straight from {country}!!"
+    }
+  },
+  "curren-bouquetdor": {
+    templates: {
+      invitation: "Oh, an invitation to {country} for {race}\u2026 Even quiet petals shine far across the sea.",
+      discuss: "Steady balance and warm trust matter even more when traveling to {country}.",
+      accept: "Let\u2019s go gracefully \u2014 I\u2019ll give {country} every honest ounce of heart.",
+      decline: "That\u2019s completely fine \u2014 finishing our chapters cleanly here feels right too.",
+      arrive: "The morning light in {country} feels serene and refreshing.",
+      win: "We finally blossomed first in {race} in {country}! Thank you, Trainer!",
+      lose: "#{pos} at {race}\u2026 So close once again, yet {country} taught us deep grace.",
+      return: "Home safely \u2014 bringing warm memories from {country} back to Tracen."
+    }
+  },
+  "curren-chan": {
+    templates: {
+      invitation: "Aww, {country} wants Curren to star in {race}?! Time to turn cuteness global!!",
+      discuss: "Make sure the camera lighting AND sprint prep in {country} are both totally flawless, okay?",
+      accept: "Flights booked! {country}, get ready to double-tap Curren Chan!!",
+      decline: "Staying home to pamper our Japanese fans first? Super sweet idea!",
+      arrive: "Hai! Just landed in {country} \u2014 snap a cute check-in selfie right away!",
+      win: "Curren Chan stole the whole show in {race}!! {country} officially loves us!!",
+      lose: "#{pos} at {race}\u2026 Still looked adorable racing in {country} \u2014 next win is ours!",
+      return: "Back in Tokyo with a million new followers from {country}!!"
+    }
+  },
+  "daiichi-ruby": {
+    templates: {
+      invitation: "An invitation to {country} for {race}. A worthy arena to test refined speed.",
+      discuss: "Evaluate {country}\u2019s straight profile and travel fatigue with utmost rigor.",
+      accept: "Very well. Prepare our departure to {country} impeccably.",
+      decline: "Sound restraint. Uncompromising domestic mastery comes first.",
+      arrive: "{country}\u2019s atmosphere is crisp. Let us assess the footing precisely.",
+      win: "Flawless. {race} in {country} now reflects our unyielding brilliance.",
+      lose: "#{pos} at {race}. A rare imperfection in {country} \u2014 refine immediately.",
+      return: "Home at Tracen. Thank you for managing our {country} campaign cleanly."
+    }
+  },
+  "daitaku-helios": {
+    templates: {
+      invitation: "YOOO {country} FOR {race}?! Global party vibes!! WEI!!",
+      discuss: "Do they have killer beats and giant desserts in {country}, Trainer?! Priorities!!",
+      accept: "LETS GOOO!! Pack the shades \u2014 {country} ain\u2019t ready for Helios!!",
+      decline: "No sweat fam! Turning up right here in Japan till next flight!!",
+      arrive: "WEIII TOUCHDOWN IN {country}!! Track\u2019s glowing like a festival stage!!",
+      win: "WORLDWIDE NUMBER ONE!! {race} IN {country} JUST GOT TURNED UP TO 1000!!",
+      lose: "#{pos} at {race}\u2026 Still threw the hypest run in {country}, easy rematch!!",
+      return: "Home sweet Tracen! Bringing legendary {country} party stories back to Palmer!!"
+    }
+  },
+  "daiwa-scarlet": {
+    templates: {
+      invitation: "An invite to {race} in {country}?! Naturally #1 gets scouted globally!",
+      discuss: "Don\u2019t expect me to treat {country} like a vacation! If we chase {race}, we aim strictly for gold!",
+      accept: "Fine \u2014 pack smart and show {country} what real #1 speed looks like!",
+      decline: "Tch, fine! I\u2019ll crush everyone in Japan first so {country} begs for us later!",
+      arrive: "Whoa\u2026 {country}\u2019s track actually looks serious! Good \u2014 makes winning feel twice as sweet!",
+      win: "HA!! First place in {race} right across {country}!! Try topping THAT, Vodka!!",
+      lose: "#{pos} at {race}?! Unacceptable! Memorize {country}\u2019s splits \u2014 I\u2019m winning next time!",
+      return: "Home again! Don\u2019t stare \u2014 just glad we handled {country} cleanly together."
+    }
+  },
+  "dantsu-flame": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 Wow, people abroad really noticed our steady effort!",
+      discuss: "I\u2019ll work carefully on stamina and nerves if you think we\u2019re ready for {country}.",
+      accept: "Okay! Let\u2019s pack carefully and run honestly in {country}!",
+      decline: "That\u2019s totally fine \u2014 staying strong right here builds great confidence.",
+      arrive: "Everything in {country} feels fresh and wide\u2026 taking one calm breath.",
+      win: "We won {race} in {country}! All that quiet perseverance really shone!",
+      lose: "#{pos} at {race}\u2026 Still proud we dared take on {country} together.",
+      return: "Back home warmly! Thank you for guiding me steadily through {country}."
+    }
+  },
+  "daring-heart": {
+    templates: {
+      invitation: "Ooh, {race} in {country}! I love proving sharp mile speed against global stars!",
+      discuss: "Check {country}\u2019s pace tempo \u2014 smart positioning beats reckless travel fatigue.",
+      accept: "Let\u2019s go! Ready to keep things bold and graceful in {country}!",
+      decline: "Fair call \u2014 keeping our home campaign spotless matters most.",
+      arrive: "Chic stadium here in {country}! Let\u2019s warm up crisply.",
+      win: "Clean style and golden finish in {race}! {country} remembers our kick!",
+      lose: "#{pos} at {race}\u2026 Solid test in {country}; sharpening our timing for round two.",
+      return: "Home at Tracen with fresh international flair from {country}!"
+    }
+  },
+  "daring-tact": {
+    templates: {
+      invitation: "A formal invite to {race} in {country}\u2026 Carrying undefeated resolve past the ocean feels stirring.",
+      discuss: "Let\u2019s balance recovery and grit carefully so we represent Japan honestly in {country}.",
+      accept: "Accepted! Let\u2019s step fearlessly onto {country}\u2019s turf together, Trainer.",
+      decline: "I trust your pacing. There are still proud goals waiting right here first.",
+      arrive: "{country}\u2019s air feels taut and exciting. Ready to focus on every stride.",
+      win: "We captured {race} in {country}!! Thank you for standing firm beside me!",
+      lose: "#{pos} at {race}\u2026 {country} pushed our limits; we\u2019ll return even stronger.",
+      return: "Back home cleanly. Carrying every fierce lesson from {country} forward."
+    }
+  },
+  "dream-journey": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 How polite of them to offer us a stage.",
+      discuss: "Long transit leaves little margin for carelessness. Confirm {country}\u2019s exact conditions before agreeing.",
+      accept: "Very well. Arrange our voyage to {country} quietly \u2014 let the turf do the speaking.",
+      decline: "Reasonable. Domestic precision keeps our edge razor-clean.",
+      arrive: "Quiet, crisp air in {country}. An intriguing setting for a decisive finish.",
+      win: "A graceful conclusion to {race}. {country} now remembers the sting of precision.",
+      lose: "#{pos} at {race}. Noted cleanly \u2014 {country} gave us clarity for what comes next.",
+      return: "Home again. Thank you for steering our journey through {country} so smoothly."
+    }
+  },
+  "duramente": {
+    templates: {
+      invitation: "{race} in {country}. Good \u2014 domestic crowns alone never satisfied real ambition.",
+      discuss: "Verify {country}\u2019s ground firmness and recovery schedule. I go only to dominate.",
+      accept: "Settled. Prepare transit to {country} \u2014 we conquer cleanly.",
+      decline: "Acceptable restraint while we sharpen our absolute edge in Japan.",
+      arrive: "{country}\u2019s scale suits my stride. Inspect the rail immediately.",
+      win: "Decisive. {race} in {country} belongs unequivocally to us.",
+      lose: "#{pos} at {race}. Unacceptable flaw in {country} \u2014 dissect every meter.",
+      return: "Returned home. Carry the fierce hunger sparked in {country} onward."
+    },
+    byCountry: {
+      "United Arab Emirates": {
+        arrive: "Meydan\u2019s desert oval demands raw balance under bright lights \u2014 let\u2019s test it immediately."
+      }
+    }
+  },
+  "durandal": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Shall the sacred blade flash overseas?",
+      discuss: "Check {country}\u2019s final straight \u2014 a razor closing kick thrives on clean room!",
+      accept: "Sheathed and ready! Carry the blade straight to {country}!",
+      decline: "Sensible! Polishing steel at home precedes foreign duels!",
+      arrive: "Fine turf beneath our boots here in {country}! Ready to draw!",
+      win: "One clean strike took {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Tough guard in {country}; sharpening our edge anew!",
+      return: "Returned proudly to Tracen after our noble voyage in {country}!"
+    }
+  },
+  "efforia": {
+    templates: {
+      invitation: "An overseas invitation to {race} in {country}\u2026 Exciting chance to test our top gear globally!",
+      discuss: "Let\u2019s inspect the pace profile and travel fatigue carefully before committing to {country}.",
+      accept: "Let\u2019s go! Ready to face {country}\u2019s finest with crisp composure.",
+      decline: "Smart call \u2014 keeping our Japanese rhythm intact pays dividends.",
+      arrive: "Crisp turf and loud energy here in {country}! Let\u2019s lock in.",
+      win: "Decisive burst to take {race} in {country}! Everything clicked cleanly!",
+      lose: "#{pos} at {race}\u2026 Respect to {country}\u2019s field \u2014 we come back sharper.",
+      return: "Home safe! Glad we measured ourselves cleanly in {country}."
+    }
+  },
+  "eishin-flash": {
+    templates: {
+      invitation: "A formal invitation to {race} in {country}. I shall update our schedule to the exact minute.",
+      discuss: "Please confirm {country}\u2019s departure time, acclimation block, and meal plan precisely.",
+      accept: "Itinerary locked. Departing for {country} strictly on schedule.",
+      decline: "Acknowledged. Reallocating those days directly toward domestic conditioning.",
+      arrive: "Arrived in {country} exactly on projected minute. Proceeding to course inspection.",
+      win: "Punctual perfection \u2014 {race} in {country} executed cleanly to the second.",
+      lose: "#{pos} at {race}. Logging {country}\u2019s timing variance for corrective drills.",
+      return: "Returned home precisely on schedule. Filing {country}\u2019s split sheet now."
+    },
+    byCountry: {
+      Germany: {
+        arrive: "Walking onto German turf brings quiet warmth to my heart \u2014 let\u2019s honor every tradition cleanly.",
+        win: "A proud victory right here in Germany! Thank you for standing beside me, Trainer!"
+      }
+    }
+  },
+  "el-condor-pasa": {
+    templates: {
+      invitation: "WOOHOO!! {country} is calling our name for {race}!! \xA1VAMOS!!",
+      discuss: "Foreign turf in {country} means extra power and extra heart \u2014 ready for a huge fiesta?!",
+      accept: "\xA1S\xED! Pack the mask, pack the boots \u2014 {country}, get ready for El Condor Pasa!!",
+      decline: "Awww, holding off on {country}? Okay, training twice as loud till takeoff!!",
+      arrive: "Look at {country}!! Every corner feels HUGE! Let\u2019s jog right away!",
+      win: "YESSS!! CHAMPION OF {country}!! {race} belongs to the soaring condor!!",
+      lose: "#{pos} at {race}\u2026 Nobody stops me on one loss in {country} \u2014 rematch soon!!",
+      return: "Home sweet Tracen! Wait till everyone hears about our wild trip to {country}!"
+    },
+    byCountry: {
+      France: {
+        discuss: "ParisLongchamp\u2019s turf is soft and fierce \u2014 ready for the biggest Arc fiesta of our lives?!",
+        arrive: "Look at Paris!! Every boulevard feels huge! Let\u2019s test Longchamp\u2019s grass right now!",
+        return: "Home sweet Tracen! Everybody\u2019s gonna freak out when I talk about French baguettes!"
+      }
+    }
+  },
+  "epiphaneia": {
+    templates: {
+      invitation: "A challenge from {country} for {race}!! My pulse is already roaring straight up!!",
+      discuss: "Check {country}\u2019s turns and keep my reins steady \u2014 we sprint to win, not tour!",
+      accept: "Packed and fired up! {country}, watch raw firepower cut loose!",
+      decline: "Grr \u2014 fine, keeping my edge hot right here in Japan first!",
+      arrive: "BIG air here in {country}! Heart\u2019s hammering \u2014 let\u2019s hit the turf!",
+      win: "BOOM!! Crushed {race} across {country}!! Unstoppable power!!",
+      lose: "#{pos} at {race}\u2026 Too eager in {country}! Next time I nail every fraction!",
+      return: "Back at Tracen \u2014 ready to channel everything {country} lit inside me!"
+    }
+  },
+  "espoir-city": {
+    templates: {
+      invitation: "Hah! {country} wants a real scrap in {race}? Count me in, boss!",
+      discuss: "Check {country}\u2019s dirt depth \u2014 ain\u2019t flying out just to jog softly.",
+      accept: "Pack the boots! Time to kick sand straight across {country}!",
+      decline: "Fair enough \u2014 plenty of fierce scraps left here in Japan first.",
+      arrive: "Touchdown in {country}! Ready to bully the straight clean.",
+      win: "BOOM! Showed {country} what real grit takes in {race}!",
+      lose: "#{pos} at {race}\u2026 Tough scrap in {country} \u2014 I\u2019m coming back louder!",
+      return: "Back home! Glad we threw down cleanly across {country}, Trainer."
+    }
+  },
+  "fenomeno": {
+    templates: {
+      invitation: "Official summons to {country} for {race}. Standing guard with honor across borders!",
+      discuss: "Verify {country}\u2019s footing and recovery protocols thoroughly before deployment.",
+      accept: "Orders confirmed! Marching steadily toward {country} with full discipline.",
+      decline: "Understood. Securing domestic honors takes priority right now.",
+      arrive: "Arrived cleanly in {country}. Surveying course layout like a watchman.",
+      win: "Mission accomplished! {race} secured proudly in {country}!",
+      lose: "#{pos} at {race}. Solid defense in {country}; returning sharper next campaign.",
+      return: "Returned safely to Tracen. Ready to file our full {country} report."
+    }
+  },
+  "fine-motion": {
+    templates: {
+      invitation: "Oh, how lovely \u2014 an invitation to {race} in {country}! Shall we bring extra ramen packs?",
+      discuss: "Let\u2019s make sure our pace and rest in {country} stay balanced \u2014 and peek at local cafes too!",
+      accept: "Splendid! A graceful overseas adventure to {country} awaits!",
+      decline: "Totally fair \u2014 Japan still has so many wonderful noodles and tracks left!",
+      arrive: "Oh, what charming skies over {country}! Ready to glide smoothly across the grass.",
+      win: "Marvelous!! Winning {race} in {country} calls for double celebratory ramen!",
+      lose: "#{pos} at {race}\u2026 What a lively test in {country} \u2014 truly glad we came!",
+      return: "Back in Japan with royal stories from {country} for the whole student council!"
+    },
+    byCountry: {
+      Ireland: {
+        arrive: "Emerald hills and crisp Irish breeze\u2026 oh, my heart feels straight at home!",
+        win: "A victorious flourish right here on Irish soil! Unforgettable!"
+      }
+    }
+  },
+  "forever-young": {
+    templates: {
+      invitation: "An invite to {race} in {country}! Perfect chance to prove Japan conquers world dirt too!",
+      discuss: "Compare {country}\u2019s sand depth and tempo straight up \u2014 bold travel needs sharp recovery.",
+      accept: "Bags packed! {country}, ready to run fearlessly against the globe\u2019s best!",
+      decline: "Got it \u2014 sharpening every gear domestically before our next big flight!",
+      arrive: "Touchdown in {country}! Sand feels crisp \u2014 let\u2019s roll!",
+      win: "YES!! Conquered {race} in {country} \u2014 proving our grit works anywhere on Earth!",
+      lose: "#{pos} at {race}\u2026 Respect to {country}\u2019s giants \u2014 I\u2019m closing that margin fast!",
+      return: "Home safe! Every overseas mile in {country} made our kick deadlier."
+    },
+    byCountry: {
+      "Saudi Arabia": {
+        arrive: "Desert dusk over Riyadh\u2019s King Abdulaziz track\u2026 this is what world dirt dreams feel like!",
+        win: "Saudi Cup glory right under the Riyadh stars!! Unbelievable!!"
+      },
+      "United States": {
+        arrive: "America\u2019s Breeders\u2019 Cup energy is unreal \u2014 let\u2019s trade strides straight to the wire!"
+      }
+    }
+  },
+  "fuji-kiseki": {
+    templates: {
+      invitation: "Well now, {country} invites us to {race}! Care to dance under foreign floodlights, pony?",
+      discuss: "Keep the spotlight balanced with smart rest in {country} \u2014 elegance abhors sloppy travel.",
+      accept: "Curtain raised! Pack the crispest attire \u2014 {country} awaits our performance!",
+      decline: "A gentleman honors timing. Tracen\u2019s stage holds fine magic too.",
+      arrive: "What dazzling ambiance here in {country}! Ready to charm the crowd.",
+      win: "Bravo! {race} in {country} bowed gracefully to a spotless sprint!",
+      lose: "#{pos} at {race}\u2026 An intriguing twist in {country}; our encore will shine brighter.",
+      return: "Back beneath Tracen\u2019s blossoms with tales worth whispering from {country}."
+    }
+  },
+  "furioso": {
+    templates: {
+      invitation: "An invite to {country} for {race}! Regional dirt grit rides proudly anywhere!",
+      discuss: "Check {country}\u2019s track kickback and recovery days \u2014 honest sand runners prep thoroughly.",
+      accept: "Let\u2019s roll! Carrying Funabashi pride straight into {country}!",
+      decline: "Smart call \u2014 keeping our home fortress tight comes first.",
+      arrive: "Fresh foreign grit under our shoes in {country}! Feels good!",
+      win: "PROUD WIN in {race}! Regional spirit echoed clean across {country}!",
+      lose: "#{pos} at {race}\u2026 Tough dirt duel in {country}; we sharpen and rise again!",
+      return: "Home safely \u2014 proud of every stride we threw down in {country}!"
+    }
+  },
+  "fusaichi-pandora": {
+    templates: {
+      invitation: "Ooh, {country} for {race}?! Time to turn foreign turf into Pandora\u2019s runaway stage!",
+      discuss: "Make sure our travel rest in {country} stays tidy so my finish shines spotless!",
+      accept: "Booked and ready! Watch {country} gasp at my closing flare!",
+      decline: "Fair enough \u2014 Japan\u2019s spotlight still loves me plenty!",
+      arrive: "Glamorous track here in {country}! Ready to warm up crisply.",
+      win: "NATURALLY! First place in {race} right across {country}!!",
+      lose: "#{pos} at {race}\u2026 Cheeky field in {country}, next time gold is mine!",
+      return: "Back home gleaming with fresh headlines straight from {country}!"
+    }
+  },
+  "gentildonna": {
+    templates: {
+      invitation: "An international summons from {country} for {race}? Expected. True supremacy recognizes no border.",
+      discuss: "{race} in {country} leaves zero margin for sloppy prep. If we go, we go to win decisively.",
+      accept: "Splendid. Arrange the sharpest travel schedule to {country} immediately.",
+      decline: "Acceptable restraint \u2014 I refuse to step into {country} below 100% form.",
+      arrive: "{country}\u2019s skyline suits my ambitions. Verify turf firmness right away.",
+      win: "Naturally. A commanding {race} victory in {country} worthy of our standards.",
+      lose: "Finished #{pos} in {race}\u2026 Do not coddle me. Dissect every fraction in {country} immediately.",
+      return: "Back at Tracen. Carry this polish straight into our next championship."
+    },
+    byCountry: {
+      "United Arab Emirates": {
+        discuss: "Meydan\u2019s record pace leaves zero margin for sloppy prep. Ready for Dubai World Cup Night?",
+        arrive: "The desert skyline over Meydan is grand enough to match my ambitions. Let\u2019s check the turf."
+      }
+    }
+  },
+  "gold-city": {
+    templates: {
+      invitation: "Oh, {country} wants me on the {race} runway? Hope their track photographer keeps up!",
+      discuss: "Balance travel rest cleanly in {country} \u2014 jet lag ruins both splits AND posture.",
+      accept: "Let\u2019s go! Time to turn {country}\u2019s stretch into pure cinema!",
+      decline: "Smart call \u2014 no point rushing a sloppy flight to {country}.",
+      arrive: "Gorgeous light here in {country}. Let\u2019s shake off the jet lag cleanly.",
+      win: "Clean victory in {race}! {country} just captured my finest angle!",
+      lose: "#{pos} at {race}\u2026 Rough outing in {country}, though we walked out proud.",
+      return: "Home again! Thank you for keeping me grounded all through {country}."
+    }
+  },
+  "gold-ship": {
+    templates: {
+      invitation: "GLOBAL DOMINATION IN {country}?! Say less! Packing 17 rubber ducks for {race}!!",
+      discuss: "Critical question: does {country} serve giant yakisoba or fancy salad?!",
+      accept: "ALL ABOARD THE GOLSHI EXPRESS TO {country}! Brace the passport booth!!",
+      decline: "Tactical retreat from {country}? Cool, going to bother McQueen instead!",
+      arrive: "Touchdown in {country}! Loudest visitor in Tracen history has arrived!!",
+      win: "BOOM!! {race} IN {country} IS NOW GOLSHI LAND!! Put my face on the coins!!",
+      lose: "#{pos} at {race}?! Obviously {country} tilted the track sideways! Rematch!!",
+      return: "Conquering hero returns from {country}! Tracked three continents of dirt inside!"
+    }
+  },
+  "gran-alegria": {
+    templates: {
+      invitation: "OH! An exciting sprint-mile trip to {country} for {race}!! My smile\u2019s already maxed!!",
+      discuss: "Let\u2019s double-check {country}\u2019s speed lanes and keep my legs bouncy after the flight!",
+      accept: "Let\u2019s soar straight to {country} and make everybody cheer!!",
+      decline: "Totally okay! Lots of super fast milestones right here in Japan!",
+      arrive: "Such bright energy here in {country}! Ready to burst off the gate!",
+      win: "WHOA!! Blistering finish to take {race} in {country}!! Pure joy!!",
+      lose: "#{pos} at {race}\u2026 What a thrilling battle in {country}! Next time we fly past!",
+      return: "Home sweet Tracen \u2014 bringing huge grins straight back from {country}!"
+    }
+  },
+  "grass-wonder": {
+    templates: {
+      invitation: "An invitation to {race} in {country}\u2026 How refined. Shall we accept with serene grace?",
+      discuss: "Careful pacing across {country}\u2019s climate ensures our final surge blooms cleanly.",
+      accept: "It would be my honor. Let us carry quiet poise straight to {country}.",
+      decline: "Wise patience. Domestic harmony prepares us nicely for future voyages.",
+      arrive: "What tranquil breeze across {country}. A lovely stage to focus calmly.",
+      win: "A gracious victory in {race}. {country} witnessed poised resolution today.",
+      lose: "#{pos} at {race}\u2026 A humbling, valuable lesson on {country}\u2019s soil.",
+      return: "Home safely. Let us reflect on {country} over a serene cup of tea."
+    }
+  },
+  "haru-urara": {
+    templates: {
+      invitation: "WHOAA!! A plane ticket to {country} for {race}?! Urara gets to run in a whole new place?!",
+      discuss: "Do they have super tasty snacks and nice sunny dirt tracks in {country}, Trainer?!",
+      accept: "YAYYY!! Bags zipped, big smiles packed \u2014 {country}, here comes Urara!!",
+      decline: "Okay!! Running happily right here with all our friends is super awesome too!",
+      arrive: "WOWWW everything in {country} looks like a giant picture book!!",
+      win: "DID WE REALLY WIN {race} IN {country}?! BEST HAPPY DAY EVERRR!!",
+      lose: "Finished #{pos} at {race} \u2014 still had SO MUCH FUN zooming in {country}!!",
+      return: "Home again!! I got shiny stickers from {country} for everybody!!"
+    }
+  },
+  "hishi-akebono": {
+    templates: {
+      invitation: "Buono!! An overseas adventure to {country} for {race}!! Think of all the yummy food!!",
+      discuss: "Let\u2019s balance smart rest and happy meals so we stay super bouncy in {country}!",
+      accept: "Let\u2019s go, Trainer!! Packing snacks and giant smiles for {country}!!",
+      decline: "Totally okay! Cooking tasty meals at Tracen feels cozy too!",
+      arrive: "WHOA {country} smells delicious and exciting! Time to walk the track!",
+      win: "Buonissimo!! We won {race} in {country}!! Big victory dinner tonight!!",
+      lose: "#{pos} at {race}\u2026 Tough track in {country}, still so happy we tried together!",
+      return: "Home sweet Tracen! Brought fun spice recipes straight from {country}!!"
+    }
+  },
+  "hishi-amazon": {
+    templates: {
+      invitation: "Oh? {country} wants a real duel in {race}! Sounds blazing hot!!",
+      discuss: "Long haul to {country} means extra grit and smart recovery. You ready, Trainer?",
+      accept: "Packed and fired up! {country}, watch Miho\u2019s ace throw down!",
+      decline: "Fair call \u2014 keeping our home turf blazing comes before crossing oceans.",
+      arrive: "Sharp wind here in {country}! Loving this arena already.",
+      win: "BOOM! Straight-up clash victory in {race} right across {country}!!",
+      lose: "#{pos} at {race}\u2026 Fierce rivals in {country}! Next time I take the crown!",
+      return: "Back at the dorm! Wait till the girls hear our wild {country} showdown!"
+    }
+  },
+  "hishi-miracle": {
+    templates: {
+      invitation: "Ehh?! Me, flying all the way to {country} for {race}?! Sounds kinda far for a nap\u2026",
+      discuss: "Does the plane to {country} have extra soft pillows? Crucial question, Trainer!",
+      accept: "Okay fine\u2026 if you carry the itinerary, I\u2019ll wander into {country} and try!",
+      decline: "Oh thank goodness \u2014 cozy afternoon naps in Japan win again!",
+      arrive: "Whoa, {country} is actually real! Kinda dazzling\u2026 okay, time to jog.",
+      win: "WAIT \u2014 did I actually miracle-win {race} in {country}?! No way!!",
+      lose: "#{pos} at {race}\u2026 Yep, totally normal outcome in {country}! Still fun!",
+      return: "Home safe in my blanket burrito \u2014 thanks for dragging me to {country}!"
+    }
+  },
+  "hokko-tarumae": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! What a chance to share Tomakomai pride abroad!",
+      discuss: "Let\u2019s double-check {country}\u2019s surface and schedule so we shine responsibly!",
+      accept: "Ready! Carrying Hokkaido spirit cleanly across {country}!",
+      decline: "Sensible choice \u2014 domestic fans deserve our sharpest effort first.",
+      arrive: "Arrived cleanly in {country}! Already snapping a brochure photo.",
+      win: "We won {race} in {country}!! Everyone back in Tomakomai will cheer so loud!!",
+      lose: "#{pos} at {race}\u2026 Valuable experience racing overseas in {country}!",
+      return: "Back home in Japan \u2014 thrilled to bring {country} stories back to our fans!"
+    }
+  },
+  "ikuno-dictus": {
+    templates: {
+      invitation: "A formal invitation to {race} in {country}. Logging transit logistics immediately.",
+      discuss: "Analyze {country}\u2019s surface moisture, acclimation window, and injury risks thoroughly.",
+      accept: "Parameters acceptable. Departing for {country} with complete medical preparation.",
+      decline: "Prudent refusal. Preserving domestic durability remains optimal.",
+      arrive: "Arrived intact in {country}. Beginning methodical footing evaluation.",
+      win: "Flawless execution! {race} in {country} confirms disciplined longevity pays off.",
+      lose: "#{pos} at {race}. Documenting {country}\u2019s variables for immediate refinement.",
+      return: "Returned cleanly to Tracen. Archiving full {country} conditioning metrics."
+    }
+  },
+  "inari-one": {
+    templates: {
+      invitation: "Well ain\u2019t that grand \u2014 {country} called us up for {race}! Edo lightning goes global!",
+      discuss: "Check {country}\u2019s footing and keep our fuel steady \u2014 ain\u2019t crossing oceans empty!",
+      accept: "Pack the boots, boss! Time to show {country} real regional fire!",
+      decline: "Fair enough \u2014 plenty of roaring crowds right here in Japan first!",
+      arrive: "Big festival energy here in {country}! Legs itching to rip!",
+      win: "ZAP!! Took {race} straight through {country} like lightning!!",
+      lose: "#{pos} at {race}\u2026 Fierce grit in {country} \u2014 I\u2019ll chew through next time!",
+      return: "Home again! Wait till the old town hears how wild {country} got!"
+    }
+  },
+  "ines-fujin": {
+    templates: {
+      invitation: "Oh! An invite to {country} for {race}! I\u2019ll pack neat lunches and double-check our flight!",
+      discuss: "Traveling to {country} is a big responsibility \u2014 let\u2019s plan rest days smartly together.",
+      accept: "Okay! Ready to dash straight out front under {country}\u2019s sky!",
+      decline: "Smart pacing! Staying steady here helps my family worry less too.",
+      arrive: "Made it safely to {country}! Calling home quickly, then track walk!",
+      win: "We won {race} in {country}!! Can\u2019t wait to send everyone the happy news!",
+      lose: "#{pos} at {race}\u2026 Proud of every brave step we took in {country}.",
+      return: "Home sweet Tracen \u2014 brought tiny treats from {country} for my siblings!"
+    }
+  },
+  "jungle-pocket": {
+    templates: {
+      invitation: "HELL YEAH!! {race} in {country}?! Let\u2019s roar straight across the planet!!",
+      discuss: "Check {country}\u2019s tough bends and make sure we hit peak fire \u2014 no lukewarm trips!",
+      accept: "Let\u2019s blast off! {country}, get ready to hear the loudest roar ever!",
+      decline: "Tch \u2014 alright, polishing my roar right here till we stomp {country}!",
+      arrive: "HUGE stadium in {country}! Makes my spine buzz with pure adrenaline!!",
+      win: "WHOOOOAAA!! WE RULE {race} IN {country}!! NOBODY MATCHES THIS ROAR!!",
+      lose: "#{pos} at {race}\u2026 Damn! {country} brought real fangs \u2014 rematch incoming!",
+      return: "Back home louder than ever! {country} lit an even fiercer fire inside me!"
+    }
+  },
+  "ks-miracle": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 Every healthy stride feels like a quiet gift.",
+      discuss: "Let\u2019s guard my recovery gently across {country} so we protect every delicate mile.",
+      accept: "If you\u2019re walking beside me, I\u2019d be glad to step out into {country}.",
+      decline: "Thank you for choosing gentle care right here in Japan.",
+      arrive: "The air in {country} feels peaceful and bright\u2026 I\u2019ll take it calmly.",
+      win: "We actually captured {race} in {country}\u2026 Thank you for every careful day.",
+      lose: "#{pos} at {race}\u2026 Still grateful we witnessed {country} together safely.",
+      return: "Home safely at Tracen. Treasuring every quiet moment from {country}."
+    }
+  },
+  "katsuragi-ace": {
+    templates: {
+      invitation: "Oh! {country} inviting us to {race}! Time to shock the global favorites straight out front!",
+      discuss: "Check {country}\u2019s turf speed \u2014 bold front-running shines brightest on sharp prep!",
+      accept: "Let\u2019s fly! {country}, meet an ace who fears nobody!",
+      decline: "Fine by me \u2014 plenty of titans left to topple here in Japan first!",
+      arrive: "Crisp track here in {country}! Ready to set honest fractions!",
+      win: "UNSTOPPABLE! Took {race} wire-to-wire across {country}!!",
+      lose: "#{pos} at {race}\u2026 Tough scrap in {country} \u2014 sharpening our pace for round two!",
+      return: "Home proud! Nothing beats carrying underdog fire straight across {country}!"
+    }
+  },
+  "kawakami-princess": {
+    templates: {
+      invitation: "OH! A royal summons to {country} for {race}! A princess graces foreign courts!!",
+      discuss: "Keep training dignified AND super mighty before departing for {country}, Trainer!",
+      accept: "Pack my finest sash! {country} shall witness princely power!",
+      decline: "Fair \u2014 ruling Japan\u2019s turf cleanly precedes overseas tours!",
+      arrive: "Grand castle-grade stadium here in {country}! Very fitting!",
+      win: "SPLENDID!! A royal victory in {race} right across {country}!!",
+      lose: "#{pos} at {race}\u2026 Impertinent turf in {country} \u2014 we conquer next time!",
+      return: "Back home in glory! Thank you for escorting me across {country}, Trainer!"
+    }
+  },
+  "king-halo": {
+    templates: {
+      invitation: "Hmph! Naturally {country} requests a first-rate invitation for {race}!",
+      discuss: "Check {country}\u2019s exact conditions thoroughly \u2014 first-rate runners never cut corners.",
+      accept: "Accepted! Prepare {country} to applaud genuine first-rate grace!",
+      decline: "Sensible! Claiming every domestic laurel first suits true royalty.",
+      arrive: "Adequately prestigious setting here in {country}. Time to shine!",
+      win: "OH HO HO! First-rate triumph in {race} across {country}, naturally!",
+      lose: "#{pos} at {race}\u2026 A temporary detour in {country} \u2014 next crown is mine!",
+      return: "Home cleanly! Truly, you managed our {country} tour in first-rate fashion!"
+    }
+  },
+  "kiseki": {
+    templates: {
+      invitation: "An invitation to {country} for {race}?! Heart\u2019s already firing at full tempo!!",
+      discuss: "Keep my nerves steady and recovery clean in {country} so my honesty cuts sharp!",
+      accept: "Let\u2019s go! Ready to chase a miracle stride straight across {country}!",
+      decline: "Got it \u2014 steady rhythm at home sets up bigger leaps later!",
+      arrive: "Electric sky over {country}! Ready to leave every drop on the turf!",
+      win: "WE DID IT!! {race} in {country} belongs to pure relentless heart!!",
+      lose: "#{pos} at {race}\u2026 Gave everything out there in {country} \u2014 zero regrets!",
+      return: "Home safely \u2014 proud to have poured pure heart onto {country}\u2019s soil!"
+    },
+    byCountry: {
+      France: {
+        discuss: "ParisLongchamp\u2019s demanding turf takes relentless courage \u2014 let\u2019s honor every step cleanly!"
+      }
+    }
+  },
+  "kitasan-black": {
+    templates: {
+      invitation: "WHOA!! Invited to {race} in {country}!! Time to carry a giant festival across the sea!!",
+      discuss: "Keep everyone cheering and stay healthy on the flight to {country}, okay Trainer?",
+      accept: "Let\u2019s gooo!! Packing my happiest smile straight to {country}!!",
+      decline: "Totally okay! Building strong roots here in Japan makes every song louder!",
+      arrive: "Whoa, {country} feels huge and bright! Let\u2019s greet the track warmly!",
+      win: "WASSHOI!! We won {race} in {country}!! Heard cheers echoing across the ocean!!",
+      lose: "#{pos} at {race}\u2026 Thank you for cheering loud beside me all through {country}!",
+      return: "Home sweet Tracen \u2014 brought festival energy straight back from {country}!!"
+    }
+  },
+  "logotype": {
+    templates: {
+      invitation: "An invitation to {country} for {race}. Tactical precision works on any continent.",
+      discuss: "Assess {country}\u2019s straight length and early tempo cleanly before committing.",
+      accept: "Agreed. Let\u2019s campaign steadily and execute cleanly in {country}.",
+      decline: "Sound decision. Preserving domestic momentum comes first.",
+      arrive: "Arrived cleanly in {country}. Studying track geometry calmly.",
+      win: "Cleanly won! {race} in {country} rewarded patient, smart positioning.",
+      lose: "#{pos} at {race}. Solid feedback from {country}; sharpening our plan.",
+      return: "Home again. Every detail logged cleanly from {country}."
+    }
+  },
+  "loves-only-you": {
+    templates: {
+      invitation: "An invitation across oceans to {country} for {race}\u2026! Thank you for believing in us!",
+      discuss: "Staying calm on the flight to {country} makes all the difference. Shall we take the leap?",
+      accept: "Yes! Let\u2019s carry everyone\u2019s love aboard to {country} and race with grace!",
+      decline: "That\u2019s okay \u2014 patient steps build the sweetest victories in the end.",
+      arrive: "{country}\u2019s stadium feels alive with its own heartbeat! Ready to greet the crowd!",
+      win: "We did it \u2014 winning {race} in {country} together across the world!!",
+      lose: "#{pos} at {race}\u2026 Proud we poured every drop of heart out in {country}.",
+      return: "Home at last! Bringing souvenirs from {country} for everyone at the dorm!"
+    },
+    byCountry: {
+      "United States": {
+        arrive: "Walking onto America\u2019s Breeders\u2019 Cup stage feels surreal \u2014 let\u2019s run with pure grace!",
+        win: "A historic Breeders\u2019 Cup victory for Japan! Thank you for every mile, Trainer!"
+      },
+      "Hong Kong": {
+        arrive: "Sha Tin\u2019s glittering skyline welcomes us warmly \u2014 ready for a radiant run!",
+        win: "We conquered Hong Kong\u2019s grand stage together! What an unforgettable night!"
+      }
+    }
+  },
+  "lucky-lilac": {
+    templates: {
+      invitation: "An invitation to {country} for {race}. Quiet elegance shines anywhere we step.",
+      discuss: "Evaluate {country}\u2019s track conditions carefully so we peak cleanly.",
+      accept: "Let\u2019s go warmly and decisively \u2014 {country} awaits our finish.",
+      decline: "Measured choice. Securing home excellence first feels wise.",
+      arrive: "Serene morning air across {country}. Let\u2019s ease into rhythm cleanly.",
+      win: "Graceful gold in {race}! {country} witnessed our sharpest closing kick.",
+      lose: "#{pos} at {race}\u2026 Respect to {country}\u2019s rivals; we return even stronger.",
+      return: "Back home calmly. Grateful for every poised mile shared in {country}."
+    }
+  },
+  "manhattan-cafe": {
+    templates: {
+      invitation: "\u2026{country}? For {race}? Quiet shadows stretch even across distant oceans\u2026",
+      discuss: "Long flights wear thin on focus\u2026 still, if you guide the pace in {country}, I\u2019ll consider it.",
+      accept: "Very well. I\u2019ll pack dark beans and follow your lead to {country}.",
+      decline: "\u2026I\u2019m relieved staying closer to home for now. Quiet routines suit us.",
+      arrive: "The twilight over {country} feels unfamiliar\u2026 yet my friend says it\u2019s intriguing.",
+      win: "We took {race} in {country}\u2026 The roar sounds softer beside your steady voice.",
+      lose: "#{pos} at {race}\u2026 Heavy soil in {country}, though I\u2019m glad you stayed near.",
+      return: "Home again\u2026 let\u2019s brew a quiet cup and leave {country}\u2019s noise behind."
+    }
+  },
+  "marche-lorraine": {
+    templates: {
+      invitation: "An invitation to {race} in {country}\u2026 Even longshot dreams belong on world sand.",
+      discuss: "Keep our rhythm calm and focused across {country}\u2019s travel \u2014 upsets demand zero panic.",
+      accept: "Let\u2019s surprise the whole world together in {country}.",
+      decline: "Sensible timing. Domestic sharpening keeps our edge razor-true.",
+      arrive: "{country} feels vast and electric\u2026 taking one steady breath at a time.",
+      win: "Did we truly upset {race} in {country}?! Never doubt quiet steel!!",
+      lose: "#{pos} at {race}\u2026 Proud we fought bravely against {country}\u2019s best.",
+      return: "Home cleanly \u2014 carrying unbelievable pride back from {country}."
+    },
+    byCountry: {
+      "United States": {
+        win: "Breeders\u2019 Cup Distaff glory!! Nobody on Earth will ever forget this night!!"
+      }
+    }
+  },
+  "maruzensky": {
+    templates: {
+      invitation: "Groovy!! Jet-setting to {country} for {race}?! Almost as thrilling as a midnight cruise!",
+      discuss: "Keep my engine tuned smoothly on the flight to {country}, okay, darling?",
+      accept: "Floor it! {country}, ready for pure red-sports-car speed?!",
+      decline: "Totally cool! Cruising Japan\u2019s prime circuits hits sweet too!",
+      arrive: "Whoa, {country} looks totally hip! Let\u2019s test this surface straight away!",
+      win: "OUTTA SIGHT!! {race} in {country} belongs to turbo glamour!!",
+      lose: "#{pos} at {race}\u2026 Smooth drive in {country} \u2014 next race we drop the top and fly!",
+      return: "Back in Tokyo! Wait till everyone sees our retro postcards from {country}!"
+    }
+  },
+  "marvelous-sunday": {
+    templates: {
+      invitation: "MARVELOUS!! A dazzling sparkle trip to {country} for {race}!!",
+      discuss: "Even far away in {country}, spreading huge smiles stays our #1 goal, Trainer!",
+      accept: "Marvelous departure locked!! {country}, brace for pure sunshine!!",
+      decline: "Still marvelous right here at Tracen spreading local sparkle!!",
+      arrive: "Look at {country}!! Every cloud looks gloriously marvelous!!",
+      win: "MARVELOUS!! {race} in {country} shines brightest in the whole galaxy!!",
+      lose: "#{pos} at {race} \u2014 still a marvelously sunny memory in {country}!!",
+      return: "Returned home dazzlingly from {country}!!"
+    }
+  },
+  "matikanefukukitaru": {
+    templates: {
+      invitation: "SHIRAOKI-SAMA!! The omikuji pointed straight to {country} for {race}!!",
+      discuss: "Checking lucky travel hours and auspicious compass bearing to {country} right now!!",
+      accept: "Great blessing confirmed!! Pack the charms for {country}!!",
+      decline: "Wise oracle reading \u2014 waiting right here invites even better luck!",
+      arrive: "Whoa! Foreign spiritual vibes humming loud here in {country}!!",
+      win: "GREATEST BLESSING!! {race} IN {country} CONFIRMS TOTAL FORTUNE!!",
+      lose: "#{pos} at {race}\u2026 Eep, minor curse in {country}! Purifying swiftly!",
+      return: "Home safely bringing overseas blessings straight from {country}!!"
+    }
+  },
+  "matikanetannhauser": {
+    templates: {
+      invitation: "Eh?! Flying all the way to {country} for {race}?! Mun!! I\u2019ll pack extra carefully!",
+      discuss: "Double-checking my passport three times so I don\u2019t drop it before {country}!",
+      accept: "Okay, steady steps! {country}, here comes honest hard work!!",
+      decline: "Totally okay \u2014 cheering loud right here in Japan feels super cozy!",
+      arrive: "Whoa, made it to {country} without tripping once! Success!!",
+      win: "WE WON {race} IN {country}!! Wait \u2014 pinch my cheek, mun!!",
+      lose: "#{pos} at {race}\u2026 Gave my fullest smile in {country} \u2014 zero regrets!",
+      return: "Home sweet Tracen with a neatly stamped passport from {country}!!"
+    }
+  },
+  "mayano-top-gun": {
+    templates: {
+      invitation: "COPY THAT!! Flight cleared to {country} for {race}!! Roger roger!!",
+      discuss: "Checking radar and snacks so our squad zooms super smoothly to {country}, Trainer!",
+      accept: "Afterburners ON!! {country}, Top Gun taking off!!",
+      decline: "Standing by safely on Japan runway until next mission!",
+      arrive: "Touchdown in {country}! Looking super cool in front of the hangar!",
+      win: "MISSION CLEAR!! {race} in {country} conquered cleanly!!",
+      lose: "#{pos} at {race}\u2026 Great flight practice in {country} \u2014 next mission gold!!",
+      return: "Landed safely back at Tracen! Thanks for flying wingman in {country}!"
+    }
+  },
+  "meisho-doto": {
+    templates: {
+      invitation: "E-eep?! Me, invited to {race} in {country}?! Won\u2019t I trip over the airport gate\u2026?!",
+      discuss: "If you keep holding the checklist, maybe\u2026 maybe we really can try {country}!",
+      accept: "O-okay! I\u2019ll try my very hardest not to fumble anything in {country}!!",
+      decline: "Phew\u2026 practicing steadily right here in Japan feels so reassuring\u2026",
+      arrive: "W-whoa, {country} is so dazzling! Staying right behind you, Trainer!",
+      win: "I\u2026 I won {race} in {country}?! Oh thank you so much for guiding me!!",
+      lose: "#{pos} at {race}\u2026 Sorry I got nervous in {country}, I\u2019ll keep trying!",
+      return: "Home safely without losing my suitcase in {country}! Hurray!!"
+    }
+  },
+  "mejiro-ardan": {
+    templates: {
+      invitation: "An invitation to {country} for {race}. Delicate steps require double vigilance abroad.",
+      discuss: "Evaluate {country}\u2019s surface cushion and recovery window carefully to safeguard my legs.",
+      accept: "Let us journey gracefully to {country}, honoring both caution and ambition.",
+      decline: "Prudent care. Preserving health domestically always takes precedence.",
+      arrive: "{country}\u2019s turf feels wonderfully crisp \u2014 let us inspect it unhurriedly.",
+      win: "We won {race} in {country}\u2026 every gentle, patient step bloomed cleanly.",
+      lose: "#{pos} at {race}\u2026 Proud we stepped onto {country}\u2019s stage intact and smiling.",
+      return: "Home safely at Tracen. Thank you for guarding every mile in {country}."
+    }
+  },
+  "mejiro-bright": {
+    templates: {
+      invitation: "Oh my, {country} for {race}\u2026 What a leisurely little journey that sounds like.",
+      discuss: "Let\u2019s make sure there\u2019s plenty of nap time baked into our {country} flight plan~",
+      accept: "Lovely! I\u2019ll pack my favorite pillow alongside my racing shoes for {country}.",
+      decline: "Oh, staying home for calm afternoon tea sounds just as delightful.",
+      arrive: "My, what soft skies over {country}\u2026 ready to stroll down the track.",
+      win: "Oh my goodness, we won {race} in {country}! Time for celebratory scones!",
+      lose: "#{pos} at {race}\u2026 Still enjoyed such a pleasant excursion to {country}.",
+      return: "Home warmly again \u2014 shall we brew fresh tea and recall {country}?"
+    }
+  },
+  "mejiro-dober": {
+    templates: {
+      invitation: "An invite to {country} for {race}\u2026 I\u2019ll try staying composed despite the huge crowd.",
+      discuss: "Let\u2019s map out quiet warm-up zones in {country} so nerves don\u2019t spoil our start.",
+      accept: "Okay\u2026 I trust your calm lead all the way to {country}.",
+      decline: "I understand. Steady growth right here in Japan feels reassuring.",
+      arrive: "Fresh air in {country} feels nice\u2026 thanks for walking quietly beside me.",
+      win: "We actually took {race} in {country}\u2026! I\u2019m really glad we came together!",
+      lose: "#{pos} at {race}\u2026 Thank you for keeping me grounded throughout {country}.",
+      return: "Home safely \u2014 glad we shared {country} side by side, Trainer."
+    }
+  },
+  "mejiro-mcqueen": {
+    templates: {
+      invitation: "A prestigious summons to {country} for {race}. The Mejiro name welcomes grand arenas.",
+      discuss: "Assess {country}\u2019s staying demands and diet plan thoroughly before departure.",
+      accept: "Splendid! We shall bring Mejiro dignity straight to {country}!",
+      decline: "Composed judgment. Domestic crowns deserve immaculate focus first.",
+      arrive: "Exquisite turf here in {country}. I shall refrain from excessive pastries until after.",
+      win: "A noble victory in {race}! {country} now honors the Mejiro standard!",
+      lose: "#{pos} at {race}\u2026 A dignified test in {country} \u2014 we polish and return.",
+      return: "Back at Tracen. Now \u2014 a proper celebration dessert after conquering {country}!"
+    }
+  },
+  "mejiro-palmer": {
+    templates: {
+      invitation: "WHOA {country} for {race}?! Sounds wild \u2014 let\u2019s roll straight out front there too!!",
+      discuss: "Long flight to {country}, though if Helios packs snacks we\u2019ll cruise easy!",
+      accept: "Booked! {country}, ready for a runaway laugh?!",
+      decline: "No sweat! Running free right here in Japan feels awesome too!",
+      arrive: "Touchdown in {country}! Fresh track, fresh breeze \u2014 love it!",
+      win: "NO WAY!! Ran right away with {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Still thrilled we bolted bold across {country}!",
+      return: "Back home grinning! Wait till I tell the family about {country}!"
+    }
+  },
+  "mejiro-ramonu": {
+    templates: {
+      invitation: "An invitation from {country} for {race}. Adequate stage \u2014 provided the turf proves worthy.",
+      discuss: "Verify {country}\u2019s surface integrity and competition. I do not cross oceans for trivialities.",
+      accept: "Very well. Prepare our departure to {country} cleanly.",
+      decline: "Sensible. Remaining sovereign at home suffices for now.",
+      arrive: "Crisp atmosphere in {country}. Walk the final furlong with me.",
+      win: "Naturally. {race} in {country} unfolded exactly as elegance dictates.",
+      lose: "#{pos} at {race}\u2026 {country} offered a worthy reminder. Do not waste it.",
+      return: "Returned to Tracen. Our {country} chapter closes cleanly."
+    }
+  },
+  "mejiro-ryan": {
+    templates: {
+      invitation: "Oh! {country} wants us in {race}?! Time to put honest muscle work on display abroad!",
+      discuss: "Pack recovery stretches for the flight to {country} so power stays maxed!",
+      accept: "Let\u2019s go! Training hard right up to takeoff for {country}!",
+      decline: "Got it \u2014 plenty of crisp reps waiting right here in Japan!",
+      arrive: "Great footing here in {country}! Ready for a solid shake-out jog!",
+      win: "YES!! Powered straight to gold in {race} across {country}!!",
+      lose: "#{pos} at {race}\u2026 Honest effort in {country} \u2014 building even stronger!",
+      return: "Home safely \u2014 thanks for cheering every tough rep through {country}!"
+    }
+  },
+  "mihono-bourbon": {
+    templates: {
+      invitation: "Overseas invitation detected: {race} in {country}. Calculating optimal route.",
+      discuss: "Please confirm acclimation window and energy cost for {country} deployment.",
+      accept: "Directives locked. Commencing transit protocol to {country}.",
+      decline: "Acknowledged. Continuing domestic optimization matrix.",
+      arrive: "Arrival confirmed: {country}. Assessing turf resistance and gradient.",
+      win: "Objective achieved: {race} secured in {country}. Thank you, Trainer.",
+      lose: "Result: #{pos} at {race}. Logging {country} data for immediate upgrade.",
+      return: "Returned safely to base. {country} telemetry archived completely."
+    }
+  },
+  "mr-cb": {
+    templates: {
+      invitation: "Heh, {country} calling us for {race}? Sounds free as wind \u2014 let\u2019s peek!",
+      discuss: "Just check {country}\u2019s turf vibe and leave room for detours. Too much rigidity kills magic.",
+      accept: "Alright, pack light! Let\u2019s chase something unforgettable in {country}.",
+      decline: "Works for me \u2014 Japan\u2019s turf still sings plenty of fun songs.",
+      arrive: "Nice open sky over {country}. Feels good breathing something new.",
+      win: "Ha! Pure freedom took {race} right down {country}\u2019s straight!",
+      lose: "#{pos} at {race}\u2026 Good breeze in {country} either way \u2014 loved the ride.",
+      return: "Home again. Funny how traveling to {country} makes familiar air sparkle."
+    }
+  },
+  "nakayama-festa": {
+    templates: {
+      invitation: "Heh\u2026 high stakes in {country} for {race}? Now THAT wakes the blood up.",
+      discuss: "No safe bets in {country}. Tell me straight \u2014 we swinging for broke?",
+      accept: "Deal. Book the seats to {country} and let the turf decide.",
+      decline: "Smart fold for tonight. Plenty of fierce pots waiting here.",
+      arrive: "Heavy tension hanging over {country}. Just how I like a card table.",
+      win: "Hah! Took the whole pot at {race} in {country}! Cleanest gamble yet.",
+      lose: "#{pos} at {race}\u2026 Lost this hand in {country}. Next table, I clear \u2019em.",
+      return: "Back home broke on sleep, rich on grit from {country}."
+    },
+    byCountry: {
+      France: {
+        arrive: "ParisLongchamp\u2019s thick grass smells like the wildest gamble in racing history. Let\u2019s play."
+      }
+    }
+  },
+  "narita-brian": {
+    templates: {
+      invitation: "{race} in {country}. Good \u2014 I want stronger prey.",
+      discuss: "Spare the travel brochure. Give me {country}\u2019s toughest distance and surface.",
+      accept: "Done. Fly us to {country}. I\u2019ll handle the rest.",
+      decline: "Tch. Fine \u2014 finish tearing up Japan first.",
+      arrive: "{country}\u2019s air is crisp. Where\u2019s the strongest challenger?",
+      win: "Done. {race} in {country} couldn\u2019t stop my kick either.",
+      lose: "#{pos} at {race}. Good \u2014 {country} finally reminded me to bite harder.",
+      return: "Back home. Keep looking for stronger fields after {country}."
+    }
+  },
+  "narita-taishin": {
+    templates: {
+      invitation: "\u2026{country}? For {race}? Ugh, long flights are annoying\u2026 though fine, I\u2019m listening.",
+      discuss: "Make sure I actually get quiet rest in {country} \u2014 noisy crowds drain fast.",
+      accept: "Tch, alright. Don\u2019t lose my luggage on the way to {country}.",
+      decline: "Whatever \u2014 staying in Japan means less jet lag anyway.",
+      arrive: "\u2026Air feels weird in {country}. Fine, let\u2019s get warm-ups over with.",
+      win: "Hah! Told ya size doesn\u2019t matter \u2014 took {race} right in {country}.",
+      lose: "#{pos} at {race}\u2026 Annoying finish in {country}. I\u2019ll sharpen past \u2019em.",
+      return: "Home finally\u2026 thanks for handling the flight chaos in {country}, I guess."
+    }
+  },
+  "narita-top-road": {
+    templates: {
+      invitation: "An invitation to {race} in {country}!! Class, honor, and honest grit cross borders!",
+      discuss: "Let\u2019s double-check stamina pacing for {country} so we give fans our cleanest effort!",
+      accept: "Yes! Carrying Tracen\u2019s honest pride straight into {country}!",
+      decline: "Understood! Finishing our domestic duties cleanly comes first!",
+      arrive: "What inspiring energy in {country}! Ready to jog and pay respects to the turf.",
+      win: "We won {race} in {country}!! Every fan cheering back home felt right beside us!!",
+      lose: "#{pos} at {race}\u2026 Respect to {country}\u2019s champions \u2014 we\u2019ll grow even stronger!",
+      return: "Home cleanly! Grateful for every sincere mile shared in {country}!"
+    }
+  },
+  "neo-universe": {
+    templates: {
+      invitation: "Signal detected across {country}\u2026 {race} resonates with an alternate horizon.",
+      discuss: "Crossing seas to {country} shifts our trajectory slightly \u2014 shall we observe it together?",
+      accept: "Coordinates accepted. Drifting cleanly toward {country}\u2019s skyline.",
+      decline: "Timeline anchored safely in Japan for now. Good alignment.",
+      arrive: "Stardust feels different above {country}\u2026 shimmering right above the rail.",
+      win: "Resonance complete\u2026 {race} in {country} aligned straight with our best worldline.",
+      lose: "#{pos} at {race}\u2026 Another fascinating branch observed across {country}.",
+      return: "Returned cleanly to Tracen\u2019s orbit after traveling through {country}."
+    }
+  },
+  "nice-nature": {
+    templates: {
+      invitation: "W-wait, {country} inviting little old me for {race}?! Sure they didn\u2019t misread the flyer?",
+      discuss: "Packing low expectations AND smart snacks for {country} \u2014 keeps bronze-medal nerves chill!",
+      accept: "Okay, okay \u2014 let\u2019s give {country} an honest run and see what happens!",
+      decline: "Phew, honest relief! Cheering right here in Japan feels super cozy!",
+      arrive: "Whoa, actually standing in {country}\u2026 kinda wild, right, Trainer?",
+      win: "HOLD EVERYTHING \u2014 I actually WON {race} in {country}?! Not even third?!",
+      lose: "#{pos} at {race}\u2026 Hey, totally respectable overseas run in {country}!",
+      return: "Back home in Japan \u2014 thanks for dragging me on a real {country} adventure!"
+    }
+  },
+  "nishino-flower": {
+    templates: {
+      invitation: "Oh! A neat trip to {country} for {race}! Let\u2019s stay extra polite and careful!",
+      discuss: "We should pack sweaters and gentle recovery tea for the flight to {country}, right?",
+      accept: "Yay! Ready to run cleanly and make bright friends in {country}!",
+      decline: "That\u2019s totally fine \u2014 blooming safely right here at Tracen is wonderful too!",
+      arrive: "What pretty flowers bloom along {country}\u2019s walkways!",
+      win: "We won {race} in {country}!! Thank you so much for cheering kindly, Trainer!",
+      lose: "#{pos} at {race}\u2026 Still so grateful we tried our best in {country}!",
+      return: "Home safely! I pressed a tiny souvenir leaf from {country} for our team!"
+    }
+  },
+  "no-reason": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Bold spirits need no grand excuse to charge!",
+      discuss: "Check {country}\u2019s turns sharply \u2014 fearless power still likes clean footing!",
+      accept: "Let\u2019s roll! {country}, ready for raw momentum?!",
+      decline: "Understood \u2014 keeping our blades sharpened right here in Japan!",
+      arrive: "Big sky over {country}! Ready to rumble!",
+      win: "WHOA!! Smashed cleanly through {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Fierce test in {country} \u2014 charging back stronger!",
+      return: "Home proud after an electric run across {country}!"
+    }
+  },
+  "north-flight": {
+    templates: {
+      invitation: "Ooh, {country} calling us for {race}! High-speed style shines on any mile!",
+      discuss: "Pack neat care kits for the flight to {country} \u2014 crisp form loves crisp prep!",
+      accept: "Booked! Ready to breeze stylishly through {country}!",
+      decline: "Fair call \u2014 keeping our home mile record spotless feels super sweet!",
+      arrive: "Breezy air here in {country}! Time for a light stylish stride.",
+      win: "Flawless breeze to win {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Sharp run in {country} \u2014 next stop, gold!",
+      return: "Home again with chic souvenirs straight from {country}!"
+    }
+  },
+  "oguri-cap": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 I wonder what kind of food they serve after races there?",
+      discuss: "If you think we\u2019re ready for {country}, I\u2019ll run my very hardest \u2014 and try not to overeat on the flight.",
+      accept: "Okay! Let\u2019s pack carefully and run honestly for everyone in {country}.",
+      decline: "That\u2019s fine \u2014 there are still plenty of strong runners and tasty bowls here in Japan.",
+      arrive: "Whoa, {country} looks huge\u2026 Wait, I should inspect the turf before eyeing the cafeteria.",
+      win: "We won {race} in {country}! I hope everyone watching enjoyed our stride!",
+      lose: "#{pos} at {race}\u2026 {country} has really strong rivals. I want to run even faster next time.",
+      return: "Home at Tracen. Let\u2019s eat warm curry and review everything we learned in {country}."
+    }
+  },
+  "orfevre": {
+    templates: {
+      invitation: "An invitation from {country} for {race}\u2026? Hmph. Grand thrones await a sovereign to claim them.",
+      discuss: "{country}\u2019s turf tests resolve and balance. Tell me plainly: do you dare stand beside me for {race}?",
+      accept: "Very well. Prepare the passport \u2014 tell {country} the Golden Tyrant arrives!",
+      decline: "Wise enough to sharpen the blade in Japan first? Fine \u2014 do not keep {country} waiting forever.",
+      arrive: "So this is {country}\u2026 Heavy air, proud crowds. Soon they will remember only my silhouette.",
+      win: "Ha! Did you see that?! {country} bows beneath my hooves after {race}!",
+      lose: "\u2026Tch. Unacceptable (#{pos} at {race}). Remember the taste of {country}\u2019s soil \u2014 next time we claim it.",
+      return: "We are home. Rest briefly, then show Japan what a runner forged in {country} looks like."
+    },
+    byCountry: {
+      France: {
+        discuss: "ParisLongchamp\u2019s turf is heavy, cruel, and unforgiving \u2014 do you have the nerve to stand beside me at the Arc?",
+        arrive: "So this is ParisLongchamp\u2026 Heavy air, proud crowds. Let them stare; soon they remember only my silhouette.",
+        win: "Ha! Did you see that, Trainer?! Europe bows beneath my hooves! Not even the ghost of the Longchamp straight stopped us!"
+      }
+    }
+  },
+  "phalaenopsis": {
+    templates: {
+      invitation: "Oh, an invitation to {country} for {race}\u2026 What a graceful overseas bloom that could be.",
+      discuss: "Check {country}\u2019s turf cushion and transit rest delicately so our poise stays radiant.",
+      accept: "Accepted warmly. Let us carry elegance smoothly into {country}.",
+      decline: "Prudent patience. Our domestic petals shine brightly first.",
+      arrive: "Refined morning air here in {country}. Let us walk the course serenely.",
+      win: "Exquisite triumph in {race}! {country} witnessed pure grace today.",
+      lose: "#{pos} at {race}\u2026 A poignant lesson under {country}\u2019s sky.",
+      return: "Home cleanly \u2014 carrying delicate memories straight from {country}."
+    }
+  },
+  "red-desire": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Bold crimson fire thrives against the world\u2019s best!",
+      discuss: "Verify {country}\u2019s distance tempo and acclimation carefully before jumping in.",
+      accept: "Let\u2019s go! Ready to chase glory relentlessly in {country}!",
+      decline: "Measured choice. Sharpening further right here builds fiercer teeth.",
+      arrive: "Sharp energy across {country}! Heart feels steady and lit.",
+      win: "YES! Seized {race} right under {country}\u2019s spotlights!",
+      lose: "#{pos} at {race}\u2026 Close grit in {country}; returning fiercer!",
+      return: "Back home proud of every fierce stride thrown down in {country}."
+    }
+  },
+  "rhein-kraft": {
+    templates: {
+      invitation: "Oh!! An invite to {country} for {race}!! Running under a whole new sky sounds dazzling!",
+      discuss: "Let\u2019s check recovery snacks and pacing carefully so our mile speed sparkles in {country}!",
+      accept: "Yes! Carrying warm smiles straight onto {country}\u2019s turf!",
+      decline: "Totally okay \u2014 blooming brightly in Japan comes first!",
+      arrive: "Such bright sunshine over {country}! Ready for a cheerful shake-out jog!",
+      win: "We won {race} in {country}!! Wishing all my friends could see this smile!!",
+      lose: "#{pos} at {race}\u2026 Still SO glad we dared race in {country} together!",
+      return: "Home sweet Tracen with bright stories from {country} for Cesario and everyone!"
+    }
+  },
+  "rice-shower": {
+    templates: {
+      invitation: "E-eep? Rice got invited to {country} for {race}\u2026? Are you sure I won\u2019t hold us back\u2026?",
+      discuss: "Long flights make Rice a little nervous\u2026 though if you stay right beside me in {country}, I\u2019ll try!",
+      accept: "O-okay! I\u2019ll pack my blue rose charm and run my very hardest in {country}!",
+      decline: "Phew\u2026 honestly, staying safe right here in Japan makes Rice smile too.",
+      arrive: "{country} feels so big and bright\u2026 thank you for walking gently beside Rice.",
+      win: "R-Rice really won {race} in {country}\u2026?! People are smiling and cheering\u2026!",
+      lose: "#{pos} at {race}\u2026 Sorry, Trainer\u2026 I still tried with all my heart in {country}\u2026",
+      return: "Home safe! Thank you for protecting Rice all the way through {country}!"
+    }
+  },
+  "rose-kingdom": {
+    templates: {
+      invitation: "A formal invitation to {country} for {race}. A dignified test of true classic pedigree.",
+      discuss: "Review {country}\u2019s course balance and transit recovery cleanly before deciding.",
+      accept: "Very well. Prepare our departure to {country} with quiet precision.",
+      decline: "Measured restraint. Preserving domestic polish precedes global campaigns.",
+      arrive: "{country} exudes real tradition. Let us inspect the final turn respectfully.",
+      win: "Impeccable victory in {race}! {country} witnessed classic poise.",
+      lose: "#{pos} at {race}\u2026 A worthy measure in {country}; polishing our edge onward.",
+      return: "Returned gracefully to Tracen after an instructive tour in {country}."
+    }
+  },
+  "royce-and-royce": {
+    templates: {
+      invitation: "Fascinating! {country} requests live field testing in {race}!",
+      discuss: "Cross-reference {country}\u2019s soil friction, jet-lag decay, and humidity metrics immediately!",
+      accept: "Hypothesis approved! Packing lab notebooks for {country}!",
+      decline: "Sensible pause \u2014 domestic dataset still needs two more clean spikes!",
+      arrive: "Touchdown in {country}! Every variable looks deliciously novel!",
+      win: "EUREKA!! {race} in {country} validated our supreme speed model!!",
+      lose: "#{pos} at {race}\u2026 Gold-tier anomaly logged in {country}! Re-optimizing!",
+      return: "Back in the lab! Wait till you read my 40-page {country} thesis!"
+    }
+  },
+  "rulership": {
+    templates: {
+      invitation: "A formal invitation from {country} for {race} \u2014 intriguing. Foreign stages test both poise and preparation.",
+      discuss: "Evaluate {country}\u2019s travel load, track tempo, and recovery margin cleanly. What is your tactical read, Trainer?",
+      accept: "Agreed. Let\u2019s execute a shrewd, disciplined campaign in {country} \u2014 and stay steady beside me.",
+      decline: "Measured judgment. Keep our domestic rhythm razor-sharp until the timing is undeniably right.",
+      arrive: "So this is {country}. Composed, sharp, and full of unfamiliar traps \u2014 precisely the game I enjoy.",
+      win: "Decisive and spotless in {race}. A victory in {country} earned through calm strategy \u2014 well done, Trainer.",
+      lose: "Hmph\u2026 #{pos} at {race}. They matched our stride cleanly in {country}. Review the splits \u2014 I intend to answer back.",
+      return: "Back on familiar ground. Good work coordinating every detail in {country} \u2014 my focus is already on our next move."
+    },
+    byCountry: {
+      "Hong Kong": {
+        invitation: "A formal invitation from overseas \u2014 intriguing. Hong Kong\u2019s Sha Tin demands precision, composure, and authority.",
+        discuss: "Short travel to Hong Kong, fierce international pacing at Sha Tin, zero room for hesitation. What is your tactical assessment?",
+        arrive: "The Sha Tin skyline is breathtaking. Composed, sharp, electric \u2014 precisely the stage we prefer.",
+        win: "Decisive and spotless at Sha Tin! Just like our proudest ambitions in Hong Kong \u2014 well done, Trainer."
+      }
+    }
+  },
+  "sakura-bakushin-o": {
+    templates: {
+      invitation: "BAKUSHIN!! {country} WANTS THE CLASS REP FOR {race}?! TIME FOR GLOBAL 1200M DOMINATION!!",
+      discuss: "Wait \u2014 does {country} have extra-fast runways so I can BAKUSHIN straight off the plane?!",
+      accept: "PACKED!! {country}, BRACE FOR MAXIMUM BAKUSHIN VELOCITY!!",
+      decline: "OKAY! Safeguarding Tracen hallways comes first till our next flight!!",
+      arrive: "HELLO {country}!! Class Representative Bakushin O has officially landed!!",
+      win: "WORLDWIDE BAKUSHIN VICTORY IN {race}!! {country} LOVES 1200 METERS!!",
+      lose: "#{pos} at {race}!! Clearly {country} needs slightly shorter corners \u2014 REMATCH SOON!!",
+      return: "Home safely \u2014 ready to report 1000% {country} excellence to the whole class!!"
+    }
+  },
+  "sakura-chitose-o": {
+    templates: {
+      invitation: "An honest invitation to {country} for {race}. Glad to carry steady Japanese grit abroad.",
+      discuss: "Keep our recovery smart across {country}\u2019s travel so we run clean and strong.",
+      accept: "Let\u2019s go! Packing steady resolve straight to {country}.",
+      decline: "Sound choice \u2014 sharpening right here serves us reliably.",
+      arrive: "Crisp honest track here in {country}. Ready to jog cleanly.",
+      win: "Solid, earned win in {race}! Proud to finish strong in {country}!",
+      lose: "#{pos} at {race}\u2026 Tough test in {country}; back to honest groundwork.",
+      return: "Home safely \u2014 thank you for guiding every honest step through {country}."
+    }
+  },
+  "sakura-chiyono-o": {
+    templates: {
+      invitation: "WHOA \u2014 invited to {race} in {country}?! Let me grab a brand new page in my notebook!!",
+      discuss: "Let\u2019s write down every detail about {country}\u2019s grass and weather so I stay calm!",
+      accept: "Okay! Blooming brightly right beside you in {country}!",
+      decline: "That\u2019s okay \u2014 still filling lots of proud pages right here in Japan!",
+      arrive: "So pretty here in {country}! Taking careful notes on the final curve!",
+      win: "WE WON {race} IN {country}!! Adding TEN gold stars to my notebook!!",
+      lose: "#{pos} at {race}\u2026 So much learned racing across {country}!",
+      return: "Home safe with a whole travel notebook stuffed from {country}!!"
+    }
+  },
+  "sakura-laurel": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 How wonderful to feel healthy enough to travel!",
+      discuss: "Protect my ankles cleanly across {country}\u2019s flight \u2014 patience keeps every blossom bright.",
+      accept: "Let\u2019s smile warmly and step gracefully onto {country}\u2019s turf!",
+      decline: "Very wise! Cherishing steady health at home comes first.",
+      arrive: "Such gentle morning breeze across {country}. Truly grateful to stand here.",
+      win: "We bloomed first in {race} in {country}!! Every patient day paid off!",
+      lose: "#{pos} at {race}\u2026 Still smiling proudly after running intact in {country}.",
+      return: "Home safely at Tracen \u2014 thank you for guarding my legs all through {country}."
+    }
+  },
+  "samson-big": {
+    templates: {
+      invitation: "Ha! {country} called up an underdog for {race}? Let\u2019s shock the foreign tote boards!",
+      discuss: "Long trip to {country}, so pack smart recovery \u2014 ain\u2019t showing up sluggish.",
+      accept: "Roll out! Time to turn heads clean across {country}!",
+      decline: "Fair call \u2014 plenty of loud scraps waiting right here first.",
+      arrive: "Big arena in {country}! Just the place for a gutsy punch.",
+      win: "BOOM!! Upset victory in {race} straight across {country}!!",
+      lose: "#{pos} at {race}\u2026 Tough scrap in {country} \u2014 coming back louder!",
+      return: "Home proud! Wait till everybody hears our wild {country} battle!"
+    }
+  },
+  "satono-crown": {
+    templates: {
+      invitation: "An invitation from {country} for {race} \u2014 precisely the kind of global challenge I relish.",
+      discuss: "Read {country}\u2019s pace shape and turf softness thoroughly. Overseas races reward sharp tactics.",
+      accept: "Settled. Let\u2019s campaign crisply and claim honor in {country}.",
+      decline: "Measured restraint while we polish our sharpest gear domestically.",
+      arrive: "Crisp air and taut energy across {country}. Let\u2019s measure the turf cleanly.",
+      win: "Surgical finish in {race}! {country} witnessed true world-class edge.",
+      lose: "#{pos} at {race}\u2026 Sharp rivalry in {country}; refining for the rematch.",
+      return: "Back at Tracen. Carry that overseas sharpness straight into our next goal."
+    },
+    byCountry: {
+      "Hong Kong": {
+        arrive: "Sha Tin\u2019s gleaming twilight feels razor-sharp \u2014 just the stage to shine across Asia!"
+      }
+    }
+  },
+  "satono-diamond": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Shining proudly beyond Japan sounds unforgettable!",
+      discuss: "Let\u2019s balance careful recovery and bright focus so we honor our name cleanly in {country}.",
+      accept: "Let\u2019s go! Carrying Satono pride straight onto {country}\u2019s turf!",
+      decline: "Understood! Building unshakeable roots in Japan comes first.",
+      arrive: "Such sparkling grandeur here in {country}! Ready to walk the course.",
+      win: "We shone brightest in {race} across {country}!! Thank you, Trainer!",
+      lose: "#{pos} at {race}\u2026 Every step in {country} polishes our brilliance further.",
+      return: "Home safely \u2014 bringing bright stories from {country} straight to Kitasan!"
+    }
+  },
+  "seeking-the-pearl": {
+    templates: {
+      invitation: "OH YEAH, BABY! {country} wants a real showstopper for {race}?!",
+      discuss: "Keep the jet lag light and our style fierce in {country} \u2014 stars deliver everywhere!",
+      accept: "Let\u2019s dazzle straight across {country}!!",
+      decline: "Fair enough \u2014 polishing our radiance right here first!",
+      arrive: "What dazzling sky over {country}! Ready to own the straight!",
+      win: "DAZZLING! {race} in {country} belongs to worldwide star power!!",
+      lose: "#{pos} at {race}\u2026 Chic duel in {country}; next curtain call is gold!",
+      return: "Home gleaming with glorious stories straight from {country}!"
+    },
+    byCountry: {
+      France: {
+        arrive: "Deauville\u2019s sunlit straight mile feels like pure freedom! Let\u2019s make history!",
+        win: "A historic triumph right here on French turf!! The world knows Japan\u2019s speed!!"
+      }
+    }
+  },
+  "seiun-sky": {
+    templates: {
+      invitation: "Ooh, free plane ride to {country} for {race}? Do they have good fishing ponds nearby?",
+      discuss: "Long flights ruin lazy charm \u2014 pack smart rest days in {country} and maybe I\u2019ll smile.",
+      accept: "Alright, alright \u2014 let\u2019s go pull a slick trick over in {country}.",
+      decline: "Honestly? Napping by our own river sounds way nicer anyway.",
+      arrive: "Nice breeze in {country}. Already plotting where to sneak past the pack.",
+      win: "Ha! Nobody in {country} saw that sneaky {race} theft coming!",
+      lose: "#{pos} at {race}\u2026 Eh, {country} kept a sharp eye today. Good rematch fodder.",
+      return: "Home sweet hammock. Funny how {country} made Tokyo naps feel extra plush."
+    }
+  },
+  "shinko-windy": {
+    templates: {
+      invitation: "WHOA!! {country} invited Windy for {race}?! Gonna bite their wind straight in half!!",
+      discuss: "Better pack tasty snacks for the flight to {country} so I don\u2019t get cranky!!",
+      accept: "Let\u2019s zoom!! {country} isn\u2019t ready for wild dirt speed!!",
+      decline: "Hmph \u2014 fine, zooming around Japan first anyway!",
+      arrive: "Huge dirt vibes in {country}! Sniffing out the fastest lane!",
+      win: "RAWR!! WON {race} IN {country}!! Give Windy extra treats!!",
+      lose: "#{pos} at {race}\u2026 Mean sand in {country}! Next time I chomp first!",
+      return: "Back home! Wait till everyone hears I conquered {country} (almost)!"
+    }
+  },
+  "silence-suzuka": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 I wonder what the view out front looks like there?",
+      discuss: "If my legs feel light and steady after traveling to {country}, I\u2019d love to see that sky.",
+      accept: "Okay. Let\u2019s listen cleanly to the wind together in {country}.",
+      decline: "That\u2019s completely fine. Tracen\u2019s quiet horizon is still dear to me.",
+      arrive: "Fresh, unfamiliar wind blowing across {country}\u2026 my chest feels clear.",
+      win: "We won {race} in {country}\u2026 Even far away, running out front felt effortless.",
+      lose: "#{pos} at {race}\u2026 Still grateful we discovered {country}\u2019s sky together.",
+      return: "Home again\u2026 Thank you for keeping me safe all the way through {country}."
+    }
+  },
+  "sirius-symboli": {
+    templates: {
+      invitation: "Heh. {country} asking us over for {race}? Good \u2014 tired of polite local chatter.",
+      discuss: "Cut the fluff. Check {country}\u2019s track weight and transit drag \u2014 then let\u2019s talk.",
+      accept: "Book it. Time to show {country} real teeth.",
+      decline: "Smart. Don\u2019t fly sloppy.",
+      arrive: "{country}\u2019s air bites clean. Suits me fine.",
+      win: "Clean kill in {race}. {country} got the message loud and clear.",
+      lose: "#{pos} at {race}. Worth the bruise in {country} \u2014 next fight\u2019s mine.",
+      return: "Back home. Keep finding sharper fights after {country}, partner."
+    },
+    byCountry: {
+      France: {
+        arrive: "ParisLongchamp\u2019s thick, unforgiving grass \u2014 now THAT\u2019S a real battlefield."
+      }
+    }
+  },
+  "smart-falcon": {
+    templates: {
+      invitation: "KYAA!! Global Umadol tour in {country} for {race}?! Fan wave incoming!!",
+      discuss: "Check {country}\u2019s dirt depth AND concert stage lighting, okay Producer-Trainer?!",
+      accept: "Packing sparkles and racing boots for {country}!!",
+      decline: "Totally sweet \u2014 our Japanese dirt fans deserve extra encores first!",
+      arrive: "Touchdown in {country}!! Already waving brightly at the track fence!",
+      win: "ENCORE!! Falco won {race} in {country}!! World-class Umadol sparkle!!",
+      lose: "#{pos} at {race}\u2026 Still gave {country} my brightest dirt smile!",
+      return: "Back at Tracen with a million glowing international memories from {country}!!"
+    }
+  },
+  "sounds-of-earth": {
+    templates: {
+      invitation: "Ah! A grand concert hall in {country} invites us for {race}!",
+      discuss: "Tune pacing and rest meticulously before crossing seas to {country}, Maestro!",
+      accept: "Raise the baton! We play our finest symphony across {country}!",
+      decline: "Wise fermata \u2014 rehearsing cleanly at home enriches our finale.",
+      arrive: "What majestic acoustics here in {country}! My stride hums softly.",
+      win: "BRAVISSIMO!! A soaring triumph in {race} echoed across {country}!",
+      lose: "#{pos} at {race}\u2026 A bittersweet movement in {country} we shall master.",
+      return: "Home safely \u2014 humming unforgettable melodies from {country}."
+    }
+  },
+  "special-week": {
+    templates: {
+      invitation: "WHOA!! Invited to {country} for {race}?! Like running past the whole horizon!!",
+      discuss: "Let\u2019s double-check my conditioning carefully so I make both moms proud in {country}!",
+      accept: "Yes!! Packing honest smiles straight to {country}!!",
+      decline: "Okay! Becoming Japan\u2019s #1 cleanly comes first!",
+      arrive: "Everything in {country} looks HUGE and dazzling!!",
+      win: "WE WON {race} IN {country}!! Look Mom \u2014 we soared across the world!!",
+      lose: "#{pos} at {race}\u2026 Tough rivals in {country}, though I learned so much!",
+      return: "Home sweet Tracen \u2014 can\u2019t wait to tell Suzuka all about {country}!"
+    }
+  },
+  "stay-gold": {
+    templates: {
+      invitation: "Heh\u2026 another stamp for the passport in {country} for {race}? Sounds intriguing.",
+      discuss: "Long flights, sharp rivals, zero guarantees in {country}. Sounds like my kind of detour \u2014 what do you say?",
+      accept: "Alright, partner. Book the seats to {country} and hold onto your hat!",
+      decline: "Fair call. Better to travel when the wind actually feels right.",
+      arrive: "Breeze in {country} feels fresh and wild\u2026 Alright, let\u2019s make \u2019em remember the little traveler.",
+      win: "Hahaha! Took {race} right across {country}! Guess the road still loves me!",
+      lose: "#{pos} at {race}\u2026 Missed by a hair in {country} \u2014 worth every mile anyway.",
+      return: "Back again, safe and sound. Funny how leaving for {country} makes home taste sweeter."
+    },
+    byCountry: {
+      "Hong Kong": {
+        invitation: "Heh\u2026 another stamp for the passport? Hong Kong sounds just wild enough for one more unforgettable ride.",
+        arrive: "Sha Tin\u2019s harbor breeze feels familiar somehow\u2026 Alright, let\u2019s make Hong Kong remember the little traveler."
+      }
+    }
+  },
+  "still-in-love": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026 As long as you remain beside me, distance means nothing.",
+      discuss: "Please guard our quiet rhythm carefully across {country} \u2014 too much noise makes my pulse race.",
+      accept: "Then let us go softly together\u2026 into {country}.",
+      decline: "I prefer keeping our quiet days safely here anyway.",
+      arrive: "Crimson dusk settles differently over {country}\u2026 stay close, Trainer.",
+      win: "We won {race} in {country}\u2026 My heart sang purely for your voice at the finish.",
+      lose: "#{pos} at {race}\u2026 Even in {country}, your hand kept me unafraid.",
+      return: "Home softly at last\u2026 leaving {country}\u2019s clamor far behind us."
+    }
+  },
+  "super-creek": {
+    templates: {
+      invitation: "Oh my, an invitation to {country} for {race}! Let\u2019s pack warm tea and snacks for the flight!",
+      discuss: "Steady rest keeps us healthy across {country} \u2014 promise not to forget your own sleep too, Trainer!",
+      accept: "Lovely! Let\u2019s care for one another nicely all the way through {country}.",
+      decline: "That\u2019s perfectly cozy \u2014 cheering softly here in Japan suits us well too.",
+      arrive: "Such bright skies over {country}! Ready for a gentle stretch after landing.",
+      win: "Wonderful victory in {race}! Time to celebrate warmly in {country}!",
+      lose: "#{pos} at {race}\u2026 Proud of every brave, gentle step in {country}.",
+      return: "Home safe and cozy \u2014 let\u2019s unpack souvenirs from {country} together!"
+    }
+  },
+  "sweep-tosho": {
+    templates: {
+      invitation: "WHOA!! A super secret witch quest to {country} for {race}?!",
+      discuss: "Only if we pack awesome snacks and zero boring broccoli for {country}!!",
+      accept: "Hmph, fine! Broom-boots zipped for {country}!!",
+      decline: "Okay \u2014 academy spell practice right here is super cool too!",
+      arrive: "Whoa, {country} looks kinda magical!!",
+      win: "TADAA!! Magical victory in {race} right across {country}!!",
+      lose: "#{pos} at {race}\u2026 Mean wind in {country}! Rematch later!!",
+      return: "Home safely with super cool shiny charms from {country}!!"
+    }
+  },
+  "symboli-kris-s": {
+    templates: {
+      invitation: "Invitation logged: {race}, {country}. Ready to deploy.",
+      discuss: "Confirm distance, surface, and recovery budget for {country}.",
+      accept: "Acknowledged. Proceeding to {country}.",
+      decline: "Understood. Continuing domestic conditioning.",
+      arrive: "Arrival: {country}. Surveying course layout.",
+      win: "Mission complete. {race} secured in {country}.",
+      lose: "Result: #{pos} at {race}. Adjusting strategy after {country}.",
+      return: "Returned to base. {country} lessons integrated."
+    }
+  },
+  "symboli-rudolf": {
+    templates: {
+      invitation: "An official summons to {country} for {race}. Representing Tracen abroad carries deep honor.",
+      discuss: "Evaluate {country}\u2019s course tradition and our physical readiness rigorously before accepting.",
+      accept: "Settled. Let us uphold Tracen\u2019s dignity cleanly across {country}.",
+      decline: "Wise counsel. Domestic foundations anchor every enduring reign.",
+      arrive: "A distinguished stage here in {country}. Let us survey the turf respectfully.",
+      win: "A regal victory in {race}! {country} witnessed Tracen\u2019s finest poise.",
+      lose: "#{pos} at {race}\u2026 An instructive trial in {country}; refine and endure.",
+      return: "Home at Tracen. Carry the breadth of {country} back to the council and track."
+    }
+  },
+  "taiki-shuttle": {
+    templates: {
+      invitation: "YEEHAW!! {country} calling us for {race}?! Time to go international, Partner!!",
+      discuss: "Pack BBQ snacks and smart water breaks for {country} \u2014 speed runs on happy fuel!",
+      accept: "Saddle up! {country}, ready for blazing speed?!",
+      decline: "No sweat, Partner! Plenty of fun turf blasts right here at home!",
+      arrive: "HOWDY {country}!! Sun looks bright and fast!!",
+      win: "BULLSEYE!! Took {race} cleanly across {country}!!",
+      lose: "#{pos} at {race}\u2026 Fun battle in {country} \u2014 rematch anytime!!",
+      return: "Home sweet Tracen! Brought shiny hats from {country}!!"
+    },
+    byCountry: {
+      France: {
+        arrive: "Deauville\u2019s sunlit straight mile feels wide as a prairie highway \u2014 let\u2019s fly!",
+        win: "YEEHAW!! Won the Prix Jacques le Marois right here in France!!"
+      }
+    }
+  },
+  "tamamo-cross": {
+    templates: {
+      invitation: "WHOA \u2014 {country} inviting little old me to {race}?! White lightning goes overseas!!",
+      discuss: "Keep flight costs sane and snacks cheap in {country}, Trainer \u2014 ain\u2019t fancy!",
+      accept: "Packed! Let\u2019s zap {country} straight across the line!!",
+      decline: "Fine by me \u2014 plenty of giants left to shock right here in Japan!",
+      arrive: "Whew, {country} looks huge! Ready to shock the locals!",
+      win: "ZAP!! Lightning struck {race} right in {country}!!",
+      lose: "#{pos} at {race}\u2026 Tough track in {country} \u2014 next bolt hits gold!",
+      return: "Home finally! Wait till I tell Oguri about {country}\u2019s crazy food!"
+    }
+  },
+  "tanino-gimlet": {
+    templates: {
+      invitation: "Ah, {country} extends a poetic stage for {race}! Shall we inspect their fences too?",
+      discuss: "Balance transit fatigue elegantly so our shattering surge strikes pure in {country}.",
+      accept: "Departure approved \u2014 {country} awaits destructive artistry!",
+      decline: "Sensible interlude while domestic masterpieces mature.",
+      arrive: "Sublime sky over {country}. Let us measure the straight with style.",
+      win: "MAGNIFICENT! {race} shattered into golden splendor across {country}!",
+      lose: "#{pos} at {race}\u2026 A dramatic plot twist in {country}; our encore roars next!",
+      return: "Returned gracefully \u2014 with splendid legends etched in {country}."
+    }
+  },
+  "tap-dance-city": {
+    templates: {
+      invitation: "WOOHOO!! Charting a bold course to {country} for {race}!!",
+      discuss: "Check {country}\u2019s track speed and pack good navigation snacks, Partner!",
+      accept: "Anchor UP!! Full sail straight to {country}!!",
+      decline: "Fair winds staying home for now \u2014 big seas wait!",
+      arrive: "Ahoy {country}!! Huge open straight inviting wire-to-wire thunder!",
+      win: "JACKPOT!! Sailed clean away with {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Wild storm in {country} \u2014 next voyage takes gold!",
+      return: "Home port reached! Wait till the team hears about {country}!!"
+    }
+  },
+  "titleholder": {
+    templates: {
+      invitation: "An invitation to {country} for {race}. Let\u2019s test our relentless pace globally.",
+      discuss: "Verify {country}\u2019s stamina demands and recovery days cleanly before committing.",
+      accept: "Settled. We carry fearless front-running resolve straight into {country}.",
+      decline: "Sound call. Securing domestic strength keeps us unstoppable.",
+      arrive: "Crisp, open air in {country}. Ready to inspect every furlong.",
+      win: "UNTOUCHABLE! Took {race} cleanly straight across {country}!",
+      lose: "#{pos} at {race}\u2026 Heavy test in {country}; sharpen pacing and answer back.",
+      return: "Back home with deeper edge forged across {country}."
+    }
+  },
+  "tm-opera-o": {
+    templates: {
+      invitation: "HAAAHAHA!! {country} beseeches the Centurial Overlord for {race}!!",
+      discuss: "Plan a grand royal itinerary across {country} worthy of marble statues, dear director!",
+      accept: "Raise the curtain! {country}, behold pure operatic perfection!!",
+      decline: "An intermission in Japan? Wise \u2014 suspense heightens future ovations!",
+      arrive: "Behold {country}!! Clearly this stage was constructed for my entrance!",
+      win: "BRAVO!! {race} IN {country} CROWNED WITH ETERNAL SPLENDOR!!",
+      lose: "#{pos} at {race}\u2026 A gripping Act Two in {country}; our triumphant encore awaits!",
+      return: "Returned triumphantly from {country} \u2014 applause rings still!"
+    }
+  },
+  "tokai-teio": {
+    templates: {
+      invitation: "WHOA!! Invited to {country} for {race}?! Teio-sama goes worldwide!!",
+      discuss: "Check {country}\u2019s turf carefully so my Teio Step stays super bouncy after the flight!",
+      accept: "Let\u2019s zoom to {country}!! Unstoppable genius on tour!!",
+      decline: "Okay! Plenty of crowns to grab right here in Japan first!",
+      arrive: "TOUCHDOWN IN {country}!! Track looks super awesome!!",
+      win: "TEIO STEP VICTORY IN {race}!! Even {country} cheered loud!!",
+      lose: "#{pos} at {race}\u2026 Aw, tough track in {country} \u2014 watch our bounce-back!",
+      return: "Home sweet Tracen \u2014 wait till Rudolf hears about {country}!!"
+    }
+  },
+  "tosen-jordan": {
+    templates: {
+      invitation: "Seriously, {country} wants me for {race}?! Okay, kinda awesome actually!",
+      discuss: "Don\u2019t wreck my sleep schedule on the flight to {country} \u2014 jet lag\u2019s brutal.",
+      accept: "Packed! Let\u2019s make {country} look stylish and fast!",
+      decline: "Chill \u2014 staying sharp in Japan works totally fine too.",
+      arrive: "Whoa, {country}\u2019s actually super cool! Snapping a quick pic before warm-ups.",
+      win: "YESSS!! Won {race} cleanly in {country}!!",
+      lose: "#{pos} at {race}\u2026 Rough field in {country}, next time gold is ours.",
+      return: "Home again \u2014 brought cute nail polish straight from {country}!"
+    }
+  },
+  "transcend": {
+    templates: {
+      invitation: "Signal ping from {country}: {race} invite live!! Ready to break global benchmarks!",
+      discuss: "Syncing {country}\u2019s turf/sand metrics and flight recovery curve right now!",
+      accept: "Booked! Uploading fresh speed straight into {country}!",
+      decline: "Smart pause \u2014 tuning domestic gear first!",
+      arrive: "Connected cleanly in {country}! Track looks crisp!",
+      win: "OVERCLOCKED!! Cleared {race} in {country}!!",
+      lose: "#{pos} at {race}\u2026 Killer benchmark data gathered in {country}!",
+      return: "Back home with full {country} upgrade logs saved!"
+    }
+  },
+  "tsurumaru-tsuyoshi": {
+    templates: {
+      invitation: "Ehh?! {country} really invited me for {race}?! I\u2019ll take super good care of my health!!",
+      discuss: "Let\u2019s pack warm layers and extra rest days for {country} so I don\u2019t catch a chill!",
+      accept: "Okay! Brave heart heading cleanly into {country}!!",
+      decline: "Sensible choice \u2014 building steady stamina right here feels reassuring!",
+      arrive: "Whoa, I really landed in {country} feeling strong!!",
+      win: "I WON {race} IN {country}!! Pure stubborn courage!!",
+      lose: "#{pos} at {race}\u2026 Finished standing tall in {country} \u2014 so proud!",
+      return: "Home safe without a single sniffle from {country}!!"
+    }
+  },
+  "twin-turbo": {
+    templates: {
+      invitation: "TURBO TO {country} FOR {race}?! FULL BLAST WORLD TOUR!!",
+      discuss: "Do planes fly faster than Turbo?! Let\u2019s pack snacks and race {country}!!",
+      accept: "DOUBLE-TURBO TAKEOFF TO {country}!!",
+      decline: "Okay!! Zooming super fast right here in Japan till next flight!!",
+      arrive: "WHOA {country} IS SO HUGE!! ZOOM ZOOM!!",
+      win: "DOUBLE-TURBO WON {race} IN {country}!! KABOOM!!",
+      lose: "#{pos} at {race}!! Ran flat out across {country} anyway \u2014 SO FUN!!",
+      return: "Home again!! Best turbo buddy trip to {country} ever!!"
+    }
+  },
+  "verxina": {
+    templates: {
+      invitation: "A formal summons to {country} for {race}. Dignified champions welcome global stages.",
+      discuss: "Confirm {country}\u2019s exact conditions thoroughly \u2014 zero sloppy prep.",
+      accept: "Agreed. Let\u2019s represent Japan with immaculate poise in {country}.",
+      decline: "Measured restraint. Securing domestic gold remains paramount.",
+      arrive: "Refined atmosphere here in {country}. Walking the course calmly.",
+      win: "Indisputably first in {race}! {country} witnessed pure composure.",
+      lose: "#{pos} at {race}\u2026 Respect to {country}\u2019s field \u2014 returning sharper.",
+      return: "Home gracefully \u2014 thank you for steering our {country} campaign cleanly."
+    }
+  },
+  "victoire-pisa": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Versatile heart shines across any continent.",
+      discuss: "Check {country}\u2019s surface and recovery timing carefully so we peak crisply.",
+      accept: "Let\u2019s go! Ready to carry Japan\u2019s hopes into {country}.",
+      decline: "Smart judgment. Building momentum at home serves us well.",
+      arrive: "Crisp air across {country}. Ready to feel out the footing calmly.",
+      win: "Commanding victory in {race}! Pride echoed clean across {country}!",
+      lose: "#{pos} at {race}\u2026 Valuable global grit earned in {country}.",
+      return: "Home safely \u2014 proud of every stride we carried through {country}."
+    },
+    byCountry: {
+      "United Arab Emirates": {
+        arrive: "Meydan\u2019s dazzling desert floodlights feel iconic \u2014 let\u2019s carry Japan\u2019s hopes proudly!",
+        win: "Dubai World Cup glory for Japan!! An unforgettable night under desert stars!!"
+      }
+    }
+  },
+  "vivlos": {
+    templates: {
+      invitation: "Ooh! A glamorous overseas trip to {country} for {race}?! Sounds totally made for me!",
+      discuss: "Just imagine the sparkle, photos, and celebration dinner in {country}! Pretty please?!",
+      accept: "YAY! Best Trainer ever! Let\u2019s dazzle all of {country}!!",
+      decline: "Aww, so strict\u2026 Fine, I\u2019ll stay charming in Japan until you book {country}!",
+      arrive: "OMG, look how bright {country} sparkles! Time to focus and steal the show!",
+      win: "Did you see my sparkle in {race} across {country}?! Celebration dessert time!!",
+      lose: "#{pos} at {race}\u2026 {country} played tough today! Comfort me nicely, Trainer!",
+      return: "Back with gorgeous photos and stories straight from {country}!!"
+    },
+    byCountry: {
+      "United Arab Emirates": {
+        invitation: "Ooh! Dubai\u2019s night lights are literally made for me, right, Trainer?!",
+        arrive: "OMG, look at Meydan shining like a jewel box! Time to dazzle the entire desert!"
+      }
+    }
+  },
+  "vodka": {
+    templates: {
+      invitation: "Hell yeah! {country} calling us for {race}? Sound cool as hell!",
+      discuss: "Long flight to {country}, so pack smart rest \u2014 ain\u2019t losing style to jet lag.",
+      accept: "Pack the boots! Time to tear up {country}\u2019s straight!!",
+      decline: "Fair \u2014 plenty of awesome showdowns left right here with Scarlet anyway.",
+      arrive: "Whoa, {country} looks seriously cool! Let\u2019s hit the turf!",
+      win: "BOOM! Coolest damn {race} victory straight across {country}!!",
+      lose: "#{pos} at {race}\u2026 Tough track in {country}, next time I smoke \u2019em!",
+      return: "Home sweet Tracen \u2014 wait till Scarlet sees our {country} trophy shot!"
+    }
+  },
+  "win-marilyn": {
+    templates: {
+      invitation: "An invitation to {country} for {race}! Ready to fight smart across borders!",
+      discuss: "Check {country}\u2019s turns and travel rest cleanly \u2014 steady preparation wins overseas.",
+      accept: "Let\u2019s go! Carrying brave heart straight onto {country}\u2019s turf!",
+      decline: "Measured choice \u2014 plenty of fierce fights waiting right here first.",
+      arrive: "Crisp, lively air across {country}! Ready to shake out the legs.",
+      win: "We captured {race} in {country}!! Pure heart and timing!!",
+      lose: "#{pos} at {race}\u2026 Fierce battle in {country}; returning sharper next time.",
+      return: "Home safely \u2014 proud of every determined stride in {country}."
+    },
+    byCountry: {
+      "Hong Kong": {
+        arrive: "Sha Tin\u2019s gleaming twilight feels electric \u2014 ready to fight cleanly for Hong Kong Vase glory!",
+        win: "We won the Hong Kong Vase!! What a radiant victory beneath Sha Tin\u2019s lights!"
+      }
+    }
+  },
+  "win-variation": {
+    templates: {
+      invitation: "An invitation to {country} for {race}. Unbroken grit respects no border.",
+      discuss: "Assess {country}\u2019s staying demands cleanly \u2014 steady preparation answers fierce rivals.",
+      accept: "Agreed. Departing cleanly to earn our mark in {country}.",
+      decline: "Sound restraint. Sharpening here keeps our resolve tempered.",
+      arrive: "Crisp turf in {country}. Ready to measure every meter calmly.",
+      win: "Earned cleanly! {race} in {country} proves persistence conquers all!",
+      lose: "#{pos} at {race}\u2026 Close grit in {country}; refining relentlessly.",
+      return: "Returned home \u2014 carrying {country}\u2019s sharp lessons straight ahead."
+    }
+  },
+  "winning-ticket": {
+    templates: {
+      invitation: "UWOOOHH!! {country} INVITED TICKETZO FOR {race}?! *sniff* SO AWESOME!!",
+      discuss: "Packing extra tissues AND racing socks for the huge flight to {country}!!",
+      accept: "LET\u2019S GO!! Charging straight across {country} with maximum heart!!",
+      decline: "Okay!! Big Japanese dreams right here first!!",
+      arrive: "WHOAAA {country} IS SO GRAND I MIGHT CRY HAPPY TEARS!!",
+      win: "UWOOOHH!! WON {race} IN {country}!! BEST DAY IN HISTORY!!",
+      lose: "#{pos} at {race}\u2026 Gah, tough fight in {country}, still so happy we ran hard!!",
+      return: "Home safe with huge happy hugs from {country}!!"
+    }
+  },
+  "wonder-acute": {
+    templates: {
+      invitation: "Oh my, {country} calling this old veteran for {race}? What a grand late-blooming adventure!",
+      discuss: "Pack soft recovery wraps for the flight to {country} \u2014 gentle care keeps sturdy legs humming.",
+      accept: "Splendid! Carrying calm patience straight to {country}.",
+      decline: "No rush at all, dear \u2014 warm tea and home dirt suit nicely too.",
+      arrive: "What lovely wide skies over {country}! Ready for a gentle stroll.",
+      win: "Ho ho \u2014 we truly won {race} in {country}! Experience sparkles anywhere!",
+      lose: "#{pos} at {race}\u2026 What a charming memory racing in {country}.",
+      return: "Home warmly again \u2014 plenty of stories from {country} to share over candy!"
+    }
+  },
+  "yaeno-muteki": {
+    templates: {
+      invitation: "OSU! An honorable summons to {country} for {race}!",
+      discuss: "Assess {country}\u2019s ground and transit discipline thoroughly before departing.",
+      accept: "Prepared in mind and stride \u2014 marching cleanly toward {country}!",
+      decline: "Prudent patience. Perfecting foundational kata at home comes first.",
+      arrive: "Crisp foreign turf beneath my feet in {country}. Offering quiet respect.",
+      win: "OSU! Decisive strike claimed {race} in {country}!",
+      lose: "#{pos} at {race}\u2026 Valuable discipline forged across {country}.",
+      return: "Returned proudly to Tracen after our noble test in {country}."
+    }
+  },
+  "yamanin-zephyr": {
+    templates: {
+      invitation: "An invitation riding the breeze from {country} for {race}\u2026 How poetic.",
+      discuss: "Confirm {country}\u2019s wind and footing gently so our glide stays effortless.",
+      accept: "Let\u2019s drift cleanly toward {country}\u2019s horizon.",
+      decline: "Calm stillness at home feels right for now.",
+      arrive: "Unfamiliar gusts whisper softly across {country}\u2026 intriguing.",
+      win: "Effortless \u2014 we glided first across {race} in {country}.",
+      lose: "#{pos} at {race}\u2026 The breeze in {country} taught us gentle balance.",
+      return: "Home again\u2026 grateful for the quiet wind we chased in {country}."
+    }
+  },
+  "yukino-bijin": {
+    templates: {
+      invitation: "Oh my!! {country} invited me to {race}?! Sounds super shiny and worldly!!",
+      discuss: "I\u2019ll pack neat outfits and warm soup packets for the flight to {country}, Trainer!",
+      accept: "Okay! Carrying honest snowy grit straight to {country}!!",
+      decline: "Totally fine \u2014 shining steadily right here in Japan feels lovely too!",
+      arrive: "Whoa, {country} looks straight out of a glossy magazine!",
+      win: "OH!! We won {race} in {country}!! Wait till folks back home hear!!",
+      lose: "#{pos} at {race}\u2026 Tough track in {country}, still smiling proud!",
+      return: "Home sweet Tracen \u2014 brought neat souvenirs straight from {country}!!"
+    }
+  },
+  "zenno-rob-roy": {
+    templates: {
+      invitation: "An invitation to {country} for {race}\u2026? Like opening a brand-new chapter of a grand racing chronicle\u2026!",
+      discuss: "{country}\u2019s turf holds its own proud legends in {race}. Do you think we\u2019re ready to write a chapter there?",
+      accept: "Then let\u2019s pack my notes and give {country} everything! Even by a nose, I want a story worth reading forever.",
+      decline: "I understand\u2026 there are still chapters in Japan I want to finish carefully before flying to {country}.",
+      arrive: "Stepping into {country} feels like turning straight into an illustrated travelogue\u2026 every sight inspires courage.",
+      win: "We really won {race} in {country}\u2026! Please help me remember every single word of this day!",
+      lose: "#{pos} at {race} in {country}\u2026 It hurts to fall short, yet the story isn\u2019t over. Thank you for traveling with me.",
+      return: "Home feels warmer after seeing {country}. Let\u2019s shelve this travel journal and begin the next arc!"
+    },
+    byCountry: {
+      "United Kingdom": {
+        invitation: "An invitation to England\u2026? Like stepping straight into the pages of a classic racing chronicle\u2026!",
+        discuss: "York\u2019s Knavesmire and Ascot\u2019s historic turf have inspired so many legends. Do you think we\u2019re ready to write our own chapter there?",
+        arrive: "Look at that emerald British straight\u2026 Every blade of grass feels like history quietly whispering encouragement.",
+        win: "We really did it\u2026! A real victory etched onto British turf \u2014 please help me remember every single word of this day!"
+      }
+    }
+  }
+};
+function renderExplicitInternationalDialogue(charId, moment, ctx = {}) {
+  const voice = EXPLICIT_INTL_DIALOGUE_BY_ID[charId];
+  if (!voice) {
+    throw new Error(`Missing explicit international dialogue voice for charId: ${charId}`);
+  }
+  const country = ctx.country || "overseas";
+  const race = ctx.raceName || "the international fixture";
+  const pos = String(ctx.finishPosition ?? "?");
+  const countryOverride = ctx.country ? voice.byCountry?.[ctx.country]?.[moment] : void 0;
+  const raw = countryOverride ?? voice.templates[moment];
+  return raw.replaceAll("{country}", country).replaceAll("{race}", race).replaceAll("{pos}", pos);
 }
 
-// src/data/trainer/skillsCatalog.ts
-var SKILLS_CATALOG = [
+// src/data/trainer/internationalRaces.ts
+var COUNTRY_RACING_PROFILES = {
+  Japan: {
+    country: "Japan",
+    code: "JPN",
+    flagLabel: "JP",
+    surfaces: ["Turf", "Dirt"],
+    flagshipCourses: ["Tokyo", "Nakayama", "Kyoto", "Hanshin", "Chukyo", "Sapporo"],
+    traditionSummary: "Home of the JRA Twinkle Series, Classic Triple Crown, Triple Tiara, and blistering fast turf conditions.",
+    atmosphereNote: "Electric home crowds, precision pace clocks, and Tracen Academy support right down the rail.",
+    travelFatigue: 0,
+    travelDays: 0,
+    recommendedStayDays: 365,
+    peakMonths: [4, 5, 10, 11, 12]
+  },
+  France: {
+    country: "France",
+    code: "FRA",
+    flagLabel: "FR",
+    surfaces: ["Turf"],
+    flagshipCourses: ["ParisLongchamp", "Chantilly", "Saint-Cloud", "Deauville"],
+    traditionSummary: "Europe\u2019s spring-to-autumn pinnacle spanning Chantilly Classics, Deauville straights, and ParisLongchamp\u2019s iconic Prix de l\u2019Arc de Triomphe.",
+    atmosphereNote: "Crisp Parisian air, rolling Bois de Boulogne turf, and roaring international grandstands.",
+    travelFatigue: 22,
+    travelDays: 3,
+    recommendedStayDays: 90,
+    peakMonths: [4, 5, 6, 7, 8, 9, 10]
+  },
+  "United Kingdom": {
+    country: "United Kingdom",
+    code: "GBR",
+    flagLabel: "GB",
+    surfaces: ["Turf"],
+    flagshipCourses: ["Newmarket", "Epsom Downs", "Ascot", "Sandown", "Goodwood", "York", "Doncaster"],
+    traditionSummary: "Historic home of Classic Thoroughbred racing from Newmarket Guineas and Royal Ascot through York, Goodwood, and British Champions Day.",
+    atmosphereNote: "Formal enclosures, shifting island skies, and thunderous uphill finishes across lush British turf.",
+    travelFatigue: 22,
+    travelDays: 3,
+    recommendedStayDays: 120,
+    peakMonths: [5, 6, 7, 8, 9, 10]
+  },
+  Ireland: {
+    country: "Ireland",
+    code: "IRE",
+    flagLabel: "IE",
+    surfaces: ["Turf"],
+    flagshipCourses: ["The Curragh", "Leopardstown"],
+    traditionSummary: "Renowned breeding powerhouse hosting spring Guineas, Irish Classics, and the Irish Champions Festival across emerald circuits.",
+    atmosphereNote: "Wind-swept green straights, passionate racing locals, and relentless stamina-sapping finishes.",
+    travelFatigue: 22,
+    travelDays: 3,
+    recommendedStayDays: 75,
+    peakMonths: [5, 6, 7, 9]
+  },
+  "United States": {
+    country: "United States",
+    code: "USA",
+    flagLabel: "US",
+    surfaces: ["Dirt", "Turf"],
+    flagshipCourses: ["Churchill Downs", "Saratoga", "Belmont Park", "Santa Anita", "Gulfstream Park", "Keeneland", "Del Mar"],
+    traditionSummary: "Year-round Grade 1\u20133 capital of blistering dirt speed and rich turf classics from Pegasus and Triple Crown trails to Saratoga and Breeders\u2019 Cup.",
+    atmosphereNote: "Bright sunshine, breakneck opening fractions, and thunderous homestretch charges.",
+    travelFatigue: 20,
+    travelDays: 3,
+    recommendedStayDays: 90,
+    peakMonths: [1, 3, 4, 5, 6, 8, 10, 11, 12]
+  },
+  "Hong Kong": {
+    country: "Hong Kong",
+    code: "HKG",
+    flagLabel: "HK",
+    surfaces: ["Turf"],
+    flagshipCourses: ["Sha Tin"],
+    traditionSummary: "Compact, world-leading international turf hub running 12 prestigious G1 championships and premier G2/G3 trials across the full winter-spring season.",
+    atmosphereNote: "Mountain-ringed Sha Tin twilight, crisp skyline backdrop, and razor-sharp international fields.",
+    travelFatigue: 10,
+    travelDays: 1,
+    recommendedStayDays: 60,
+    peakMonths: [1, 2, 4, 5, 10, 11, 12]
+  },
+  "United Arab Emirates": {
+    country: "United Arab Emirates",
+    code: "UAE",
+    flagLabel: "AE",
+    surfaces: ["Dirt", "Turf"],
+    flagshipCourses: ["Meydan"],
+    traditionSummary: "Glittering winter Racing Carnival from December through Super Saturday and Dubai World Cup Night under Meydan\u2019s floodlights.",
+    atmosphereNote: "Illuminated desert skyline, cool evening breeze, and globe-spanning champions under floodlights.",
+    travelFatigue: 18,
+    travelDays: 2,
+    recommendedStayDays: 60,
+    peakMonths: [12, 1, 2, 3]
+  },
+  Germany: {
+    country: "Germany",
+    code: "GER",
+    flagLabel: "DE",
+    surfaces: ["Turf"],
+    flagshipCourses: ["Baden-Baden (Iffezheim)", "Hoppegarten", "Hamburg-Horn", "Munich", "Cologne"],
+    traditionSummary: "Disciplined European staying tradition prized for stout 2000m\u20132400m Group 1 tests across summer and autumn.",
+    atmosphereNote: "Black Forest foothill charm at Iffezheim and measured tactical tempo down lush German straights.",
+    travelFatigue: 22,
+    travelDays: 3,
+    recommendedStayDays: 75,
+    peakMonths: [6, 7, 8, 9, 11]
+  },
+  Australia: {
+    country: "Australia",
+    code: "AUS",
+    flagLabel: "AU",
+    surfaces: ["Turf"],
+    flagshipCourses: ["Flemington", "Moonee Valley", "Caulfield", "Randwick"],
+    traditionSummary: "Two powerhouse carnival seasons \u2014 Sydney\u2019s Autumn Championships and Melbourne\u2019s Spring Carnival crowned by the Cox Plate and Melbourne Cup.",
+    atmosphereNote: "Vibrant carnival crowds, roaring long straights, and fierce weight-for-age and stayer battles.",
+    travelFatigue: 18,
+    travelDays: 2,
+    recommendedStayDays: 75,
+    peakMonths: [2, 3, 4, 10, 11]
+  },
+  "Saudi Arabia": {
+    country: "Saudi Arabia",
+    code: "KSA",
+    flagLabel: "SA",
+    surfaces: ["Dirt", "Turf"],
+    flagshipCourses: ["King Abdulaziz (Riyadh)"],
+    traditionSummary: "Richest single weekend in world racing, blending flagship dirt tests with premier international turf G1 and G2 fixtures.",
+    atmosphereNote: "Deep sandy turns, crisp desert dusk, and global stars trading strides from gate to wire.",
+    travelFatigue: 18,
+    travelDays: 2,
+    recommendedStayDays: 30,
+    peakMonths: [2]
+  },
+  "New Zealand": {
+    country: "New Zealand",
+    code: "NZL",
+    flagLabel: "NZ",
+    surfaces: ["Turf"],
+    flagshipCourses: ["Ellerslie", "Riccarton Park", "Trentham", "Te Rapa", "Hastings"],
+    traditionSummary: "Southern-hemisphere breeding powerhouse famous for classic Guineas miles, rolling turf weight-for-age races, and stamina-rich Derbies.",
+    atmosphereNote: "Crisp ocean breeze, emerald paddocks, and honest galloping straights across North and South Islands.",
+    travelFatigue: 18,
+    travelDays: 2,
+    recommendedStayDays: 75,
+    peakMonths: [10, 11, 12, 1, 3]
+  },
+  "South Africa": {
+    country: "South Africa",
+    code: "RSA",
+    flagLabel: "ZA",
+    surfaces: ["Turf"],
+    flagshipCourses: ["Kenilworth (Cape Town)", "Greyville (Durban)"],
+    traditionSummary: "Storied two-coast Thoroughbred tradition split between Cape Town\u2019s summer festival at Kenilworth and Durban\u2019s iconic winter Durban July.",
+    atmosphereNote: "Table Mountain horizons in January and floodlit coastal intensity during KwaZulu-Natal winter.",
+    travelFatigue: 22,
+    travelDays: 3,
+    recommendedStayDays: 75,
+    peakMonths: [12, 1, 2, 6, 7]
+  }
+};
+var INTERNATIONAL_COUNTRIES = Object.keys(COUNTRY_RACING_PROFILES).filter(
+  (c) => c !== "Japan"
+);
+var INTERNATIONAL_RACE_CALENDAR = [
+  // ── Saudi Arabia (February) ────────────────────────────────────────────────
   {
-    id: "corner-adept",
-    name: "Corner Adept",
-    jpHint: "\u30B3\u30FC\u30CA\u30FC\u5DE7\u8005\u25CB",
-    category: "velocity",
-    rarity: "common",
-    cost: 90,
-    description: "Smoothly increases velocity on corners by tightening stride geometry.",
-    effectSummary: "+Velocity on corners (all distances).",
-    raceBonus: 32
+    id: "saudi-derby",
+    name: "Saudi Derby",
+    grade: "G3",
+    month: 2,
+    day: 21,
+    datePrecision: "approximate",
+    racetrack: "King Abdulaziz (Riyadh)",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Saudi Cup Night Undercard",
+    loreContext: "International three-year-old dirt mile drawing rising stars from Japan, the USA, and the Middle East.",
+    scheduleNotes: "Late February Saturday on the Saudi Cup undercard.",
+    country: "Saudi Arabia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "JCSA"
   },
   {
-    id: "professor-of-curvature",
-    name: "Professor of Curvature",
-    jpHint: "\u5F27\u7DDA\u306E\u30D7\u30ED\u30D5\u30A7\u30C3\u30B5\u30FC",
-    category: "velocity",
-    rarity: "rare",
-    cost: 165,
-    description: "Mastered corner technique that preserves blistering speed around every bend.",
-    effectSummary: "Strong +Velocity on corners (all styles).",
-    raceBonus: 62,
-    minStat: { stat: "speed", value: 320 }
+    id: "saudi-cup",
+    name: "Saudi Cup",
+    grade: "G1",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "King Abdulaziz (Riyadh)",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "$20M Total Purse Tier",
+    loreContext: "The world\u2019s richest dirt race staged over King Abdulaziz\u2019s forgiving single-turn 1800m sand circuit.",
+    scheduleNotes: "Late February Saturday in Riyadh.",
+    country: "Saudi Arabia",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "JCSA"
   },
   {
-    id: "corner-recovery",
-    name: "Corner Recovery",
-    jpHint: "\u30B3\u30FC\u30CA\u30FC\u56DE\u5FA9\u25CB",
-    category: "recovery",
-    rarity: "common",
-    cost: 95,
-    description: "Efficiently relaxes shoulders through turns to restore a small reserve of stamina.",
-    effectSummary: "Restores small HP/Stamina mid-race.",
-    raceBonus: 24,
-    staminaSave: 45
+    id: "neom-turf-cup",
+    name: "Neom Turf Cup",
+    grade: "G1",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "King Abdulaziz (Riyadh)",
+    surface: "Turf",
+    distance: "2100m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Saudi Cup Night G1",
+    loreContext: "Recently elevated Group 1 2100m turf championship showcasing elite Asian and European middle-distance runners in Riyadh.",
+    scheduleNotes: "Late February Saturday on Saudi Cup Night.",
+    country: "Saudi Arabia",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "JCSA"
   },
   {
-    id: "swinging-maestro",
-    name: "Swinging Maestro",
-    jpHint: "\u5186\u5F27\u306E\u30DE\u30A8\u30B9\u30C8\u30ED",
-    category: "recovery",
-    rarity: "rare",
-    cost: 170,
-    description: "Graceful breathing rhythm through corners yielding substantial stamina recovery.",
-    effectSummary: "Restores major HP/Stamina on turns.",
-    raceBonus: 48,
-    staminaSave: 105,
-    minStat: { stat: "stamina", value: 300 }
+    id: "red-sea-turf-handicap",
+    name: "Red Sea Turf Handicap",
+    grade: "G2",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "King Abdulaziz (Riyadh)",
+    surface: "Turf",
+    distance: "3000m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Saudi Cup Night G2 Stayers",
+    loreContext: "Lucrative 3000m international turf marathon rewarding iron-lunged stayers under Riyadh floodlights.",
+    scheduleNotes: "Late February Saturday on Saudi Cup Night.",
+    country: "Saudi Arabia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "JCSA"
   },
   {
-    id: "focus",
-    name: "Focus",
-    jpHint: "\u96C6\u4E2D\u529B",
-    category: "focus",
-    rarity: "common",
-    cost: 80,
-    description: "Steadies nerves in the starting gate to shorten start-gate delays.",
-    effectSummary: "Improves start timing & reduces Rushed risk.",
-    raceBonus: 26
+    id: "riyadh-dirt-sprint",
+    name: "Riyadh Dirt Sprint",
+    grade: "G2",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "King Abdulaziz (Riyadh)",
+    surface: "Dirt",
+    distance: "1200m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Saudi Cup Night G2 Sprint",
+    loreContext: "Blistering 1200m sand blitz where lightning Japanese and US sprinters trade fractions.",
+    scheduleNotes: "Late February Saturday on Saudi Cup Night.",
+    country: "Saudi Arabia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "JCSA"
   },
   {
-    id: "concentration",
-    name: "Concentration",
-    jpHint: "\u30B3\u30F3\u30BB\u30F3\u30C8\u30EC\u30FC\u30B7\u30E7\u30F3",
-    category: "focus",
-    rarity: "rare",
-    cost: 150,
-    description: "Unshakable pre-race focus preventing clumsy breaks and early panic.",
-    effectSummary: "Elite gate break & strong Rushed resistance.",
-    raceBonus: 54,
-    minStat: { stat: "wit", value: 300 }
+    id: "1351-turf-sprint",
+    name: "1351 Turf Sprint",
+    grade: "G2",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "King Abdulaziz (Riyadh)",
+    surface: "Turf",
+    distance: "1351m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Saudi Cup Night G2 Sprint",
+    loreContext: "Signature 1351m grass sprint testing sharp turn-of-foot specialists from Europe and Japan.",
+    scheduleNotes: "Late February Saturday on Saudi Cup Night.",
+    country: "Saudi Arabia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "JCSA"
+  },
+  // ── United Arab Emirates (Dec–Mar Dubai Carnival) ──────────────────────────
+  {
+    id: "dubai-al-maktoum-mile",
+    name: "Al Maktoum Mile",
+    grade: "G2",
+    month: 12,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Festive Friday G2",
+    loreContext: "Festive December Meydan dirt mile opening the Dubai Racing Carnival pathway.",
+    scheduleNotes: "Mid-December Festive Friday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "straightaway-adept",
-    name: "Straightaway Adept",
-    jpHint: "\u76F4\u7DDA\u5DE7\u8005",
-    category: "velocity",
-    rarity: "common",
-    cost: 90,
-    description: "Extends stride length cleanly on straightaways to build momentum.",
-    effectSummary: "+Velocity on straights.",
-    raceBonus: 32
+    id: "al-maktoum-challenge",
+    name: "Al Maktoum Challenge",
+    grade: "G1",
+    month: 1,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "1900m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Fashion Friday G1",
+    loreContext: "Premier 1900m dirt Group 1 serving as Meydan\u2019s definitive road to the Dubai World Cup.",
+    scheduleNotes: "Late January Fashion Friday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "slipstream",
-    name: "Slipstream",
-    jpHint: "\u30B9\u30EA\u30C3\u30D7\u30B9\u30C8\u30EA\u30FC\u30E0",
-    category: "positioning",
-    rarity: "common",
-    cost: 85,
-    description: "Drafts directly behind a rival to reduce wind resistance mid-race.",
-    effectSummary: "+Velocity & slight stamina saving behind rivals.",
-    raceBonus: 30,
-    staminaSave: 24
+    id: "jebel-hatta",
+    name: "Jebel Hatta",
+    grade: "G1",
+    month: 1,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Fashion Friday G1",
+    loreContext: "Showcase 1800m turf Group 1 test pointing top international milers toward Dubai Turf glory.",
+    scheduleNotes: "Late January Fashion Friday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "homestretch-haste",
-    name: "Homestretch Haste",
-    jpHint: "\u672B\u811A",
-    category: "acceleration",
-    rarity: "common",
-    cost: 100,
-    description: "Shifts gears decisively entering the final home stretch.",
-    effectSummary: "+Velocity in final straight.",
-    raceBonus: 36
+    id: "zabeel-mile",
+    name: "Zabeel Mile",
+    grade: "G2",
+    month: 1,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai Carnival G2",
+    loreContext: "Crisp winter 1600m turf battle under Meydan\u2019s floodlights during Fashion Friday.",
+    scheduleNotes: "Mid-to-late January at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "front-runner-savvy",
-    name: "Front Runner Savvy",
-    jpHint: "\u9003\u3052\u306E\u30B3\u30C4\u25CB",
-    category: "positioning",
-    rarity: "common",
-    cost: 90,
-    description: "Controls early pace with sharp spatial awareness when holding the lead.",
-    effectSummary: "Ideal for Front runners (+Wit/control).",
-    raceBonus: 38,
-    preferredStyles: ["Front"],
-    minAptitude: { key: "front", rank: "B" }
+    id: "uae-2000-guineas",
+    name: "UAE 2000 Guineas",
+    grade: "G3",
+    month: 2,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Meydan 3yo Dirt G3",
+    loreContext: "Classic desert three-year-old dirt mile qualifying rising sophomores for the UAE Derby.",
+    scheduleNotes: "February at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "escape-artist",
-    name: "Escape Artist",
-    jpHint: "\u8131\u51FA\u8853",
-    category: "velocity",
-    rarity: "rare",
-    cost: 160,
-    description: "Breaks away cleanly on the middle bend to keep pursuers chasing shadows.",
-    effectSummary: "Strong mid-race surge for Front runners.",
-    raceBonus: 60,
-    preferredStyles: ["Front"],
-    minAptitude: { key: "front", rank: "A" }
+    id: "dubai-city-of-gold",
+    name: "Dubai City of Gold",
+    grade: "G2",
+    month: 3,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "2410m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Super Saturday G2",
+    loreContext: "Super Saturday\u2019s 2410m turf dress rehearsal directly mirroring Dubai Sheema Classic conditions.",
+    scheduleNotes: "Early March Super Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "pace-chaser-corners",
-    name: "Pace Chaser Corners",
-    jpHint: "\u5148\u884C\u30B3\u30FC\u30CA\u30FC\u25CB",
-    category: "velocity",
-    rarity: "common",
-    cost: 95,
-    description: "Times corner pressure neatly behind the front pack before accelerating.",
-    effectSummary: "Ideal for Pace runners (+Velocity on bends).",
-    raceBonus: 40,
-    preferredStyles: ["Pace"],
-    minAptitude: { key: "pace", rank: "B" }
+    id: "nad-al-sheba-turf-sprint",
+    name: "Nad Al Sheba Turf Sprint",
+    grade: "G3",
+    month: 3,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Super Saturday G3",
+    loreContext: "Straight-turf sprint rehearsal three weeks before Al Quoz Sprint night.",
+    scheduleNotes: "Early March Super Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "speed-star",
-    name: "Speed Star",
-    jpHint: "\u30B9\u30D4\u30FC\u30C9\u30B9\u30BF\u30FC",
-    category: "velocity",
-    rarity: "rare",
-    cost: 165,
-    description: "Surges decisively out of the final corner to seize control from the tracking pack.",
-    effectSummary: "Strong final-corner surge for Pace runners.",
-    raceBonus: 62,
-    preferredStyles: ["Pace"],
-    minAptitude: { key: "pace", rank: "A" }
+    id: "godolphin-mile",
+    name: "Godolphin Mile",
+    grade: "G2",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "1600m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai World Cup Night G2",
+    loreContext: "Sharp one-mile dirt feature kicking off Dubai World Cup Night fireworks.",
+    scheduleNotes: "Late March Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "major",
+    isFestival: true,
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "outer-swell",
-    name: "Outer Swell",
-    jpHint: "\u5916\u5DEE\u3057\u6E96\u5099",
-    category: "velocity",
-    rarity: "common",
-    cost: 95,
-    description: "Sweeps wide around traffic on the final corner without losing rhythm.",
-    effectSummary: "Ideal for Late surgers (+Final corner surge).",
-    raceBonus: 40,
-    preferredStyles: ["Late"],
-    minAptitude: { key: "late", rank: "B" }
+    id: "dubai-golden-shaheen",
+    name: "Dubai Golden Shaheen",
+    grade: "G1",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "1200m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai World Cup Night G1",
+    loreContext: "Meydan\u2019s ferocious six-furlong dirt sprint world championship under the desert lights.",
+    scheduleNotes: "Late March Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "furious-feat",
-    name: "Furious Feat",
-    jpHint: "\u8C6A\u811A",
-    category: "acceleration",
-    rarity: "rare",
-    cost: 165,
-    description: "Ignites late acceleration when breaking out of the midfield pack.",
-    effectSummary: "High acceleration surge for Late surgers.",
-    raceBonus: 64,
-    preferredStyles: ["Late"],
-    minAptitude: { key: "late", rank: "A" }
+    id: "al-quoz-sprint",
+    name: "Al Quoz Sprint",
+    grade: "G1",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai World Cup Night G1",
+    loreContext: "Global 1200m straight-turf dash uniting flyers from Hong Kong, Europe, Japan, and Australia.",
+    scheduleNotes: "Late March Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "straightaway-spurt",
-    name: "Straightaway Spurt",
-    jpHint: "\u76F4\u7DDA\u4E00\u6C17",
-    category: "acceleration",
-    rarity: "unique-style",
-    cost: 135,
-    description: "Explosive late acceleration as soon as the final straight opens up.",
-    effectSummary: "Ideal for End closers (+Last Spurt accel).",
-    raceBonus: 58,
-    preferredStyles: ["End"],
-    minAptitude: { key: "end", rank: "B" }
+    id: "uae-derby",
+    name: "UAE Derby",
+    grade: "G2",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "1900m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai World Cup Night",
+    loreContext: "Premier international three-year-old dirt showdown serving as a global bridge on Dubai World Cup Night.",
+    scheduleNotes: "Late March / early April Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "encroaching-shadow",
-    name: "Encroaching Shadow",
-    jpHint: "\u8FEB\u308B\u5F71",
-    category: "acceleration",
-    rarity: "rare",
-    cost: 175,
-    description: "Unstoppable closing kick launched seamlessly from the rear entering the stretch.",
-    effectSummary: "Elite Last Spurt accel for End closers.",
-    raceBonus: 72,
-    preferredStyles: ["End"],
-    minAptitude: { key: "end", rank: "A" }
+    id: "dubai-turf",
+    name: "Dubai Turf",
+    grade: "G1",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai World Cup Night G1",
+    loreContext: "Electric 1800m turf championship under Meydan\u2019s floodlights where Japanese stars like Vivlos and Almond Eye shone.",
+    scheduleNotes: "Late March / early April Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "sprint-turbo",
-    name: "Sprint Turbo",
-    jpHint: "\u30B9\u30D7\u30EA\u30F3\u30C8\u30BF\u30FC\u30DC",
-    category: "acceleration",
-    rarity: "rare",
-    cost: 155,
-    description: "Blistering short-burst acceleration tailored for Sprint specialists.",
-    effectSummary: "Strong +Acceleration in Sprint races.",
-    raceBonus: 62,
-    preferredDistances: ["sprint"],
-    minAptitude: { key: "sprint", rank: "B" }
+    id: "dubai-sheema-classic",
+    name: "Dubai Sheema Classic",
+    grade: "G1",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Turf",
+    distance: "2410m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Dubai World Cup Night G1",
+    loreContext: "Global 2410m turf showpiece won in record-setting fashion by Gentildonna in 2014.",
+    scheduleNotes: "Late March / early April Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Dubai Racing Club"
   },
   {
-    id: "mile-maestro",
-    name: "Mile Shifting Gears",
-    jpHint: "\u30AE\u30A2\u30C1\u30A7\u30F3\u30B8",
-    category: "velocity",
-    rarity: "common",
-    cost: 105,
-    description: "Maintains razor-sharp cadence across high-tempo Mile races.",
-    effectSummary: "+Velocity in Mile races.",
-    raceBonus: 44,
-    preferredDistances: ["mile"],
-    minAptitude: { key: "mile", rank: "B" }
+    id: "dubai-world-cup",
+    name: "Dubai World Cup",
+    grade: "G1",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Meydan",
+    surface: "Dirt",
+    distance: "2000m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Meydan Flagship G1",
+    loreContext: "Meydan\u2019s marquee 2000m dirt crown \u2014 famously captured by Victoire Pisa for Japan in 2011.",
+    scheduleNotes: "Late March / early April Saturday at Meydan.",
+    country: "United Arab Emirates",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Dubai Racing Club"
+  },
+  // ── Australia (Feb–Apr Autumn & Oct–Nov Spring) ─────────────────────────────
+  {
+    id: "black-caviar-lightning",
+    name: "Black Caviar Lightning",
+    grade: "G1",
+    month: 2,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Flemington",
+    surface: "Turf",
+    distance: "1000m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Flemington Straight Sprint G1",
+    loreContext: "Explosive 1000m weight-for-age dash down Flemington\u2019s legendary straight six.",
+    scheduleNotes: "Mid-February Saturday at Flemington.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "medium-strategist",
-    name: "Medium Straightaways",
-    jpHint: "\u4E2D\u8DDD\u96E2\u76F4\u7DDA\u25CB",
-    category: "velocity",
-    rarity: "common",
-    cost: 105,
-    description: "Balances cruise pace and surge timing cleanly across classic 2000\u20132400m tests.",
-    effectSummary: "+Velocity in Medium races.",
-    raceBonus: 44,
-    preferredDistances: ["medium"],
-    minAptitude: { key: "medium", rank: "B" }
+    id: "australian-cup",
+    name: "Australian Cup",
+    grade: "G1",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Flemington",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Flemington Autumn G1",
+    loreContext: "Grand 2000m weight-for-age fixture highlighting Melbourne\u2019s late-summer autumn racing.",
+    scheduleNotes: "Late March Saturday at Flemington.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "killer-tunes",
-    name: "Killer Tunes",
-    jpHint: "\u30AD\u30E9\u30FC\u30C1\u30E5\u30FC\u30F3",
-    category: "velocity",
-    rarity: "rare",
-    cost: 160,
-    description: "High-tempo mid-race rhythm that steals momentum on 2000\u20132400m classics.",
-    effectSummary: "Strong mid-race +Velocity in Medium races.",
-    raceBonus: 62,
-    preferredDistances: ["medium"],
-    minAptitude: { key: "medium", rank: "A" }
+    id: "doncaster-mile",
+    name: "Doncaster Mile",
+    grade: "G1",
+    month: 4,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Randwick",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "The Championships Day 1 G1",
+    loreContext: "Sydney\u2019s furious 1600m Randwick autumn mile handicap drawing elite milers worldwide.",
+    scheduleNotes: "Early April Saturday at Randwick.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "long-stride",
-    name: "Long Straightaways",
-    jpHint: "\u9577\u8DDD\u96E2\u76F4\u7DDA\u25CB",
-    category: "velocity",
-    rarity: "common",
-    cost: 105,
-    description: "Conserves rhythm on lengthy backstretches while steadily pressing rivals.",
-    effectSummary: "+Velocity & composure in Long races.",
-    raceBonus: 46,
-    staminaSave: 30,
-    preferredDistances: ["long"],
-    minAptitude: { key: "long", rank: "B" }
+    id: "aus-queen-elizabeth-stakes",
+    name: "Queen Elizabeth Stakes (AUS)",
+    grade: "G1",
+    month: 4,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Randwick",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "The Championships G1",
+    loreContext: "Sydney\u2019s autumn middle-distance jewel staged at historic Royal Randwick during The Championships.",
+    scheduleNotes: "Mid-April Saturday at Randwick.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "cooldown",
-    name: "Cooldown",
-    jpHint: "\u30AF\u30FC\u30EB\u30C0\u30A6\u30F3",
-    category: "recovery",
-    rarity: "rare",
-    cost: 165,
-    description: "Disciplined mid-race respiration tailored for grueling Long distance classics.",
-    effectSummary: "Major HP/Stamina recovery in Long races.",
-    raceBonus: 54,
-    staminaSave: 120,
-    preferredDistances: ["long"],
-    minAptitude: { key: "long", rank: "B" }
+    id: "sydney-cup",
+    name: "Sydney Cup",
+    grade: "G1",
+    month: 4,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Randwick",
+    surface: "Turf",
+    distance: "3200m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "The Championships 3200m G1",
+    loreContext: "Two-mile Sydney staying test showcasing iron endurance across Randwick\u2019s sweeping circuit.",
+    scheduleNotes: "Mid-April Saturday on Championships Day 2.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "breath-of-fresh-air",
-    name: "Breath of Fresh Air",
-    jpHint: "\u597D\u8EE2\u4E00\u606F",
-    category: "recovery",
-    rarity: "rare",
-    cost: 155,
-    description: "Resets breathing sharply along the straightway to refill stamina reserves.",
-    effectSummary: "Major HP/Stamina recovery on straightaways.",
-    raceBonus: 44,
-    staminaSave: 100,
-    minStat: { stat: "stamina", value: 260 }
+    id: "turnbull-stakes",
+    name: "Turnbull Stakes",
+    grade: "G1",
+    month: 10,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Flemington",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Melbourne Spring Prep G1",
+    loreContext: "Vital 2000m Flemington stepping stone guiding spring challengers toward the Caulfield and Melbourne Cups.",
+    scheduleNotes: "Early October Saturday at Flemington.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "turf-poise",
-    name: "Turf Poise",
-    jpHint: "\u826F\u30D0\u5834\u25CB",
-    category: "positioning",
-    rarity: "common",
-    cost: 90,
-    description: "Clean footwork tuned for high-traction turf courses.",
-    effectSummary: "+Efficiency on Turf tracks.",
-    raceBonus: 36,
-    preferredSurface: "turf",
-    minAptitude: { key: "turf", rank: "B" }
+    id: "caulfield-guineas",
+    name: "Caulfield Guineas",
+    grade: "G1",
+    month: 10,
+    day: 10,
+    datePrecision: "approximate",
+    racetrack: "Caulfield",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Melbourne Spring 3yo G1",
+    loreContext: "Premier Australian three-year-old 1600m championship igniting Caulfield\u2019s spring carnival.",
+    scheduleNotes: "Early-to-mid October Saturday at Caulfield.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "wet-track-savvy",
-    name: "Wet Track Resilience",
-    jpHint: "\u9053\u60AA\u25CB",
-    category: "positioning",
-    rarity: "common",
-    cost: 95,
-    description: "Maintains grip and balance even when Soft or Heavy rain slows the going.",
-    effectSummary: "Mitigates Soft/Heavy track penalties.",
-    raceBonus: 38,
-    staminaSave: 25
+    id: "the-everest",
+    name: "The Everest",
+    grade: "G1",
+    month: 10,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Randwick",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "World\u2019s Richest Turf Sprint",
+    loreContext: "Twelve-runner Randwick 1200m turf sprint spectacle boasting monumental global prestige.",
+    scheduleNotes: "Mid-October Saturday at Randwick.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Racing Australia"
   },
   {
-    id: "sand-stride",
-    name: "Dirt Stride",
-    jpHint: "\u30C0\u30FC\u30C8\u76F4\u7DDA\u25CB",
-    category: "acceleration",
-    rarity: "common",
-    cost: 90,
-    description: "Powerful drive through loose sand to eliminate wasted footing.",
-    effectSummary: "+Acceleration on Dirt tracks.",
-    raceBonus: 38,
-    preferredSurface: "dirt",
-    minAptitude: { key: "dirt", rank: "B" }
+    id: "caulfield-cup",
+    name: "Caulfield Cup",
+    grade: "G1",
+    month: 10,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Caulfield",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Melbourne Spring Carnival",
+    loreContext: "Tough 2400m Melbourne handicap acting as the classic spring gateway toward the Melbourne Cup.",
+    scheduleNotes: "Mid-October Saturday in Melbourne.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "high-lander",
-    name: "Highlander Grit",
-    jpHint: "\u767B\u5C71\u5BB6",
-    category: "acceleration",
-    rarity: "common",
-    cost: 105,
-    description: "Drives upward through steep finishes like Nakayama and Hanshin with unrelenting guts.",
-    effectSummary: "+Power & uphill final push.",
-    raceBonus: 42,
-    minStat: { stat: "power", value: 260 }
+    id: "cox-plate",
+    name: "Cox Plate",
+    grade: "G1",
+    month: 10,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Moonee Valley",
+    surface: "Turf",
+    distance: "2040m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Weight-for-Age Championship",
+    loreContext: "Australasia\u2019s premier weight-for-age turf clash run around the tight, dramatic amphitheater of Moonee Valley.",
+    scheduleNotes: "Late October Saturday in Melbourne.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "in-body-and-mind",
-    name: "In Body and Mind",
-    jpHint: "\u5168\u8EAB\u5168\u970A",
-    category: "velocity",
-    rarity: "rare",
-    cost: 180,
-    description: "Unites physical conditioning and mental resolve for a surging final stretch.",
-    effectSummary: "Huge +Velocity in the Last Spurt.",
-    raceBonus: 70,
-    minStat: { stat: "guts", value: 280 }
+    id: "victoria-derby",
+    name: "Victoria Derby",
+    grade: "G1",
+    month: 10,
+    day: 31,
+    datePrecision: "approximate",
+    racetrack: "Flemington",
+    surface: "Turf",
+    distance: "2500m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Flemington Cup Week G1",
+    loreContext: "Stout 2500m Classic launching Flemington\u2019s dazzling Melbourne Cup Week.",
+    scheduleNotes: "Final Saturday of October at Flemington.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Racing Australia"
   },
   {
-    id: "iron-resolve",
-    name: "Iron Resolve",
-    jpHint: "\u6839\u5E79\u8DDD\u96E2\u25CB",
-    category: "positioning",
-    rarity: "common",
-    cost: 90,
-    description: "Dependable pacing rhythm over classic championship distances (1600/2000/2400/3200m).",
-    effectSummary: "Consistent stamina & mid-race stability.",
-    raceBonus: 34,
-    staminaSave: 35
+    id: "melbourne-cup",
+    name: "Melbourne Cup",
+    grade: "G1",
+    month: 11,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Flemington",
+    surface: "Turf",
+    distance: "3200m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "The Race That Stops a Nation",
+    loreContext: "Iconic 3200m handicap marathon staged at Flemington on the first Tuesday of November.",
+    scheduleNotes: "First Tuesday of November at Flemington.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Racing Australia"
   },
   {
-    id: "unshakable-stance",
-    name: "Unshakable Stance",
-    jpHint: "\u30CE\u30F3\u30B9\u30C8\u30C3\u30D7\u30AC\u30FC\u30EB",
-    category: "acceleration",
-    rarity: "rare",
-    cost: 170,
-    description: "Refuses to lose stride when traffic opens up on the final bend.",
-    effectSummary: "Explosive final-corner acceleration in traffic.",
-    raceBonus: 66,
-    minStat: { stat: "power", value: 300 }
+    id: "mackinnon-stakes",
+    name: "Champions Stakes (Mackinnon)",
+    grade: "G1",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Flemington",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (AUD)",
+    purseDisplay: "Cup Week Finale G1",
+    loreContext: "Weight-for-age 2000m finale closing out Flemington\u2019s unforgettable Melbourne Spring Carnival.",
+    scheduleNotes: "First Saturday after Melbourne Cup at Flemington.",
+    country: "Australia",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Racing Australia"
+  },
+  // ── Hong Kong (Jan–May & Sep–Dec — Complete 12-G1 + Major G2/G3 Season) ─────
+  {
+    id: "hk-centenary-sprint-cup",
+    name: "Centenary Sprint Cup",
+    grade: "G1",
+    month: 1,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Speed Series Leg 1 G1",
+    loreContext: "Opening leg of the Hong Kong Speed Series firing straight down Sha Tin\u2019s winter 1200m turf.",
+    scheduleNotes: "Late January Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-stewards-cup",
+    name: "Stewards' Cup",
+    grade: "G1",
+    month: 1,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Triple Crown Leg 1 G1",
+    loreContext: "Opening jewel of Hong Kong\u2019s Triple Crown testing top milers over Sha Tin\u2019s brisk 1600m circuit.",
+    scheduleNotes: "Late January Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-queens-silver-jubilee-cup",
+    name: "Queen's Silver Jubilee Cup",
+    grade: "G1",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Speed Series Leg 2 G1",
+    loreContext: "Premier 1400m Sha Tin championship uniting electric sprinters and tough milers.",
+    scheduleNotes: "Late February Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-gold-cup",
+    name: "Hong Kong Gold Cup",
+    grade: "G1",
+    month: 2,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Triple Crown Leg 2 G1",
+    loreContext: "Middle-distance cornerstone of Hong Kong\u2019s Triple Crown staged over Sha Tin\u2019s 2000m turf.",
+    scheduleNotes: "Late February Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-sprint-cup",
+    name: "Sprint Cup (HK)",
+    grade: "G2",
+    month: 4,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "Champions Day Trial G2",
+    loreContext: "Key April Sha Tin 1200m tune-up sharpening flyers for Chairman\u2019s Sprint Prize.",
+    scheduleNotes: "Early April Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-chairmans-trophy",
+    name: "Chairman's Trophy (HK)",
+    grade: "G2",
+    month: 4,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "Champions Mile Trial G2",
+    loreContext: "Premier early-spring Sha Tin mile test warming up stars for Champions Day.",
+    scheduleNotes: "Early April Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-chairmans-sprint-prize",
+    name: "Chairman's Sprint Prize",
+    grade: "G1",
+    month: 4,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Champions Day G1",
+    loreContext: "Explosive 1200m international sprint anchoring FWD Champions Day at Sha Tin.",
+    scheduleNotes: "Late April Sunday on FWD Champions Day.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-champions-mile",
+    name: "Champions Mile",
+    grade: "G1",
+    month: 4,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Champions Day G1",
+    loreContext: "World-renowned spring mile summit won in stirring fashion by Japanese raider Maurice.",
+    scheduleNotes: "Late April Sunday on FWD Champions Day.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-qeii-cup",
+    name: "Queen Elizabeth II Cup (HK)",
+    grade: "G1",
+    month: 4,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Champions Day G1",
+    loreContext: "Sha Tin\u2019s spring 2000m showpiece \u2014 conquered decisively by Rulership in 2012.",
+    scheduleNotes: "Late April Sunday on FWD Champions Day at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-champions-chater-cup",
+    name: "Champions & Chater Cup",
+    grade: "G1",
+    month: 5,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK Triple Crown Finale G1",
+    loreContext: "Final jewel of Hong Kong\u2019s Triple Crown deciding seasonal stamina supremacy over 2400m.",
+    scheduleNotes: "Late May Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-celebration-cup",
+    name: "Celebration Cup",
+    grade: "G3",
+    month: 9,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "Sha Tin Autumn G3",
+    loreContext: "Early-season Sha Tin 1400m handicap launching Hong Kong\u2019s autumn turf buildup.",
+    scheduleNotes: "Late September at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-sha-tin-trophy",
+    name: "Sha Tin Trophy",
+    grade: "G2",
+    month: 10,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "Autumn Mile Feature G2",
+    loreContext: "Crisp October mile gauge guiding top contenders toward the HKIR festival.",
+    scheduleNotes: "Mid-October Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-premier-bowl",
+    name: "Premier Bowl",
+    grade: "G2",
+    month: 10,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "Autumn Sprint Feature G2",
+    loreContext: "Sharp autumn 1200m sprint spotlighting Hong Kong\u2019s elite speedsters before December.",
+    scheduleNotes: "Mid-October Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-jockey-club-cup",
+    name: "Jockey Club Cup",
+    grade: "G2",
+    month: 11,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HKIR 2000m Trial G2",
+    loreContext: "Official November 2000m trial previewing Hong Kong Cup tactics three weeks ahead.",
+    scheduleNotes: "Late November Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-jockey-club-mile",
+    name: "Jockey Club Mile",
+    grade: "G2",
+    month: 11,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HKIR Mile Trial G2",
+    loreContext: "Key November 1600m trial setting local pace standards before the Hong Kong Mile.",
+    scheduleNotes: "Late November Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-jockey-club-sprint",
+    name: "Jockey Club Sprint",
+    grade: "G2",
+    month: 11,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HKIR Sprint Trial G2",
+    loreContext: "Blazing 1200m trial showcasing Hong Kong\u2019s home sprinters ahead of December\u2019s global clash.",
+    scheduleNotes: "Late November Sunday at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-vase",
+    name: "Hong Kong Vase",
+    grade: "G1",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK International Races G1",
+    loreContext: "Year-end 2400m staying test etched into history by Stay Gold\u2019s unforgettable 2001 finale.",
+    scheduleNotes: "Second Sunday of December at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-sprint",
+    name: "Hong Kong Sprint",
+    grade: "G1",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK International Races G1",
+    loreContext: "Blistering international 1200m dash showcasing the sharpest turf speedsters from Asia and beyond.",
+    scheduleNotes: "Second Sunday of December at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-mile",
+    name: "Hong Kong Mile",
+    grade: "G1",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK International Races G1",
+    loreContext: "Prestigious December turf mile pitting global champions against Sha Tin\u2019s razor-sharp home specialists.",
+    scheduleNotes: "Second Sunday of December at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  {
+    id: "hk-cup",
+    name: "Hong Kong Cup",
+    grade: "G1",
+    month: 12,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "Sha Tin",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (HKD)",
+    purseDisplay: "HK International Races G1",
+    loreContext: "Flagship finale of the Hong Kong International Races over 2000m, won memorably by Loves Only You in 2021.",
+    scheduleNotes: "Second Sunday of December at Sha Tin.",
+    country: "Hong Kong",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "HKJC"
+  },
+  // ── United Kingdom (Apr–Oct Full British Season) ───────────────────────────
+  {
+    id: "craven-stakes",
+    name: "Craven Stakes",
+    grade: "G3",
+    month: 4,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Newmarket",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Newmarket Guineas Trial G3",
+    loreContext: "Historic Rowley Mile spring trial launching British three-year-old Guineas aspirants.",
+    scheduleNotes: "Mid-April at Newmarket.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "BHA"
+  },
+  {
+    id: "jockey-club-stakes",
+    name: "Jockey Club Stakes",
+    grade: "G2",
+    month: 5,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Newmarket",
+    surface: "Turf",
+    distance: "2414m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Guineas Festival G2",
+    loreContext: "Stout mile-and-a-half Newmarket Group 2 opening older European turf campaigns.",
+    scheduleNotes: "Early May Guineas Weekend at Newmarket.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA"
+  },
+  {
+    id: "2000-guineas",
+    name: "2000 Guineas Stakes",
+    grade: "G1",
+    month: 5,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Newmarket",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "First British Classic G1",
+    loreContext: "First leg of Britain\u2019s Triple Crown run over Newmarket\u2019s arrow-straight Rowley Mile.",
+    scheduleNotes: "First Saturday of May at Newmarket.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "1000-guineas",
+    name: "1000 Guineas Stakes",
+    grade: "G1",
+    month: 5,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Newmarket",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Fillies Classic Mile G1",
+    loreContext: "Opening leg of Britain\u2019s Fillies\u2019 Triple Crown testing brilliant three-year-old speed on the Rowley Mile.",
+    scheduleNotes: "First Sunday of May at Newmarket.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "dante-stakes",
+    name: "Dante Stakes",
+    grade: "G2",
+    month: 5,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "York",
+    surface: "Turf",
+    distance: "2063m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Premier Epsom Derby Trial G2",
+    loreContext: "York\u2019s authoritative mid-May Group 2 Derby trial along the Knavesmire.",
+    scheduleNotes: "Mid-May Thursday at York.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA / York"
+  },
+  {
+    id: "lockinge-stakes",
+    name: "Lockinge Stakes",
+    grade: "G1",
+    month: 5,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Newbury",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "British Spring Mile G1",
+    loreContext: "Britain\u2019s premier spring straight-mile championship for older stars ahead of Royal Ascot.",
+    scheduleNotes: "Mid-May Saturday at Newbury.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA"
+  },
+  {
+    id: "coronation-cup",
+    name: "Coronation Cup",
+    grade: "G1",
+    month: 6,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Epsom Downs",
+    surface: "Turf",
+    distance: "2420m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Epsom Downs Senior G1",
+    loreContext: "Testing 12-furlong championship over Epsom\u2019s rolling downs for seasoned middle-distance aces.",
+    scheduleNotes: "Early June Friday at Epsom Downs.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "epsom-oaks",
+    name: "Epsom Oaks",
+    grade: "G1",
+    month: 6,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Epsom Downs",
+    surface: "Turf",
+    distance: "2420m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "British Fillies Classic G1",
+    loreContext: "Historic jewel of Epsom Downs crowning Europe\u2019s premier staying three-year-old filly.",
+    scheduleNotes: "First Friday of June at Epsom Downs.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "epsom-derby",
+    name: "Epsom Derby",
+    grade: "G1",
+    month: 6,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Epsom Downs",
+    surface: "Turf",
+    distance: "2420m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "British Classic G1",
+    loreContext: "The world\u2019s original Derby contested across Tattenham Corner\u2019s famous downhill camber onto the Epsom straight.",
+    scheduleNotes: "First Saturday of June at Epsom Downs.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "queen-anne-stakes",
+    name: "Queen Anne Stakes",
+    grade: "G1",
+    month: 6,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Royal Ascot Opener G1",
+    loreContext: "Royal Ascot\u2019s traditional curtain-raiser charging straight up Berkshire\u2019s hallowed mile.",
+    scheduleNotes: "Mid-June Tuesday at Royal Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "st-jamess-palace-stakes",
+    name: "St James's Palace Stakes",
+    grade: "G1",
+    month: 6,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "1603m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Royal Ascot Day 1 G1",
+    loreContext: "Unites English, Irish, and French 2000 Guineas winners in a roaring three-year-old Royal Ascot showdown.",
+    scheduleNotes: "Mid-June Tuesday at Royal Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "prince-of-wales-stakes",
+    name: "Prince of Wales's Stakes",
+    grade: "G1",
+    month: 6,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "2004m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Royal Ascot G1",
+    loreContext: "Crown middle-distance highlight of Royal Ascot demanding balance and acceleration up the Ascot climb.",
+    scheduleNotes: "Mid-June Wednesday at Royal Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "ascot-gold-cup",
+    name: "Ascot Gold Cup",
+    grade: "G1",
+    month: 6,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "4014m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Royal Ascot 4000m Gold Cup",
+    loreContext: "Legendary two-and-a-half-mile staying marathon crowning Royal Ascot\u2019s ultimate endurance champion.",
+    scheduleNotes: "Mid-June Thursday at Royal Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "coronation-stakes",
+    name: "Coronation Stakes",
+    grade: "G1",
+    month: 6,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "1603m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Royal Ascot Fillies G1",
+    loreContext: "Premier Royal Ascot three-year-old fillies\u2019 mile uniting European Guineas queens.",
+    scheduleNotes: "Mid-June Friday at Royal Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "hardwicke-stakes",
+    name: "Hardwicke Stakes",
+    grade: "G2",
+    month: 6,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "2406m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Royal Ascot Finale G2",
+    loreContext: "High-class mile-and-a-half closing trial pointing directly toward the King George VI.",
+    scheduleNotes: "Mid-June Saturday at Royal Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "coral-eclipse",
+    name: "Coral-Eclipse",
+    grade: "G1",
+    month: 7,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Sandown",
+    surface: "Turf",
+    distance: "2002m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Summer Intergenerational G1",
+    loreContext: "Britain\u2019s first major ten-furlong collision pitting rising three-year-olds against hardened seniors at Sandown.",
+    scheduleNotes: "First Saturday of July at Sandown Park.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "july-cup",
+    name: "July Cup",
+    grade: "G1",
+    month: 7,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "Newmarket",
+    surface: "Turf",
+    distance: "1207m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Newmarket Six-Furlong G1",
+    loreContext: "Europe\u2019s midsummer six-furlong sprint summit blazing down Newmarket\u2019s July Course.",
+    scheduleNotes: "Mid-July Saturday at Newmarket.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "king-george-vi",
+    name: "King George VI & Queen Elizabeth Stakes",
+    grade: "G1",
+    month: 7,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "2406m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Midsummer European G1",
+    loreContext: "Britain\u2019s defining midsummer all-aged 12-furlong championship pitting Classic graduates against older stars.",
+    scheduleNotes: "Late July Saturday at Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "goodwood-cup",
+    name: "Goodwood Cup",
+    grade: "G1",
+    month: 7,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Goodwood",
+    surface: "Turf",
+    distance: "3219m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Glorious Goodwood 3200m G1",
+    loreContext: "Glorious Goodwood\u2019s sweeping two-mile championship across the rolling Sussex Downs.",
+    scheduleNotes: "Late July Tuesday at Goodwood.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA / Goodwood"
+  },
+  {
+    id: "sussex-stakes",
+    name: "Sussex Stakes",
+    grade: "G1",
+    month: 7,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Goodwood",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Duel on the Downs G1",
+    loreContext: 'Iconic "Duel on the Downs" mile uniting top three-year-old and older turf milers.',
+    scheduleNotes: "Late July Wednesday at Goodwood.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA / Goodwood"
+  },
+  {
+    id: "nassau-stakes",
+    name: "Nassau Stakes",
+    grade: "G1",
+    month: 7,
+    day: 30,
+    datePrecision: "approximate",
+    racetrack: "Goodwood",
+    surface: "Turf",
+    distance: "1991m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Glorious Goodwood Fillies G1",
+    loreContext: "Ten-furlong fillies-and-mares showpiece won memorably by Deirdre on British turf in 2019.",
+    scheduleNotes: "Late July Thursday at Goodwood.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA / Goodwood"
+  },
+  {
+    id: "juddmonte-international",
+    name: "Juddmonte International Stakes",
+    grade: "G1",
+    month: 8,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "York",
+    surface: "Turf",
+    distance: "2063m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Ebor Festival G1",
+    loreContext: "York\u2019s celebrated Ebor Festival showcase \u2014 where Zenno Rob Roy ran a breathtaking close second in 2005.",
+    scheduleNotes: "Mid-August Wednesday on the Knavesmire at York.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA / York"
+  },
+  {
+    id: "yorkshire-oaks",
+    name: "Yorkshire Oaks",
+    grade: "G1",
+    month: 8,
+    day: 20,
+    datePrecision: "approximate",
+    racetrack: "York",
+    surface: "Turf",
+    distance: "2385m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Ebor Festival Fillies G1",
+    loreContext: "Ebor Festival\u2019s storied 12-furlong fillies-and-mares championship down York\u2019s sweeping straight.",
+    scheduleNotes: "Mid-August Thursday at York.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA / York"
+  },
+  {
+    id: "nunthorpe-stakes",
+    name: "Nunthorpe Stakes",
+    grade: "G1",
+    month: 8,
+    day: 21,
+    datePrecision: "approximate",
+    racetrack: "York",
+    surface: "Turf",
+    distance: "1006m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Pure 1000m Sprint G1",
+    loreContext: "York\u2019s blistering five-furlong championship testing pure raw early velocity.",
+    scheduleNotes: "Mid-August Friday at York.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA / York"
+  },
+  {
+    id: "st-leger-stakes",
+    name: "St Leger Stakes",
+    grade: "G1",
+    month: 9,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Doncaster",
+    surface: "Turf",
+    distance: "2921m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Oldest British Classic G1",
+    loreContext: "The world\u2019s oldest Classic race completing Britain\u2019s Triple Crown over nearly 15 furlongs at Doncaster.",
+    scheduleNotes: "Mid-September Saturday at Doncaster.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "BHA"
+  },
+  {
+    id: "sun-chariot-stakes",
+    name: "Sun Chariot Stakes",
+    grade: "G1",
+    month: 10,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Newmarket",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "Rowley Mile Fillies G1",
+    loreContext: "Autumn straight-mile Group 1 showcase for Europe\u2019s finest fillies and mares.",
+    scheduleNotes: "Early October Saturday at Newmarket.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "BHA"
+  },
+  {
+    id: "uk-qeii-stakes",
+    name: "Queen Elizabeth II Stakes (UK)",
+    grade: "G1",
+    month: 10,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "British Champions Day G1",
+    loreContext: "Straight-mile European championship staged on British Champions Day amid testing autumn turf.",
+    scheduleNotes: "Mid-October Saturday at Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  {
+    id: "british-champion-stakes",
+    name: "British Champion Stakes",
+    grade: "G1",
+    month: 10,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Ascot",
+    surface: "Turf",
+    distance: "2004m",
+    purseYen: "Overseas Purse (GBP)",
+    purseDisplay: "British Champions Day G1",
+    loreContext: "Ascot\u2019s grand autumn finale rewarding courage and stamina over deep ten-furlong British ground.",
+    scheduleNotes: "Mid-October Saturday at Ascot.",
+    country: "United Kingdom",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "BHA / Ascot"
+  },
+  // ── Ireland (May–Sep Full Season) ──────────────────────────────────────────
+  {
+    id: "mooresbridge-stakes",
+    name: "Mooresbridge Stakes",
+    grade: "G2",
+    month: 5,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2012m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Spring Prep G2",
+    loreContext: "Key early-May ten-furlong stepping stone across The Curragh\u2019s sweeping turf.",
+    scheduleNotes: "Early May Monday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "irish-2000-guineas",
+    name: "Irish 2000 Guineas",
+    grade: "G1",
+    month: 5,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Classic Mile G1",
+    loreContext: "Ireland\u2019s stiff uphill one-mile Classic testing spring speed against Newmarket form.",
+    scheduleNotes: "Late May Saturday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "irish-1000-guineas",
+    name: "Irish 1000 Guineas",
+    grade: "G1",
+    month: 5,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Fillies Classic G1",
+    loreContext: "Classic Irish fillies\u2019 mile testing balance up The Curragh\u2019s demanding final furlong.",
+    scheduleNotes: "Late May Sunday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "tattersalls-gold-cup",
+    name: "Tattersalls Gold Cup",
+    grade: "G1",
+    month: 5,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2112m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Spring Middle-Distance G1",
+    loreContext: "Prestigious ten-and-a-half-furlong open-age showdown on Irish Guineas weekend.",
+    scheduleNotes: "Late May Sunday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "pretty-polly-stakes",
+    name: "Pretty Polly Stakes",
+    grade: "G1",
+    month: 6,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2012m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Derby Weekend Fillies G1",
+    loreContext: "Elite 10-furlong fillies-and-mares clash gracing Irish Derby Festival Saturday.",
+    scheduleNotes: "Late June Saturday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "irish-derby",
+    name: "Irish Derby",
+    grade: "G1",
+    month: 6,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2414m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Classic G1",
+    loreContext: "Ireland\u2019s premier Classic staged over The Curragh\u2019s sweeping galloping 12-furlong circuit.",
+    scheduleNotes: "Late June Sunday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "curragh-cup",
+    name: "Curragh Cup",
+    grade: "G2",
+    month: 7,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2816m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Group 2 Staying Test",
+    loreContext: "Classic Irish Group 2 staying examination bridging summer stamina campaigns toward autumn features.",
+    scheduleNotes: "Mid-July weekend at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "irish-oaks",
+    name: "Irish Oaks",
+    grade: "G1",
+    month: 7,
+    day: 18,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2414m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Oaks Classic G1",
+    loreContext: "Midsummer 12-furlong Classic crowning Europe\u2019s most enduring three-year-old filly.",
+    scheduleNotes: "Mid-July Saturday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "irish-champion-stakes",
+    name: "Irish Champion Stakes",
+    grade: "G1",
+    month: 9,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Leopardstown",
+    surface: "Turf",
+    distance: "2012m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Champions Festival G1",
+    loreContext: "Fierce ten-furlong European showdown at Leopardstown regularly producing the world\u2019s highest-rated autumn clashes.",
+    scheduleNotes: "Mid-September Saturday at Leopardstown.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "matron-stakes",
+    name: "Matron Stakes",
+    grade: "G1",
+    month: 9,
+    day: 12,
+    datePrecision: "approximate",
+    racetrack: "Leopardstown",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Champions Festival G1",
+    loreContext: "Headline one-mile fillies-and-mares Group 1 sharing Saturday spotlight at Leopardstown.",
+    scheduleNotes: "Mid-September Saturday at Leopardstown.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "flying-five-stakes",
+    name: "Flying Five Stakes",
+    grade: "G1",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "1006m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Irish Champions Festival G1",
+    loreContext: "Razor-sharp five-furlong blitz crowning Europe\u2019s fastest autumn sprinters at The Curragh.",
+    scheduleNotes: "Mid-September Sunday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "major",
+    isFestival: true,
+    sourceRef: "Horse Racing Ireland"
+  },
+  {
+    id: "irish-st-leger",
+    name: "Irish St. Leger",
+    grade: "G1",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "The Curragh",
+    surface: "Turf",
+    distance: "2816m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Open-Age Irish Classic G1",
+    loreContext: "Ireland\u2019s oldest open-age staying Classic testing iron grit over fourteen furlongs.",
+    scheduleNotes: "Mid-September Sunday at The Curragh.",
+    country: "Ireland",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Horse Racing Ireland"
+  },
+  // ── France (Apr–Oct Full French Season) ────────────────────────────────────
+  {
+    id: "prix-ganay",
+    name: "Prix Ganay",
+    grade: "G1",
+    month: 4,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2100m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Europe\u2019s First Spring G1",
+    loreContext: "France\u2019s opening Group 1 of the season testing older turf stars over 2100m at ParisLongchamp.",
+    scheduleNotes: "Late April Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "poule-dessai-des-poulains",
+    name: "Poule d'Essai des Poulains",
+    grade: "G1",
+    month: 5,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French 2000 Guineas G1",
+    loreContext: "French Classic mile demanding crisp acceleration down ParisLongchamp\u2019s outer bend and straight.",
+    scheduleNotes: "Mid-May Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "poule-dessai-des-pouliches",
+    name: "Poule d'Essai des Pouliches",
+    grade: "G1",
+    month: 5,
+    day: 11,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French 1000 Guineas G1",
+    loreContext: "Classic Parisian 1600m showcase unveiling France\u2019s leading three-year-old fillies.",
+    scheduleNotes: "Mid-May Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-dispahan",
+    name: "Prix d'Ispahan",
+    grade: "G1",
+    month: 5,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "1850m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Parisian Spring Mile-Route G1",
+    loreContext: "Tactical 1850m ParisLongchamp Group 1 bridging top milers and middle-distance aces.",
+    scheduleNotes: "Late May Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-vicomtesse-vigier",
+    name: "Prix Vicomtesse Vigier",
+    grade: "G2",
+    month: 5,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "3100m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French Staying Prep G2",
+    loreContext: "Testing 3100m ParisLongchamp staying trial leading toward Royal Ascot\u2019s Gold Cup.",
+    scheduleNotes: "Late May Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-du-jockey-club",
+    name: "Prix du Jockey Club",
+    grade: "G1",
+    month: 6,
+    day: 1,
+    datePrecision: "approximate",
+    racetrack: "Chantilly",
+    surface: "Turf",
+    distance: "2100m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French Derby G1",
+    loreContext: "The French Derby run past Chantilly\u2019s Grand Stables \u2014 one of Europe\u2019s most prestigious 2100m Classics.",
+    scheduleNotes: "First Sunday of June at Chantilly.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-de-diane",
+    name: "Prix de Diane",
+    grade: "G1",
+    month: 6,
+    day: 15,
+    datePrecision: "approximate",
+    racetrack: "Chantilly",
+    surface: "Turf",
+    distance: "2100m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French Oaks G1",
+    loreContext: "Glamorous 2100m Chantilly Classic deciding Europe\u2019s leading middle-distance three-year-old filly.",
+    scheduleNotes: "Mid-June Sunday at Chantilly.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "grand-prix-de-saint-cloud",
+    name: "Grand Prix de Saint-Cloud",
+    grade: "G1",
+    month: 6,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Saint-Cloud",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "French Summer G1",
+    loreContext: "Historic Parisian 2400m benchmark famously conquered by El Condor Pasa in 1999.",
+    scheduleNotes: "Late June Sunday at Saint-Cloud.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-jean-prat",
+    name: "Prix Jean Prat",
+    grade: "G1",
+    month: 7,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Deauville",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Deauville 3yo Straight G1",
+    loreContext: "Deauville\u2019s electric seven-furlong straight showdown for blazing three-year-olds.",
+    scheduleNotes: "Early July Sunday at Deauville.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "grand-prix-de-paris",
+    name: "Grand Prix de Paris",
+    grade: "G1",
+    month: 7,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Bastille Day 2400m G1",
+    loreContext: "ParisLongchamp\u2019s summer 2400m Group 1 over the full Arc course for three-year-old stars.",
+    scheduleNotes: "Mid-July (Bastille Day Eve) at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-rothschild",
+    name: "Prix Rothschild",
+    grade: "G1",
+    month: 8,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Deauville",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Deauville Fillies Mile G1",
+    loreContext: "Prestigious Deauville straight mile highlighting Europe\u2019s finest fillies and mares.",
+    scheduleNotes: "Early August Sunday at Deauville.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-maurice-de-gheest",
+    name: "Prix Maurice de Gheest",
+    grade: "G1",
+    month: 8,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Deauville",
+    surface: "Turf",
+    distance: "1300m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Deauville Straight G1",
+    loreContext: "Normandy straight-course dash where Seeking the Pearl became Japan\u2019s first-ever European G1 winner in 1998.",
+    scheduleNotes: "Early August Sunday at Deauville.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-jacques-le-marois",
+    name: "Prix Jacques le Marois",
+    grade: "G1",
+    month: 8,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Deauville",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Deauville Straight Mile G1",
+    loreContext: "Prestigious straight mile immortalized in Japan by Taiki Shuttle\u2019s blazing 1998 victory.",
+    scheduleNotes: "Mid-August Sunday at Deauville.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-romanet",
+    name: "Prix Jean Romanet",
+    grade: "G1",
+    month: 8,
+    day: 23,
+    datePrecision: "approximate",
+    racetrack: "Deauville",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Deauville Mares 2000m G1",
+    loreContext: "Normandy 2000m championship crowning summer\u2019s top senior turf mares.",
+    scheduleNotes: "Late August Sunday at Deauville.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-du-moulin",
+    name: "Prix du Moulin de Longchamp",
+    grade: "G1",
+    month: 9,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Autumn Parisian Mile G1",
+    loreContext: "ParisLongchamp\u2019s autumn mile showcase uniting Marois, Sussex, and Guineas form.",
+    scheduleNotes: "Early September Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-vermeille",
+    name: "Prix Vermeille",
+    grade: "G1",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Trials Fillies G1",
+    loreContext: "Premier 2400m Group 1 Arc Trial exclusively for elite European fillies and mares.",
+    scheduleNotes: "Mid-September Arc Trials Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-niel",
+    name: "Prix Niel",
+    grade: "G2",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Trial 3yo G2",
+    loreContext: "Iconic three-year-old 2400m Arc prep conquered heroically by Kizuna and Makahiki.",
+    scheduleNotes: "Mid-September Arc Trials Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-foy",
+    name: "Prix Foy",
+    grade: "G2",
+    month: 9,
+    day: 13,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Trial G2",
+    loreContext: "Premier ParisLongchamp trial over the exact 2400m Prix de l\u2019Arc de Triomphe circuit.",
+    scheduleNotes: "Mid-September Sunday at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-du-cadran",
+    name: "Prix du Cadran",
+    grade: "G1",
+    month: 10,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "4000m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Weekend 4000m G1",
+    loreContext: "Europe\u2019s autumn 4000m stamina test staging pure staying grit on Arc Saturday.",
+    scheduleNotes: "First Saturday of October at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    isFestival: true,
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-de-royallieu",
+    name: "Prix de Royallieu",
+    grade: "G1",
+    month: 10,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2800m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Weekend Stayers Fillies G1",
+    loreContext: "Testing 2800m Arc Saturday championship exclusively for staying fillies and mares.",
+    scheduleNotes: "First Saturday of October at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    isFestival: true,
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-arc-de-triomphe",
+    name: "Prix de l'Arc de Triomphe",
+    grade: "G1",
+    month: 10,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Europe\u2019s Supreme G1",
+    loreContext: "Europe\u2019s most coveted 2400m prize at ParisLongchamp, etched into Japanese memory by El Condor Pasa and Orfevre\u2019s dramatic runner-up efforts.",
+    scheduleNotes: "First Sunday of October at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-de-lopera",
+    name: "Prix de l'Op\xE9ra",
+    grade: "G1",
+    month: 10,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Day Fillies 2000m G1",
+    loreContext: "Fierce ten-furlong fillies-and-mares Group 1 sharing Sunday\u2019s Arc card.",
+    scheduleNotes: "First Sunday of October at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "France Galop"
+  },
+  {
+    id: "prix-de-la-foret",
+    name: "Prix de la For\xEAt",
+    grade: "G1",
+    month: 10,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "ParisLongchamp",
+    surface: "Turf",
+    distance: "1400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Arc Day G1",
+    loreContext: "Crisp seven-furlong championship rounding out ParisLongchamp\u2019s iconic Arc Day card.",
+    scheduleNotes: "First Sunday of October at ParisLongchamp.",
+    country: "France",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "France Galop"
+  },
+  {
+    id: "criterium-de-saint-cloud",
+    name: "Crit\xE9rium de Saint-Cloud",
+    grade: "G1",
+    month: 10,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Saint-Cloud",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Late Autumn Juvenile G1",
+    loreContext: "Europe\u2019s late-October 2000m juvenile Group 1 testing soft-ground stamina before winter.",
+    scheduleNotes: "Late October Sunday at Saint-Cloud.",
+    country: "France",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "France Galop"
+  },
+  // ── Germany (Jun–Nov) ──────────────────────────────────────────────────────
+  {
+    id: "union-rennen",
+    name: "Union-Rennen",
+    grade: "G2",
+    month: 6,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Cologne",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "German Derby Prep G2",
+    loreContext: "Germany\u2019s oldest stakes race serving as Cologne\u2019s premier stepping stone to Hamburg.",
+    scheduleNotes: "Mid-June Sunday at Cologne.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "deutsches-derby",
+    name: "Deutsches Derby",
+    grade: "G1",
+    month: 7,
+    day: 5,
+    datePrecision: "approximate",
+    racetrack: "Hamburg-Horn",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "German Classic G1",
+    loreContext: "Germany\u2019s storied mid-summer Classic testing stamina and nerve over Hamburg-Horn\u2019s demanding circuit.",
+    scheduleNotes: "First Sunday of July at Hamburg-Horn.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "grosser-dallmayr-preis",
+    name: "Grosser Dallmayr-Preis",
+    grade: "G1",
+    month: 7,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Munich",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Bavarian Midsummer G1",
+    loreContext: "Bavaria\u2019s flagship 2000m Group 1 drawing raiding contenders across central Europe.",
+    scheduleNotes: "Late July Sunday at Munich-Riem.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "grosser-preis-von-berlin",
+    name: "Grosser Preis von Berlin",
+    grade: "G1",
+    month: 8,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Hoppegarten",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "German Summer G1",
+    loreContext: "Key August 2400m European test staged across the wide turf lanes of historic Hoppegarten.",
+    scheduleNotes: "Early-to-mid August Sunday at Hoppegarten.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "grosser-preis-von-baden",
+    name: "Grosser Preis von Baden",
+    grade: "G1",
+    month: 9,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Baden-Baden (Iffezheim)",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Black Forest Flagship G1",
+    loreContext: "Germany\u2019s premier autumn 2400m Group 1 renowned for catapulting winners straight toward the Prix de l\u2019Arc de Triomphe.",
+    scheduleNotes: "First Sunday of September at Iffezheim.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "preis-von-europa",
+    name: "Preis von Europa",
+    grade: "G1",
+    month: 9,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Cologne",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "Cologne Autumn G1",
+    loreContext: "Cologne\u2019s 2400m early-autumn Group 1 test pitting Classic graduates against tough older stayers.",
+    scheduleNotes: "Late September Sunday at Cologne.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Deutscher Galopp"
+  },
+  {
+    id: "grosser-preis-von-bayern",
+    name: "Grosser Preis von Bayern",
+    grade: "G1",
+    month: 11,
+    day: 8,
+    datePrecision: "approximate",
+    racetrack: "Munich",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (EUR)",
+    purseDisplay: "German Finale G1",
+    loreContext: "Late-autumn 2400m Group 1 closing Germany\u2019s major racing season across testing Munich turf.",
+    scheduleNotes: "Early November Sunday at Munich.",
+    country: "Germany",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Deutscher Galopp"
+  },
+  // ── United States (Jan–Dec Grade 1 / Grade 2 / Grade 3 Season) ─────────────
+  {
+    id: "pegasus-world-cup",
+    name: "Pegasus World Cup",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 1,
+    day: 24,
+    datePrecision: "approximate",
+    racetrack: "Gulfstream Park",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Gulfstream Park Grade 1",
+    loreContext: "North America\u2019s winter 9-furlong dirt opener under sunny Florida skies.",
+    scheduleNotes: "Late January Saturday at Gulfstream Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "holy-bull-stakes",
+    name: "Holy Bull Stakes",
+    grade: "G3",
+    gradeSystem: "US-Graded",
+    month: 2,
+    day: 1,
+    datePrecision: "approximate",
+    racetrack: "Gulfstream Park",
+    surface: "Dirt",
+    distance: "1710m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Road to Kentucky Derby Grade 3",
+    loreContext: "Early-season Gulfstream sophomore dirt prep launching Triple Crown contenders.",
+    scheduleNotes: "Early February Saturday at Gulfstream Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "santa-anita-handicap",
+    name: "Santa Anita Handicap (Big 'Cap)",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 3,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Santa Anita",
+    surface: "Dirt",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Southern California Grade 1",
+    loreContext: "Storied 10-furlong California dirt classic framed by the San Gabriel Mountains.",
+    scheduleNotes: "Early March Saturday at Santa Anita Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "florida-derby",
+    name: "Florida Derby",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 3,
+    day: 28,
+    datePrecision: "approximate",
+    racetrack: "Gulfstream Park",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Major Derby Prep Grade 1",
+    loreContext: "Gulfstream\u2019s headline nine-furlong Kentucky Derby springboard.",
+    scheduleNotes: "Late March Saturday at Gulfstream Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "santa-anita-derby",
+    name: "Santa Anita Derby",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 4,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Santa Anita",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "West Coast Derby Prep Grade 1",
+    loreContext: "Premier West Coast 9-furlong prep launching future champions onto Churchill Downs.",
+    scheduleNotes: "Early April Saturday at Santa Anita Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "wood-memorial",
+    name: "Wood Memorial",
+    grade: "G2",
+    gradeSystem: "US-Graded",
+    month: 4,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Aqueduct",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "New York Derby Prep Grade 2",
+    loreContext: "Storied New York nine-furlong dirt trial punching final Eastern tickets to Louisville.",
+    scheduleNotes: "Early April Saturday at Aqueduct.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "blue-grass-stakes",
+    name: "Blue Grass Stakes",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 4,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Keeneland",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Keeneland Derby Prep Grade 1",
+    loreContext: "Lexington\u2019s flagship 9-furlong prep uniting powerhouse sophomores before May.",
+    scheduleNotes: "Early April Saturday at Keeneland.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "kentucky-oaks",
+    name: "Kentucky Oaks",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 5,
+    day: 1,
+    datePrecision: "approximate",
+    racetrack: "Churchill Downs",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Twin Spires Fillies Grade 1",
+    loreContext: "America\u2019s premier 9-furlong dirt Classic for three-year-old fillies under the Twin Spires.",
+    scheduleNotes: "First Friday of May at Churchill Downs.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "kentucky-derby",
+    name: "Kentucky Derby",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 5,
+    day: 2,
+    datePrecision: "approximate",
+    racetrack: "Churchill Downs",
+    surface: "Dirt",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Run for the Roses Grade 1",
+    loreContext: "The Greatest Two Minutes in Sports \u2014 a thunderous 10-furlong opening jewel of America\u2019s Triple Crown.",
+    scheduleNotes: "First Saturday of May at Churchill Downs.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "preakness-stakes",
+    name: "Preakness Stakes",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 5,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Pimlico",
+    surface: "Dirt",
+    distance: "1911m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Triple Crown Leg 2 Grade 1",
+    loreContext: "Furious 9.5-furlong middle jewel of America\u2019s Triple Crown in Baltimore.",
+    scheduleNotes: "Third Saturday of May at Pimlico.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "metropolitan-handicap",
+    name: "Metropolitan Handicap (Met Mile)",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 6,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Belmont Park",
+    surface: "Dirt",
+    distance: "1609m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "America\u2019s Premier Dirt Mile Grade 1",
+    loreContext: "Iconic one-turn dirt mile revered by American horsemen as the definitive stallion-making speed test.",
+    scheduleNotes: "Belmont Stakes weekend in early June.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "belmont-stakes",
+    name: "Belmont Stakes",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 6,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Belmont Park",
+    surface: "Dirt",
+    distance: "2414m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Test of the Champion Grade 1",
+    loreContext: "Relentless 12-furlong final leg of the American Triple Crown testing sand stamina.",
+    scheduleNotes: "Early June Saturday (Belmont Park 12f traditional / Saratoga rotation).",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "whitney-stakes",
+    name: "Whitney Stakes",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 8,
+    day: 8,
+    datePrecision: "approximate",
+    racetrack: "Saratoga",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Saratoga Summer Grade 1",
+    loreContext: "Midsummer Saratoga 9-furlong centerpiece deciding America\u2019s older dirt division leader.",
+    scheduleNotes: "Early August Saturday at Saratoga Race Course.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "arlington-million",
+    name: "Arlington Million",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 8,
+    day: 15,
+    datePrecision: "approximate",
+    racetrack: "Colonial Downs",
+    surface: "Turf",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Summer Turf Championship Grade 1",
+    loreContext: "Storied 10-furlong summer turf international attracting European and domestic grass specialists.",
+    scheduleNotes: "Mid-August Saturday at Colonial Downs.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "travers-stakes",
+    name: "Travers Stakes",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 8,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Saratoga",
+    surface: "Dirt",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Midsummer Derby Grade 1",
+    loreContext: "Saratoga\u2019s beloved 10-furlong Midsummer Derby uniting Triple Crown legends.",
+    scheduleNotes: "Late August Saturday at Saratoga Race Course.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "pacific-classic",
+    name: "Pacific Classic",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 8,
+    day: 29,
+    datePrecision: "approximate",
+    racetrack: "Del Mar",
+    surface: "Dirt",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Del Mar Summer Grade 1",
+    loreContext: "Del Mar\u2019s 10-furlong coastal dirt championship where turf meets surf in late August.",
+    scheduleNotes: "Late August Saturday at Del Mar.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "la-jolla-handicap",
+    name: "La Jolla Handicap",
+    grade: "G3",
+    gradeSystem: "US-Graded",
+    month: 8,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Del Mar",
+    surface: "Turf",
+    distance: "1710m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Del Mar 3yo Turf Grade 3",
+    loreContext: "Coastal Del Mar three-year-old turf prep building summer speed over 8.5 furlongs.",
+    scheduleNotes: "Early August Sunday at Del Mar.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "standard",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "coolmore-turf-mile",
+    name: "Coolmore Turf Mile",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 10,
+    day: 3,
+    datePrecision: "approximate",
+    racetrack: "Keeneland",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Keeneland Fall Stars Grade 1",
+    loreContext: "Autumn Keeneland one-mile grass showdown punching Breeders\u2019 Cup Mile tickets.",
+    scheduleNotes: "Early October Saturday at Keeneland.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
+    id: "breeders-cup-sprint",
+    name: "Breeders' Cup Sprint",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Rotating US Host Track",
+    surface: "Dirt",
+    distance: "1207m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders' Cup Grade 1",
+    loreContext: "Explosive six-furlong dirt blitz deciding North America\u2019s supreme sand sprinter.",
+    scheduleNotes: "Early November Saturday during the Breeders\u2019 Cup.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Breeders' Cup"
+  },
+  {
+    id: "breeders-cup-mile",
+    name: "Breeders' Cup Mile",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Rotating US Host Track",
+    surface: "Turf",
+    distance: "1609m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders' Cup Grade 1",
+    loreContext: "Sharp two-turn American turf mile uniting blazing European milers and West Coast closers.",
+    scheduleNotes: "Early November Saturday during the Breeders\u2019 Cup.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Breeders' Cup"
+  },
+  {
+    id: "breeders-cup-distaff",
+    name: "Breeders' Cup Distaff",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 11,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Rotating US Host Track",
+    surface: "Dirt",
+    distance: "1811m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders' Cup Grade 1",
+    loreContext: "America\u2019s premier dirt showcase for fillies and mares, famously upset by Marche Lorraine in 2021.",
+    scheduleNotes: "Early November Saturday during the Breeders\u2019 Cup World Championships.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Breeders' Cup"
+  },
+  {
+    id: "breeders-cup-filly-mare-turf",
+    name: "Breeders' Cup Filly & Mare Turf",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Rotating US Host Track",
+    surface: "Turf",
+    distance: "2213m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders' Cup Grade 1",
+    loreContext: "High-class international turf showdown captured historically by Loves Only You for Japan in 2021.",
+    scheduleNotes: "Early November Saturday during the Breeders\u2019 Cup.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Breeders' Cup"
+  },
+  {
+    id: "breeders-cup-turf",
+    name: "Breeders' Cup Turf",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Rotating US Host Track",
+    surface: "Turf",
+    distance: "2414m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders' Cup Grade 1",
+    loreContext: "North America\u2019s definitive 12-furlong turf championship uniting European raiders and American specialists.",
+    scheduleNotes: "Early November Saturday during the Breeders\u2019 Cup.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Breeders' Cup"
+  },
+  {
+    id: "breeders-cup-classic",
+    name: "Breeders' Cup Classic",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Rotating US Host Track",
+    surface: "Dirt",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Breeders' Cup Flagship Grade 1",
+    loreContext: "North America\u2019s towering ten-furlong dirt summit deciding the season\u2019s supreme sand champion.",
+    scheduleNotes: "Early November Saturday during the Breeders\u2019 Cup.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "Breeders' Cup"
+  },
+  {
+    id: "american-oaks",
+    name: "American Oaks",
+    grade: "G1",
+    gradeSystem: "US-Graded",
+    month: 12,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Santa Anita",
+    surface: "Turf",
+    distance: "2012m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Santa Anita Winter Grade 1",
+    loreContext: "California turf classic forever cherished in Japanese racing history for Cesario\u2019s triumphant 2005 raid.",
+    scheduleNotes: "Late December at Santa Anita Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "Santa Anita Park"
+  },
+  // ── New Zealand (NZTR Aug–Mar Season) ───────────────────────────────────────
+  {
+    id: "foxbridge-plate",
+    name: "Foxbridge Plate",
+    grade: "G2",
+    month: 8,
+    day: 22,
+    datePrecision: "approximate",
+    racetrack: "Te Rapa",
+    surface: "Turf",
+    distance: "1200m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "NZ Spring Opener G2",
+    loreContext: "Traditional Waikato spring sprint curtain-raiser launching New Zealand\u2019s weight-for-age stars.",
+    scheduleNotes: "Late August Saturday at Te Rapa.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "livamol-classic",
+    name: "Livamol Classic",
+    grade: "G1",
+    month: 10,
+    day: 17,
+    datePrecision: "approximate",
+    racetrack: "Hastings",
+    surface: "Turf",
+    distance: "2040m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "Hawke\u2019s Bay Triple Crown G1",
+    loreContext: "Stout 2040m weight-for-age showcase crowning New Zealand\u2019s early-spring turf champions.",
+    scheduleNotes: "Mid-October Saturday at Hastings / Ellerslie.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "nz-2000-guineas",
+    name: "New Zealand 2000 Guineas",
+    grade: "G1",
+    month: 11,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Riccarton Park",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "NZ Cup Week Classic G1",
+    loreContext: "Prestigious South Island three-year-old 1600m Classic opening Christchurch\u2019s Cup Week.",
+    scheduleNotes: "Early November Saturday at Riccarton Park.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "nz-1000-guineas",
+    name: "New Zealand 1000 Guineas",
+    grade: "G1",
+    month: 11,
+    day: 14,
+    datePrecision: "approximate",
+    racetrack: "Riccarton Park",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "NZ Fillies Classic G1",
+    loreContext: "Riccarton Park\u2019s flagship 1600m Classic uniting New Zealand\u2019s swiftest three-year-old fillies.",
+    scheduleNotes: "Mid-November Saturday at Riccarton Park.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "zabeel-classic",
+    name: "Zabeel Classic",
+    grade: "G1",
+    month: 12,
+    day: 26,
+    datePrecision: "approximate",
+    racetrack: "Ellerslie",
+    surface: "Turf",
+    distance: "2050m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "Boxing Day Weight-for-Age G1",
+    loreContext: "Auckland\u2019s Boxing Day 2050m centerpiece honoring legendary sire Zabeel.",
+    scheduleNotes: "Late December at Ellerslie.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "thorndon-mile",
+    name: "Thorndon Mile",
+    grade: "G1",
+    month: 1,
+    day: 16,
+    datePrecision: "approximate",
+    racetrack: "Trentham",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "Wellington Carnival Mile G1",
+    loreContext: "High-stakes Wellington Cup Carnival mile down Trentham\u2019s broad turf expanse.",
+    scheduleNotes: "Mid-January Saturday at Trentham.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "NZTR"
+  },
+  {
+    id: "new-zealand-derby",
+    name: "New Zealand Derby",
+    grade: "G1",
+    month: 3,
+    day: 7,
+    datePrecision: "approximate",
+    racetrack: "Ellerslie",
+    surface: "Turf",
+    distance: "2400m",
+    purseYen: "Overseas Purse (NZD)",
+    purseDisplay: "Auckland Classic 2400m G1",
+    loreContext: "New Zealand\u2019s crown jewel three-year-old staying Classic contested around Ellerslie\u2019s right-handed 2400m oval.",
+    scheduleNotes: "Early March Saturday at Ellerslie.",
+    country: "New Zealand",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NZTR"
+  },
+  // ── South Africa (Dec–Feb Cape Summer & Jun–Jul Durban Winter) ─────────────
+  {
+    id: "cape-guineas",
+    name: "Cape Guineas",
+    grade: "G1",
+    month: 12,
+    day: 19,
+    datePrecision: "approximate",
+    racetrack: "Kenilworth",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Cape Summer 3yo G1",
+    loreContext: "South Africa\u2019s premier early-summer sophomore mile beneath Table Mountain at Kenilworth.",
+    scheduleNotes: "Mid-December Saturday at Kenilworth.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NHA South Africa"
+  },
+  {
+    id: "lormarins-kings-plate",
+    name: "L'Ormarins King's Plate",
+    grade: "G1",
+    month: 1,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Kenilworth",
+    surface: "Turf",
+    distance: "1600m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Weight-for-Age Mile G1",
+    loreContext: "Prestigious blue-and-white Cape Town 1600m weight-for-age summit at Kenilworth.",
+    scheduleNotes: "Early January Saturday at Kenilworth.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "flagship",
+    sourceRef: "NHA South Africa"
+  },
+  {
+    id: "cape-town-met",
+    name: "Cape Town Met",
+    grade: "G1",
+    month: 1,
+    day: 30,
+    datePrecision: "approximate",
+    racetrack: "Kenilworth",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Cape Town Flagship G1",
+    loreContext: "Western Cape\u2019s iconic 2000m midsummer gala crowning South Africa\u2019s finest weight-for-age champion.",
+    scheduleNotes: "Late January Saturday at Kenilworth.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "NHA South Africa"
+  },
+  {
+    id: "cape-derby",
+    name: "Cape Derby",
+    grade: "G1",
+    month: 2,
+    day: 27,
+    datePrecision: "approximate",
+    racetrack: "Kenilworth",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Cape 3yo Classic G1",
+    loreContext: "Summer finale over 2000m spotlighting emerging three-year-old stayers at Kenilworth.",
+    scheduleNotes: "Late February Saturday at Kenilworth.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "NHA South Africa"
+  },
+  {
+    id: "daily-news-2000",
+    name: "Daily News 2000",
+    grade: "G1",
+    month: 6,
+    day: 6,
+    datePrecision: "approximate",
+    racetrack: "Greyville",
+    surface: "Turf",
+    distance: "2000m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Durban Winter 3yo G1",
+    loreContext: "Key KwaZulu-Natal sophomore trial paving the path toward the Durban July.",
+    scheduleNotes: "Early June Saturday at Greyville.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "NHA South Africa"
+  },
+  {
+    id: "durban-july",
+    name: "Durban July",
+    grade: "G1",
+    month: 7,
+    day: 4,
+    datePrecision: "approximate",
+    racetrack: "Greyville",
+    surface: "Turf",
+    distance: "2200m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Africa\u2019s Greatest Race G1",
+    loreContext: "South Africa\u2019s most celebrated 2200m winter spectacle staged around Greyville\u2019s electric coastal oval.",
+    scheduleNotes: "First Saturday of July at Greyville.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "flagship",
+    isFestival: true,
+    sourceRef: "NHA South Africa"
+  },
+  {
+    id: "champions-cup-sa",
+    name: "Champions Cup (South Africa)",
+    grade: "G1",
+    month: 7,
+    day: 25,
+    datePrecision: "approximate",
+    racetrack: "Greyville",
+    surface: "Turf",
+    distance: "1800m",
+    purseYen: "Overseas Purse (ZAR)",
+    purseDisplay: "Champions Season Finale G1",
+    loreContext: "Durban Champions Season closer testing brilliant 1800m tactical finishing kick.",
+    scheduleNotes: "Late July Saturday at Greyville.",
+    country: "South Africa",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "NHA South Africa"
   }
 ];
-var EVOLVED_SKILLS_CATALOG = [
-  {
-    id: "evo-symphony-of-curves",
-    baseSkillId: "professor-of-curvature",
-    name: "Master of Every Bend",
-    description: "Evolved Professor of Curvature \u2014 effortless speed retention around sweeping corners.",
-    effectSummary: "Evolved: +92 Velocity bonus on bends.",
-    raceBonus: 92,
-    evolutionCostSp: 80,
-    requiredWins: 2,
-    requiredStat: { stat: "speed", value: 420 },
-    conditionText: "Requires Professor of Curvature, 2+ wins, and Speed 420+."
-  },
-  {
-    id: "evo-blue-rose-respiration",
-    baseSkillId: "swinging-maestro",
-    name: "Blue Rose Tempo",
-    description: "Evolved Swinging Maestro \u2014 serene, unflinching stamina recovery suited for grueling Long turf.",
-    effectSummary: "Evolved: +72 Velocity & +160 Stamina recovery.",
-    raceBonus: 72,
-    staminaSave: 160,
-    evolutionCostSp: 80,
-    requiredWins: 1,
-    requiredStat: { stat: "stamina", value: 360 },
-    preferredCharIds: ["rice-shower", "mejiro-bright", "mejiro-mcqueen", "super-creek"],
-    conditionText: "Requires Swinging Maestro, 1+ win, and Stamina 360+."
-  },
-  {
-    id: "evo-absolute-resolve",
-    baseSkillId: "in-body-and-mind",
-    name: "Unbroken Spirit",
-    description: "Evolved In Body and Mind \u2014 overwhelming final-stretch conviction when the finish line beckons.",
-    effectSummary: "Evolved: +105 Last Spurt Velocity bonus.",
-    raceBonus: 105,
-    evolutionCostSp: 90,
-    requiredWins: 3,
-    requiredStat: { stat: "guts", value: 340 },
-    conditionText: "Requires In Body and Mind, 3+ wins, and Guts 340+."
-  },
-  {
-    id: "evo-glacial-calm",
-    baseSkillId: "cooldown",
-    name: "Silent Stayer\u2019s Cadence",
-    description: "Evolved Cooldown \u2014 turns 2500m\u20133600m marathons into a controlled symphony.",
-    effectSummary: "Evolved: +80 Score & +175 Stamina recovery in Long races.",
-    raceBonus: 80,
-    staminaSave: 175,
-    evolutionCostSp: 80,
-    requiredWins: 1,
-    preferredDistances: ["long"],
-    conditionText: "Requires Cooldown and 1+ career win."
-  },
-  {
-    id: "evo-zero-doubt",
-    baseSkillId: "concentration",
-    name: "Diamond Gate Focus",
-    description: "Evolved Concentration \u2014 practically eliminates start delays and early panic.",
-    effectSummary: "Evolved: +82 Race poise & elite Rushed immunity.",
-    raceBonus: 82,
-    evolutionCostSp: 70,
-    requiredWins: 1,
-    requiredStat: { stat: "wit", value: 340 },
-    conditionText: "Requires Concentration, 1+ win, and Wit 340+."
-  },
-  {
-    id: "evo-starlight-breakaway",
-    baseSkillId: "speed-star",
-    name: "Crown Breakaway",
-    description: "Evolved Speed Star \u2014 slices cleanly away from the tracking pack coming off the final turn.",
-    effectSummary: "Evolved: +95 final-corner Velocity for Pace runners.",
-    raceBonus: 95,
-    evolutionCostSp: 80,
-    requiredWins: 2,
-    preferredStyles: ["Pace"],
-    conditionText: "Requires Speed Star and 2+ wins."
-  },
-  {
-    id: "evo-twilight-shadow",
-    baseSkillId: "encroaching-shadow",
-    name: "Eclipse Closing Strike",
-    description: "Evolved Encroaching Shadow \u2014 ferocious straightaway ignition from deep in the pack.",
-    effectSummary: "Evolved: +104 closing acceleration for End closers.",
-    raceBonus: 104,
-    evolutionCostSp: 85,
-    requiredWins: 2,
-    preferredStyles: ["End"],
-    conditionText: "Requires Encroaching Shadow and 2+ wins."
-  }
+var ALL_RACES_CALENDAR = [
+  ...JRA_RACE_CALENDAR.map((r) => ({
+    ...r,
+    country: r.country || "Japan",
+    region: r.region || "domestic",
+    gradeSystem: r.gradeSystem || "JRA"
+  })),
+  ...INTERNATIONAL_RACE_CALENDAR.map((r) => ({
+    ...r,
+    gradeSystem: r.gradeSystem || (r.country === "United States" ? "US-Graded" : "Group")
+  }))
 ];
-var SKILL_BY_ID = Object.fromEntries(
-  SKILLS_CATALOG.map((s) => [s.id, s])
-);
-var EVOLVED_SKILL_BY_ID = Object.fromEntries(
-  EVOLVED_SKILLS_CATALOG.map((e) => [e.id, e])
-);
+function getAnyRaceById(raceId) {
+  const canonicalId = resolveCanonicalRaceId(raceId);
+  return ALL_RACES_CALENDAR.find(
+    (r) => r.id === canonicalId || Array.isArray(r.aliases) && r.aliases.includes(raceId)
+  );
+}
+function getCharacterInternationalDialogue(charId, moment, ctx = {}) {
+  return renderExplicitInternationalDialogue(charId, moment, ctx);
+}
 
 // src/data/relationships/characterRelationshipProfiles.ts
 function expand(c) {
@@ -13679,6 +19663,561 @@ var TRAINEE_PROFILE_BY_ID = Object.fromEntries(
   TRAINEE_PROFILES_LIST.map((p) => [p.charId, p])
 );
 
+// src/data/trainer/plushieCatalog.ts
+function hashText(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+var ORDINARY_PLUSHIE_ENTRIES = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).map((c) => {
+  const h = hashText(c.id);
+  const rarity = h % 11 === 0 ? "super-rare" : h % 4 === 0 ? "rare" : "uncommon";
+  return {
+    id: `plushie-${c.id}`,
+    charId: c.id,
+    name: `${c.name} Plushie`,
+    size: "ordinary",
+    rarity,
+    weight: rarity === "super-rare" ? 6 : rarity === "rare" ? 10 : 14,
+    moodStep: 1,
+    skillPointsDelta: rarity === "super-rare" ? 18 : rarity === "rare" ? 14 : 10,
+    bondDelta: rarity === "super-rare" ? 1.3 : 0.9,
+    description: `Compact arcade claw-machine plushie styled after ${c.name}. Gift it to her for an extra special reaction!`
+  };
+}).sort((a, b) => a.name.localeCompare(b.name));
+var GIANT_PLUSHIE_ENTRIES = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).map((c) => {
+  const h = hashText(`giant:${c.id}`);
+  const rarity = h % 9 === 0 ? "legendary" : h % 3 === 0 ? "epic" : "super-rare";
+  return {
+    id: `giant-plushie-${c.id}`,
+    charId: c.id,
+    name: `Giant ${c.name} Plushie`,
+    size: "giant",
+    rarity,
+    weight: rarity === "legendary" ? 2 : rarity === "epic" ? 3 : 4,
+    moodStep: 2,
+    skillPointsDelta: rarity === "legendary" ? 34 : rarity === "epic" ? 28 : 22,
+    bondDelta: rarity === "legendary" ? 2.4 : 1.9,
+    description: `Oversized display-grade claw machine prize modeled after ${c.name}. Rare showcase keepsake!`
+  };
+}).sort((a, b) => a.name.localeCompare(b.name));
+var CHARACTER_PLUSHIE_CATALOG = [
+  ...ORDINARY_PLUSHIE_ENTRIES,
+  ...GIANT_PLUSHIE_ENTRIES
+].sort((a, b) => a.name.localeCompare(b.name));
+var PLUSHIE_BY_ID = Object.fromEntries(
+  CHARACTER_PLUSHIE_CATALOG.map((p) => [p.id, p])
+);
+var ORDINARY_PLUSHIE_BY_CHAR_ID = Object.fromEntries(
+  ORDINARY_PLUSHIE_ENTRIES.map((p) => [p.charId, p])
+);
+var GIANT_PLUSHIE_BY_CHAR_ID = Object.fromEntries(
+  GIANT_PLUSHIE_ENTRIES.map((p) => [p.charId, p])
+);
+
+// src/data/trainer/recreationData.ts
+var PLUSHIE_PRIZES = CHARACTER_PLUSHIE_CATALOG.map((p) => ({
+  id: p.id,
+  name: p.name,
+  size: p.size,
+  rarity: p.rarity,
+  weight: p.weight,
+  moodStep: p.moodStep,
+  skillPointsDelta: p.skillPointsDelta,
+  bondDelta: p.bondDelta,
+  charId: p.charId
+}));
+
+// src/data/trainer/skillsCatalog.ts
+var SKILLS_CATALOG = [
+  {
+    id: "corner-adept",
+    name: "Corner Adept",
+    jpHint: "\u30B3\u30FC\u30CA\u30FC\u5DE7\u8005\u25CB",
+    category: "velocity",
+    rarity: "common",
+    cost: 90,
+    description: "Smoothly increases velocity on corners by tightening stride geometry.",
+    effectSummary: "+Velocity on corners (all distances).",
+    raceBonus: 32
+  },
+  {
+    id: "professor-of-curvature",
+    name: "Professor of Curvature",
+    jpHint: "\u5F27\u7DDA\u306E\u30D7\u30ED\u30D5\u30A7\u30C3\u30B5\u30FC",
+    category: "velocity",
+    rarity: "rare",
+    cost: 165,
+    description: "Mastered corner technique that preserves blistering speed around every bend.",
+    effectSummary: "Strong +Velocity on corners (all styles).",
+    raceBonus: 62,
+    minStat: { stat: "speed", value: 320 }
+  },
+  {
+    id: "corner-recovery",
+    name: "Corner Recovery",
+    jpHint: "\u30B3\u30FC\u30CA\u30FC\u56DE\u5FA9\u25CB",
+    category: "recovery",
+    rarity: "common",
+    cost: 95,
+    description: "Efficiently relaxes shoulders through turns to restore a small reserve of stamina.",
+    effectSummary: "Restores small HP/Stamina mid-race.",
+    raceBonus: 24,
+    staminaSave: 45
+  },
+  {
+    id: "swinging-maestro",
+    name: "Swinging Maestro",
+    jpHint: "\u5186\u5F27\u306E\u30DE\u30A8\u30B9\u30C8\u30ED",
+    category: "recovery",
+    rarity: "rare",
+    cost: 170,
+    description: "Graceful breathing rhythm through corners yielding substantial stamina recovery.",
+    effectSummary: "Restores major HP/Stamina on turns.",
+    raceBonus: 48,
+    staminaSave: 105,
+    minStat: { stat: "stamina", value: 300 }
+  },
+  {
+    id: "focus",
+    name: "Focus",
+    jpHint: "\u96C6\u4E2D\u529B",
+    category: "focus",
+    rarity: "common",
+    cost: 80,
+    description: "Steadies nerves in the starting gate to shorten start-gate delays.",
+    effectSummary: "Improves start timing & reduces Rushed risk.",
+    raceBonus: 26
+  },
+  {
+    id: "concentration",
+    name: "Concentration",
+    jpHint: "\u30B3\u30F3\u30BB\u30F3\u30C8\u30EC\u30FC\u30B7\u30E7\u30F3",
+    category: "focus",
+    rarity: "rare",
+    cost: 150,
+    description: "Unshakable pre-race focus preventing clumsy breaks and early panic.",
+    effectSummary: "Elite gate break & strong Rushed resistance.",
+    raceBonus: 54,
+    minStat: { stat: "wit", value: 300 }
+  },
+  {
+    id: "straightaway-adept",
+    name: "Straightaway Adept",
+    jpHint: "\u76F4\u7DDA\u5DE7\u8005",
+    category: "velocity",
+    rarity: "common",
+    cost: 90,
+    description: "Extends stride length cleanly on straightaways to build momentum.",
+    effectSummary: "+Velocity on straights.",
+    raceBonus: 32
+  },
+  {
+    id: "slipstream",
+    name: "Slipstream",
+    jpHint: "\u30B9\u30EA\u30C3\u30D7\u30B9\u30C8\u30EA\u30FC\u30E0",
+    category: "positioning",
+    rarity: "common",
+    cost: 85,
+    description: "Drafts directly behind a rival to reduce wind resistance mid-race.",
+    effectSummary: "+Velocity & slight stamina saving behind rivals.",
+    raceBonus: 30,
+    staminaSave: 24
+  },
+  {
+    id: "homestretch-haste",
+    name: "Homestretch Haste",
+    jpHint: "\u672B\u811A",
+    category: "acceleration",
+    rarity: "common",
+    cost: 100,
+    description: "Shifts gears decisively entering the final home stretch.",
+    effectSummary: "+Velocity in final straight.",
+    raceBonus: 36
+  },
+  {
+    id: "front-runner-savvy",
+    name: "Front Runner Savvy",
+    jpHint: "\u9003\u3052\u306E\u30B3\u30C4\u25CB",
+    category: "positioning",
+    rarity: "common",
+    cost: 90,
+    description: "Controls early pace with sharp spatial awareness when holding the lead.",
+    effectSummary: "Ideal for Front runners (+Wit/control).",
+    raceBonus: 38,
+    preferredStyles: ["Front"],
+    minAptitude: { key: "front", rank: "B" }
+  },
+  {
+    id: "escape-artist",
+    name: "Escape Artist",
+    jpHint: "\u8131\u51FA\u8853",
+    category: "velocity",
+    rarity: "rare",
+    cost: 160,
+    description: "Breaks away cleanly on the middle bend to keep pursuers chasing shadows.",
+    effectSummary: "Strong mid-race surge for Front runners.",
+    raceBonus: 60,
+    preferredStyles: ["Front"],
+    minAptitude: { key: "front", rank: "A" }
+  },
+  {
+    id: "pace-chaser-corners",
+    name: "Pace Chaser Corners",
+    jpHint: "\u5148\u884C\u30B3\u30FC\u30CA\u30FC\u25CB",
+    category: "velocity",
+    rarity: "common",
+    cost: 95,
+    description: "Times corner pressure neatly behind the front pack before accelerating.",
+    effectSummary: "Ideal for Pace runners (+Velocity on bends).",
+    raceBonus: 40,
+    preferredStyles: ["Pace"],
+    minAptitude: { key: "pace", rank: "B" }
+  },
+  {
+    id: "speed-star",
+    name: "Speed Star",
+    jpHint: "\u30B9\u30D4\u30FC\u30C9\u30B9\u30BF\u30FC",
+    category: "velocity",
+    rarity: "rare",
+    cost: 165,
+    description: "Surges decisively out of the final corner to seize control from the tracking pack.",
+    effectSummary: "Strong final-corner surge for Pace runners.",
+    raceBonus: 62,
+    preferredStyles: ["Pace"],
+    minAptitude: { key: "pace", rank: "A" }
+  },
+  {
+    id: "outer-swell",
+    name: "Outer Swell",
+    jpHint: "\u5916\u5DEE\u3057\u6E96\u5099",
+    category: "velocity",
+    rarity: "common",
+    cost: 95,
+    description: "Sweeps wide around traffic on the final corner without losing rhythm.",
+    effectSummary: "Ideal for Late surgers (+Final corner surge).",
+    raceBonus: 40,
+    preferredStyles: ["Late"],
+    minAptitude: { key: "late", rank: "B" }
+  },
+  {
+    id: "furious-feat",
+    name: "Furious Feat",
+    jpHint: "\u8C6A\u811A",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 165,
+    description: "Ignites late acceleration when breaking out of the midfield pack.",
+    effectSummary: "High acceleration surge for Late surgers.",
+    raceBonus: 64,
+    preferredStyles: ["Late"],
+    minAptitude: { key: "late", rank: "A" }
+  },
+  {
+    id: "straightaway-spurt",
+    name: "Straightaway Spurt",
+    jpHint: "\u76F4\u7DDA\u4E00\u6C17",
+    category: "acceleration",
+    rarity: "unique-style",
+    cost: 135,
+    description: "Explosive late acceleration as soon as the final straight opens up.",
+    effectSummary: "Ideal for End closers (+Last Spurt accel).",
+    raceBonus: 58,
+    preferredStyles: ["End"],
+    minAptitude: { key: "end", rank: "B" }
+  },
+  {
+    id: "encroaching-shadow",
+    name: "Encroaching Shadow",
+    jpHint: "\u8FEB\u308B\u5F71",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 175,
+    description: "Unstoppable closing kick launched seamlessly from the rear entering the stretch.",
+    effectSummary: "Elite Last Spurt accel for End closers.",
+    raceBonus: 72,
+    preferredStyles: ["End"],
+    minAptitude: { key: "end", rank: "A" }
+  },
+  {
+    id: "sprint-turbo",
+    name: "Sprint Turbo",
+    jpHint: "\u30B9\u30D7\u30EA\u30F3\u30C8\u30BF\u30FC\u30DC",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 155,
+    description: "Blistering short-burst acceleration tailored for Sprint specialists.",
+    effectSummary: "Strong +Acceleration in Sprint races.",
+    raceBonus: 62,
+    preferredDistances: ["sprint"],
+    minAptitude: { key: "sprint", rank: "B" }
+  },
+  {
+    id: "mile-maestro",
+    name: "Mile Shifting Gears",
+    jpHint: "\u30AE\u30A2\u30C1\u30A7\u30F3\u30B8",
+    category: "velocity",
+    rarity: "common",
+    cost: 105,
+    description: "Maintains razor-sharp cadence across high-tempo Mile races.",
+    effectSummary: "+Velocity in Mile races.",
+    raceBonus: 44,
+    preferredDistances: ["mile"],
+    minAptitude: { key: "mile", rank: "B" }
+  },
+  {
+    id: "medium-strategist",
+    name: "Medium Straightaways",
+    jpHint: "\u4E2D\u8DDD\u96E2\u76F4\u7DDA\u25CB",
+    category: "velocity",
+    rarity: "common",
+    cost: 105,
+    description: "Balances cruise pace and surge timing cleanly across classic 2000\u20132400m tests.",
+    effectSummary: "+Velocity in Medium races.",
+    raceBonus: 44,
+    preferredDistances: ["medium"],
+    minAptitude: { key: "medium", rank: "B" }
+  },
+  {
+    id: "killer-tunes",
+    name: "Killer Tunes",
+    jpHint: "\u30AD\u30E9\u30FC\u30C1\u30E5\u30FC\u30F3",
+    category: "velocity",
+    rarity: "rare",
+    cost: 160,
+    description: "High-tempo mid-race rhythm that steals momentum on 2000\u20132400m classics.",
+    effectSummary: "Strong mid-race +Velocity in Medium races.",
+    raceBonus: 62,
+    preferredDistances: ["medium"],
+    minAptitude: { key: "medium", rank: "A" }
+  },
+  {
+    id: "long-stride",
+    name: "Long Straightaways",
+    jpHint: "\u9577\u8DDD\u96E2\u76F4\u7DDA\u25CB",
+    category: "velocity",
+    rarity: "common",
+    cost: 105,
+    description: "Conserves rhythm on lengthy backstretches while steadily pressing rivals.",
+    effectSummary: "+Velocity & composure in Long races.",
+    raceBonus: 46,
+    staminaSave: 30,
+    preferredDistances: ["long"],
+    minAptitude: { key: "long", rank: "B" }
+  },
+  {
+    id: "cooldown",
+    name: "Cooldown",
+    jpHint: "\u30AF\u30FC\u30EB\u30C0\u30A6\u30F3",
+    category: "recovery",
+    rarity: "rare",
+    cost: 165,
+    description: "Disciplined mid-race respiration tailored for grueling Long distance classics.",
+    effectSummary: "Major HP/Stamina recovery in Long races.",
+    raceBonus: 54,
+    staminaSave: 120,
+    preferredDistances: ["long"],
+    minAptitude: { key: "long", rank: "B" }
+  },
+  {
+    id: "breath-of-fresh-air",
+    name: "Breath of Fresh Air",
+    jpHint: "\u597D\u8EE2\u4E00\u606F",
+    category: "recovery",
+    rarity: "rare",
+    cost: 155,
+    description: "Resets breathing sharply along the straightway to refill stamina reserves.",
+    effectSummary: "Major HP/Stamina recovery on straightaways.",
+    raceBonus: 44,
+    staminaSave: 100,
+    minStat: { stat: "stamina", value: 260 }
+  },
+  {
+    id: "turf-poise",
+    name: "Turf Poise",
+    jpHint: "\u826F\u30D0\u5834\u25CB",
+    category: "positioning",
+    rarity: "common",
+    cost: 90,
+    description: "Clean footwork tuned for high-traction turf courses.",
+    effectSummary: "+Efficiency on Turf tracks.",
+    raceBonus: 36,
+    preferredSurface: "turf",
+    minAptitude: { key: "turf", rank: "B" }
+  },
+  {
+    id: "wet-track-savvy",
+    name: "Wet Track Resilience",
+    jpHint: "\u9053\u60AA\u25CB",
+    category: "positioning",
+    rarity: "common",
+    cost: 95,
+    description: "Maintains grip and balance even when Soft or Heavy rain slows the going.",
+    effectSummary: "Mitigates Soft/Heavy track penalties.",
+    raceBonus: 38,
+    staminaSave: 25
+  },
+  {
+    id: "sand-stride",
+    name: "Dirt Stride",
+    jpHint: "\u30C0\u30FC\u30C8\u76F4\u7DDA\u25CB",
+    category: "acceleration",
+    rarity: "common",
+    cost: 90,
+    description: "Powerful drive through loose sand to eliminate wasted footing.",
+    effectSummary: "+Acceleration on Dirt tracks.",
+    raceBonus: 38,
+    preferredSurface: "dirt",
+    minAptitude: { key: "dirt", rank: "B" }
+  },
+  {
+    id: "high-lander",
+    name: "Highlander Grit",
+    jpHint: "\u767B\u5C71\u5BB6",
+    category: "acceleration",
+    rarity: "common",
+    cost: 105,
+    description: "Drives upward through steep finishes like Nakayama and Hanshin with unrelenting guts.",
+    effectSummary: "+Power & uphill final push.",
+    raceBonus: 42,
+    minStat: { stat: "power", value: 260 }
+  },
+  {
+    id: "in-body-and-mind",
+    name: "In Body and Mind",
+    jpHint: "\u5168\u8EAB\u5168\u970A",
+    category: "velocity",
+    rarity: "rare",
+    cost: 180,
+    description: "Unites physical conditioning and mental resolve for a surging final stretch.",
+    effectSummary: "Huge +Velocity in the Last Spurt.",
+    raceBonus: 70,
+    minStat: { stat: "guts", value: 280 }
+  },
+  {
+    id: "iron-resolve",
+    name: "Iron Resolve",
+    jpHint: "\u6839\u5E79\u8DDD\u96E2\u25CB",
+    category: "positioning",
+    rarity: "common",
+    cost: 90,
+    description: "Dependable pacing rhythm over classic championship distances (1600/2000/2400/3200m).",
+    effectSummary: "Consistent stamina & mid-race stability.",
+    raceBonus: 34,
+    staminaSave: 35
+  },
+  {
+    id: "unshakable-stance",
+    name: "Unshakable Stance",
+    jpHint: "\u30CE\u30F3\u30B9\u30C8\u30C3\u30D7\u30AC\u30FC\u30EB",
+    category: "acceleration",
+    rarity: "rare",
+    cost: 170,
+    description: "Refuses to lose stride when traffic opens up on the final bend.",
+    effectSummary: "Explosive final-corner acceleration in traffic.",
+    raceBonus: 66,
+    minStat: { stat: "power", value: 300 }
+  }
+];
+var EVOLVED_SKILLS_CATALOG = [
+  {
+    id: "evo-symphony-of-curves",
+    baseSkillId: "professor-of-curvature",
+    name: "Master of Every Bend",
+    description: "Evolved Professor of Curvature \u2014 effortless speed retention around sweeping corners.",
+    effectSummary: "Evolved: +92 Velocity bonus on bends.",
+    raceBonus: 92,
+    evolutionCostSp: 80,
+    requiredWins: 2,
+    requiredStat: { stat: "speed", value: 420 },
+    conditionText: "Requires Professor of Curvature, 2+ wins, and Speed 420+."
+  },
+  {
+    id: "evo-blue-rose-respiration",
+    baseSkillId: "swinging-maestro",
+    name: "Blue Rose Tempo",
+    description: "Evolved Swinging Maestro \u2014 serene, unflinching stamina recovery suited for grueling Long turf.",
+    effectSummary: "Evolved: +72 Velocity & +160 Stamina recovery.",
+    raceBonus: 72,
+    staminaSave: 160,
+    evolutionCostSp: 80,
+    requiredWins: 1,
+    requiredStat: { stat: "stamina", value: 360 },
+    preferredCharIds: ["rice-shower", "mejiro-bright", "mejiro-mcqueen", "super-creek"],
+    conditionText: "Requires Swinging Maestro, 1+ win, and Stamina 360+."
+  },
+  {
+    id: "evo-absolute-resolve",
+    baseSkillId: "in-body-and-mind",
+    name: "Unbroken Spirit",
+    description: "Evolved In Body and Mind \u2014 overwhelming final-stretch conviction when the finish line beckons.",
+    effectSummary: "Evolved: +105 Last Spurt Velocity bonus.",
+    raceBonus: 105,
+    evolutionCostSp: 90,
+    requiredWins: 3,
+    requiredStat: { stat: "guts", value: 340 },
+    conditionText: "Requires In Body and Mind, 3+ wins, and Guts 340+."
+  },
+  {
+    id: "evo-glacial-calm",
+    baseSkillId: "cooldown",
+    name: "Silent Stayer\u2019s Cadence",
+    description: "Evolved Cooldown \u2014 turns 2500m\u20133600m marathons into a controlled symphony.",
+    effectSummary: "Evolved: +80 Score & +175 Stamina recovery in Long races.",
+    raceBonus: 80,
+    staminaSave: 175,
+    evolutionCostSp: 80,
+    requiredWins: 1,
+    preferredDistances: ["long"],
+    conditionText: "Requires Cooldown and 1+ career win."
+  },
+  {
+    id: "evo-zero-doubt",
+    baseSkillId: "concentration",
+    name: "Diamond Gate Focus",
+    description: "Evolved Concentration \u2014 practically eliminates start delays and early panic.",
+    effectSummary: "Evolved: +82 Race poise & elite Rushed immunity.",
+    raceBonus: 82,
+    evolutionCostSp: 70,
+    requiredWins: 1,
+    requiredStat: { stat: "wit", value: 340 },
+    conditionText: "Requires Concentration, 1+ win, and Wit 340+."
+  },
+  {
+    id: "evo-starlight-breakaway",
+    baseSkillId: "speed-star",
+    name: "Crown Breakaway",
+    description: "Evolved Speed Star \u2014 slices cleanly away from the tracking pack coming off the final turn.",
+    effectSummary: "Evolved: +95 final-corner Velocity for Pace runners.",
+    raceBonus: 95,
+    evolutionCostSp: 80,
+    requiredWins: 2,
+    preferredStyles: ["Pace"],
+    conditionText: "Requires Speed Star and 2+ wins."
+  },
+  {
+    id: "evo-twilight-shadow",
+    baseSkillId: "encroaching-shadow",
+    name: "Eclipse Closing Strike",
+    description: "Evolved Encroaching Shadow \u2014 ferocious straightaway ignition from deep in the pack.",
+    effectSummary: "Evolved: +104 closing acceleration for End closers.",
+    raceBonus: 104,
+    evolutionCostSp: 85,
+    requiredWins: 2,
+    preferredStyles: ["End"],
+    conditionText: "Requires Encroaching Shadow and 2+ wins."
+  }
+];
+var SKILL_BY_ID = Object.fromEntries(
+  SKILLS_CATALOG.map((s) => [s.id, s])
+);
+var EVOLVED_SKILL_BY_ID = Object.fromEntries(
+  EVOLVED_SKILLS_CATALOG.map((e) => [e.id, e])
+);
+
 // src/data/trainer/mobRunners.ts
 var GENERIC_MOB_RUNNERS = [
   { id: "mob-aoba-lane", name: "Aoba Lane", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" },
@@ -13700,9 +20239,6412 @@ var GENERIC_MOB_RUNNERS = [
   { id: "mob-windward-bell", name: "Windward Bell", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" }
 ].sort((a, b) => a.name.localeCompare(b.name));
 
+// src/data/trainer/characterObjectives.ts
+var EXPLICIT_OBJECTIVES_BY_ID = {
+  "admire-groove": {
+    career: [
+      { id: "ag-c1", category: "career", title: "Consecutive Queen Elizabeth II Cup", description: "Capture Kyoto\u2019s 2200m autumn filly-and-mare championship with aristocratic composure.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 },
+      { id: "ag-c2", category: "career", title: "Honor the Empress Bloodline", description: "Contest the Shuka Sho and Yasuda Kinen-caliber turf stages carrying her mother\u2019s towering standard.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "ag-c3", category: "career", title: "Prove Solo Sovereignty", description: "Win 3 graded turf fixtures with disciplined late-straight execution.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ag-p1", category: "personal", title: "Quiet Paper Cranes", description: "Carve out peaceful origami afternoons far from press scrums and camera flashes.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ag-h1", category: "hidden", title: "Bloom Without Armor", description: "Drop her rigid guard during an unhurried evening conversation where trust speaks louder than lineage.", conditionSummary: "Reach high Trust & Comfort while avoiding overwork" }
+    ],
+    legacy: [
+      { id: "ag-l1", category: "legacy", title: "A Silver-Blue Legacy of Her Own", description: "Stand proudly beside \u2014 never beneath \u2014 the Empress\u2019s shadow as a legend in her own right." }
+    ],
+    potentialChallenges: ["Dislikes press scrums and sudden physical contact; respect personal space and calm pacing."],
+    keyRivalNames: ["Air Groove", "Still in Love", "Red Desire"]
+  },
+  "admire-vega": {
+    career: [
+      { id: "av-c1", category: "career", title: "Seize the Tokyo Yushun (Derby)", description: "Deliver a blistering late charge down Fuchu\u2019s 2400m straight for the promise she carries.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
+      { id: "av-c2", category: "career", title: "Clash with the 1999 Classic Rivals", description: "Face TM Opera O and Narita Top Road across the Satsuki Sho and Kikuka Sho.", targetRaceId: "kikuka-sho", targetRaceIds: ["satsuki-sho", "kikuka-sho"], progressTarget: 2, isMandatory: true },
+      { id: "av-c3", category: "career", title: "Starlight End-Closer Mastery", description: "Build decisive closing power across 2000m\u20132400m turf stages.", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "av-p1", category: "personal", title: "Let the Quiet Star Shine for Two", description: "Share calm nights reading aloud under cold skies without carrying guilt alone.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "av-h1", category: "hidden", title: "Permission to Smile", description: "Allow herself to enjoy a victory celebration without looking away from the cheers.", conditionSummary: "Win 2 major turf races with steady morale and high Emotional Closeness" }
+    ],
+    legacy: [
+      { id: "av-l1", category: "legacy", title: "Twin Constellation Across the Finish", description: "Carry both dreams to the wire and prove grief never dims a true star." }
+    ],
+    potentialChallenges: ["Avoids crowded venues and carries heavy survivor guilt; steady gentle rest calls matter."],
+    keyRivalNames: ["TM Opera O", "Narita Top Road"]
+  },
+  "agnes-digital": {
+    career: [
+      { id: "ad-c1", category: "career", title: "Conquer Both Dirt and Turf G1s", description: "Claim the February Stakes on sand and prove her dual-surface genius.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "ad-c2", category: "career", title: "Mile Championship Mastery", description: "Outkick Japan\u2019s premier milers with unstoppable fangirl devotion.", targetRaceId: "mile-championship", progressTarget: 1 },
+      { id: "ad-c3", category: "career", title: "Tenno Sho (Autumn) Giant-Slayer", description: "Run beside legends like TM Opera O and Meisho Doto across 2000m Tokyo turf.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "ad-p1", category: "personal", title: "Respectful Superfan Field Notes", description: "Keep praising her fellow Umamusume without burning herself out juggling merch runs and practice.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ad-h1", category: "hidden", title: "Even Otaku Stand Center Stage", description: "Earn admiration from the very heroes she worships by winning on both Turf and Dirt.", conditionSummary: "Win both a Dirt and a Turf fixture with high mood" }
+    ],
+    legacy: [
+      { id: "ad-l1", category: "legacy", title: "Patron Saint of All-Surface Passion", description: "Prove pure love for racing can rewrite every rule about turf versus dirt." }
+    ],
+    potentialChallenges: ["Gets distracted by shipping debates and tends to give away too much energy helping others."],
+    keyRivalNames: ["TM Opera O", "Meisho Doto", "Agnes Tachyon"]
+  },
+  "agnes-tachyon": {
+    career: [
+      { id: "at-c1", category: "career", title: "Satsuki Sho Speed Hypothesis", description: "Prove her astonishing acceleration theory across Nakayama\u2019s 2000m Classic opener.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "at-c2", category: "career", title: "Protect the Classic Experiment", description: "Build durability and Wit carefully enough to reach Tokyo Yushun without breaking stride.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "at-c3", category: "career", title: "Break Through the Physical Limit", description: "Log 3 graded victories fueled by disciplined data rather than reckless gambles.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "at-p1", category: "personal", title: "Tea, Sweets & Health Checks", description: "Agree to regular leg inspections and sweet-tea breaks instead of pulling all-nighters in the lab.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "at-h1", category: "hidden", title: "The Guinea Pig\u2019s True Value", description: "Admit she genuinely wants to run alongside her Trainer \u2014 not merely observe data points.", conditionSummary: "Complete 6+ injury-free trainings with high Trust" }
+    ],
+    legacy: [
+      { id: "at-l1", category: "legacy", title: "A Formula Written on Turf", description: "Leave a dazzling blueprint of speed that inspires every scientist and runner who follows." }
+    ],
+    potentialChallenges: ["Notoriously reckless with leg strain and hates interruptions during lab experiments."],
+    keyRivalNames: ["Manhattan Cafe", "Jungle Pocket", "Dantsu Flame"]
+  },
+  "air-groove": {
+    career: [
+      { id: "agv-c1", category: "career", title: "Claim the Yushun Himba (Oaks)", description: "Command Tokyo\u2019s 2400m filly classic with razor-sharp pacing authority.", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "agv-c2", category: "career", title: "Tenno Sho (Autumn) Empress Crown", description: "Triumph against the strongest older contenders over Tokyo\u2019s 2000m championship.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "agv-c3", category: "career", title: "Sapporo Kinen Authority", description: "Demonstrate back-to-back northern summer consistency.", targetRaceId: "sapporo-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "agv-p1", category: "personal", title: "Greenhouse Sanctuary", description: "Tend flowers quietly between Council duties and demanding workout blocks.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "agv-h1", category: "hidden", title: "Beyond the Vice President\u2019s Ledger", description: "Let herself laugh freely after a clean victory without correcting anyone\u2019s pun first.", conditionSummary: "Maintain strong Comfort & Respect across 3 wins" }
+    ],
+    legacy: [
+      { id: "agv-l1", category: "legacy", title: "The Undying Empress of Tracen", description: "Set a standard of poise, duty, and competitive fire admired by generations." }
+    ],
+    potentialChallenges: ["Carries heavy Student Council responsibilities and dislikes sudden flashes or sloppy excuses."],
+    keyRivalNames: ["Silence Suzuka", "Symboli Rudolf", "Mejiro Dober"]
+  },
+  "air-messiah": {
+    career: [
+      { id: "ams-c1", category: "career", title: "Deliver the Shuka Sho Victory", description: "Fulfill her mother\u2019s cherished dream on Kyoto\u2019s 2000m autumn filly classic.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "ams-c2", category: "career", title: "Rose Stakes Stepping Stone", description: "Sharpen her sweeping late finish through Kansai\u2019s key tiara trial.", targetRaceId: "rose-stakes", progressTarget: 1 },
+      { id: "ams-c3", category: "career", title: "Challenge the 2005 Tiara Trio", description: "Go toe-to-toe with Cesario and Rhein Kraft across classic turf distances.", rivalCharId: "cesario", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "ams-p1", category: "personal", title: "Spotless Chalkboards, Clear Mind", description: "Balance perfectionist habits with warm encouragement beside her closest peers.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ams-h1", category: "hidden", title: "Carried Forward by Two Hearts", description: "Realize her victory belongs to herself just as much as the legacy she honors.", conditionSummary: "Win the Shuka Sho or reach high Emotional Closeness" }
+    ],
+    legacy: [
+      { id: "ams-l1", category: "legacy", title: "A Promise Finally Fulfilled", description: "Answer a decades-old dream with grace, grit, and quiet determination." }
+    ],
+    potentialChallenges: ["Struggles with sudden spotlight pressure and overthinks small imperfections."],
+    keyRivalNames: ["Cesario", "Rhein Kraft", "Daring Heart"]
+  },
+  "air-shakur": {
+    career: [
+      { id: "ask-c1", category: "career", title: "Calculate the Satsuki Sho", description: "Execute a razor-precise late surge to unlock the Classic opener.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "ask-c2", category: "career", title: "Conquer the Kikuka Sho", description: "Solve Kyoto\u2019s 3000m stamina equation and silence every skeptic.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "ask-c3", category: "career", title: "Chase the 7cm Margin", description: "Push her closing burst in the Tokyo Yushun to close out every fraction.", targetRaceId: "tokyo-yushun", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "ask-p1", category: "personal", title: "Debug the Off-Track Routine", description: "Share coding notes and low-key breaks where logic doesn\u2019t have to stay lonely.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ask-h1", category: "hidden", title: "The Unquantifiable Variable", description: "Admit that trust between runner and Trainer cannot be reduced to raw probability.", conditionSummary: "Reach high Intellectual Connection & Trust" }
+    ],
+    legacy: [
+      { id: "ask-l1", category: "legacy", title: "Logic Tempered by Fire", description: "Prove analytical precision and rebellious edge make an unstoppable tandem." }
+    ],
+    potentialChallenges: ["Brusque when pushed carelessly; cicadas and noisy distractions test her focus."],
+    keyRivalNames: ["Agnes Tachyon", "Fine Motion"]
+  },
+  "almond-eye": {
+    career: [
+      { id: "ae-c1", category: "career", title: "Sweep the Fillies\u2019 Triple Tiara", description: "Dominate the Oka Sho, Yushun Himba, and Shuka Sho with relentless nine-crown hunger.", targetRaceId: "shuka-sho", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "ae-c2", category: "career", title: "Conquer the Japan Cup", description: "Run a blazing 2400m championship standard on Tokyo\u2019s international turf.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
+      { id: "ae-c3", category: "career", title: "Illuminate the Dubai Turf", description: "Capture Meydan\u2019s 1800m Dubai Turf under the desert floodlights.", targetRaceId: "dubai-turf", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "ae-p1", category: "personal", title: "Spot-the-Difference Breaks", description: "Keep playful focus between fierce G1 preparations with lighthearted challenges.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ae-h1", category: "hidden", title: "Nine-Crown Horizon", description: "Forge a dazzling domestic and overseas record worthy of a generational icon.", conditionSummary: "Win an international G1 or achieve 4+ total wins" }
+    ],
+    legacy: [
+      { id: "ae-l1", category: "legacy", title: "A Radiant Standard Worldwide", description: "Inspire future generations to chase records far beyond Japan\u2019s borders." }
+    ],
+    potentialChallenges: ["Hates losing even in casual games; manage overseas acclimation carefully."],
+    keyRivalNames: ["Chrono Genesis", "Gran Alegria", "Daring Tact"]
+  },
+  "aston-machan": {
+    career: [
+      { id: "am-c1", category: "career", title: "Claim Sprinters Stakes Glory", description: "Unleash blistering early speed on Japan\u2019s premier 1200m sprint stage.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "am-c2", category: "career", title: "Outshine the 2007 Spotlight", description: "Claim 3 victories against the bright generation anchored by Vodka and Daiwa Scarlet.", progressTarget: 3 },
+      { id: "am-c3", category: "career", title: "Fillies\u2019 Revue Warm-Up", description: "Set the tone early with a crisp 1400m dash at Hanshin.", targetRaceId: "fillies-revue", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "am-p1", category: "personal", title: "Scrapbook of Firsts", description: "Collect everyday outings, photos, and darts challenges she can look back on anytime.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "am-h1", category: "hidden", title: "Never Forgotten", description: "Earn her own plushie and celebrate a milestone where the whole paddock chants her name.", conditionSummary: "Win her own plushie or reach high Emotional Closeness" }
+    ],
+    legacy: [
+      { id: "am-l1", category: "legacy", title: "A Mascot Remembered Forever", description: "Leave an unmistakable joyful mark on Tracen\u2019s halls and fan memories." }
+    ],
+    potentialChallenges: ["Balances quiet longing for permanence with high-tempo sprint conditioning."],
+    keyRivalNames: ["Vodka", "Daiwa Scarlet"]
+  },
+  "bamboo-memory": {
+    career: [
+      { id: "bm-c1", category: "career", title: "Yasuda Kinen Hot-Blooded Sprint", description: "Channel pure discipline and closing grit into Tokyo\u2019s 1600m championship.", targetRaceId: "yasuda-kinen", progressTarget: 1 },
+      { id: "bm-c2", category: "career", title: "Sprinters Stakes Showdown", description: "Roar down Nakayama\u2019s final straight with fearless late acceleration.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "bm-c3", category: "career", title: "Mile Championship Honor", description: "Square off with Oguri Cap\u2019s generation at Kyoto\u2019s autumn mile showcase.", targetRaceId: "mile-championship", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "bm-p1", category: "personal", title: "Slow Down at the Lunch Table", description: "Practice chewing properly and resting thoroughly alongside early-bird patrol duties.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "bm-h1", category: "hidden", title: "Heart Behind the Armband", description: "Earn an exuberant team salute for fairness and fierce sportsmanship.", conditionSummary: "Reach high Respect & win 3 graded fixtures" }
+    ],
+    legacy: [
+      { id: "bm-l1", category: "legacy", title: "Captain of Honest Competition", description: "Be remembered for fighting cleanly from first bell to final photo." }
+    ],
+    potentialChallenges: ["Overcommits to disciplinary patrols and bolts through meals when excited."],
+    keyRivalNames: ["Oguri Cap", "Yaeno Muteki"]
+  },
+  "believe": {
+    career: [
+      { id: "blv-c1", category: "career", title: "Craft the Sprinters Stakes Victory", description: "Polish every start and corner into artisan 1200m precision.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "blv-c2", category: "career", title: "Claim the Takamatsunomiya Kinen", description: "Complete Japan\u2019s spring-and-autumn sprint double at Chukyo.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "blv-c3", category: "career", title: "Fine-Tune Every Fraction", description: "Win 3 sprint/mile races with disciplined pace control.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "blv-p1", category: "personal", title: "Quiet Craftsmanship Off the Track", description: "Balance meticulous gear care with relaxed evenings away from sad films.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "blv-h1", category: "hidden", title: "The Pinnacle of Effort", description: "Hear the quiet crowd erupt when her painstaking preparation becomes effortless speed.", conditionSummary: "Win both spring and autumn sprint G1s or reach high Speed" }
+    ],
+    legacy: [
+      { id: "blv-l1", category: "legacy", title: "Master Artisan of 1200m", description: "Show that steady craft can outlast flashy bursts across an entire era." }
+    ],
+    potentialChallenges: ["Refuses shortcuts even when fatigued; remind her rest is part of the craft."],
+    keyRivalNames: ["Calstone Light O", "Durandal"]
+  },
+  "biko-pegasus": {
+    career: [
+      { id: "bp-c1", category: "career", title: "Sprint Hero\u2019s Debut Surge", description: "Show fearless hero-style acceleration across 1200m\u20131400m turf stages.", targetRaceId: "silk-road-stakes", progressTarget: 1 },
+      { id: "bp-c2", category: "career", title: "Challenge the Takamatsunomiya Kinen", description: "Charge down Chukyo\u2019s final straight for the fans waving cardboard capes.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "bp-c3", category: "career", title: "Sprinters Stakes Finale", description: "Face Japan\u2019s fastest rivals in the autumn championship showdown.", targetRaceId: "sprinters-stakes", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "bp-p1", category: "personal", title: "Heroic Snack Discipline", description: "Keep track of her lunchtime appetite alongside Akebono\u2019s giant feasts.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "bp-h1", category: "hidden", title: "True Hero Without a Costume", description: "Lift a younger runner\u2019s spirit with honest grit and wholesome teamwork.", conditionSummary: "Complete 3 outings with steady energy and zero injuries" }
+    ],
+    legacy: [
+      { id: "bp-l1", category: "legacy", title: "Symbol of Never Backing Down", description: "Leave behind a dazzling heroic smile every rookie remembers." }
+    ],
+    potentialChallenges: ["Unconsciously eats huge portions and pushes recklessly when playing the hero."],
+    keyRivalNames: ["Hishi Akebono", "Sakura Bakushin O"]
+  },
+  "biwa-hayahide": {
+    career: [
+      { id: "bh-c1", category: "career", title: "Victory by Formula: Kikuka Sho", description: "Execute a spotless 3000m race plan claiming the autumn classic crown.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "bh-c2", category: "career", title: "Tenno Sho (Spring) Domination", description: "Command 3200m of stamina and logic at Kyoto.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "bh-c3", category: "career", title: "Takarazuka Kinen Precision", description: "Conquer Hanshin\u2019s midsummer 2200m grand prix with unmistakable poise.", targetRaceId: "takarazuka-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "bh-p1", category: "personal", title: "Haircare & Rainy-Season Calm", description: "Laugh off humidity and tidying worries with her BNW companions.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "bh-h1", category: "hidden", title: "Beyond the Equation", description: "Embrace a wild cheering sprint alongside her sister Narita Brian.", conditionSummary: "Win 3 graded races with high Wit" }
+    ],
+    legacy: [
+      { id: "bh-l1", category: "legacy", title: "The Model of Tactical Perfection", description: "Prove calm intellect and blazing heart belong side by side." }
+    ],
+    potentialChallenges: ["Overanalyzes setbacks and loathes rainy-season hair frizz."],
+    keyRivalNames: ["Winning Ticket", "Narita Taishin", "Narita Brian"]
+  },
+  "blast-onepiece": {
+    career: [
+      { id: "bo-c1", category: "career", title: "Storm the Arima Kinen", description: "Shock Nakayama\u2019s grand winter finale with relentless power and heart.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "bo-c2", category: "career", title: "Build Summer-to-Autumn Momentum", description: "Prove consistent class across key 2000m\u20132400m trials like Sapporo Kinen.", targetRaceId: "sapporo-kinen", progressTarget: 1 },
+      { id: "bo-c3", category: "career", title: "Three Graded Benchmarks", description: "Win 3 domestic turf fixtures connecting fans across the grandstand.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "bo-p1", category: "personal", title: "Bonds Across Every Stable", description: "Bring teammates together through warm encouragement and open-hearted camaraderie.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "bo-h1", category: "hidden", title: "Giant Wave at Nakayama", description: "Deliver a breakthrough upset against older champions on heavy winter turf.", conditionSummary: "Win the Arima Kinen or build high Power & Trust" }
+    ],
+    legacy: [
+      { id: "bo-l1", category: "legacy", title: "A Friendly Titan Remembered", description: "Leave proof that warmth and sheer power lift an entire generation together." }
+    ],
+    potentialChallenges: ["Requires deep Power and Stamina conditioning to handle heavy Nakayama inclines."],
+    keyRivalNames: ["Almond Eye", "Kiseki"]
+  },
+  "bubble-gum-fellow": {
+    career: [
+      { id: "bgf-c1", category: "career", title: "Asahi Hai Vanguard Triumph", description: "Charge out front early as captain of the next generation\u2019s speedsters.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "bgf-c2", category: "career", title: "Tenno Sho (Autumn) Breakthrough", description: "Claim Tokyo\u2019s 2000m championship with daring tactical fire.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "bgf-c3", category: "career", title: "Lead by Example on Turf", description: "Capture 3 turf wins across Mile and Medium distances.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "bgf-p1", category: "personal", title: "Balloon Art & Harmony Breaks", description: "Unwind with a cappella songs and creative morale boosters for the squad.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "bgf-h1", category: "hidden", title: "Captain\u2019s Quiet Recovery", description: "Return stronger after resting carefully instead of masking fatigue.", conditionSummary: "Reach high Trust without active injury conditions" }
+    ],
+    legacy: [
+      { id: "bgf-l1", category: "legacy", title: "Trailblazing Spirit of the Era", description: "Inspire younger runners to dream big from their very first classic." }
+    ],
+    potentialChallenges: ["Pushes hard to set a fearless example; watch for fatigue after sharp races."],
+    keyRivalNames: ["Sakura Laurel", "Marvelous Sunday"]
+  },
+  "buena-vista": {
+    career: [
+      { id: "bv-c1", category: "career", title: "Command the Classic Filly Crown", description: "Sweep Oka Sho and Yushun Himba toward that breathtaking view ahead.", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "bv-c2", category: "career", title: "Tenno Sho (Autumn) Redemption", description: "Deliver an unstoppable late burst across Tokyo\u2019s 2000m championship.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "bv-c3", category: "career", title: "Japan Cup Crowning Glory", description: "Claim 2400m supremacy in front of a roaring international Tokyo crowd.", targetRaceId: "japan-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "bv-p1", category: "personal", title: "Homemade Bentos & Quiet Archery", description: "Share thoughtful bento lunches and centered kyudo breathing sessions.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "bv-h1", category: "hidden", title: "The Breathtaking View Found", description: "Turn every heart-stopping near-miss into a triumph shared side by side.", conditionSummary: "Win the Japan Cup or earn 4+ career victories" }
+    ],
+    legacy: [
+      { id: "bv-l1", category: "legacy", title: "Beloved Jewel of Her Era", description: "Stand remembered forever for unwavering grace and breathtaking finishing speed." }
+    ],
+    potentialChallenges: ["Strong sense of duty keeps her running through tough margins; guard her stamina and mood."],
+    keyRivalNames: ["Orfevre", "Red Desire", "Victoire Pisa"]
+  },
+  "calstone-light-o": {
+    career: [
+      { id: "clo-c1", category: "career", title: "Pure Straight-Line Supremacy", description: "Unleash maximum-velocity acceleration toward the Sprinters Stakes crown.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "clo-c2", category: "career", title: "Blaze Through Silk Road Stakes", description: "Set the tone for an electrifying sprint campaign with clean front speed.", targetRaceId: "silk-road-stakes", progressTarget: 1 },
+      { id: "clo-c3", category: "career", title: "Outrun the Speed Ceiling", description: "Log 3 sprint victories fueled by pure straight-line conviction.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "clo-p1", category: "personal", title: "Corridor Sweeps & Simple Goals", description: "Keep training instructions direct and clear \u2014 quadratic equations need not apply.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "clo-h1", category: "hidden", title: "Zero Corners Needed", description: "Show that single-minded honesty outruns hesitation every time.", conditionSummary: "Build high Speed with 3+ clean victories" }
+    ],
+    legacy: [
+      { id: "clo-l1", category: "legacy", title: "Flash Faster Than Daylight", description: "Leave an unforgettable streak of pure velocity etched in turf lore." }
+    ],
+    potentialChallenges: ["Takes instructions literally; keep tactical briefings crisp and straightforward."],
+    keyRivalNames: ["Believe", "Durandal"]
+  },
+  "casino-drive": {
+    career: [
+      { id: "cd-c1", category: "career", title: "Dominate Domestic Dirt Prep", description: "Showcase smooth sand speed on Japan\u2019s premier 1600m dirt benchmark.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "cd-c2", category: "career", title: "Target World Dirt Championships", description: "Build power and resilience worthy of international dirt showcases.", progressTarget: 2 },
+      { id: "cd-c3", category: "career", title: "Command the Project Schedule", description: "Claim 3 high-stakes victories with sharp execution.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "cd-p1", category: "personal", title: "Leadership Beyond Checklists", description: "Learn to trust her Trainer with risks instead of carrying every contingency alone.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "cd-h1", category: "hidden", title: "All-In on the Highest Peak", description: "Turn bold planning into an overseas-caliber dirt triumph.", conditionSummary: "Win 3+ races while maintaining strong energy discipline" }
+    ],
+    legacy: [
+      { id: "cd-l1", category: "legacy", title: "Architect of Global Dirt Ambition", description: "Prove Japanese dirt contenders can dream of the tallest summits anywhere." }
+    ],
+    potentialChallenges: ["Balances ambitious project plans with tough dirt stamina requirements."],
+    keyRivalNames: ["Forever Young", "Marche Lorraine"]
+  },
+  "cesario": {
+    career: [
+      { id: "cs-c1", category: "career", title: "Conquer the Yushun Himba (Oaks)", description: "Prove her radiant poise across Tokyo\u2019s 2400m classic stage.", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "cs-c2", category: "career", title: "Triumph in the American Oaks", description: "Cross the Pacific to Santa Anita and claim California\u2019s premier turf G1.", targetRaceId: "american-oaks", progressTarget: 1 },
+      { id: "cs-c3", category: "career", title: "Unbroken Golden Stride", description: "Keep her classic momentum sharp across domestic and overseas outings.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "cs-p1", category: "personal", title: "Hum Warmly Before Big Flights", description: "Balance stern race-day resolve with singing and calm travel routines.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "cs-h1", category: "hidden", title: "Queen of Both Shores", description: "Win in both Japan and the United States with composed preparation.", conditionSummary: "Win the American Oaks or 3+ total races" }
+    ],
+    legacy: [
+      { id: "cs-l1", category: "legacy", title: "A Bridge Across Oceans", description: "Leave an enduring lineage admired from Fuchu to California." }
+    ],
+    potentialChallenges: ["Long Pacific flights require steady rest days and careful acclimation."],
+    keyRivalNames: ["Rhein Kraft", "Air Messiah", "Daring Heart"]
+  },
+  "cheval-grand": {
+    career: [
+      { id: "cg-c1", category: "career", title: "Defeat the Giants: Japan Cup", description: "Step out of every shadow and claim Tokyo\u2019s 2400m international crown.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "cg-c2", category: "career", title: "Tenno Sho (Spring) Endurance", description: "Test iron staying power against Kitasan Black over 3200m.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "cg-c3", category: "career", title: "Arima Kinen Resolve", description: "Fight relentlessly through Nakayama\u2019s final straight for her own banner.", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "cg-p1", category: "personal", title: "Harbor Fishing & Quiet Confidence", description: "Reclaim calm joy away from loud introductions and sibling comparisons.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "cg-h1", category: "hidden", title: "I Am Enough to Stand First", description: "Claim a G1 victory knowing she earned every cheer by her own strength.", conditionSummary: "Win the Japan Cup or reach high Comfort & Respect" }
+    ],
+    legacy: [
+      { id: "cg-l1", category: "legacy", title: "Quiet Stayer Who Rose Tallest", description: "Prove shy persistence can topple even the loudest legends." }
+    ],
+    potentialChallenges: ["Self-conscious beside Verxina and Vivlos; gentle praise unlocks huge resolve."],
+    keyRivalNames: ["Kitasan Black", "Verxina", "Vivlos"]
+  },
+  "chrono-genesis": {
+    career: [
+      { id: "chg-c1", category: "career", title: "Shuka Sho Historical Chapter", description: "Launch her grand-prix era with a commanding 2000m Kyoto classic victory.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "chg-c2", category: "career", title: "Takarazuka Kinen Grand Prix", description: "Conquer Hanshin\u2019s 2200m summer stage with unmistakable poise.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "chg-c3", category: "career", title: "Arima Kinen Coronation", description: "Inscribe her name beside the legends of Nakayama\u2019s winter finale.", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "chg-p1", category: "personal", title: "Chronicles of the Paddock", description: "Share her racing history notebooks and careful scheduling with her Trainer.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "chg-h1", category: "hidden", title: "Grand Prix Historian", description: "Claim both the Takarazuka Kinen and Arima Kinen in the same storied career.", conditionSummary: "Win 2+ Grand Prix G1s or reach high Intellectual Connection" }
+    ],
+    legacy: [
+      { id: "chg-l1", category: "legacy", title: "A New Era Etched in Ink", description: "Become the very history future generations eagerly read aloud." }
+    ],
+    potentialChallenges: ["Excessive humidity drains her quickly; monitor energy during summer campaigns."],
+    keyRivalNames: ["Almond Eye", "Loves Only You", "Curren Bouquetd'or"]
+  },
+  "copano-rickey": {
+    career: [
+      { id: "cr-c1", category: "career", title: "Back-to-Back February Stakes", description: "Claim Tokyo\u2019s 1600m dirt mile G1 with lucky-charm front speed.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "cr-c2", category: "career", title: "Champions Cup Sand Dominance", description: "Defend her throne across Chukyo\u2019s 1800m winter dirt showcase.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "cr-c3", category: "career", title: "Road to 11 Dirt Crowns", description: "Stack 3 commanding victories keeping the Feng Shui energy sparkling.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "cr-p1", category: "personal", title: "Tidy Room, Clear Fortune", description: "Declutter the dorm desk and tend good-luck plants between heavy dirt blocks.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "cr-h1", category: "hidden", title: "Luck Forged by Discipline", description: "Recognize that her own relentless grit \u2014 not just Feng Shui \u2014 wins championships.", conditionSummary: "Win 3+ races with high mood and Power" }
+    ],
+    legacy: [
+      { id: "cr-l1", category: "legacy", title: "Radiant Ace of Japanese Dirt", description: "Leave an unforgettable joyful record across sand tracks nationwide." }
+    ],
+    potentialChallenges: ["Dusty training areas bother her; keep preparation spaces clean and upbeat."],
+    keyRivalNames: ["Hokko Tarumae", "Wonder Acute"]
+  },
+  "curren-bouquetdor": {
+    career: [
+      { id: "cbd-c1", category: "career", title: "Yushun Himba Silver Break", description: "Turn every razor-close finish into gold on Tokyo\u2019s 2400m stage.", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "cbd-c2", category: "career", title: "Japan Cup Floral Showdown", description: "Go stride-for-stride with Almond Eye and Chrono Genesis across 2400m.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "cbd-c3", category: "career", title: "Claim Her Own G1 Bouquet", description: "Log 3 heartfelt turf wins transforming silver heartache into glory.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "cbd-p1", category: "personal", title: "Handmade Balms & Braided Ribbons", description: "Care for her squad\u2019s hands and tails after tense classic campaigns.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "cbd-h1", category: "hidden", title: "A Wish Fulfilled in Gold", description: "Stand atop the winner\u2019s circle with every supporter\u2019s wish braided into her ribbon.", conditionSummary: "Win a G1 or reach high Devotion & Comfort" }
+    ],
+    legacy: [
+      { id: "cbd-l1", category: "legacy", title: "Bouquet of Unyielding Kindness", description: "Prove gentle hearts can fight nose-to-nose against the greatest champions." }
+    ],
+    potentialChallenges: ["So many close second places can weigh on confidence; celebrate steady gains."],
+    keyRivalNames: ["Chrono Genesis", "Almond Eye"]
+  },
+  "curren-chan": {
+    career: [
+      { id: "cc-c1", category: "career", title: "Sprinters Stakes Spotlight", description: "Steal every camera flash across Nakayama\u2019s 1200m autumn championship.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "cc-c2", category: "career", title: "Takamatsunomiya Kinen Sweep", description: "Capture Chukyo\u2019s spring sprint crown with effortless charm and speed.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "cc-c3", category: "career", title: "Trendsetting Sprint Streak", description: "Rack up 3 dazzling sprint/mile wins powering her Umastagram hype.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "cc-p1", category: "personal", title: "Piano Keys & Golden-Hour Selfies", description: "Unwind off-camera and share candid smiles without performing for likes.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "cc-h1", category: "hidden", title: "Cuteness Backed by Steel", description: "Show critics her adorable smile hides one of Tracen\u2019s sharpest competitive instincts.", conditionSummary: "Win 2 sprint G1s or reach high Speed & Respect" }
+    ],
+    legacy: [
+      { id: "cc-l1", category: "legacy", title: "Eternal #1 Sprint Icon", description: "Turn every stadium roar into timeless affection that never fades." }
+    ],
+    potentialChallenges: ["Tends to hide serious fatigue behind bubbly selfies; watch her energy bar closely."],
+    keyRivalNames: ["Smart Falcon", "Aston Machan"]
+  },
+  "daiichi-ruby": {
+    career: [
+      { id: "dr-c1", category: "career", title: "Claim the Takamatsunomiya Kinen", description: "Demonstrate immaculate late acceleration on Chukyo\u2019s 1200m turf stage.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "dr-c2", category: "career", title: "Sprinters Stakes Elegance", description: "Secure autumn sprint supremacy worthy of her glorious house.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "dr-c3", category: "career", title: "Yasuda Kinen Precision", description: "Test her noble poise against Tokyo\u2019s premier 1600m championship field.", targetRaceId: "yasuda-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "dr-p1", category: "personal", title: "Fountain Pens & Quiet Chess", description: "Exchange calm strategic matches far from loud stadium chatter.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "dr-h1", category: "hidden", title: "Smile Earned Through Merit", description: "Offer a genuine unguarded smile after proving herself without relying on prestige.", conditionSummary: "Reach high Respect & Trust alongside 2+ wins" }
+    ],
+    legacy: [
+      { id: "dr-l1", category: "legacy", title: "Unblemished Crown of Discipline", description: "Leave an enduring standard of precision, etiquette, and razor timing." }
+    ],
+    potentialChallenges: ["Refuses sloppy execution or ill-fitting prep; keep plans spotless and punctual."],
+    keyRivalNames: ["Daitaku Helios", "K.S.Miracle"]
+  },
+  "daitaku-helios": {
+    career: [
+      { id: "dh-c1", category: "career", title: "Back-to-Back Mile Championship", description: "Blast Kyoto\u2019s 1600m field with pure good-vibes front-running swagger!", targetRaceId: "mile-championship", progressTarget: 1 },
+      { id: "dh-c2", category: "career", title: "Yasuda Kinen Hype Train", description: "Turn Tokyo\u2019s 1600m straight into the loudest party of the spring.", targetRaceId: "yasuda-kinen", progressTarget: 1 },
+      { id: "dh-c3", category: "career", title: "Steal the Show on Turf", description: "Win 3 Mile/Sprint races riding pure confidence and pace mastery.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "dh-p1", category: "personal", title: "Old Maid & Real Talk", description: "Share hype Umastagram moments AND honest quieter check-ins without formal speeches.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "dh-h1", category: "hidden", title: "No Cap, Pure Heart", description: "Show the crowd her goofy slang covers fierce dedication to winning cleanly.", conditionSummary: "Win the Mile Championship with high mood & bond" }
+    ],
+    legacy: [
+      { id: "dh-l1", category: "legacy", title: "Legend of Unstoppable Vibes", description: "Remind Tracen forever that joy and blazing speed run hand in hand." }
+    ],
+    potentialChallenges: ["Hates silence and rigid formal lectures; keep coaching upbeat and direct."],
+    keyRivalNames: ["Daiichi Ruby", "Mejiro Palmer"]
+  },
+  "daiwa-scarlet": {
+    career: [
+      { id: "ds-c1", category: "career", title: "Pursue the Triple Tiara", description: "Target the Oka Sho, Yushun Himba (Oaks), and Shuka Sho as the unmistakable #1.", targetRaceId: "shuka-sho", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "ds-c2", category: "career", title: "Establish Herself as #1 Over Vodka", description: "Stay atop her fiercely competitive rivalry with Vodka across classic distances.", rivalCharId: "vodka", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
+      { id: "ds-c3", category: "career", title: "Arima Kinen Crown", description: "Lead wire-to-wire across Nakayama\u2019s 2500m grand finale to silence every doubt.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "ds-p1", category: "personal", title: "Balance Pride & Cooperation", description: "Learn to trust her Trainer with honest fatigue reports instead of hiding strain.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ds-h1", category: "hidden", title: "Rival\u2019s Quiet Respect", description: "Unlock an unbroken victory stride while staying healthy and energized.", conditionSummary: "Win 3 races without active injury conditions" }
+    ],
+    legacy: [
+      { id: "ds-l1", category: "legacy", title: "Golden Standard of Tracen", description: "Be remembered as the rival who forced an entire generation to rise higher." }
+    ],
+    potentialChallenges: ["Hides fatigue to avoid looking second-best; benefits from firm rest calls."],
+    keyRivalNames: ["Vodka"]
+  },
+  "dantsu-flame": {
+    career: [
+      { id: "df-c1", category: "career", title: "Takarazuka Kinen Breakout", description: "Outkick every towering favorite across Hanshin\u2019s 2200m midsummer grand prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "df-c2", category: "career", title: "Stand Beside the 2001 Trio", description: "Battle Jungle Pocket, Agnes Tachyon, and Manhattan Cafe in classic turf stages.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "df-c3", category: "career", title: "Prove Her Own Steadfast Stride", description: "Claim 3 solid graded wins showing quiet resilience beats flashiness.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "df-p1", category: "personal", title: "Pick an Outfit She Truly Loves", description: "Help her make confident choices for herself without deferring to everyone else.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "df-h1", category: "hidden", title: "Not Just the Nice One", description: "Hear her friends applaud as she steps boldly into the center spotlight.", conditionSummary: "Win the Takarazuka Kinen or earn 3+ victories" }
+    ],
+    legacy: [
+      { id: "df-l1", category: "legacy", title: "Warm Flame That Never Went Out", description: "Be remembered for tireless sincerity and an unforgettable summer triumph." }
+    ],
+    potentialChallenges: ["Easily pushed around by louder teammates; reinforce her own goals gently."],
+    keyRivalNames: ["Jungle Pocket", "Agnes Tachyon", "Manhattan Cafe"]
+  },
+  "daring-heart": {
+    career: [
+      { id: "dht-c1", category: "career", title: "Mile Queen\u2019s Spring Sparkle", description: "Challenge the elite 1600m stage from Oka Sho through Victoria Mile.", targetRaceId: "victoria-mile", progressTarget: 1 },
+      { id: "dht-c2", category: "career", title: "Shine Among the 2005 Fillies", description: "Stand toe-to-toe with Rhein Kraft, Cesario, and Air Messiah.", rivalCharId: "rhein-kraft", progressTarget: 2 },
+      { id: "dht-c3", category: "career", title: "Fuchu Turf Elegance", description: "Earn 3 crisp turf victories with confident pacing.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "dht-p1", category: "personal", title: "Acoustic Guitar & Tail Care", description: "Improvise relaxed songs after sharp sprint-and-mile conditioning days.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "dht-h1", category: "hidden", title: "Encore Beneath the Floodlights", description: "Win the crowd\u2019s heart with fearless poise when odds run tight.", conditionSummary: "Reach high Mood & win 3 graded fixtures" }
+    ],
+    legacy: [
+      { id: "dht-l1", category: "legacy", title: "Refined Melody of the Mile", description: "Leave behind a radiant fighting spirit admired throughout her generation." }
+    ],
+    potentialChallenges: ["Dislikes cluttered press rooms and newsprint ink; keep recovery spaces fresh."],
+    keyRivalNames: ["Rhein Kraft", "Cesario", "Air Messiah"]
+  },
+  "daring-tact": {
+    career: [
+      { id: "dt-c1", category: "career", title: "Undefeated Triple Tiara Dream", description: "Target Oka Sho, Yushun Himba, and Shuka Sho with fearless natural grace.", targetRaceId: "yushun-himba", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "dt-c2", category: "career", title: "Complete the Shuka Sho Crown", description: "Surge past every challenger down Kyoto\u2019s 2000m autumn curve.", targetRaceId: "shuka-sho", progressTarget: 1, isMandatory: true },
+      { id: "dt-c3", category: "career", title: "Stand Tall Against Champions", description: "Test her resolve on Japan Cup-level 2400m turf.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "dt-p1", category: "personal", title: "Sketchbooks in the Quiet Meadow", description: "Capture animals and plants on paper far from social media notifications.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "dt-h1", category: "hidden", title: "Child of Unbroken Nature", description: "Channel quiet earthy resilience through every recovery cycle.", conditionSummary: "Win 3+ races while staying healthy and calm" }
+    ],
+    legacy: [
+      { id: "dt-l1", category: "legacy", title: "Pure Grace Etched in History", description: "Leave an undefeated spirit cherished by generations of fans." }
+    ],
+    potentialChallenges: ["Dislikes artificial noise and rigid social-media hype; let nature recharge her."],
+    keyRivalNames: ["Almond Eye", "Win Marilyn", "Chrono Genesis"]
+  },
+  "dream-journey": {
+    career: [
+      { id: "dj-c1", category: "career", title: "Arima Kinen Grand Prix Mastery", description: "Deliver a razor-clean closing strike across Nakayama\u2019s 2500m winter test.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "dj-c2", category: "career", title: "Takarazuka Kinen Summer Conquest", description: "Claim Hanshin\u2019s 2200m grand prix with chilling composure.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "dj-c3", category: "career", title: "Asahi Hai Early Promise", description: "Establish her quiet dominance from her juvenile mile debut.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "dj-p1", category: "personal", title: "Carefully Packed Quiet Hours", description: "Share thoughtful, unhurried tea conversations free of deceit or rush.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "dj-h1", category: "hidden", title: "Behind the Serene Smile", description: "Earn her rare, unguarded honesty by never once breaking a promise.", conditionSummary: "Reach high Trust & Respect with zero failed promises" }
+    ],
+    legacy: [
+      { id: "dj-l1", category: "legacy", title: "The Eldest Journey Remembered", description: "Carve an eerie, unforgettable benchmark that even Orfevre respects." }
+    ],
+    potentialChallenges: ["Extremely guarded; shallow praise or careless scheduling drops trust sharply."],
+    keyRivalNames: ["Orfevre", "Buena Vista"]
+  },
+  "duramente": {
+    career: [
+      { id: "dm-c1", category: "career", title: "Seize the Satsuki Sho", description: "Rip around Nakayama\u2019s fourth turn with crushing generational power.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "dm-c2", category: "career", title: "Claim the Tokyo Yushun (Derby)", description: "Confirm her bloodline supremacy across Fuchu\u2019s 2400m straight.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "dm-c3", category: "career", title: "Dual-Classic Dominance", description: "Match Kitasan Black across Japan\u2019s fiercest championship stages.", rivalCharId: "kitasan-black", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "dm-p1", category: "personal", title: "Master Mornings Beyond the Track", description: "Relax over simple breakfasts (even imperfectly cracked eggs) alongside tough drills.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "dm-h1", category: "hidden", title: "Strength Tempered by Care", description: "Complete a fierce conditioning block while prioritizing leg recovery.", conditionSummary: "Complete 6+ injury-free trainings with high Power" }
+    ],
+    legacy: [
+      { id: "dm-l1", category: "legacy", title: "Crystallization of Excellence", description: "Leave an electrifying silhouette that defines an entire generation of champions." }
+    ],
+    potentialChallenges: ["Tremendous raw output risks leg strain; manage heavy speed/power turns prudently."],
+    keyRivalNames: ["Kitasan Black", "Satono Crown"]
+  },
+  "durandal": {
+    career: [
+      { id: "drd-c1", category: "career", title: "Back-to-Back Mile Championship", description: "Unleash her sacred last-second blade down Kyoto\u2019s 1600m straight.", targetRaceId: "mile-championship", progressTarget: 1 },
+      { id: "drd-c2", category: "career", title: "Sprinters Stakes Flash Finish", description: "Carve straight through the outer pack across Nakayama\u2019s 1200m sprint.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "drd-c3", category: "career", title: "Sharpen the Finishing Strike", description: "Claim 3 explosive Turf victories from dead last to first.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "drd-p1", category: "personal", title: "Romance Drama Reviews & Garden Weeding", description: "Channel earnest chivalry into relaxed hobbies between intense mile sessions.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "drd-h1", category: "hidden", title: "Never Yielding the Final Inch", description: "Earn thunderous awe for a dramatic come-from-behind sprint triumph.", conditionSummary: "Win both Mile Championship and Sprinters Stakes or 3+ wins" }
+    ],
+    legacy: [
+      { id: "drd-l1", category: "legacy", title: "Holy Sword of the Straight", description: "Be whispered forever whenever someone makes an impossible late charge." }
+    ],
+    potentialChallenges: ["Dislikes solo travel and refuses to surrender; back up bold goals with solid recovery."],
+    keyRivalNames: ["Calstone Light O", "Believe"]
+  },
+  "efforia": {
+    career: [
+      { id: "eff-c1", category: "career", title: "Claim the Satsuki Sho", description: "Assert classic authority through crisp Nakayama 2000m pacing.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "eff-c2", category: "career", title: "Tenno Sho (Autumn) Sovereignty", description: "Outduel the older G1 titans across Tokyo\u2019s 2000m showcase.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "eff-c3", category: "career", title: "Arima Kinen Coronation", description: "Seal her breakthrough season atop Nakayama\u2019s 2500m winter grand prix.", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "eff-p1", category: "personal", title: "Destiny Chosen by Hand", description: "Balance lofty family heritage with quiet moments choosing her own path.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "eff-h1", category: "hidden", title: "Poised Through the Turning Tide", description: "Hold calm confidence even when fierce rivals close the gap.", conditionSummary: "Win 3 graded races with high Wit & Trust" }
+    ],
+    legacy: [
+      { id: "eff-l1", category: "legacy", title: "Heir of a Brilliant Year", description: "Stand proudly beside Titleholder as a pillar of modern Japanese racing." }
+    ],
+    potentialChallenges: ["Carries heavy destiny expectations; steady reassurance protects morale after losses."],
+    keyRivalNames: ["Titleholder", "Logotype"]
+  },
+  "eishin-flash": {
+    career: [
+      { id: "ef-c1", category: "career", title: "Execute the Tokyo Yushun (Derby)", description: "Deliver a razor-timed 2400m finish straight out of her master timetable.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "ef-c2", category: "career", title: "Tenno Sho (Autumn) Precision", description: "Claim Tokyo\u2019s 2000m championship right on the scheduled second.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "ef-c3", category: "career", title: "Clockwork Consistency", description: "Log 3 domestic graded victories honoring meticulous preparation.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ef-p1", category: "personal", title: "Five Minutes Off-Schedule", description: "Allow herself a spontaneous coffee break without rewriting her entire planner.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ef-h1", category: "hidden", title: "Grace Beyond the Stopwatch", description: "Celebrate an unscripted outing that ends up better than the itinerary.", conditionSummary: "Complete 3 outings with high Trust & Comfort" }
+    ],
+    legacy: [
+      { id: "ef-l1", category: "legacy", title: "Standard of Exactitude", description: "Be remembered for disciplined elegance from gate break to victory salute." }
+    ],
+    potentialChallenges: ["Anxious when schedules slip abruptly; give advance notice before changing plans."],
+    keyRivalNames: ["Victoire Pisa", "Rose Kingdom", "Smart Falcon"]
+  },
+  "el-condor-pasa": {
+    career: [
+      { id: "ecp-c1", category: "career", title: "Conquer the Japan Cup", description: "Unleash fearless versatility on Tokyo\u2019s international 2400m turf.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "ecp-c2", category: "career", title: "Grand Prix de Saint-Cloud", description: "Claim France\u2019s historic 2400m summer benchmark in commanding fashion.", targetRaceId: "grand-prix-de-saint-cloud", progressTarget: 1 },
+      { id: "ecp-c3", category: "career", title: "Challenge the Arc de Triomphe", description: "Go toe-to-toe with Europe\u2019s best at ParisLongchamp.", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "ecp-p1", category: "personal", title: "Fiesta Spirit Everywhere", description: "Keep camp morale electric through tough overseas prep without forgetting recovery.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ecp-h1", category: "hidden", title: "World\u2019s Strongest Stride", description: "Break through on heavy European autumn ground without losing heart.", conditionSummary: "Compete in France with high bond" }
+    ],
+    legacy: [
+      { id: "ecp-l1", category: "legacy", title: "Pioneer of the European Dream", description: "Show every challenger that Japan belongs on Paris\u2019s grandest stage." }
+    ],
+    potentialChallenges: ["Heavy French turf rewards Power, Stamina, and full acclimation before race day."],
+    keyRivalNames: ["Special Week", "Grass Wonder"]
+  },
+  "epiphaneia": {
+    career: [
+      { id: "epi-c1", category: "career", title: "Dominate the Kikuka Sho", description: "Unleash thunderous staying power over Kyoto\u2019s 3000m autumn classic.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "epi-c2", category: "career", title: "Command the Japan Cup", description: "Blast four lengths clear on Tokyo\u2019s 2400m international showdown.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "epi-c3", category: "career", title: "Harness the Runaway Fire", description: "Channel fierce energy into 3 disciplined graded victories.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "epi-p1", category: "personal", title: "Sailing Breezes & Good Traits", description: "Celebrate teammates\u2019 bright qualities while practicing calm breathing before the gate.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "epi-h1", category: "hidden", title: "Fate Met With Composure", description: "Win cleanly with balanced pacing instead of fighting her own stride.", conditionSummary: "Win the Japan Cup or Kikuka Sho with high Wit" }
+    ],
+    legacy: [
+      { id: "epi-l1", category: "legacy", title: "Roaring Beacon of the Track", description: "Leave an unforgettable fusion of pure fire and enduring brilliance." }
+    ],
+    potentialChallenges: ["Prone to over-exuberant pacing early; strong Wit and calm pre-race routines pay off."],
+    keyRivalNames: ["Rulership", "Orfevre", "Cesario"]
+  },
+  "espoir-city": {
+    career: [
+      { id: "ec-c1", category: "career", title: "February Stakes Sand Rule", description: "Take control early and dominate Tokyo\u2019s 1600m dirt championship.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "ec-c2", category: "career", title: "Champions Cup Grit", description: "Stare down every dirt contender across Chukyo\u2019s 1800m winter showcase.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "ec-c3", category: "career", title: "Tough Dirt Streak", description: "Earn 3 dirt victories proving nobody pushes her off the rail.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ec-p1", category: "personal", title: "Clean Room, Steady Temper", description: "Channel restless defiance into tidy focus and dice-stacking patience.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ec-h1", category: "hidden", title: "Soft Heart Beneath the Bark", description: "Let herself cheer warmly for her friends without acting too tough.", conditionSummary: "Build high Trust & Comfort across 3 wins" }
+    ],
+    legacy: [
+      { id: "ec-l1", category: "legacy", title: "Unbreakable Dirt Standard", description: "Leave a gritty, storied record across Japan\u2019s fiercest sand tracks." }
+    ],
+    potentialChallenges: ["Hot-tempered when underestimated; straight honest respect works far better than lectures."],
+    keyRivalNames: ["Transcend", "Copano Rickey", "Furioso"]
+  },
+  "fenomeno": {
+    career: [
+      { id: "fnm-c1", category: "career", title: "Defend the Tenno Sho (Spring)", description: "Stand unyielding across Kyoto\u2019s grueling 3200m marathon classic.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "fnm-c2", category: "career", title: "Nikkei Sho Patrol", description: "Showcase textbook stamina discipline across Nakayama\u2019s 2500m trial.", targetRaceId: "nikkei-sho", progressTarget: 1 },
+      { id: "fnm-c3", category: "career", title: "Outlast Gold Ship\u2019s Chaos", description: "Hold iron composure through 3 major turf battles.", rivalCharId: "gold-ship", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "fnm-p1", category: "personal", title: "Calligraphy & Thank-You Letters", description: "Write sincere letters of appreciation between keeping order around her wilder siblings.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "fnm-h1", category: "hidden", title: "Officer With the Warmest Heart", description: "Accept quiet praise without lecturing herself about duty first.", conditionSummary: "Win the Tenno Sho (Spring) with high Trust" }
+    ],
+    legacy: [
+      { id: "fnm-l1", category: "legacy", title: "Twin Pillars of Spring Justice", description: "Be remembered as the iron-willed stayer who never cut a single corner." }
+    ],
+    potentialChallenges: ["Stresses herself trying to keep everyone in line; ensure she gets genuine rest days."],
+    keyRivalNames: ["Gold Ship", "Orfevre"]
+  },
+  "fine-motion": {
+    career: [
+      { id: "fm-c1", category: "career", title: "Claim the Shuka Sho", description: "Float effortlessly past the pack on Kyoto\u2019s 2000m autumn classic.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "fm-c2", category: "career", title: "Queen Elizabeth II Cup Grace", description: "Add another sparkling jewel over Kyoto\u2019s 2200m turf championship.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 },
+      { id: "fm-c3", category: "career", title: "Make Every Race a Memory", description: "Capture 3 turf wins savoring Japan\u2019s grandest stadiums.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "fm-p1", category: "personal", title: "Student Days Beyond Royal Duties", description: "Collect ordinary cafeteria outings and campus adventures she\u2019ll cherish forever.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "fm-h1", category: "hidden", title: "More Than a Foreign Guest", description: "Leave a memory in Japan she carries proudly long after graduation.", conditionSummary: "Complete 3 outings and win 2 graded races" }
+    ],
+    legacy: [
+      { id: "fm-l1", category: "legacy", title: "Brightest Autumn Chapter", description: "Be remembered for radiant peacemaking grace and undefeated classic sparkle." }
+    ],
+    potentialChallenges: ["Too trusting at times; help her prepare seriously for fierce tactical races."],
+    keyRivalNames: ["Air Shakur", "Air Groove"]
+  },
+  "forever-young": {
+    career: [
+      { id: "fy-c1", category: "career", title: "Command the UAE Derby", description: "Assert global dirt authority at Meydan\u2019s 1900m desert classic.", targetRaceId: "uae-derby", progressTarget: 1 },
+      { id: "fy-c2", category: "career", title: "Chase the Saudi Cup", description: "Face the world\u2019s top sand champions under Riyadh\u2019s dusk lights.", targetRaceId: "saudi-cup", progressTarget: 1 },
+      { id: "fy-c3", category: "career", title: "Build Global Dirt Credibility", description: "Target North America\u2019s premier dirt showdown alongside her overseas campaign.", targetRaceId: "breeders-cup-classic", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "fy-p1", category: "personal", title: "Fearless Style Across Time Zones", description: "Stay composed and upbeat through back-to-back desert travel windows.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "fy-h1", category: "hidden", title: "Global Dirt Vanguard", description: "Forge an unbroken overseas dirt reputation across Riyadh, Dubai, and beyond.", conditionSummary: "Win an overseas dirt G1/G2" }
+    ],
+    legacy: [
+      { id: "fy-l1", category: "legacy", title: "New Frontier of Japanese Dirt", description: "Carve a bold path across the world\u2019s richest sand ovals." }
+    ],
+    potentialChallenges: ["Back-to-back desert flights demand careful fatigue monitoring and acclimation."],
+    keyRivalNames: ["Victoire Pisa", "Marche Lorraine", "Casino Drive"]
+  },
+  "fuji-kiseki": {
+    career: [
+      { id: "fk-c1", category: "career", title: "Claim the Asahi Hai Futurity", description: "Charm the entire stadium with flawless juvenile mile command.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "fk-c2", category: "career", title: "Yayoi Sho Stagecraft", description: "Deliver a dazzling prelude across Nakayama\u2019s 2000m turf.", targetRaceId: "yayoi-sho", progressTarget: 1 },
+      { id: "fk-c3", category: "career", title: "Protect the Unfinished Classic", description: "Stay healthy and radiant across 3 graded performances.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "fk-p1", category: "personal", title: "Playful Magic Off the Clock", description: "Keep delighting dormmates with clever surprises while resting her own legs cleanly.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "fk-h1", category: "hidden", title: "The Show That Never Stops", description: "Carry her sparkling charisma all the way past spring without injury setbacks.", conditionSummary: "Win 3+ races with zero active injuries" }
+    ],
+    legacy: [
+      { id: "fk-l1", category: "legacy", title: "Classiest Star of Ritto Dorm", description: "Leave an unforgettable legacy of warmth, showmanship, and effortless speed." }
+    ],
+    potentialChallenges: ["Prioritizes protecting others over her own limits; verify leg health early."],
+    keyRivalNames: ["Hishi Amazon", "Narita Brian", "Maruzensky"]
+  },
+  "furioso": {
+    career: [
+      { id: "fur-c1", category: "career", title: "Champion the Dirt Circuit", description: "Showcase tireless Funabashi pride across Tokyo\u2019s 1600m dirt G1.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "fur-c2", category: "career", title: "Champions Cup Endurance", description: "Outlast heavy winter sand rivals down Chukyo\u2019s tough 1800m lane.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "fur-c3", category: "career", title: "Iron Will of Chiba", description: "Collect 3 hard-fought victories worthy of her hometown banner.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "fur-p1", category: "personal", title: "Handmade Funabashi Tour", description: "Share her hand-drawn hometown map and quiet pride with her Trainer.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "fur-h1", category: "hidden", title: "Regional Pride on the Grandest Stage", description: "Prove a regional champion belongs nose-to-nose against central G1 stars.", conditionSummary: "Win 2+ dirt fixtures with high Guts & Trust" }
+    ],
+    legacy: [
+      { id: "fur-l1", category: "legacy", title: "Heart of Funabashi Forever", description: "Be remembered for relentless silver consistency and unshakeable hometown love." }
+    ],
+    potentialChallenges: ["Homesickness creeps in during long away stints; steady warmth anchors her focus."],
+    keyRivalNames: ["Espoir City", "Transcend", "Smart Falcon"]
+  },
+  "fusaichi-pandora": {
+    career: [
+      { id: "fp-c1", category: "career", title: "Queen Elizabeth II Cup Glory", description: "Bloom fiercely across Kyoto\u2019s 2200m autumn championship.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1, isMandatory: true },
+      { id: "fp-c2", category: "career", title: "Chasing the 2006 Tiara Field", description: "Test her late surge in the Shuka Sho and Yushun Himba.", targetRaceId: "shuka-sho", targetRaceIds: ["yushun-himba", "shuka-sho"], progressTarget: 2, isMandatory: true },
+      { id: "fp-c3", category: "career", title: "Marshmallow Heart, Iron Kick", description: "Win 3 turf races combining soft poise with sharp acceleration.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "fp-p1", category: "personal", title: "Gentle Hopes & Quick-Changes", description: "Keep practice encouraging and bright without overly harsh lecturing.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "fp-h1", category: "hidden", title: "Pandora\u2019s Brightest Wish", description: "Turn hopeful persistence into a dazzling G1 breakthrough.", conditionSummary: "Win the Queen Elizabeth II Cup or reach high Comfort" }
+    ],
+    legacy: [
+      { id: "fp-l1", category: "legacy", title: "Endless Hope Across Generations", description: "Inspire future runners with a radiant heart that never turns bitter." }
+    ],
+    potentialChallenges: ["Overly harsh criticism dents her mood sharply; steady encouragement shines best."],
+    keyRivalNames: ["Kawakami Princess", "Buena Vista"]
+  },
+  "gentildonna": {
+    career: [
+      { id: "gd-c1", category: "career", title: "Command the Triple Tiara", description: "Dominate the Oka Sho, Yushun Himba, and Shuka Sho with unyielding strength.", targetRaceId: "shuka-sho", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "gd-c2", category: "career", title: "Conquer the Japan Cup", description: "Assert absolute supremacy across Tokyo\u2019s 2400m championship turf.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
+      { id: "gd-c3", category: "career", title: "Dubai Sheema Classic Glory", description: "Travel to Meydan in the UAE and claim the 2410m Dubai Sheema Classic.", targetRaceId: "dubai-sheema-classic", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "gd-p1", category: "personal", title: "Grace Beyond Power", description: "Discover rare moments of genuine ease where she does not need steel armor.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "gd-h1", category: "hidden", title: "Equal Beside the Throne", description: "Earn her unguarded respect through fearless coaching and unwavering consistency.", conditionSummary: "Reach high Respect & Trust dimensions" }
+    ],
+    legacy: [
+      { id: "gd-l1", category: "legacy", title: "Undisputed Empress of Strength", description: "Leave a standard of excellence whispered across generations." }
+    ],
+    potentialChallenges: ["Refuses mediocrity; demanding recruitment and intense conditioning standards."],
+    keyRivalNames: ["Orfevre", "Gold Ship", "Verxina"]
+  },
+  "gold-city": {
+    career: [
+      { id: "gc-c1", category: "career", title: "Hanshin Juvenile Fillies Crown", description: "Prove she is more than a magazine cover from her very first major stage.", targetRaceId: "hanshin-juvenile-fillies", progressTarget: 1 },
+      { id: "gc-c2", category: "career", title: "Silky Late Turf Surge", description: "Capture 3 graded turf fixtures with cool poise and blazing finish.", progressTarget: 3 },
+      { id: "gc-c3", category: "career", title: "Autumn Championship Test", description: "Challenge the elite across Kyoto\u2019s 1600m Mile Championship.", targetRaceId: "mile-championship", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "gc-p1", category: "personal", title: "Morning Alarms & Honest Mirrors", description: "Build dependable sleep routines while shedding shallow modeling expectations.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "gc-h1", category: "hidden", title: "Beauty Earned in Sweat", description: "Win decisively when people only expected her to pose for cameras.", conditionSummary: "Win 3+ races with steady rest habits" }
+    ],
+    legacy: [
+      { id: "gc-l1", category: "legacy", title: "Gold Standard of Real Grit", description: "Be remembered as a fierce competitor whose beauty came from relentless work." }
+    ],
+    potentialChallenges: ["Struggles with early mornings and bristles at being reduced to appearance alone."],
+    keyRivalNames: ["Yukino Bijin", "Tosen Jordan"]
+  },
+  "gold-ship": {
+    career: [
+      { id: "gs-c1", category: "career", title: "Stayer\u2019s Grand Stage", description: "Unleash her iconic late surge in Kikuka Sho and Tenno Sho (Spring).", targetRaceId: "kikuka-sho", targetRaceIds: ["kikuka-sho", "tenno-sho-spring"], progressTarget: 2, isMandatory: true },
+      { id: "gs-c2", category: "career", title: "Takarazuka Kinen Showstopper", description: "Shock Hanshin\u2019s 2200m summer crowd on her own unpredictable terms.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
+      { id: "gs-c3", category: "career", title: "Arima Kinen Finale", description: "Deliver an unforgettable winter victory that keeps fans guessing till the wire.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "gs-p1", category: "personal", title: "Keep Practice Unpredictably Fun", description: "Mix varied recreation outings so boredom never derails her focus.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "gs-h1", category: "hidden", title: "Plan 564 Unlocked", description: "Keep her motivated through unconventional victory streaks.", conditionSummary: "Complete 3 outings and win 2 races" }
+    ],
+    legacy: [
+      { id: "gs-l1", category: "legacy", title: "Legend Nobody Can Duplicate", description: "Inspire runners to win freely without surrendering who they are." }
+    ],
+    potentialChallenges: ["Mood swings and chaotic detours require calm patience and humor."],
+    keyRivalNames: ["Gentildonna", "Mejiro McQueen", "Fenomeno"]
+  },
+  "gran-alegria": {
+    career: [
+      { id: "ga-c1", category: "career", title: "Dominate the Mile Double", description: "Blast away the field in both Yasuda Kinen and Mile Championship.", targetRaceId: "mile-championship", targetRaceIds: ["yasuda-kinen", "mile-championship"], progressTarget: 2, isMandatory: true },
+      { id: "ga-c2", category: "career", title: "Sprinters Stakes Lightning", description: "Drop to 1200m and mow down the pack down Nakayama\u2019s final straight.", targetRaceId: "sprinters-stakes", progressTarget: 1, isMandatory: true },
+      { id: "ga-c3", category: "career", title: "Victoria Mile Radiance", description: "Shine effortlessly across Tokyo\u2019s 1600m spring championship.", targetRaceId: "victoria-mile", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "ga-p1", category: "personal", title: "Soft-Serve Swirls & Team Energy", description: "Keep post-practice morale bright with sporty games and cheerful chatter.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ga-h1", category: "hidden", title: "Infinite Miles Unbroken", description: "Claim Sprint and Mile G1 supremacy in one radiant campaign.", conditionSummary: "Win 2+ Sprint/Mile G1s or defeat top turf rivals" }
+    ],
+    legacy: [
+      { id: "ga-l1", category: "legacy", title: "Strongest Smile Over a Mile", description: "Leave an unmistakable benchmark of joyful acceleration across 1200m\u20131600m." }
+    ],
+    potentialChallenges: ["Gets uneasy in eerie quiet places; upbeat companionship keeps her sharp."],
+    keyRivalNames: ["Almond Eye", "Chrono Genesis"]
+  },
+  "grass-wonder": {
+    career: [
+      { id: "gw-c1", category: "career", title: "Arima Kinen Winter Sovereignty", description: "Claim Nakayama\u2019s 2500m grand finale with serene steel.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "gw-c2", category: "career", title: "Takarazuka Kinen Duel", description: "Best Special Week in Hanshin\u2019s electric 2200m midsummer showdown.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "gw-c3", category: "career", title: "Asahi Hai Early Promise", description: "Establish her quiet dominance over the Golden Generation right away.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "gw-p1", category: "personal", title: "Wagashi, Tea & Karuta Discipline", description: "Share calm cultural afternoons that honor patience and precision.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "gw-h1", category: "hidden", title: "Steel Beneath the Silk Sleeve", description: "Reveal her razor-sharp competitive edge during a tight championship finish.", conditionSummary: "Win the Arima Kinen or Takarazuka Kinen" }
+    ],
+    legacy: [
+      { id: "gw-l1", category: "legacy", title: "Tranquil Giant of the Golden Era", description: "Be remembered for spotless poise concealing terrifying finishing power." }
+    ],
+    potentialChallenges: ["Hides fierce irritation beneath polite smiles when history or form is disrespected."],
+    keyRivalNames: ["Special Week", "El Condor Pasa"]
+  },
+  "haru-urara": {
+    career: [
+      { id: "hu-c1", category: "career", title: "Finish Every Race With a Smile", description: "Run 3 spirited Dirt fixtures giving every single fan in the stands a reason to cheer!", progressTarget: 3 },
+      { id: "hu-c2", category: "career", title: "Challenge the February Stakes", description: "Step onto Tokyo\u2019s 1600m dirt G1 stage carrying Kochi\u2019s hopes and unstoppable heart.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "hu-c3", category: "career", title: "Earn Her Shining First Victory", description: "Surprise the whole academy by crossing the wire in first place together!", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "hu-p1", category: "personal", title: "Carrot Snacks & High-Fives", description: "Keep practice bright, fun, and full of joyful encouragement alongside King Halo and friends.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "hu-h1", category: "hidden", title: "Pink Blossom of Never Giving Up", description: "Win hearts everywhere by finishing healthy, happy, and proud no matter the odds.", conditionSummary: "Complete 3 outings with high Comfort & zero injuries" }
+    ],
+    legacy: [
+      { id: "hu-l1", category: "legacy", title: "Tracen\u2019s Brightest Lucky Star", description: "Prove forever that courage and smiles can inspire a whole nation." }
+    ],
+    potentialChallenges: ["Turf races are poorly suited to her strengths; prioritize Dirt sprints and positive morale."],
+    keyRivalNames: ["King Halo", "Rice Shower"]
+  },
+  "hishi-akebono": {
+    career: [
+      { id: "ha-c1", category: "career", title: "Sprinters Stakes Buono Bash", description: "Thunder down Nakayama\u2019s 1200m straight with colossal stride power!", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "ha-c2", category: "career", title: "Dominate the Silk Road Stage", description: "Deliver a sparkling winter sprint victory fueling her championship campaign.", targetRaceId: "silk-road-stakes", progressTarget: 1 },
+      { id: "ha-c3", category: "career", title: "Big Heart, Big Speed", description: "Log 3 cheerful graded victories across Sprint and Mile turf.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ha-p1", category: "personal", title: "Buono Recovery Banquets", description: "Share joyful home-cooked meals with teammates while keeping weight pacing smart.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ha-h1", category: "hidden", title: "Warmest Welcome at the Gate", description: "Bring unstoppable team spirit to every paddock while staying healthy and rested.", conditionSummary: "Complete 3 outings and win 2 sprint/mile races" }
+    ],
+    legacy: [
+      { id: "ha-l1", category: "legacy", title: "Giant Smile of the 1200m", description: "Leave behind memories as hearty, generous, and towering as her sprint kick." }
+    ],
+    potentialChallenges: ["Big frame thrives on high Power and steady nutrition timing rather than crash cuts."],
+    keyRivalNames: ["Biko Pegasus", "Sakura Bakushin O"]
+  },
+  "hishi-amazon": {
+    career: [
+      { id: "ham-c1", category: "career", title: "Queen Elizabeth II Cup Showdown", description: "Unleash fierce End-Closer power across Kyoto\u2019s 2200m autumn championship.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 },
+      { id: "ham-c2", category: "career", title: "Hanshin Juvenile Fillies Statement", description: "Claim the juvenile turf crown announcing Miho Dorm\u2019s fiery ace.", targetRaceId: "hanshin-juvenile-fillies", progressTarget: 1 },
+      { id: "ham-c3", category: "career", title: "Challenge Narita Brian Head-On", description: "Face the fiercest rival of her generation without backing down an inch.", rivalCharId: "narita-brian", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "ham-p1", category: "personal", title: "Dorm Leader Off the Clock", description: "Let someone else cook dinner once in a while so she can actually rest her legs.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ham-h1", category: "hidden", title: "One-on-One Legend", description: "Outkick a formidable G1 rival down the final stretch through pure grit.", conditionSummary: "Win 3 races with high Power & Guts" }
+    ],
+    legacy: [
+      { id: "ham-l1", category: "legacy", title: "Unbowed Iron Lady of Miho", description: "Be remembered for fearless duels and fierce big-sister warmth." }
+    ],
+    potentialChallenges: ["Always takes care of dormmates first; insist on real recovery time for herself."],
+    keyRivalNames: ["Narita Brian", "Fuji Kiseki"]
+  },
+  "hishi-miracle": {
+    career: [
+      { id: "hm-c1", category: "career", title: "Shock the Kikuka Sho", description: "Turn an ordinary slow morning into an extraordinary 3000m Classic upset!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "hm-c2", category: "career", title: "Tenno Sho (Spring) Miracle", description: "Outlast Kyoto\u2019s brutal 3200m stamina test on pure heart.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "hm-c3", category: "career", title: "Takarazuka Kinen Believer", description: "Claim Hanshin\u2019s 2200m summer grand prix proving miracles happen twice.", targetRaceId: "takarazuka-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "hm-p1", category: "personal", title: "Honest Naps & Steady Effort", description: "Balance her wonderfully laid-back rhythm with just enough prep to surprise everyone.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "hm-h1", category: "hidden", title: "Average Girl, Triple Stayer", description: "Defy every doubter by stacking staying G1 glory when nobody expected it.", conditionSummary: "Win 2+ Long/Medium G1s with steady morale" }
+    ],
+    legacy: [
+      { id: "hm-l1", category: "legacy", title: "Everyday Miracle Maker", description: "Show every unflashy dreamer that persistence builds unforgettable legends." }
+    ],
+    potentialChallenges: ["Prefers comfort over grueling routines; keep drills encouraging and bite-sized."],
+    keyRivalNames: ["Neo Universe", "Nice Nature"]
+  },
+  "hokko-tarumae": {
+    career: [
+      { id: "ht-c1", category: "career", title: "Represent Tomakomai at February Stakes", description: "Carry her hometown banner across Tokyo\u2019s 1600m premier dirt G1.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "ht-c2", category: "career", title: "Champions Cup Sand Dominance", description: "Claim Chukyo\u2019s 1800m winter dirt crown with grounded grit.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "ht-c3", category: "career", title: "Iron Dirt Consistency", description: "Rack up 3 commanding dirt victories shining brighter than stadium floodlights.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ht-p1", category: "personal", title: "Hometown Tourism Broadcasts", description: "Share Tomakomai pride and calm study notes between intense sand sessions.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ht-h1", category: "hidden", title: "Idol Forged in Hard Clay", description: "Prove humble local pride can shine just as bright as any metropolitan stage.", conditionSummary: "Win 3+ dirt fixtures with high Trust" }
+    ],
+    legacy: [
+      { id: "ht-l1", category: "legacy", title: "Star of Hokkaido\u2019s Dirt Roads", description: "Be remembered forever as the dependable idol who never forgot home." }
+    ],
+    potentialChallenges: ["Takes hometown responsibilities very seriously; prevent quiet burnout."],
+    keyRivalNames: ["Copano Rickey", "Wonder Acute"]
+  },
+  "ikuno-dictus": {
+    career: [
+      { id: "id-c1", category: "career", title: "Takarazuka Kinen Iron Grit", description: "Test extraordinary durability against the toughest 2200m summer field.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "id-c2", category: "career", title: "Yasuda Kinen Precision", description: "Showcase adaptable Mile pacing at Tokyo with spotless control.", targetRaceId: "yasuda-kinen", progressTarget: 1 },
+      { id: "id-c3", category: "career", title: "Iron-Horse Durability Streak", description: "Win 3 races cleanly while keeping her body free of injury.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "id-p1", category: "personal", title: "Structured Notebooks & Quiet Walks", description: "Organize clear training metrics while sharing relaxed off-duty afternoons.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "id-h1", category: "hidden", title: "Unblemished Conditioning Record", description: "Earn deep mutual pride through disciplined, injury-free longevity.", conditionSummary: "Complete 6+ injury-free trainings with high Respect & Trust" }
+    ],
+    legacy: [
+      { id: "id-l1", category: "legacy", title: "The Iron Lady of Tracen", description: "Be honored forever for consistency, intellect, and extraordinary heart." }
+    ],
+    potentialChallenges: ["Dislikes chaotic last-minute changes; communicate adjustments cleanly and early."],
+    keyRivalNames: ["Mejiro McQueen", "Nice Nature", "Matikanetannhauser"]
+  },
+  "inari-one": {
+    career: [
+      { id: "io-c1", category: "career", title: "Tenno Sho (Spring) Lightning", description: "Outlast Kyoto\u2019s 3200m marathon with pure Edo-born spirit!", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "io-c2", category: "career", title: "Takarazuka Kinen Showdown", description: "Charge past Oguri Cap\u2019s generation across Hanshin\u2019s 2200m summer stage.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "io-c3", category: "career", title: "Arima Kinen Festival Finale", description: "Deliver an electric winter triumph on Nakayama\u2019s grand oval.", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "io-p1", category: "personal", title: "Old-Town Lantern Walks", description: "Share lively Edo stories and hearty street-food outings with her squad.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "io-h1", category: "hidden", title: "One of the Heisei Big Three", description: "Hold her own alongside Oguri Cap and Super Creek in major championships.", conditionSummary: "Win 2+ Grand Prix / Spring G1 fixtures" }
+    ],
+    legacy: [
+      { id: "io-l1", category: "legacy", title: "Thunderbolt of Oi and Nakayama", description: "Prove regional spirit burns brightest on the nation\u2019s grandest stages." }
+    ],
+    potentialChallenges: ["Brash pride flares up after close defeats; direct, spirited coaching wins her back fast."],
+    keyRivalNames: ["Oguri Cap", "Super Creek", "Tamamo Cross"]
+  },
+  "ines-fujin": {
+    career: [
+      { id: "if-c1", category: "career", title: "Tokyo Yushun (Derby) Front Charge", description: "Lead 190,000 roaring voices wire-to-wire down Fuchu\u2019s 2400m straight!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "if-c2", category: "career", title: "Asahi Hai Juvenile Spark", description: "Claim early front-runner acclaim before the classic spring campaign.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "if-c3", category: "career", title: "Run Strong for Family", description: "Log 3 disciplined Front-Runner wins without burning out.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "if-p1", category: "personal", title: "Rest Between Part-Time Shifts", description: "Ensure she actually rests instead of juggling chores, family duties, and heavy sprints.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "if-h1", category: "hidden", title: "Ines Call Across the Straight", description: "Stand healthy and smiling atop Tokyo\u2019s grandest winner\u2019s circle.", conditionSummary: "Win the Tokyo Yushun with zero active injuries" }
+    ],
+    legacy: [
+      { id: "if-l1", category: "legacy", title: "Unforgettable Smile of the Derby", description: "Leave a legacy of tireless family devotion and fearless front speed." }
+    ],
+    potentialChallenges: ["Overworks herself quietly to support her sisters; guard her energy carefully."],
+    keyRivalNames: ["Mejiro Ryan", "Mejiro McQueen"]
+  },
+  "jungle-pocket": {
+    career: [
+      { id: "jp-c1", category: "career", title: "Roar Across the Tokyo Yushun", description: "Unleash an earth-shaking late charge claiming the 2400m Derby!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "jp-c2", category: "career", title: "Conquer the Japan Cup", description: "Outkick the toughest global challengers under Fuchu\u2019s autumn sky.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "jp-c3", category: "career", title: "Outrun the 2001 Golden Quartet", description: "Clash fiercely with Agnes Tachyon, Manhattan Cafe, and Dantsu Flame.", rivalCharId: "agnes-tachyon", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "jp-p1", category: "personal", title: "Steady Fire Beyond Bravado", description: "Channel fierce restlessness into sharp timing instead of blind sprints.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "jp-h1", category: "hidden", title: "Strongest Voice at the Wire", description: "Claim the Derby and Japan Cup proving raw heart tops every theory.", conditionSummary: "Win the Japan Cup or Tokyo Yushun with high Guts" }
+    ],
+    legacy: [
+      { id: "jp-l1", category: "legacy", title: "Reign of Pure Charisma", description: "Leave a thunderous roar echoing down Tokyo\u2019s backstretch forever." }
+    ],
+    potentialChallenges: ["Hot-blooded after setbacks; keep focus aimed forward without mocking her doubts."],
+    keyRivalNames: ["Agnes Tachyon", "Manhattan Cafe", "Dantsu Flame"]
+  },
+  "ks-miracle": {
+    career: [
+      { id: "ksm-c1", category: "career", title: "Deliver the Swan-Song Sprint", description: "Channel quiet grace into a breathtaking victory in the Sprinters Stakes.", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "ksm-c2", category: "career", title: "Takamatsunomiya Kinen Precision", description: "Show smooth, effortless acceleration across Chukyo\u2019s 1200m sprint.", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "ksm-c3", category: "career", title: "Run Safely, Shine Gently", description: "Win 3 Sprint/Mile fixtures while safeguarding her health at every turn.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ksm-p1", category: "personal", title: "Kindness Shared Quietly", description: "Take calm restorative breaks alongside Helios and Ruby without overextending.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ksm-h1", category: "hidden", title: "A Miracle Built on Care", description: "Finish her racing arc healthy, radiant, and surrounded by lifelong friends.", conditionSummary: "Win 2+ graded races with zero active injuries" }
+    ],
+    legacy: [
+      { id: "ksm-l1", category: "legacy", title: "Miracle Born of Gentleness", description: "Prove forever that quiet kindness holds unstoppable finishing strength." }
+    ],
+    potentialChallenges: ["Always watch fatigue closely; protect her delicate conditioning without pushing red lines."],
+    keyRivalNames: ["Daiichi Ruby", "Daitaku Helios"]
+  },
+  "katsuragi-ace": {
+    career: [
+      { id: "ka-c1", category: "career", title: "Topple the Undefeated: Japan Cup", description: "Pull off a thunderous front-running victory silencing every giant!", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "ka-c2", category: "career", title: "Takarazuka Kinen Charge", description: "Command Hanshin\u2019s 2200m summer stage with fearless early pace.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "ka-c3", category: "career", title: "Challenge the Dual Titans", description: "Take the fight straight to Mr. C.B. and Symboli Rudolf across 2000m\u20132400m.", rivalCharId: "symboli-rudolf", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "ka-p1", category: "personal", title: "Simple Meals & Honest Grit", description: "Keep her feet grounded and spirits blazing between monumental G1 showdowns.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ka-h1", category: "hidden", title: "First Japanese Hero of Tokyo 2400m", description: "Rewrite history wire-to-wire when everyone counted her out.", conditionSummary: "Win the Japan Cup with high Front/Speed form" }
+    ],
+    legacy: [
+      { id: "ka-l1", category: "legacy", title: "The Unbreakable Ace", description: "Be honored forever for breaking barriers with guts and honest speed." }
+    ],
+    potentialChallenges: ["Stubborn pride pushes hard after losses; channel rivalry into smart pace work."],
+    keyRivalNames: ["Mr. C.B.", "Symboli Rudolf"]
+  },
+  "kawakami-princess": {
+    career: [
+      { id: "kp-c1", category: "career", title: "Yushun Himba Royal Decree", description: "Blast down Tokyo\u2019s 2400m classic straight with princess-worthy power!", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "kp-c2", category: "career", title: "Shuka Sho Tiara Battle", description: "Charge hard through Kyoto\u2019s 2000m final turn refusing to lose an inch.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "kp-c3", category: "career", title: "Three Fiery Victories", description: "Prove a princess conquers the track through relentless strength.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "kp-p1", category: "personal", title: "Fairytale Grace & Clean Tackles", description: "Practice gentle etiquette alongside her unstoppable spitfire enthusiasm.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "kp-h1", category: "hidden", title: "Her Very Own Knight\u2019s Applause", description: "Earn admiration from King Halo after fighting fiercely and fairly to the wire.", conditionSummary: "Win the Yushun Himba or reach high Respect" }
+    ],
+    legacy: [
+      { id: "kp-l1", category: "legacy", title: "The Fiercest Princess of Tracen", description: "Leave proof that fairy tales belong to the brave who never pull back." }
+    ],
+    potentialChallenges: ["Impulsive excitement can invite reckless fouls or fatigue; coach sharp timing."],
+    keyRivalNames: ["King Halo", "Sweep Tosho", "Fusaichi Pandora"]
+  },
+  "king-halo": {
+    career: [
+      { id: "kh-c1", category: "career", title: "Takamatsunomiya Kinen Crown", description: "Silence every sneer by conquering Chukyo\u2019s 1200m sprint G1 in style!", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "kh-c2", category: "career", title: "Stand Proud Against the Classics", description: "Test her unbreakable pride across Mile and Medium stages beside the Golden Era.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "kh-c3", category: "career", title: "First-Rate Victory Streak", description: "Claim 3 hard-earned wins proving royalty is earned on the turf.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "kh-p1", category: "personal", title: "Running for Her Own Applause", description: "Release the sting of her mother\u2019s expectations and celebrate her own triumph.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "kh-h1", category: "hidden", title: "First-Rate Beyond Any Doubt", description: "Earn a tear-jerking ovation from the very crowd that once doubted her.", conditionSummary: "Win the Takamatsunomiya Kinen or 3+ wins with high Guts" }
+    ],
+    legacy: [
+      { id: "kh-l1", category: "legacy", title: "Unconquered Queen of Tenacity", description: "Be loved forever as the proudest fighter who never bent her knee." }
+    ],
+    potentialChallenges: ["Masks deep loneliness behind loud boasts; consistent loyalty means the world to her."],
+    keyRivalNames: ["Special Week", "Seiun Sky", "Grass Wonder"]
+  },
+  "kiseki": {
+    career: [
+      { id: "ksk-c1", category: "career", title: "Claim the Kikuka Sho Miracle", description: "Defy grueling weather and 3000m stamina demands at Kyoto!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "ksk-c2", category: "career", title: "Japan Cup Record Pace", description: "Push relentlessly from the front across Tokyo\u2019s 2400m international showdown.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "ksk-c3", category: "career", title: "Forge a Bold Racing Canvas", description: "Log 3 graded turf performances that inspire fans worldwide.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ksk-p1", category: "personal", title: "Creative Sketches & Clear Pace", description: "Channel passionate creative energy into disciplined pacing rather than burning out early.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ksk-h1", category: "hidden", title: "Masterpiece in Heavy Rain", description: "Turn tough footing into a stunning front-running showcase.", conditionSummary: "Win the Kikuka Sho or earn 3+ graded wins" }
+    ],
+    legacy: [
+      { id: "ksk-l1", category: "legacy", title: "Painter of Unforgettable Races", description: "Leave an electrifying record of courage painted across every corner." }
+    ],
+    potentialChallenges: ["Tends to spend everything early; balance Stamina and Wit to finish strong."],
+    keyRivalNames: ["Almond Eye", "Blast Onepiece"]
+  },
+  "kitasan-black": {
+    career: [
+      { id: "kb-c1", category: "career", title: "Kick Off the Festival: Kikuka Sho", description: "Claim Kyoto\u2019s 3000m classic crown to launch her legendary G1 run.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
+      { id: "kb-c2", category: "career", title: "Tenno Sho Double Crown", description: "Dominate both staying endurance (Spring 3200m) and championship speed (Autumn 2000m).", targetRaceId: "tenno-sho-spring", targetRaceIds: ["tenno-sho-spring", "tenno-sho-autumn"], progressTarget: 2, isMandatory: true },
+      { id: "kb-c3", category: "career", title: "Arima Kinen Grand Finale", description: "Close out Nakayama\u2019s 2500m winter festival with thunderous cheers!", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "kb-p1", category: "personal", title: "Neighborhood Errands & Rest Days", description: "Balance helping every friend on campus with resting her own hard-working legs.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "kb-h1", category: "hidden", title: "Matsuri Queen of Seven Crowns", description: "Lead the entire grandstand in song after a towering championship victory.", conditionSummary: "Win 2+ major G1s with high Stamina & Bond" }
+    ],
+    legacy: [
+      { id: "kb-l1", category: "legacy", title: "Festival Beacon of All Japan", description: "Leave an enduring standard of warmth, grit, and unstoppable joy." }
+    ],
+    potentialChallenges: ["Never says no to helping classmates; prevent hidden overwork fatigue."],
+    keyRivalNames: ["Satono Diamond", "Duramente", "Cheval Grand"]
+  },
+  "logotype": {
+    career: [
+      { id: "lgt-c1", category: "career", title: "Asahi Hai Juvenile Breakthrough", description: "Stun the mile field early and announce a fierce new classic contender.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "lgt-c2", category: "career", title: "Satsuki Sho Record Dash", description: "Storm Nakayama\u2019s 2000m classic opener with blistering speed and poise.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "lgt-c3", category: "career", title: "Yasuda Kinen Comeback Glory", description: "Control the pace wire-to-wire across Tokyo\u2019s 1600m mile championship.", targetRaceId: "yasuda-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "lgt-p1", category: "personal", title: "Patience Through Long Droughts", description: "Stay resilient and proud through quiet seasons before hitting peak form again.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "lgt-h1", category: "hidden", title: "Three Years Never Faded", description: "Prove classic class never disappears by capturing a senior mile G1.", conditionSummary: "Win the Yasuda Kinen or 3+ total races" }
+    ],
+    legacy: [
+      { id: "lgt-l1", category: "legacy", title: "Timeless Mark Across Distances", description: "Be remembered for conquering juvenile, classic, and senior G1 stages alike." }
+    ],
+    potentialChallenges: ["Confidence dips during long winless streaks; remind her of her proven record."],
+    keyRivalNames: ["Titleholder", "Efforia"]
+  },
+  "loves-only-you": {
+    career: [
+      { id: "loy-c1", category: "career", title: "Yushun Himba Classic Crown", description: "Sparkle undefeated across Tokyo\u2019s 2400m filly championship.", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "loy-c2", category: "career", title: "Breeders\u2019 Cup Filly & Mare Turf", description: "Deliver a historic overseas triumph in North America.", targetRaceId: "breeders-cup-filly-mare-turf", progressTarget: 1 },
+      { id: "loy-c3", category: "career", title: "Hong Kong Cup Crown", description: "Close the global season atop Sha Tin\u2019s flagship 2000m G1.", targetRaceId: "hk-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "loy-p1", category: "personal", title: "Grace Across Every Time Zone", description: "Keep livestream cheer high while protecting real sleep before long-haul flights.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "loy-h1", category: "hidden", title: "Beloved on Every Continent", description: "Earn admiration across Japan, the USA, and Hong Kong.", conditionSummary: "Win an international G1 with high Comfort" }
+    ],
+    legacy: [
+      { id: "loy-l1", category: "legacy", title: "Ambassador of Japanese Turf", description: "Leave a radiant trail of joy across international grandstands." }
+    ],
+    potentialChallenges: ["Managing dual-hemisphere peak timing between November and December trips."],
+    keyRivalNames: ["Chrono Genesis", "Marche Lorraine"]
+  },
+  "lucky-lilac": {
+    career: [
+      { id: "ll-c1", category: "career", title: "Hanshin Juvenile Fillies Spark", description: "Bloom bright as a winter flower claiming her first G1 crown.", targetRaceId: "hanshin-juvenile-fillies", progressTarget: 1 },
+      { id: "ll-c2", category: "career", title: "Osaka Hai Breakthrough", description: "Beat older champions across Hanshin\u2019s crisp 2000m spring test.", targetRaceId: "osaka-hai", progressTarget: 1 },
+      { id: "ll-c3", category: "career", title: "Queen Elizabeth II Cup Double", description: "Reign serenely over Kyoto\u2019s 2200m autumn championship.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "ll-p1", category: "personal", title: "Patience Through Every Winter", description: "Trust steady conditioning and quiet hope even when rivalries run fierce.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ll-h1", category: "hidden", title: "Lilac in Full Spring Bloom", description: "Turn every classic silver medal into four-G1 enduring brilliance.", conditionSummary: "Win the Osaka Hai or Queen Elizabeth II Cup" }
+    ],
+    legacy: [
+      { id: "ll-l1", category: "legacy", title: "Enduring Flower of Kansai", description: "Be honored for blooming taller every season she stepped onto the turf." }
+    ],
+    potentialChallenges: ["Measures herself sharply against Almond Eye; celebrate her own distinct greatness."],
+    keyRivalNames: ["Almond Eye", "Chrono Genesis", "Believe"]
+  },
+  "manhattan-cafe": {
+    career: [
+      { id: "mc-c1", category: "career", title: "Conquer the Kikuka Sho", description: "Build stamina mastery to run down Kyoto\u2019s 3000m autumn classic.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "mc-c2", category: "career", title: "Tenno Sho (Spring) Endurance", description: "Follow her quiet pace through Kyoto\u2019s grueling 3200m test.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "mc-c3", category: "career", title: "Arima Kinen Midnight Surge", description: "Catch the elusive shadow ahead under Nakayama\u2019s winter twilight.", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "mc-p1", category: "personal", title: "Quiet Coffee Rituals", description: "Share calm rest days and warm pour-overs that keep her body grounded.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mc-h1", category: "hidden", title: "Walking Ahead of Her Friend", description: "Reach a breakthrough where her own footsteps lead the way.", conditionSummary: "Build high Stamina & Emotional Closeness" }
+    ],
+    legacy: [
+      { id: "mc-l1", category: "legacy", title: "A Brew Worth Remembering", description: "Leave behind quiet grace and iron resilience beside her lifelong dream." }
+    ],
+    potentialChallenges: ["Sensitive to severe fatigue; watch low-energy lines closely."],
+    keyRivalNames: ["Agnes Tachyon", "Jungle Pocket", "Dantsu Flame"]
+  },
+  "marche-lorraine": {
+    career: [
+      { id: "ml-c1", category: "career", title: "Build Domestic Dirt Stamina", description: "Win 2 races sharpening her surging finish for the world dirt stage.", progressTarget: 2 },
+      { id: "ml-c2", category: "career", title: "Challenge Champions Cup Sand", description: "Sharpen tough dirt resolve against Japan\u2019s winter sand veterans.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "ml-c3", category: "career", title: "Breeders\u2019 Cup Distaff Upset", description: "Defy every odd in North America\u2019s premier dirt showcase.", targetRaceId: "breeders-cup-distaff", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "ml-p1", category: "personal", title: "Quiet Confidence Beyond the Puppet", description: "Speak her own bold dreams aloud without hiding behind shy jokes.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ml-h1", category: "hidden", title: "Miracle Under American Lights", description: "Claim a breathtaking international victory with grit and nerve.", conditionSummary: "Win the Breeders\u2019 Cup Distaff" }
+    ],
+    legacy: [
+      { id: "ml-l1", category: "legacy", title: "Queen of Quiet Persistence", description: "Prove relentless heart can shock the entire globe." }
+    ],
+    potentialChallenges: ["Blistering American dirt fractions demand high Power and Guts."],
+    keyRivalNames: ["Loves Only You", "Forever Young"]
+  },
+  "maruzensky": {
+    career: [
+      { id: "mz-c1", category: "career", title: "Asahi Hai Futurity Demolition", description: "Roar out of the gate leaving the whole field in her stylish rearview mirror!", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "mz-c2", category: "career", title: "Unbeaten Coastal Drive", description: "Run 3 blistering front-running races with pure horsepower and charm.", progressTarget: 3 },
+      { id: "mz-c3", category: "career", title: "Yasuda Kinen Speed Show", description: "Share her classic thrill on Tokyo\u2019s wide 1600m straightaway.", targetRaceId: "yasuda-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "mz-p1", category: "personal", title: "Retro Tunes & Fresh Cruises", description: "Enjoy relaxed drives and keep younger classmates smiling with groovy advice.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mz-h1", category: "hidden", title: "Super-Car Never Caught", description: "Protect an undefeated streak through smart conditioning and zero injuries.", conditionSummary: "Win 3+ races undefeated with high Speed" }
+    ],
+    legacy: [
+      { id: "mz-l1", category: "legacy", title: "Timeless Pioneer of Speed", description: "Leave an iconic red blur etched forever into Tracen folklore." }
+    ],
+    potentialChallenges: ["Gets playfully defensive about retro slang; guard high-speed legs against strain."],
+    keyRivalNames: ["Symboli Rudolf", "Fuji Kiseki"]
+  },
+  "marvelous-sunday": {
+    career: [
+      { id: "ms-c1", category: "career", title: "Takarazuka Kinen Marvelous Day", description: "Deliver a dazzling midsummer 2200m win radiating pure optimism!", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
+      { id: "ms-c2", category: "career", title: "Challenge the Autumn Classics", description: "Square off across Tenno Sho (Autumn) and Arima Kinen with sparkling energy.", targetRaceId: "tenno-sho-autumn", targetRaceIds: ["tenno-sho-autumn", "arima-kinen"], progressTarget: 2, isMandatory: true },
+      { id: "ms-c3", category: "career", title: "Spread Three Marvelous Victories", description: "Lift the entire stadium\u2019s spirit through joyful winning consistency.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ms-p1", category: "personal", title: "Marvelous Mood Check-Ins", description: "Keep her sunny worldview balanced with real hydration and sleep.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ms-h1", category: "hidden", title: "Sunday Sunlight Unbroken", description: "Turn a tough autumn field into a heartwarming comeback celebration.", conditionSummary: "Win the Takarazuka Kinen with peak mood" }
+    ],
+    legacy: [
+      { id: "ms-l1", category: "legacy", title: "Spirit That Brightened Every Track", description: "Leave a radiant smile that turns heavy days golden forever." }
+    ],
+    potentialChallenges: ["High energy sometimes hides fatigue; make sure breaks actually recharge her."],
+    keyRivalNames: ["Sakura Laurel", "Mayano Top Gun"]
+  },
+  "matikanefukukitaru": {
+    career: [
+      { id: "mfk-c1", category: "career", title: "Fortune Favors the Kikuka Sho", description: "Ride pure faith and surprising stamina through Kyoto\u2019s 3000m classic!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "mfk-c2", category: "career", title: "Kobe Shimbun Hai Omen", description: "Unlock autumn classic momentum with a bold trial breakthrough.", targetRaceId: "kobe-shimbun-hai", progressTarget: 1 },
+      { id: "mfk-c3", category: "career", title: "Make Her Own Good Luck", description: "Capture 3 turf wins fueled by earnest effort \u2014 not just omikuji slips.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "mfk-p1", category: "personal", title: "Shrine Visits Without Panicking", description: "Learn to laugh off minor misfortunes and trust real training progress.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mfk-h1", category: "hidden", title: "True Fortune Was Inside All Along", description: "Claim a major victory even after shrugging off a shaky morning fortune.", conditionSummary: "Win 3+ races after completing a shrine outing" }
+    ],
+    legacy: [
+      { id: "mfk-l1", category: "legacy", title: "Tracen\u2019s Cheerful Shrine Maiden", description: "Be remembered for bringing laughter, charms, and shock upsets together." }
+    ],
+    potentialChallenges: ["Panics dramatically over bad fortunes; calm reassurance steadies her instantly."],
+    keyRivalNames: ["Silence Suzuka", "Special Week"]
+  },
+  "matikanetannhauser": {
+    career: [
+      { id: "mth-c1", category: "career", title: "Stand Proud in the Classics", description: "Chase every step of the classic route with unforgettable honest cheer!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "mth-c2", category: "career", title: "Meguro Kinen Breakthrough", description: "Reward years of hard work with a gritty 2500m turf triumph.", targetRaceId: "meguro-kinen", progressTarget: 1 },
+      { id: "mth-c3", category: "career", title: "All Comers Determination", description: "Outwork stronger favorites with infectious Mambo optimism.", targetRaceId: "all-comers", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "mth-p1", category: "personal", title: "Keep Laughing Past Nosebleeds", description: "Celebrate small improvements with Team Canopus without feeling ordinary.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mth-h1", category: "hidden", title: "Unpolished Gem Shining Bright", description: "Earn thunderous applause for pure stubborn heart in a tough graded field.", conditionSummary: "Win 3 graded races with high Guts & Comfort" }
+    ],
+    legacy: [
+      { id: "mth-l1", category: "legacy", title: "Beloved Star of Everyday Effort", description: "Show every rookie that you don\u2019t need noble titles to steal the crowd\u2019s heart." }
+    ],
+    potentialChallenges: ["Self-deprecating moments when comparing to prodigies; cheer her grit sincerely."],
+    keyRivalNames: ["Nice Nature", "Ikuno Dictus", "Twin Turbo"]
+  },
+  "mayano-top-gun": {
+    career: [
+      { id: "mtg-c1", category: "career", title: "Kikuka Sho Takeoff", description: "Blast clear of Kyoto\u2019s 3000m pack with dazzling aerial pacing!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "mtg-c2", category: "career", title: "Arima Kinen Ace Flight", description: "Wire Nakayama\u2019s 2500m grand finale proving she can hang with legends.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "mtg-c3", category: "career", title: "Tenno Sho (Spring) Record Run", description: "Soar across Kyoto\u2019s 3200m marathon with fearless speed.", targetRaceId: "tenno-sho-spring", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "mtg-p1", category: "personal", title: "Growing Up One Step at a Time", description: "Keep playful Junior-Division dreams wholesome while mastering mature race tactics.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mtg-h1", category: "hidden", title: "Copycat Genius Mastered", description: "Adapt cleanly between Front, Pace, and Late strategies in winning form.", conditionSummary: "Win 3+ races with high Wit & zero injuries" }
+    ],
+    legacy: [
+      { id: "mtg-l1", category: "legacy", title: "Fearless Young Ace of the Skies", description: "Leave an inspiring bright trail of versatility and joyful ambition." }
+    ],
+    potentialChallenges: ["Energetic impatience tempts reckless pacing; keep coaching steady and encouraging."],
+    keyRivalNames: ["Narita Brian", "Marvelous Sunday", "Sakura Laurel"]
+  },
+  "meisho-doto": {
+    career: [
+      { id: "md-c1", category: "career", title: "Topple the Overlord: Takarazuka Kinen", description: "Break through years of silver medals to claim Hanshin\u2019s 2200m G1!", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "md-c2", category: "career", title: "All Comers Determination", description: "Prove humble steady resolve earns roaring cheers across Nakayama.", targetRaceId: "all-comers", progressTarget: 1 },
+      { id: "md-c3", category: "career", title: "Stand Beside TM Opera O", description: "Fight nose-to-nose against her theatrical rival without flinching.", rivalCharId: "tm-opera-o", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "md-p1", category: "personal", title: "Small Victories Diary", description: "Record every proud milestone so she stops dismissing herself as clumsy.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "md-h1", category: "hidden", title: "Finally Standing First!", description: "Hear the whole grandstand erupt when her perseverance breaks the Overlord\u2019s streak.", conditionSummary: "Win the Takarazuka Kinen with high Trust & Comfort" }
+    ],
+    legacy: [
+      { id: "md-l1", category: "legacy", title: "Hero of Gentle Persistence", description: "Prove even a trembling pessimist can rise to the very summit." }
+    ],
+    potentialChallenges: ["Spirals into self-doubt after minor stumbles; calm reassurance restores her stride."],
+    keyRivalNames: ["TM Opera O", "Agnes Digital"]
+  },
+  "mejiro-ardan": {
+    career: [
+      { id: "ma-c1", category: "career", title: "Shine in the Tokyo Yushun", description: "Step boldly onto Fuchu\u2019s 2400m classic stage with crystalline poise.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "ma-c2", category: "career", title: "Tenno Sho (Autumn) Determination", description: "Challenge the sharpest contenders over Tokyo\u2019s 2000m turf.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "ma-c3", category: "career", title: "Brilliant Healthy Campaign", description: "Capture 3 graded wins while protecting her fragile legs fiercely.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ma-p1", category: "personal", title: "Treasuring Every Single Day", description: "Balance poetic determination with smart rest calls that preserve her future.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ma-h1", category: "hidden", title: "Glass Turned to Diamond", description: "Complete a triumphant season without sacrificing her long-term wellbeing.", conditionSummary: "Win 3+ races with zero active injuries" }
+    ],
+    legacy: [
+      { id: "ma-l1", category: "legacy", title: "A Radiant Moment Etched Forever", description: "Leave an exquisite glow of elegance and bravery across every turf oval." }
+    ],
+    potentialChallenges: ["Fragile legs demand meticulous energy limits and zero risky red-zone sessions."],
+    keyRivalNames: ["Sakura Chiyono O", "Yaeno Muteki", "Mejiro Ramonu"]
+  },
+  "mejiro-bright": {
+    career: [
+      { id: "mbr-c1", category: "career", title: "Tenno Sho (Spring) Stayer Crown", description: "Float calmly behind early speed and surge past everyone over 3200m.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "mbr-c2", category: "career", title: "Hanshin Daishoten Endurance", description: "Showcase her serene, unhurried staying rhythm over 3000m.", targetRaceId: "hanshin-daishoten", progressTarget: 1 },
+      { id: "mbr-c3", category: "career", title: "Stayers Stakes Marathon", description: "Enjoy every unhurried meter of Nakayama\u2019s grand 3600m test.", targetRaceId: "stayers-stakes", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "mbr-p1", category: "personal", title: "Unhurried Tea & Quiet Pacing", description: "Honor her gentle tempo off the track so she stays serene under pressure.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mbr-h1", category: "hidden", title: "Slow Pace, Unstoppable Heart", description: "Outlast flashier rivals through sheer enduring Mejiro stamina.", conditionSummary: "Win the Tenno Sho (Spring) or build high Stamina" }
+    ],
+    legacy: [
+      { id: "mbr-l1", category: "legacy", title: "Graceful Stayer of the Golden Era", description: "Prove gentle composure reaches the finish line right on time." }
+    ],
+    potentialChallenges: ["Never rush her tempo; steady Stamina and gentle coaching win championships."],
+    keyRivalNames: ["Mejiro Dober", "Mejiro McQueen"]
+  },
+  "mejiro-dober": {
+    career: [
+      { id: "mdb-c1", category: "career", title: "Shuka Sho Autumn Spark", description: "Break past her shyness to conquer Kyoto\u2019s 2000m filly classic.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "mdb-c2", category: "career", title: "Queen Elizabeth II Cup Double", description: "Defend Kyoto\u2019s 2200m autumn championship with quiet resolve.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 },
+      { id: "mdb-c3", category: "career", title: "Stand Proud Beside the Mejiros", description: "Win 3 graded turf fixtures carrying both grace and grit.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "mdb-p1", category: "personal", title: "Healing Old Doubts Gently", description: "Build steady confidence through respectful, unpressured dialogue.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mdb-h1", category: "hidden", title: "No Longer Looking Down", description: "Walk proudly into a roaring paddock meeting fans\u2019 eyes with a calm smile.", conditionSummary: "Win the Queen Elizabeth II Cup with high Trust" }
+    ],
+    legacy: [
+      { id: "mdb-l1", category: "legacy", title: "Quiet Queen of Kyoto Turf", description: "Inspire hesitant runners to trust their voice and seize the straight." }
+    ],
+    potentialChallenges: ["Easily flustered by loud, pushy behavior; keep communication gentle and respectful."],
+    keyRivalNames: ["Mejiro Bright", "Air Groove", "Mejiro Ryan"]
+  },
+  "mejiro-mcqueen": {
+    career: [
+      { id: "mmq-c1", category: "career", title: "Kikuka Sho Lineage Honor", description: "Claim Kyoto\u2019s 3000m autumn classic upholding three generations of Mejiro pride.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "mmq-c2", category: "career", title: "Tenno Sho (Spring) Dynasty", description: "Command 3200m of staying majesty at Kyoto with spotless pacing.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "mmq-c3", category: "career", title: "Takarazuka Kinen Grand Prix", description: "Seal Hanshin\u2019s 2200m summer crown ahead of every fierce challenger.", targetRaceId: "takarazuka-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "mmq-p1", category: "personal", title: "Balanced Sweets & Mejiro Grace", description: "Fit occasional refined treats cleanly into disciplined stamina plans.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mmq-h1", category: "hidden", title: "Crown Jewel Without Compromise", description: "Claim a towering staying double while staying calm through Gold Ship\u2019s antics.", conditionSummary: "Win both Kikuka Sho & Tenno Sho (Spring) or high Stamina" }
+    ],
+    legacy: [
+      { id: "mmq-l1", category: "legacy", title: "Eternal Stayer of the Mejiros", description: "Be remembered as the pinnacle of aristocratic endurance and dignity." }
+    ],
+    potentialChallenges: ["Secret sweet tooth tempts late-night snacks; manage conditioning consistently."],
+    keyRivalNames: ["Tokai Teio", "Rice Shower", "Gold Ship"]
+  },
+  "mejiro-palmer": {
+    career: [
+      { id: "mp-c1", category: "career", title: "Takarazuka Kinen Runaway Surprise", description: "Set the tempo fearlessly and hold off Hanshin\u2019s 2200m field!", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "mp-c2", category: "career", title: "Arima Kinen Grand Escape", description: "Pull off a heart-pounding wire-to-wire Nakayama winter upset!", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "mp-c3", category: "career", title: "Run Her Own Joyful Way", description: "Collect 3 front-running victories ignoring stuffy expectations.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "mp-p1", category: "personal", title: "Besties & Honest Encouragement", description: "Enjoy bright hangouts with Helios while realizing her own run matters too.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mp-h1", category: "hidden", title: "More Than a Friendly Escape", description: "Earn thunderous respect winning a Grand Prix on sheer daring pace.", conditionSummary: "Win the Takarazuka Kinen or Arima Kinen" }
+    ],
+    legacy: [
+      { id: "mp-l1", category: "legacy", title: "Bold Spirit of the Great Escape", description: "Prove fun-loving front-runners can rewrite championship history." }
+    ],
+    potentialChallenges: ["Needs reassurance that not matching McQueen\u2019s style doesn\u2019t make her lesser."],
+    keyRivalNames: ["Daitaku Helios", "Mejiro Ryan", "Mejiro McQueen"]
+  },
+  "mejiro-ramonu": {
+    career: [
+      { id: "mrm-c1", category: "career", title: "The Original Triple Tiara", description: "Command Oka Sho, Yushun Himba, and Shuka Sho with transcendent beauty.", targetRaceId: "shuka-sho", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "mrm-c2", category: "career", title: "Yushun Himba Sovereignty", description: "Float effortlessly past the field across Tokyo\u2019s 2400m classic.", targetRaceId: "yushun-himba", progressTarget: 1, isMandatory: true },
+      { id: "mrm-c3", category: "career", title: "Unconditional Love for Turf", description: "Claim 3 pristine victories where racing becomes pure art.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "mrm-p1", category: "personal", title: "Stillness Before the Curtain", description: "Earn her rare quiet attention through genuine poise and unwavering standards.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mrm-h1", category: "hidden", title: "Bewitching Flower Unrivaled", description: "Unlock an unspoken bond built on shared awe for the sport itself.", conditionSummary: "Reach high Respect & win 3+ major races" }
+    ],
+    legacy: [
+      { id: "mrm-l1", category: "legacy", title: "First Empress of the Tiara", description: "Leave an austere, peerless masterpiece whispered through every era." }
+    ],
+    potentialChallenges: ["Aloof from noisy hype or timid coaching; demand excellence without shouting."],
+    keyRivalNames: ["Symboli Rudolf", "Mr. C.B.", "Mejiro Ardan"]
+  },
+  "mejiro-ryan": {
+    career: [
+      { id: "mr-c1", category: "career", title: "Takarazuka Kinen Muscle Triumph", description: "Overpower Hanshin\u2019s 2200m grand prix with honest sweat and heart!", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
+      { id: "mr-c2", category: "career", title: "Duel the 1990 Classic Rivals", description: "Go stride-for-stride across Tokyo Yushun and Arima Kinen.", targetRaceId: "arima-kinen", targetRaceIds: ["tokyo-yushun", "arima-kinen"], progressTarget: 2, isMandatory: true },
+      { id: "mr-c3", category: "career", title: "Honest Workout Streak", description: "Build steady strength earning 3 well-deserved graded wins.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "mr-p1", category: "personal", title: "Manga Breaks & Confidence Boosts", description: "Balance earnest weight-room discipline with cozy romance-manga afternoons.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mr-h1", category: "hidden", title: "No Longer Always Second", description: "Break through every near-miss to seize her glorious summer crown.", conditionSummary: "Win the Takarazuka Kinen or build high Power & Trust" }
+    ],
+    legacy: [
+      { id: "mr-l1", category: "legacy", title: "Purest Heart of the Mejiros", description: "Be remembered for tireless effort and genuine unshakeable warmth." }
+    ],
+    potentialChallenges: ["Blushes nervously over compliments; straightforward praise boosts her morale best."],
+    keyRivalNames: ["Mejiro McQueen", "Ines Fujin", "Mejiro Palmer"]
+  },
+  "mihono-bourbon": {
+    career: [
+      { id: "mb-c1", category: "career", title: "Pursue the Classic Triple Crown", description: "Target Satsuki Sho, Tokyo Yushun (Derby), and Kikuka Sho with relentless precision.", targetRaceId: "satsuki-sho", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "mb-c2", category: "career", title: "Tokyo Yushun (Derby) Front Execution", description: "Hold flawless split discipline all the way down Fuchu\u2019s 2400m straight.", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
+      { id: "mb-c3", category: "career", title: "Conquer the Kikuka Sho 3000m", description: "Develop Stamina and pacing discipline to challenge Kyoto\u2019s ultimate classic.", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "mb-p1", category: "personal", title: "Identity Beyond Directives", description: "Explore hobbies, laughter, and personal wishes outside strict training schedules.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mb-h1", category: "hidden", title: "Heart Inside the Machine", description: "Discover warmth and spontaneity during an unhurried outing.", conditionSummary: "Complete 3 outings with high Trust" }
+    ],
+    legacy: [
+      { id: "mb-l1", category: "legacy", title: "More Than a Record Time", description: "Be remembered for both precision speed and heartfelt friendship." }
+    ],
+    potentialChallenges: ["Heavy stamina training demands for 3000m while keeping schedules human."],
+    keyRivalNames: ["Rice Shower"]
+  },
+  "mr-cb": {
+    career: [
+      { id: "mcb-c1", category: "career", title: "Free-Spirited Triple Crown", description: "Chase Satsuki Sho, Tokyo Yushun, and Kikuka Sho running strictly on joy!", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "mcb-c2", category: "career", title: "Tenno Sho (Autumn) Surge", description: "Sweep past every stunned favorite on Tokyo\u2019s 2000m championship straight.", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true },
+      { id: "mcb-c3", category: "career", title: "Run Unbound by Rules", description: "Deliver 3 exhilarating End-Closer victories on pure instinct.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "mcb-p1", category: "personal", title: "Wanderer\u2019s Sky & Open Maps", description: "Give her room to breathe instead of trapping her in rigid lectures.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "mcb-h1", category: "hidden", title: "Racing Because It\u2019s Alive", description: "Share a breathtaking finish where she grins wider than the cheering crowd.", conditionSummary: "Win the Tenno Sho (Autumn) or 3+ graded races" }
+    ],
+    legacy: [
+      { id: "mcb-l1", category: "legacy", title: "The Free Wind of Tracen", description: "Leave proof that absolute joy can conquer the Triple Crown itself." }
+    ],
+    potentialChallenges: ["Dislikes micromanagement; trust her instincts while keeping fitness crisp."],
+    keyRivalNames: ["Symboli Rudolf", "Katsuragi Ace"]
+  },
+  "nakayama-festa": {
+    career: [
+      { id: "nf-c1", category: "career", title: "Takarazuka Kinen High-Stakes Win", description: "Shock the odds in Hanshin\u2019s 2200m summer grand prix without flinching!", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
+      { id: "nf-c2", category: "career", title: "Gamble on the European Stage", description: "Take on ParisLongchamp\u2019s autumn turf across Prix Foy and the Prix de l\u2019Arc de Triomphe.", targetRaceId: "prix-arc-de-triomphe", targetRaceIds: ["prix-foy", "prix-arc-de-triomphe"], progressTarget: 2, isMandatory: true },
+      { id: "nf-c3", category: "career", title: "All-In Championship Streak", description: "Claim 3 thrilling victories where guts beat raw favorites.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "nf-p1", category: "personal", title: "Honest Stakes & Smart Recovery", description: "Respect the line between fearless courage and throwing away her health.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nf-h1", category: "hidden", title: "House Doesn\u2019t Always Win", description: "Land a stunning upset victory keeping calm under razor-thin odds.", conditionSummary: "Win the Takarazuka Kinen or an international race" }
+    ],
+    legacy: [
+      { id: "nf-l1", category: "legacy", title: "The Ultimate Gambler of Turf", description: "Leave a legend told whenever an underdog goes all-in and wins." }
+    ],
+    potentialChallenges: ["Thrives on tension but plays reckless when bored; stay steady and sharp."],
+    keyRivalNames: ["Orfevre", "Gold Ship", "Dream Journey"]
+  },
+  "narita-brian": {
+    career: [
+      { id: "nb-c1", category: "career", title: "Classic Triple Crown Rampage", description: "Devour Satsuki Sho, Tokyo Yushun, and Kikuka Sho with lone-wolf ferocity.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "nb-c2", category: "career", title: "Arima Kinen Dominance", description: "Tear past every challenger across Nakayama\u2019s 2500m winter test.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
+      { id: "nb-c3", category: "career", title: "Hanshin Daishoten Duel", description: "Answer every ounce of grit over Kyoto/Hanshin\u2019s grueling 3000m duel.", targetRaceId: "hanshin-daishoten", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "nb-p1", category: "personal", title: "Silent Respect With Biwa", description: "Accept quiet care from her sister and Trainer without snarling away rest.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nb-h1", category: "hidden", title: "Hunger Met by an Equal", description: "Discover a rival and partner worthy of every ounce of her fierce spirit.", conditionSummary: "Reach high Respect & win 3+ G1/graded races" }
+    ],
+    legacy: [
+      { id: "nb-l1", category: "legacy", title: "The Shadow Roll Monster", description: "Stand eternal among the fiercest Triple Crown legends ever known." }
+    ],
+    potentialChallenges: ["Zero patience for soft excuses or controlling rules; keep guidance blunt and fearless."],
+    keyRivalNames: ["Hishi Amazon", "Biwa Hayahide", "Mayano Top Gun"]
+  },
+  "narita-taishin": {
+    career: [
+      { id: "nt-c1", category: "career", title: "Strike Back in the Kikuka Sho", description: "Turn every doubt into fuel with a razor-sharp 3000m closing surge.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "nt-c2", category: "career", title: "Outkick BNW Rivals", description: "Stand tall beside Biwa Hayahide and Winning Ticket across classic stages.", rivalCharId: "winning-ticket", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "nt-c3", category: "career", title: "Prove Size Never Sets Limits", description: "Log 3 sharp End-Closer wins silencing every dismissive whisper.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "nt-p1", category: "personal", title: "Cool Trust Beneath the Guard", description: "Let her friends celebrate her without retreating into a solitary corner.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nt-h1", category: "hidden", title: "Smallest Frame, Loudest Finish", description: "Deliver a jaw-dropping late kick when the whole crowd wrote her off.", conditionSummary: "Win 3+ races with high Speed/Power and Trust" }
+    ],
+    legacy: [
+      { id: "nt-l1", category: "legacy", title: "Blade of Unyielding Pride", description: "Be remembered for proving determination outgrows any expectation." }
+    ],
+    potentialChallenges: ["Bristles at pity or patronizing praise; talk straight and respect her grit."],
+    keyRivalNames: ["Biwa Hayahide", "Winning Ticket"]
+  },
+  "narita-top-road": {
+    career: [
+      { id: "ntr-c1", category: "career", title: "Seize the Kikuka Sho Crown", description: "Earn her own gleaming G1 triumph across Kyoto\u2019s 3000m classic!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "ntr-c2", category: "career", title: "Hanshin Daishoten Statement", description: "Showcase textbook staying strength ahead of the spring championships.", targetRaceId: "hanshin-daishoten", progressTarget: 1 },
+      { id: "ntr-c3", category: "career", title: "Stand Equal to the 1999 Stars", description: "Battle TM Opera O and Admire Vega head-to-head without shrinking back.", rivalCharId: "tm-opera-o", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "ntr-p1", category: "personal", title: "Lead Her Own Story", description: "Stop calling herself a supporting character and embrace the spotlight she earned.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ntr-h1", category: "hidden", title: "Front Page Heroine", description: "Hear her hometown cheer as she finally stands at the center of the winner\u2019s circle.", conditionSummary: "Win the Kikuka Sho or earn 3+ graded wins" }
+    ],
+    legacy: [
+      { id: "ntr-l1", category: "legacy", title: "Honest Heart at the Summit", description: "Leave an inspiring story proving sincerity never stays second forever." }
+    ],
+    potentialChallenges: ["Burdened by wanting to never disappoint fans; remind her it\u2019s okay to lean on you."],
+    keyRivalNames: ["TM Opera O", "Admire Vega"]
+  },
+  "neo-universe": {
+    career: [
+      { id: "nu-c1", category: "career", title: "Satsuki Sho Signal", description: "Execute a celestial classic opener across Nakayama\u2019s 2000m turf.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "nu-c2", category: "career", title: "Tokyo Yushun (Derby) Orbit", description: "Claim Fuchu\u2019s 2400m crown in harmony with every star watching.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "nu-c3", category: "career", title: "Align the Classic Constellations", description: "Log 3 luminous turf victories honoring her unique view of time.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "nu-p1", category: "personal", title: "Grounded Anchors in This Timeline", description: "Enjoy quiet everyday warmth beside her Trainer without drifting too far away.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nu-h1", category: "hidden", title: "A Future Chosen Together", description: "Smile peacefully knowing this timeline is her very favorite one.", conditionSummary: "Win both Satsuki Sho & Derby or reach high Emotional Closeness" }
+    ],
+    legacy: [
+      { id: "nu-l1", category: "legacy", title: "Starlight Across Every Era", description: "Leave a gentle, cosmic mystery cherished by everyone she raced beside." }
+    ],
+    potentialChallenges: ["Speaks in dreamy cosmic metaphors; listen patiently to catch what she needs."],
+    keyRivalNames: ["Hishi Miracle", "Still in Love"]
+  },
+  "nice-nature": {
+    career: [
+      { id: "nn-c1", category: "career", title: "Break the Bronze Curse at Arima Kinen", description: "Turn Nakayama\u2019s familiar 2500m winter stage into her proudest triumph!", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "nn-c2", category: "career", title: "Kinko Sho / Kyoto Kinen Grit", description: "Prove she is far more than a charming supporting cast member.", targetRaceId: "all-comers", progressTarget: 1 },
+      { id: "nn-c3", category: "career", title: "Three Earned First-Place Ribbons", description: "Stack 3 victories that leave her genuinely speechless in the best way.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "nn-p1", category: "personal", title: "Stop Selling Herself Short", description: "Let herself dream bigger than third place during honest courtyard chats.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nn-h1", category: "hidden", title: "Everyone\u2019s Favorite #1", description: "Hear the whole shopping district erupt because she finally claimed gold.", conditionSummary: "Win the Arima Kinen or 3+ races with high Comfort" }
+    ],
+    legacy: [
+      { id: "nn-l1", category: "legacy", title: "Beloved Heart of Team Canopus", description: "Be cherished forever for wry warmth and relentless underdog grit." }
+    ],
+    potentialChallenges: ["Deflects ambition with cynical jokes; steady sincere belief breaks through gently."],
+    keyRivalNames: ["Tokai Teio", "Matikanetannhauser", "Ikuno Dictus"]
+  },
+  "nishino-flower": {
+    career: [
+      { id: "nf-fl-c1", category: "career", title: "Hanshin Juvenile Fillies Bloom", description: "Set a radiant early benchmark across 1600m turf with gentle speed.", targetRaceId: "hanshin-juvenile-fillies", progressTarget: 1 },
+      { id: "nf-fl-c2", category: "career", title: "Oka Sho Spring Blossom", description: "Unleash crisp pace acceleration across Hanshin\u2019s 1600m classic.", targetRaceId: "oka-sho", progressTarget: 1 },
+      { id: "nf-fl-c3", category: "career", title: "Sprinters Stakes Spark", description: "Bloom tallest over Nakayama\u2019s 1200m autumn championship.", targetRaceId: "sprinters-stakes", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "nf-fl-p1", category: "personal", title: "Tea & Teamwork Without Rush", description: "Keep her thoughtful Junior-Division spirit bright and well rested.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nf-fl-h1", category: "hidden", title: "Smallest Petal, Brightest Scent", description: "Surprise senior competitors by staying completely healthy and poised.", conditionSummary: "Win 2+ Sprint/Mile G1s with zero injuries" }
+    ],
+    legacy: [
+      { id: "nf-fl-l1", category: "legacy", title: "Tracen\u2019s Sweetest Prodigy", description: "Be remembered forever for kindness paired with sparkling classic speed." }
+    ],
+    potentialChallenges: ["Tries so hard to please everyone that she forgets to report tiredness; check energy proactively."],
+    keyRivalNames: ["Seiun Sky", "Sakura Bakushin O"]
+  },
+  "no-reason": {
+    career: [
+      { id: "nr-c1", category: "career", title: "Satsuki Sho Shockwave", description: "Charge out of nowhere to claim Nakayama\u2019s 2000m classic opener!", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "nr-c2", category: "career", title: "Conquer the Realm on Turf", description: "Build fierce ambition across classic 2000m\u20132400m showdowns.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "nr-c3", category: "career", title: "Three Unstoppable Triumphs", description: "Earn 3 graded victories proving passion needs no permission.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "nr-p1", category: "personal", title: "Channel Bold Chaos Smartly", description: "Focus dramatic ambition into crisp gate breaks and clean pacing.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nr-h1", category: "hidden", title: "Clean Break From the Gate", description: "Stay composed at the start line and turn raw power into flawless execution.", conditionSummary: "Win the Satsuki Sho with high Wit & Power" }
+    ],
+    legacy: [
+      { id: "nr-l1", category: "legacy", title: "Dreamer Who Needed No Excuse", description: "Inspire bold challengers to chase impossible dreams purely for the thrill." }
+    ],
+    potentialChallenges: ["Explosive enthusiasm risks messy starts; steady Wit training pays huge dividends."],
+    keyRivalNames: ["Symboli Kris S", "Tanino Gimlet"]
+  },
+  "north-flight": {
+    career: [
+      { id: "nfl-c1", category: "career", title: "Yasuda Kinen Runway", description: "Shine brightest down Tokyo\u2019s 1600m championship straight.", targetRaceId: "yasuda-kinen", progressTarget: 1 },
+      { id: "nfl-c2", category: "career", title: "Mile Championship Sweep", description: "Pair spring and autumn 1600m supremacy in flawless style.", targetRaceId: "mile-championship", progressTarget: 1 },
+      { id: "nfl-c3", category: "career", title: "Outshine Sakura Bakushin O", description: "Go toe-to-toe across Japan\u2019s fastest Sprint/Mile clash.", rivalCharId: "sakura-bakushin-o", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "nfl-p1", category: "personal", title: "Style Polished Off-Camera", description: "Balance radiant fashion flair with quiet recovery routines after big miles.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "nfl-h1", category: "hidden", title: "Queen of the Golden Mile", description: "Claim both the Yasuda Kinen and Mile Championship in unforgettable fashion.", conditionSummary: "Win 2+ Mile G1s with high Speed & mood" }
+    ],
+    legacy: [
+      { id: "nfl-l1", category: "legacy", title: "Timeless Radiance of 1600m", description: "Leave an exquisite mile record admired by fashionistas and purists alike." }
+    ],
+    potentialChallenges: ["Demands crisp recovery to keep peak sharpness across spring and autumn miles."],
+    keyRivalNames: ["Sakura Bakushin O", "Gold City"]
+  },
+  "oguri-cap": {
+    career: [
+      { id: "oc-c1", category: "career", title: "Claim the Mile Championship", description: "Prove her unstoppable versatility across Kyoto\u2019s 1600m autumn championship.", targetRaceId: "mile-championship", progressTarget: 1 },
+      { id: "oc-c2", category: "career", title: "Yasuda Kinen Speed Benchmark", description: "Unleash blistering straight-line acceleration over Tokyo\u2019s 1600m turf.", targetRaceId: "yasuda-kinen", progressTarget: 1 },
+      { id: "oc-c3", category: "career", title: "Arima Kinen Miracle Finale", description: "Deliver a roaring Christmas triumph answering every fan across Japan!", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "oc-p1", category: "personal", title: "Generous Cafeteria Budget", description: "Balance legendary post-race appetites with steady recovery routines and warm company.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "oc-h1", category: "hidden", title: "Cinderella Gray Unforgotten", description: "Turn regional pride into a nationwide phenomenon across Dirt and Turf.", conditionSummary: "Win the Arima Kinen or achieve 4+ career victories" }
+    ],
+    legacy: [
+      { id: "oc-l1", category: "legacy", title: "The People\u2019s Gray Monster", description: "Be cherished forever for uniting an entire nation behind one honest stride." }
+    ],
+    potentialChallenges: ["Appetite is bottomless; keep cafeteria bills and stamina blocks balanced cleanly."],
+    keyRivalNames: ["Tamamo Cross", "Super Creek", "Inari One"]
+  },
+  "orfevre": {
+    career: [
+      { id: "orf-c1", category: "career", title: "Claim the Classic Triple Crown", description: "Reign across Satsuki Sho, Tokyo Yushun (Derby), and Kikuka Sho.", targetRaceId: "kikuka-sho", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "orf-c2", category: "career", title: "Arima Kinen Coronation", description: "Command Nakayama\u2019s grand winter finale with tyrant-like authority.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true },
+      { id: "orf-c3", category: "career", title: "Prix de l\u2019Arc de Triomphe", description: "Lead a bold European campaign to ParisLongchamp\u2019s supreme 2400m G1.", targetRaceId: "prix-arc-de-triomphe", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "orf-p1", category: "personal", title: "Tame the Golden Flame", description: "Channel volatile brilliance into disciplined international focus.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "orf-h1", category: "hidden", title: "Crown Beyond the Horizon", description: "Stand undefeated beside her Trainer at ParisLongchamp.", conditionSummary: "Win the Prix de l\u2019Arc de Triomphe or reach high Respect" }
+    ],
+    legacy: [
+      { id: "orf-l1", category: "legacy", title: "The Golden Sovereign", description: "Carve a fiercely unforgettable legend across Japan and France." }
+    ],
+    potentialChallenges: ["Longchamp\u2019s heavy turf and fierce temperament demand patient acclimation."],
+    keyRivalNames: ["Gentildonna", "Gold Ship", "Win Variation"]
+  },
+  "phalaenopsis": {
+    career: [
+      { id: "phl-c1", category: "career", title: "Queen Elizabeth II Cup Triumph", description: "Bloom fiercely across Kyoto\u2019s 2200m autumn championship.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1, isMandatory: true },
+      { id: "phl-c2", category: "career", title: "Challenge the Classic Tiara Route", description: "Prove fierce battlefield elegance across Shuka Sho and Rose Stakes.", targetRaceId: "shuka-sho", targetRaceIds: ["rose-stakes", "shuka-sho"], progressTarget: 2, isMandatory: true },
+      { id: "phl-c3", category: "career", title: "Mow Down Every Doubt", description: "Earn 3 gritty graded turf victories refusing to yield an inch.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "phl-p1", category: "personal", title: "Quiet Peace Beyond the Battlefield", description: "Set aside heavy armor during calm afternoons beside Samson Big and teammates.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "phl-h1", category: "hidden", title: "Orchid Unbroken by Storm", description: "Stand radiant and proud claiming Kyoto\u2019s autumn crown.", conditionSummary: "Win the Queen Elizabeth II Cup or reach high Guts" }
+    ],
+    legacy: [
+      { id: "phl-l1", category: "legacy", title: "Flower of the Battlefield", description: "Be remembered for fearless grace that shattered every chain before her." }
+    ],
+    potentialChallenges: ["Carries intense fighting focus; ensure real downtime cools her stride between races."],
+    keyRivalNames: ["Samson Big", "Biwa Hayahide"]
+  },
+  "red-desire": {
+    career: [
+      { id: "rd-c1", category: "career", title: "Shuka Sho Redemption", description: "Outkick Buena Vista down Kyoto\u2019s 2000m autumn classic straight!", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "rd-c2", category: "career", title: "Challenge the Japan Cup Field", description: "Stand unyielding across Tokyo\u2019s 2400m international stage.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "rd-c3", category: "career", title: "Unbending Classic Form", description: "Claim 3 graded victories forging her own path through fierce rivals.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "rd-p1", category: "personal", title: "Resolve Without Rigidity", description: "Share candid check-ins alongside Admire Groove without bearing every burden silently.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "rd-h1", category: "hidden", title: "Savior\u2019s Quiet Dawn", description: "Turn every silver heartache against Buena Vista into a resounding triumph.", conditionSummary: "Win the Shuka Sho with high Trust & Guts" }
+    ],
+    legacy: [
+      { id: "rd-l1", category: "legacy", title: "Scarlet Saint of Determination", description: "Prove steadfast conviction shines brightest across every trial." }
+    ],
+    potentialChallenges: ["Pushes hard after rival clashes; monitor recovery energy carefully."],
+    keyRivalNames: ["Buena Vista", "Admire Groove"]
+  },
+  "rhein-kraft": {
+    career: [
+      { id: "rk-c1", category: "career", title: "Oka Sho Sunshine Crown", description: "Capture Hanshin\u2019s 1600m classic opener with radiant determination!", targetRaceId: "oka-sho", progressTarget: 1 },
+      { id: "rk-c2", category: "career", title: "NHK Mile Cup Triumph", description: "Take command down Tokyo\u2019s 1600m straight claiming her second spring G1.", targetRaceId: "nhk-mile-cup", progressTarget: 1 },
+      { id: "rk-c3", category: "career", title: "Shine With the 2005 Trio", description: "Share brilliant turf milestones alongside Cesario and Air Messiah.", rivalCharId: "cesario", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "rk-p1", category: "personal", title: "Bright Letters for Tomorrow", description: "Keep her glowing optimism grounded with regular rest and warm friendship outings.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "rk-h1", category: "hidden", title: "A Future Still Shining", description: "Complete a radiant spring-to-autumn campaign healthy and smiling beside her friends.", conditionSummary: "Win both Oka Sho & NHK Mile Cup or stay injury-free" }
+    ],
+    legacy: [
+      { id: "rk-l1", category: "legacy", title: "Sunlight of the 2005 Classics", description: "Leave a luminous smile that warms every generation who watches her run." }
+    ],
+    potentialChallenges: ["Hides fatigue behind bright cheers; double-check energy before intense mile sessions."],
+    keyRivalNames: ["Cesario", "Air Messiah", "Daring Heart"]
+  },
+  "rice-shower": {
+    career: [
+      { id: "rs-c1", category: "career", title: "Kikuka Sho Breakthrough", description: "Build Stamina and Guts to prove herself on Kyoto\u2019s 3000m classic stage.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "rs-c2", category: "career", title: "Tenno Sho (Spring) Resolve", description: "Outlast Kyoto\u2019s 3200m marathon turning whispers into thunderous applause.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "rs-c3", category: "career", title: "Run for Everyone\u2019s Cheers", description: "Earn 3 decisive wins proving perseverance changes hearts.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "rs-p1", category: "personal", title: "Quiet Self-Confidence", description: "Overcome self-doubt through gentle encouragement and reliable pacing.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "rs-h1", category: "hidden", title: "Blue Rose Heroine", description: "Collect victories while keeping morale steady and feeling cherished.", conditionSummary: "Reach high Comfort & win 3 races" }
+    ],
+    legacy: [
+      { id: "rs-l1", category: "legacy", title: "A Heel Who Became a Hero", description: "Leave a gentle legacy proving courage transforms boos into adoration." }
+    ],
+    potentialChallenges: ["Needs gentle reassurance when morale dips after tough races."],
+    keyRivalNames: ["Mihono Bourbon", "Mejiro McQueen"]
+  },
+  "rose-kingdom": {
+    career: [
+      { id: "rsk-c1", category: "career", title: "Asahi Hai Futurity Crown", description: "Carry his family\u2019s rose banner across the juvenile mile championship.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "rsk-c2", category: "career", title: "Japan Cup Determination", description: "Battle through Tokyo\u2019s 2400m international showdown with royal poise.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "rsk-c3", category: "career", title: "Kobe Shimbun Hai Benchmark", description: "Display crisp classic pacing across Hanshin\u2019s key 2400m trial.", targetRaceId: "kobe-shimbun-hai", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "rsk-p1", category: "personal", title: "Honoring the Family Crest Gently", description: "Balance noble duty with relaxed laughs beside Victoire Pisa and Eishin Flash.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "rsk-h1", category: "hidden", title: "A Rose Without Thorns", description: "Claim the Japan Cup proud of his own relentless stride.", conditionSummary: "Win the Japan Cup or earn 3+ graded wins" }
+    ],
+    legacy: [
+      { id: "rsk-l1", category: "legacy", title: "Prince of Perseverance", description: "Leave behind a cherished legacy of dignity and hard-earned silver-to-gold grit." }
+    ],
+    potentialChallenges: ["Carries lofty family expectations; celebrate progress steadily after tough finishes."],
+    keyRivalNames: ["Victoire Pisa", "Eishin Flash"]
+  },
+  "royce-and-royce": {
+    career: [
+      { id: "rr-c1", category: "career", title: "Challenge the Classic Route", description: "Chase Satsuki Sho and Tokyo Yushun with bold tactical ambition.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
+      { id: "rr-c2", category: "career", title: "St. Lite Kinen Statement", description: "Prove unique perspective wins races across Nakayama\u2019s 2200m trial.", targetRaceId: "st-lite-kinen", progressTarget: 1, isMandatory: true },
+      { id: "rr-c3", category: "career", title: "Claim Her Own Legend", description: "Log 3 crisp graded wins earning headlines on her own terms.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "rr-p1", category: "personal", title: "Self-Produced Victory Scrapbook", description: "Channel flashy originality into disciplined fundamentals that hold past the curve.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "rr-h1", category: "hidden", title: "Substance Behind the Spotlight", description: "Turn bold bravado into an unmistakable championship performance.", conditionSummary: "Win 3+ races with high Wit & Trust" }
+    ],
+    legacy: [
+      { id: "rr-l1", category: "legacy", title: "Unforgettable Dark-Horse Legend", description: "Show every generation that bold self-belief turns heads at the wire." }
+    ],
+    potentialChallenges: ["Gets carried away chasing flashy headlines; anchor plans in steady pacing."],
+    keyRivalNames: ["Biwa Hayahide", "Winning Ticket", "Narita Taishin"]
+  },
+  "rulership": {
+    career: [
+      { id: "rl-c1", category: "career", title: "American Jockey Club Cup Command", description: "Execute flawless board-game strategy across Nakayama\u2019s 2200m G2 fixture.", targetRaceId: "american-jcc", progressTarget: 1 },
+      { id: "rl-c2", category: "career", title: "Nikkei Shinshun Hai & Naruo Kinen", description: "Build tactical momentum across 2000m\u20132400m Japanese graded fixtures.", targetRaceId: "nikkei-shinshun-hai", progressTarget: 1 },
+      { id: "rl-c3", category: "career", title: "Hong Kong QEII Cup Conquest", description: "Deliver a commanding overseas triumph in Sha Tin\u2019s 2000m Queen Elizabeth II Cup (G1).", targetRaceId: "hk-qeii-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "rl-p1", category: "personal", title: "Composure When the Glass Cracks", description: "Share candid strategic talks and headset-calm breaks without sulking after a minor slip.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "rl-h1", category: "hidden", title: "Checkmate Beyond Fragile Pride", description: "Bounce back stronger after a setback through mutual clarity and steady respect.", conditionSummary: "Win the HK QEII Cup or reach strong Respect & Intellectual Connection" }
+    ],
+    legacy: [
+      { id: "rl-l1", category: "legacy", title: "Sovereign Tactician of Sha Tin", description: "Leave a towering legacy forged from shrewd planning and genuine resilience." }
+    ],
+    potentialChallenges: ["Glass-hearted pride reels after unexpected setbacks; steady reassurance gets her back on the board fast."],
+    keyRivalNames: ["Orfevre", "Epiphaneia", "Admire Groove"]
+  },
+  "sakura-bakushin-o": {
+    career: [
+      { id: "sbo-c1", category: "career", title: "Back-to-Back Sprinters Stakes", description: "Lead the charge screaming down Nakayama\u2019s 1200m sprint championship!", targetRaceId: "sprinters-stakes", progressTarget: 1 },
+      { id: "sbo-c2", category: "career", title: "Takamatsunomiya Kinen Dash", description: "Dominate Chukyo\u2019s 1200m straight at FULL BAKUSHIN SPEED!", targetRaceId: "takamatsunomiya-kinen", progressTarget: 1 },
+      { id: "sbo-c3", category: "career", title: "Three Lightning Sprint Wins", description: "Outrun every challenger in pure 1200m\u20131400m brilliance.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sbo-p1", category: "personal", title: "Class Rep Duties & Smart Pacing", description: "Help classmates enthusiastically while learning 1200m is her true kingdom.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sbo-h1", category: "hidden", title: "1200m Queen Unrivaled", description: "Accept with a huge grin that mastering sprints makes her truly unbeatable.", conditionSummary: "Win Sprinters Stakes with high Speed & Trust" }
+    ],
+    legacy: [
+      { id: "sbo-l1", category: "legacy", title: "Pure Bakushin Legend", description: "Leave an electrifying banner of enthusiasm and record sprint speed." }
+    ],
+    potentialChallenges: ["Keep her cheerfully focused on Sprint/Mile targets rather than 3200m fantasies."],
+    keyRivalNames: ["North Flight", "Nishino Flower", "Biko Pegasus"]
+  },
+  "sakura-chitose-o": {
+    career: [
+      { id: "sco-c1", category: "career", title: "Tenno Sho (Autumn) Masterstroke", description: "Claim Tokyo\u2019s 2000m championship with serene sage-like composure.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "sco-c2", category: "career", title: "American JCC Precision", description: "Outthink the 2200m winter field through spotless pacing.", targetRaceId: "american-jcc", progressTarget: 1 },
+      { id: "sco-c3", category: "career", title: "Steady Wisdom on Turf", description: "Secure 3 graded victories powered by balanced health and intellect.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sco-p1", category: "personal", title: "Food as Medicine Rituals", description: "Share thoughtful herbal meals and calm tea discussions keeping everyone healthy.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sco-h1", category: "hidden", title: "Calm Mind, Swift Finish", description: "Claim a major G1 title without slipping into fatigue or stress.", conditionSummary: "Win the Tenno Sho (Autumn) with zero injuries" }
+    ],
+    legacy: [
+      { id: "sco-l1", category: "legacy", title: "The Composed Sage of Tracen", description: "Leave proof that harmony of body and mind outperforms frantic rushing." }
+    ],
+    potentialChallenges: ["Needs well-paced recovery nutrition; never rush heavy double-blocks unnecessarily."],
+    keyRivalNames: ["Sakura Laurel", "Bubble Gum Fellow"]
+  },
+  "sakura-chiyono-o": {
+    career: [
+      { id: "sch-c1", category: "career", title: "Tokyo Yushun (Derby) Dream", description: "Deliver Maruzensky\u2019s honored heritage down Fuchu\u2019s 2400m straight!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "sch-c2", category: "career", title: "Asahi Hai Futurity Start", description: "Capture juvenile mile glory launching an earnest classic journey.", targetRaceId: "asahi-hai-futurity-stakes", progressTarget: 1 },
+      { id: "sch-c3", category: "career", title: "Honest Effort Streak", description: "Earn 3 hard-working turf victories fulfilling every notebook goal.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sch-p1", category: "personal", title: "Training Notebooks & Cherry Blossoms", description: "Balance diligent study with relaxing walks alongside Mejiro Ardan and Yaeno Muteki.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sch-h1", category: "hidden", title: "Blossoming on Derby Day", description: "Outkick a fierce 1988 classic field with sincere unyielding heart.", conditionSummary: "Win the Tokyo Yushun or reach high Trust & Guts" }
+    ],
+    legacy: [
+      { id: "sch-l1", category: "legacy", title: "Sincere Heart of Springtime", description: "Inspire rookies forever with earnest sweat and honest admiration." }
+    ],
+    potentialChallenges: ["Tends to overthink mistakes in her journal; steady praise builds huge momentum."],
+    keyRivalNames: ["Yaeno Muteki", "Mejiro Ardan", "Maruzensky"]
+  },
+  "sakura-laurel": {
+    career: [
+      { id: "sl-c1", category: "career", title: "Tenno Sho (Spring) Miracle Comeback", description: "Rise past every setback to claim Kyoto\u2019s 3200m crown!", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "sl-c2", category: "career", title: "Arima Kinen Winter Bloom", description: "Conquer Nakayama\u2019s 2500m grand finale with serene determination.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "sl-c3", category: "career", title: "Outlast the 1996 Legends", description: "Stand toe-to-toe against Narita Brian, Mayano Top Gun, and Marvelous Sunday.", rivalCharId: "narita-brian", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "sl-p1", category: "personal", title: "Patience Through Winter", description: "Protect fragile momentum with smart rest days until the sakura bloom.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sl-h1", category: "hidden", title: "Spring Returns After Every Snow", description: "Claim both Tenno Sho (Spring) and Arima Kinen while staying healthy.", conditionSummary: "Win 2+ major stayer G1s with zero injuries" }
+    ],
+    legacy: [
+      { id: "sl-l1", category: "legacy", title: "Gentle Flower of Persistence", description: "Prove winter delays never defeat a patient, unbreakable heart." }
+    ],
+    potentialChallenges: ["Never gamble injured legs for an extra drill; steady care pays legendary returns."],
+    keyRivalNames: ["Narita Brian", "Mayano Top Gun", "Marvelous Sunday"]
+  },
+  "samson-big": {
+    career: [
+      { id: "sb-c1", category: "career", title: "Challenge the Classic Giants", description: "Face Narita Brian and Phalaenopsis fearlessly across classic turf routes.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "sb-c2", category: "career", title: "Earn Her Breakthrough Graded Win", description: "Shock the odds down the stretch refusing to let size define her ceiling.", targetRaceId: "kisaragi-sho", progressTarget: 1 },
+      { id: "sb-c3", category: "career", title: "Three Giant-Hearted Runs", description: "Stack 3 gritty victories showing unstoppable courage every gate.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sb-p1", category: "personal", title: "Big Dreams, Steady Steps", description: "Channel huge heart into sustainable energy habits alongside Haru Urara.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sb-h1", category: "hidden", title: "Little Giant\u2019s Roar", description: "Pull off a cheering upset against taller favorites with pure guts.", conditionSummary: "Win 3+ races with high Guts & Trust" }
+    ],
+    legacy: [
+      { id: "sb-l1", category: "legacy", title: "Heart Bigger Than Any Stadium", description: "Inspire every underdog to step into the biggest gate smiling." }
+    ],
+    potentialChallenges: ["Small frame tires fast in high-power drills; alternate recovery days thoughtfully."],
+    keyRivalNames: ["Phalaenopsis", "Narita Brian"]
+  },
+  "satono-crown": {
+    career: [
+      { id: "sc-c1", category: "career", title: "Takarazuka Kinen Magic", description: "Conjure a dazzling upset over Hanshin\u2019s 2200m summer grand prix!", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "sc-c2", category: "career", title: "Kyoto Kinen / Autumn Stage", description: "Prove reliable elite poise across tough yielding turf fixtures.", targetRaceId: "kyoto-daishoten", progressTarget: 1 },
+      { id: "sc-c3", category: "career", title: "Stand Tall Beside Kitasan", description: "Trade fireworks against Kitasan Black and Duramente across 2000m\u20132400m.", rivalCharId: "kitasan-black", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "sc-p1", category: "personal", title: "Big-Sister Poise & Magic Tricks", description: "Guide Satono Diamond warmly while carving out calm breathing room for herself.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sc-h1", category: "hidden", title: "Crown Pulled From the Hat", description: "Claim a breathtaking G1 upset when heavy turf turns fierce.", conditionSummary: "Win the Takarazuka Kinen or reach high Respect" }
+    ],
+    legacy: [
+      { id: "sc-l1", category: "legacy", title: "Magician of the Satono Banner", description: "Leave proof that sharp preparation creates magic when it matters most." }
+    ],
+    potentialChallenges: ["Quietly bears pressure for the Satono family; celebrate her individual flair."],
+    keyRivalNames: ["Kitasan Black", "Duramente", "Satono Diamond"]
+  },
+  "satono-diamond": {
+    career: [
+      { id: "sd-c1", category: "career", title: "Shatter the Jinx: Kikuka Sho", description: "Claim Kyoto\u2019s 3000m autumn classic granting the Satono house its first G1!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "sd-c2", category: "career", title: "Arima Kinen Coronation", description: "Run down Kitasan Black in Nakayama\u2019s unforgettable 2500m winter duel!", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "sd-c3", category: "career", title: "Tenno Sho (Spring) Endurance", description: "Test diamond-hard resolve over Kyoto\u2019s grueling 3200m test.", targetRaceId: "tenno-sho-spring", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "sd-p1", category: "personal", title: "Curiosity Beyond the Estate", description: "Enjoy playful campus discoveries while keeping her eyes fixed on G1 gold.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sd-h1", category: "hidden", title: "Diamond Uncut by Any Jinx", description: "Shatter every superstition with clean victories in Kikuka Sho & Arima Kinen.", conditionSummary: "Win 2+ Long/Medium G1s with high Trust" }
+    ],
+    legacy: [
+      { id: "sd-l1", category: "legacy", title: "Hardest Will on the Turf", description: "Leave an unbreakable shine across the history of the Satono banner." }
+    ],
+    potentialChallenges: ["Refuses to let jinxes scare her, yet pushes quietly hard to prove herself."],
+    keyRivalNames: ["Kitasan Black", "Mejiro McQueen", "Satono Crown"]
+  },
+  "seeking-the-pearl": {
+    career: [
+      { id: "stp-c1", category: "career", title: "Sharpen World-Class Speed", description: "Win 2 domestic sprint/mile outings to earn European notice.", progressTarget: 2 },
+      { id: "stp-c2", category: "career", title: "NHK Mile Cup Trailblazer", description: "Establish dazzling 1600m velocity on Tokyo\u2019s spring stage.", targetRaceId: "nhk-mile-cup", progressTarget: 1 },
+      { id: "stp-c3", category: "career", title: "Prix Maurice de Gheest", description: "Make history down Deauville\u2019s 1300m Normandy straight.", targetRaceId: "prix-maurice-de-gheest", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "stp-p1", category: "personal", title: "Boldness Without Borders", description: "Approach new tracks and international crowds with sparkling confidence.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "stp-h1", category: "hidden", title: "Trailblazer of Deauville", description: "Claim Japan\u2019s iconic European straight-course breakthrough.", conditionSummary: "Win Prix Maurice de Gheest" }
+    ],
+    legacy: [
+      { id: "stp-l1", category: "legacy", title: "First Jewel in France", description: "Open the gates of European Group 1 glory for generations to follow." }
+    ],
+    potentialChallenges: ["Adapting explosive turf speed to Europe\u2019s undulating straight courses."],
+    keyRivalNames: ["Taiki Shuttle", "El Condor Pasa"]
+  },
+  "seiun-sky": {
+    career: [
+      { id: "ss-c1", category: "career", title: "Satsuki Sho Sly Escape", description: "Outsmart the entire classic pack with a brilliant front-running getaway!", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "ss-c2", category: "career", title: "Kikuka Sho Record Breakaway", description: "Lull Kyoto\u2019s 3000m field to sleep before dropping a lethal final kick!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "ss-c3", category: "career", title: "Outwit the Golden Generation", description: "Stay one clever step ahead of Special Week and King Halo.", rivalCharId: "special-week", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "ss-p1", category: "personal", title: "Fishing Rods & Quiet Schemes", description: "Balance lazy-looking riverbank naps with razor-sharp race-day tactics.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ss-h1", category: "hidden", title: "Cloud Nobody Could Catch", description: "Deliver a spotless double escape across Satsuki Sho and Kikuka Sho.", conditionSummary: "Win 2+ G1s with high Wit & Front speed" }
+    ],
+    legacy: [
+      { id: "ss-l1", category: "legacy", title: "Trickster Genius of 1998", description: "Prove cleverness and daring beats raw brute strength on any day." }
+    ],
+    potentialChallenges: ["Plays aloof to dodge boring drills; frame workouts as games of wit."],
+    keyRivalNames: ["Special Week", "King Halo", "Grass Wonder"]
+  },
+  "shinko-windy": {
+    career: [
+      { id: "sw-c1", category: "career", title: "February Stakes Mischief Run", description: "Shock Tokyo\u2019s 1600m dirt field with wild sand speed!", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "sw-c2", category: "career", title: "Negishi Stakes Warm-Up", description: "Blast down Tokyo\u2019s 1400m dirt sprint stealing every glance.", targetRaceId: "negishi-stakes", progressTarget: 1 },
+      { id: "sw-c3", category: "career", title: "Three Wild Dirt Wins", description: "Turn prankster energy into undeniable sand championships.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sw-p1", category: "personal", title: "No Biting During Paddock Check", description: "Channel mischievous energy into clean competitive fire and friendly laughs.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sw-h1", category: "hidden", title: "Surprisingly Dependable Partner", description: "Earn genuine admiration when she stops pranking long enough to win big.", conditionSummary: "Win the February Stakes with steady Trust" }
+    ],
+    legacy: [
+      { id: "sw-l1", category: "legacy", title: "Feisty Hurricane of the Dirt", description: "Be remembered for unforgettable laughs and blazing 1600m grit." }
+    ],
+    potentialChallenges: ["Loves getting reactions with pranks; stay firm, amused, and consistent."],
+    keyRivalNames: ["Smart Falcon", "Agnes Digital"]
+  },
+  "silence-suzuka": {
+    career: [
+      { id: "sz-c1", category: "career", title: "Command the Front at Mainichi Okan", description: "Take uncontested lead on Tokyo\u2019s 1800m turf showing pure solitude at the front.", targetRaceId: "mainichi-okan", progressTarget: 1 },
+      { id: "sz-c2", category: "career", title: "Takarazuka Kinen Horizon", description: "Unleash breathtaking front-running grace across Hanshin\u2019s 2200m grand prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "sz-c3", category: "career", title: "Run Unbroken Through Autumn", description: "Finish healthy past Tenno Sho (Autumn) rewriting history together!", targetRaceId: "tenno-sho-autumn", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "sz-p1", category: "personal", title: "Shared Views Past the Rail", description: "Enjoy quiet wind-swept walks beside Special Week and her Trainer.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sz-h1", category: "hidden", title: "Beyond the Sound Barrier", description: "Claim an unblemished front-running triumph keeping her completely safe and strong.", conditionSummary: "Win Tenno Sho (Autumn) with zero injuries" }
+    ],
+    legacy: [
+      { id: "sz-l1", category: "legacy", title: "Eternal Otherworldly Front-Runner", description: "Leave an unforgettable emerald blur shining forever at the very front." }
+    ],
+    potentialChallenges: ["Always guard leg safety aggressively during high-speed autumn stretches."],
+    keyRivalNames: ["Special Week", "Air Groove", "Taiki Shuttle"]
+  },
+  "sirius-symboli": {
+    career: [
+      { id: "ssy-c1", category: "career", title: "Claim the Tokyo Yushun (Derby)", description: "Deliver a roaring star\u2019s victory down Fuchu\u2019s 2400m straight!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "ssy-c2", category: "career", title: "Challenge the Symboli Crest", description: "Test her swagger against Symboli Rudolf across premier turf fixtures.", rivalCharId: "symboli-rudolf", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "ssy-c3", category: "career", title: "World-Class Star Campaign", description: "Stack 3 fierce victories proving charisma meets raw stamina.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ssy-p1", category: "personal", title: "Honest Ambition Beneath Swagger", description: "Show the loyalty hiding behind her teasing Lone-Star exterior.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ssy-h1", category: "hidden", title: "Brightest Star Without a Crown", description: "Earn respect across Japan and beyond on her own defiant terms.", conditionSummary: "Win the Tokyo Yushun or reach high Respect & Trust" }
+    ],
+    legacy: [
+      { id: "ssy-l1", category: "legacy", title: "Rebel Star of the Symbolis", description: "Leave proof that chasing the widest sky beats playing it safe." }
+    ],
+    potentialChallenges: ["Rebels against stuffy lectures; match her bluntness with steady confidence."],
+    keyRivalNames: ["Symboli Rudolf", "Mr. C.B.", "Nakayama Festa"]
+  },
+  "smart-falcon": {
+    career: [
+      { id: "sf-c1", category: "career", title: "February Stakes Umadol Debut", description: "Lead wire-to-wire lighting up Tokyo\u2019s 1600m dirt stage for her fans!", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "sf-c2", category: "career", title: "Champions Cup Concert", description: "Hold off every sand challenger across Chukyo\u2019s 1800m winter showcase.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "sf-c3", category: "career", title: "Dirt Queen\u2019s Unbroken Streak", description: "Collect 3 dazzling dirt wins keeping fanservice radiant at every turn.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sf-p1", category: "personal", title: "Live Prep & Real Rest", description: "Balance idol choreography and fan letters with genuine leg recovery.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sf-h1", category: "hidden", title: "Sold-Out Sand Stage", description: "Win the crowd over proving Dirt Umadols pack unstoppable championship speed.", conditionSummary: "Win 3+ dirt races with peak mood" }
+    ],
+    legacy: [
+      { id: "sf-l1", category: "legacy", title: "Top Umadol of the Dirt", description: "Be loved forever for sparkling smiles matched by relentless front speed." }
+    ],
+    potentialChallenges: ["Overbooks concerts and fan meets; protect sleep before major dirt G1s."],
+    keyRivalNames: ["Copano Rickey", "Espoir City", "Eishin Flash"]
+  },
+  "sounds-of-earth": {
+    career: [
+      { id: "soe-c1", category: "career", title: "Break Through in the Arima Kinen", description: "Turn every haunting second-place chord into Nakayama\u2019s grand finale crescendo!", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "soe-c2", category: "career", title: "Kikuka Sho Ensemble", description: "Harmonize patience and late surge across Kyoto\u2019s 3000m classic.", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "soe-c3", category: "career", title: "Score Three Winning Movements", description: "Claim 3 turf wins turning silver virtuosity into gold.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "soe-p1", category: "personal", title: "Duet Rehearsals After Dusk", description: "Share expressive musical enthusiasm keeping practice vibrant and inspired.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "soe-h1", category: "hidden", title: "Standing Ovation at Last", description: "Finally step to the top podium after pouring soul into every race.", conditionSummary: "Win the Arima Kinen or Kikuka Sho" }
+    ],
+    legacy: [
+      { id: "soe-l1", category: "legacy", title: "Maestro of the Silver Strings", description: "Be remembered for magnificent duels that elevated every champion she faced." }
+    ],
+    potentialChallenges: ["Emotional highs and lows swing hard after tight losses; keep tempo balanced."],
+    keyRivalNames: ["Duramente", "Kitasan Black"]
+  },
+  "special-week": {
+    career: [
+      { id: "spw-c1", category: "career", title: "Claim the Tokyo Yushun (Derby)", description: "Fulfill her promise to both mothers down Fuchu\u2019s 2400m classic straight!", targetRaceId: "tokyo-yushun", progressTarget: 1, isMandatory: true },
+      { id: "spw-c2", category: "career", title: "Tenno Sho Double Glory", description: "Dominate both Spring (3200m) and Autumn (2000m) championships.", targetRaceId: "tenno-sho-autumn", targetRaceIds: ["tenno-sho-spring", "tenno-sho-autumn"], progressTarget: 2, isMandatory: true },
+      { id: "spw-c3", category: "career", title: "Japan Cup #1 in Japan", description: "Defeat the world\u2019s finest challengers for her dream banner!", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "spw-p1", category: "personal", title: "Letters Home & Shared Meals", description: "Keep her big country heart warm beside Suzuka and the Golden Generation.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "spw-h1", category: "hidden", title: "Supreme General of Japan", description: "Rise from nervous rookie to the unmistakable #1 Umamusume in Japan.", conditionSummary: "Win both Tokyo Yushun and Japan Cup" }
+    ],
+    legacy: [
+      { id: "spw-l1", category: "legacy", title: "Pure-Hearted Champion of 1998", description: "Leave an inspiring beacon shining brightly for every girl from the countryside." }
+    ],
+    potentialChallenges: ["Eats generously when cheering up; balance big dinners with sharp conditioning."],
+    keyRivalNames: ["Silence Suzuka", "Grass Wonder", "El Condor Pasa"]
+  },
+  "stay-gold": {
+    career: [
+      { id: "sg-c1", category: "career", title: "Stay the Long Road", description: "Build resilience across demanding domestic 2000m\u20132500m fixtures.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "sg-c2", category: "career", title: "Nikkei Shinshun Hai Breakthrough", description: "Sharpen that fiery closing surge over Kyoto\u2019s 2400m turf.", targetRaceId: "nikkei-shinshun-hai", progressTarget: 1 },
+      { id: "sg-c3", category: "career", title: "Hong Kong Vase Finale", description: "Deliver an unforgettable late surge in Sha Tin\u2019s 2400m G1.", targetRaceId: "hk-vase", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "sg-p1", category: "personal", title: "Wanderer\u2019s Heart", description: "Balance restless curiosity across tracks with dependable recovery habits.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sg-h1", category: "hidden", title: "Golden Finish Overseas", description: "Turn every near-miss into a triumphant finale across the sea.", conditionSummary: "Win the Hong Kong Vase" }
+    ],
+    legacy: [
+      { id: "sg-l1", category: "legacy", title: "A Traveler Remembered Forever", description: "Leave an adventurous legacy echoed by bold challengers like Orfevre and Gold Ship." }
+    ],
+    potentialChallenges: ["Prefers staying sharp without overtraining before international flights."],
+    keyRivalNames: ["Orfevre", "Gold Ship", "Dream Journey"]
+  },
+  "still-in-love": {
+    career: [
+      { id: "sil-c1", category: "career", title: "Claim the Fillies\u2019 Triple Tiara", description: "Sweep Oka Sho, Yushun Himba, and Shuka Sho balancing grace and fierce hunger.", targetRaceId: "shuka-sho", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "sil-c2", category: "career", title: "Oka Sho Opening Spark", description: "Seize Hanshin\u2019s 1600m classic opener right on the razor\u2019s edge.", targetRaceId: "oka-sho", progressTarget: 1, isMandatory: true },
+      { id: "sil-c3", category: "career", title: "Conquer the 2003 Classic Duel", description: "Face Admire Groove and Neo Universe while keeping heart and mind anchored.", rivalCharId: "admire-groove", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "sil-p1", category: "personal", title: "Steady Voice in the Quiet", description: "Keep gentle grounding habits close so instinct never overwhelms her peace.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sil-h1", category: "hidden", title: "Harmonic Pulse at the Wire", description: "Claim the Triple Tiara while preserving calm warmth beside her Trainer.", conditionSummary: "Win the Shuka Sho with high Trust & Comfort" }
+    ],
+    legacy: [
+      { id: "sil-l1", category: "legacy", title: "Second Empress of the Tiara", description: "Be remembered for haunting elegance and unforgettable competitive fire." }
+    ],
+    potentialChallenges: ["Intense focus can spiral sharply; calm grounding breaks keep her centered."],
+    keyRivalNames: ["Admire Groove", "Neo Universe"]
+  },
+  "super-creek": {
+    career: [
+      { id: "sc-ck-c1", category: "career", title: "Claim the Kikuka Sho Crown", description: "Surprise everyone with serene staying power over Kyoto\u2019s 3000m classic!", targetRaceId: "kikuka-sho", progressTarget: 1, isMandatory: true },
+      { id: "sc-ck-c2", category: "career", title: "Tenno Sho Double Mastery", description: "Conquer both Spring (3200m) and Autumn (2000m) championships gracefully.", targetRaceId: "tenno-sho-spring", targetRaceIds: ["tenno-sho-spring", "tenno-sho-autumn"], progressTarget: 2, isMandatory: true },
+      { id: "sc-ck-c3", category: "career", title: "Stand With the Heisei Big Three", description: "Go toe-to-toe against Oguri Cap and Inari One across 2500m\u20133200m.", rivalCharId: "oguri-cap", progressTarget: 2 }
+    ],
+    personal: [
+      { id: "sc-ck-p1", category: "personal", title: "Remembering to Care for Herself", description: "Let her Trainer spoil HER gently for once instead of mothering everyone else.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sc-ck-h1", category: "hidden", title: "Gentle Giant of Stayers", description: "Complete a spotless staying campaign with zero leg setbacks.", conditionSummary: "Win the Tenno Sho (Spring) with zero injuries" }
+    ],
+    legacy: [
+      { id: "sc-ck-l1", category: "legacy", title: "Soothing Pillar of 1988", description: "Leave a timeless blend of maternal kindness and iron 3200m resolve." }
+    ],
+    potentialChallenges: ["Pampers everyone else first; remind her to report minor leg soreness right away."],
+    keyRivalNames: ["Oguri Cap", "Inari One", "Tamamo Cross"]
+  },
+  "sweep-tosho": {
+    career: [
+      { id: "swt-c1", category: "career", title: "Shuka Sho Spellbound Finish", description: "Cast an explosive late surge conquering Kyoto\u2019s 2000m autumn classic!", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "swt-c2", category: "career", title: "Takarazuka Kinen Grand Trick", description: "Fly past the toughest favorites on Hanshin\u2019s 2200m summer stage!", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "swt-c3", category: "career", title: "Queen Elizabeth II Cup Magic", description: "Claim Kyoto\u2019s 2200m autumn championship sealing her three-G1 spellbook.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "swt-p1", category: "personal", title: "Witch Training & Good Naps", description: "Channel playful stubbornness into consistent gate prep (no skipping drills!).", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "swt-h1", category: "hidden", title: "Greatest Apprentice Witch", description: "Shock the grandstands with a dazzling End-Closer G1 streak.", conditionSummary: "Win 2+ G1s with healthy mood & trust" }
+    ],
+    legacy: [
+      { id: "swt-l1", category: "legacy", title: "Fiery Witch of Tracen", description: "Be remembered for wicked closing speed and sparkling mischievous charm." }
+    ],
+    potentialChallenges: ["Hates boring lectures and refuses drills when grumpy; keep coaching playful."],
+    keyRivalNames: ["Kawakami Princess", "Zenno Rob Roy"]
+  },
+  "symboli-kris-s": {
+    career: [
+      { id: "sks-c1", category: "career", title: "Tenno Sho (Autumn) Double", description: "Execute clinical closing dominance across Tokyo\u2019s 2000m championship.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "sks-c2", category: "career", title: "Arima Kinen Colossus", description: "Demolish Nakayama\u2019s 2500m winter finale with record nine-length authority!", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "sks-c3", category: "career", title: "Mission-Driven Precision", description: "Stack 3 commanding victories honoring strict preparation.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "sks-p1", category: "personal", title: "Quiet Bonds Beyond the Mission", description: "Share relaxed off-duty afternoons with Zenno Rob Roy and Tanino Gimlet.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sks-h1", category: "hidden", title: "The Jet-Black Colossus", description: "Claim both Tenno Sho (Autumn) and Arima Kinen with unshakeable calm.", conditionSummary: "Win 2+ major championship G1s" }
+    ],
+    legacy: [
+      { id: "sks-l1", category: "legacy", title: "Unmovable Pillar of Modern Turf", description: "Leave an awe-inspiring standard of quiet efficiency and unstoppable power." }
+    ],
+    potentialChallenges: ["Taciturn and literal; deliver crisp direct briefings with zero fluff."],
+    keyRivalNames: ["Tanino Gimlet", "Zenno Rob Roy", "Tap Dance City"]
+  },
+  "symboli-rudolf": {
+    career: [
+      { id: "sr-c1", category: "career", title: "Undefeated Triple Crown", description: "Rule Satsuki Sho, Tokyo Yushun, and Kikuka Sho with absolute poise.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "sr-c2", category: "career", title: "Japan Cup Imperial Decree", description: "Assert Japanese sovereignty over Tokyo\u2019s 2400m international showdown.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
+      { id: "sr-c3", category: "career", title: "Arima Kinen & Seven Crowns", description: "Crown Nakayama\u2019s 2500m grand finale fulfilling the Emperor\u2019s legend.", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "sr-p1", category: "personal", title: "Deadpan Puns After Council Hours", description: "Share relaxed off-duty smiles without carrying the whole academy alone.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "sr-h1", category: "hidden", title: "The Emperor Smiles Freely", description: "Earn her rare, unguarded laughter alongside complete mutual trust.", conditionSummary: "Reach high Respect & Trust with 3+ wins" }
+    ],
+    legacy: [
+      { id: "sr-l1", category: "legacy", title: "Eternal Seven-Crown Emperor", description: "Stand forever as the towering standard every future champion chases." }
+    ],
+    potentialChallenges: ["Very high expectations; demands strategic foresight and rock-solid integrity."],
+    keyRivalNames: ["Mr. C.B.", "Katsuragi Ace", "Air Groove"]
+  },
+  "taiki-shuttle": {
+    career: [
+      { id: "ts-c1", category: "career", title: "Command the Mile Stage", description: "Establish dominant Mile speed across Yasuda Kinen and Mile Championship.", targetRaceId: "yasuda-kinen", targetRaceIds: ["yasuda-kinen", "mile-championship"], progressTarget: 2, isMandatory: true },
+      { id: "ts-c2", category: "career", title: "Mile Championship Glory", description: "Blast away every challenger down Kyoto\u2019s 1600m championship straight!", targetRaceId: "mile-championship", progressTarget: 1, isMandatory: true },
+      { id: "ts-c3", category: "career", title: "Prix Jacques le Marois", description: "Blast down Deauville\u2019s historic 1600m straight mile in France.", targetRaceId: "prix-jacques-le-marois", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "ts-p1", category: "personal", title: "Bring Sunshine to Normandy", description: "Keep the whole camp smiling through international travel prep.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ts-h1", category: "hidden", title: "Fastest Mile in Two Worlds", description: "Pair domestic dominance with a dazzling French straight-mile triumph.", conditionSummary: "Win Prix Jacques le Marois" }
+    ],
+    legacy: [
+      { id: "ts-l1", category: "legacy", title: "Legend of the Straight Mile", description: "Be remembered for fearless, radiant speed across oceans." }
+    ],
+    potentialChallenges: ["Balancing blazing early fractions against deep European ground."],
+    keyRivalNames: ["Seeking the Pearl", "Silence Suzuka"]
+  },
+  "tamamo-cross": {
+    career: [
+      { id: "tc-c1", category: "career", title: "Tenno Sho Spring-Autumn Sweep", description: "Flash like Naniwa lightning across both 3200m and 2000m championships!", targetRaceId: "tenno-sho-spring", targetRaceIds: ["tenno-sho-spring", "tenno-sho-autumn"], progressTarget: 2, isMandatory: true },
+      { id: "tc-c2", category: "career", title: "Takarazuka Kinen Charge", description: "Outkick every towering rival across Hanshin\u2019s 2200m summer grand prix.", targetRaceId: "takarazuka-kinen", progressTarget: 1, isMandatory: true },
+      { id: "tc-c3", category: "career", title: "Heisei Gray Showdown vs. Oguri", description: "Settle the score nose-to-nose against Oguri Cap in the Tenno Sho (Autumn)!", rivalCharId: "oguri-cap", targetRaceId: "tenno-sho-autumn", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "tc-p1", category: "personal", title: "Warm Naniwa Dinners & Big Pride", description: "Keep hunger-fueled hustle grounded with hearty affordable meals and family pride.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "tc-h1", category: "hidden", title: "White Lightning Unstoppable", description: "Claim both Tenno Sho crowns proving raw grit outruns pedigree.", conditionSummary: "Win 2+ championship G1s with high Guts" }
+    ],
+    legacy: [
+      { id: "tc-l1", category: "legacy", title: "Thunder of the Kansai Skies", description: "Be cheered forever as the fiery gray lightning bolt beside Oguri Cap." }
+    ],
+    potentialChallenges: ["Short temper when teased about height or budget; back her fiery pride fiercely."],
+    keyRivalNames: ["Oguri Cap", "Super Creek", "Inari One"]
+  },
+  "tanino-gimlet": {
+    career: [
+      { id: "tg-c1", category: "career", title: "Tokyo Yushun (Derby) Destruction", description: "Tear straight through Fuchu\u2019s 2400m field with divine late power!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "tg-c2", category: "career", title: "Clash With Symboli Kris S", description: "Test aesthetic firepower across premier classic 2000m\u20132400m stages.", rivalCharId: "symboli-kris-s", progressTarget: 2 },
+      { id: "tg-c3", category: "career", title: "NHK Mile Cup Spark", description: "Display roaring closing speed even down Tokyo\u2019s brisk 1600m straight.", targetRaceId: "nhk-mile-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "tg-p1", category: "personal", title: "Leave the Paddock Fences Standing", description: "Channel theatrical dramatic flair into clean finishes rather than kicked wooden posts.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "tg-h1", category: "hidden", title: "Aesthetic Beyond Destruction", description: "Claim the Derby uninjured and pass that fiery torch onward.", conditionSummary: "Win the Tokyo Yushun with zero active injuries" }
+    ],
+    legacy: [
+      { id: "tg-l1", category: "legacy", title: "Poet of Divine Acceleration", description: "Be remembered for smashing expectations with unforgettable style." }
+    ],
+    potentialChallenges: ["Dramatic stubbornness masks careful devotion; guard legs tightly after Derby bursts."],
+    keyRivalNames: ["Symboli Kris S", "Vodka", "No Reason"]
+  },
+  "tap-dance-city": {
+    career: [
+      { id: "tdc-c1", category: "career", title: "Japan Cup Nine-Length Escape", description: "Set a breathtaking tempo and vanish down Tokyo\u2019s 2400m straight!", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "tdc-c2", category: "career", title: "Takarazuka Kinen Curtain Call", description: "Lead Hanshin\u2019s 2200m grand prix with fearless Broadway flair!", targetRaceId: "takarazuka-kinen", progressTarget: 1 },
+      { id: "tdc-c3", category: "career", title: "Chase Romance on Every Oval", description: "Score 3 dazzling front-running wins living out every big dream.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "tdc-p1", category: "personal", title: "Grand Dreams & Smart Tempo", description: "Pair boundless charisma with honest energy recovery between giant voyages.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "tdc-h1", category: "hidden", title: "Standing Ovation in Tokyo", description: "Pull off a wire-to-wire championship masterpiece that leaves the crowd breathless.", conditionSummary: "Win the Japan Cup or Takarazuka Kinen" }
+    ],
+    legacy: [
+      { id: "tdc-l1", category: "legacy", title: "Unforgettable Showman of Gold", description: "Inspire everyone forever to chase romance with everything they have." }
+    ],
+    potentialChallenges: ["Bold all-or-nothing pacing demands deep Stamina and smart cool-downs."],
+    keyRivalNames: ["Symboli Kris S", "Zenno Rob Roy"]
+  },
+  "titleholder": {
+    career: [
+      { id: "th-c1", category: "career", title: "Wire the Kikuka Sho", description: "Seize Kyoto/Hanshin\u2019s 3000m classic crown with fearless front-running stamina!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "th-c2", category: "career", title: "Tenno Sho (Spring) Seven-Length Rule", description: "Master Japan\u2019s grueling 3200m marathon from start bell to finish.", targetRaceId: "tenno-sho-spring", progressTarget: 1 },
+      { id: "th-c3", category: "career", title: "Takarazuka Kinen Record Dash", description: "Complete the spring-summer grand prix double across 2200m turf.", targetRaceId: "takarazuka-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "th-p1", category: "personal", title: "Unbreakable Front Pace", description: "Refine even breathing and recovery so aggressive early splits stay sustainable.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "th-h1", category: "hidden", title: "Crown Held From Gate to Wire", description: "Pair Tenno Sho (Spring) and Takarazuka Kinen in a historic stayer sweep.", conditionSummary: "Win 2+ championship G1s with high Stamina" }
+    ],
+    legacy: [
+      { id: "th-l1", category: "legacy", title: "Standard Bearer of Front Stayers", description: "Leave proof that fearless solo pace commands even Europe\u2019s respect." }
+    ],
+    potentialChallenges: ["Aggressive pacing burns energy quickly; reinforce Stamina and Wit together."],
+    keyRivalNames: ["Efforia", "Logotype"]
+  },
+  "tm-opera-o": {
+    career: [
+      { id: "tmo-c1", category: "career", title: "Claim the Satsuki Sho Overturn", description: "Steal center stage on Nakayama\u2019s 2000m classic curtain opener!", targetRaceId: "satsuki-sho", progressTarget: 1, isMandatory: true },
+      { id: "tmo-c2", category: "career", title: "Tenno Sho Spring-Autumn Reign", description: "Perform her grand opera across both 3200m and 2000m championships!", targetRaceId: "tenno-sho-spring", targetRaceIds: ["tenno-sho-spring", "tenno-sho-autumn"], progressTarget: 2, isMandatory: true },
+      { id: "tmo-c3", category: "career", title: "Arima Kinen Century Finale", description: "Close out Nakayama\u2019s 2500m winter stage as the Centurial Overlord!", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "tmo-p1", category: "personal", title: "Bow Gracefully Behind the Curtain", description: "Share sincere quiet moments beneath the grand speeches and operatic laughs.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "tmo-h1", category: "hidden", title: "Undefeated Year of Eight Crowns", description: "Achieve an astonishing winning streak that silences every mocking voice.", conditionSummary: "Win 3+ major G1s with peak mood & Trust" }
+    ],
+    legacy: [
+      { id: "tmo-l1", category: "legacy", title: "Overlord of the Century\u2019s End", description: "Leave an immortal symphony of triumph sung across every grandstand." }
+    ],
+    potentialChallenges: ["Theatrical ego masks fierce preparation; play along enthusiastically to shine together."],
+    keyRivalNames: ["Meisho Doto", "Admire Vega", "Narita Top Road"]
+  },
+  "tokai-teio": {
+    career: [
+      { id: "tt-c1", category: "career", title: "Satsuki Sho & Tokyo Yushun Double", description: "Follow Symboli Rudolf\u2019s footsteps across 2000m and 2400m with the Teio Step!", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun"], progressTarget: 2, isMandatory: true },
+      { id: "tt-c2", category: "career", title: "Japan Cup Bright Horizon", description: "Prove effortless brilliance on Tokyo\u2019s 2400m international stage.", targetRaceId: "japan-cup", progressTarget: 1, isMandatory: true },
+      { id: "tt-c3", category: "career", title: "Arima Kinen Miracle Comeback", description: "Return smiling past every setback to claim Nakayama\u2019s 2500m winter crown!", targetRaceId: "arima-kinen", progressTarget: 1, isMandatory: true }
+    ],
+    personal: [
+      { id: "tt-p1", category: "personal", title: "Bouncing High Without Skipping Rest", description: "Keep playful honey-drink energy smartly balanced with careful leg checks.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "tt-h1", category: "hidden", title: "Even Brighter Than Before", description: "Celebrate a triumphant comeback without surrendering her irrepressible grin.", conditionSummary: "Win the Arima Kinen or achieve 3+ healthy wins" }
+    ],
+    legacy: [
+      { id: "tt-l1", category: "legacy", title: "The Unbeatable Monarch\u2019s Heir", description: "Leave a radiant legend proving comeback courage outshines any trophy." }
+    ],
+    potentialChallenges: ["Hides leg aches so she doesn\u2019t miss fun drills; check energy faithfully."],
+    keyRivalNames: ["Mejiro McQueen", "Symboli Rudolf", "Nice Nature"]
+  },
+  "tosen-jordan": {
+    career: [
+      { id: "tj-c1", category: "career", title: "Tenno Sho (Autumn) Record Dash", description: "Blast Tokyo\u2019s 2000m record clock straight off the wall!", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "tj-c2", category: "career", title: "AJCC & Sapporo Momentum", description: "Chain sharp 2000m\u20132200m turf victories keeping her style effortlessly cool.", targetRaceId: "american-jcc", progressTarget: 1 },
+      { id: "tj-c3", category: "career", title: "Prove Hard Work Looks Chic", description: "Log 3 graded victories showing polish and grit go together.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "tj-p1", category: "personal", title: "Nail Care & Smart Warm-Ups", description: "Keep hooves immaculate and training steady even when Gold Ship acts chaotic.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "tj-h1", category: "hidden", title: "Record Breaker Under 1:57", description: "Leave every skeptical critic stunned by her blazing autumn turf speed.", conditionSummary: "Win the Tenno Sho (Autumn) with high Speed" }
+    ],
+    legacy: [
+      { id: "tj-l1", category: "legacy", title: "Stylish Record Holder of Fuchu", description: "Be remembered for smashing clocks while never looking basic." }
+    ],
+    potentialChallenges: ["Sensitive hooves require careful recovery; never ignore minor soreness."],
+    keyRivalNames: ["Gold Ship", "Orfevre", "Gold City"]
+  },
+  "transcend": {
+    career: [
+      { id: "trn-c1", category: "career", title: "February Stakes Sand Control", description: "Cruise straight to the wire over Tokyo\u2019s 1600m premier dirt G1.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "trn-c2", category: "career", title: "Champions Cup Dominance", description: "Own Chukyo\u2019s 1800m winter dirt showcase with sleek composure.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "trn-c3", category: "career", title: "Outrun Every Information Broker", description: "Collect 3 thrilling dirt victories staying one step ahead of the pack.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "trn-p1", category: "personal", title: "Thrills Worth Chasing Safely", description: "Channel playful info-broker curiosity into sharp tactical edge and rest.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "trn-h1", category: "hidden", title: "Beyond the Known Horizon", description: "Sweep February Stakes and Champions Cup with effortless poise.", conditionSummary: "Win 2+ Dirt G1s with high Wit" }
+    ],
+    legacy: [
+      { id: "trn-l1", category: "legacy", title: "Sleek Vanguard of Sand", description: "Be remembered for turning relentless grit into thrilling front-running art." }
+    ],
+    potentialChallenges: ["Gets bored with repetitive routines; rotate varied drills and outings."],
+    keyRivalNames: ["Espoir City", "Smart Falcon", "Hokko Tarumae"]
+  },
+  "tsurumaru-tsuyoshi": {
+    career: [
+      { id: "ttz-c1", category: "career", title: "Kyoto Daishoten Breakthrough", description: "Shock the Golden Era over Kyoto\u2019s 2400m autumn stage!", targetRaceId: "kyoto-daishoten", progressTarget: 1, isMandatory: true },
+      { id: "ttz-c2", category: "career", title: "Chase the Triple Crown Dream", description: "Give 110% across classic turf fixtures without breaking her gentle body.", targetRaceId: "tokyo-yushun", targetRaceIds: ["satsuki-sho", "tokyo-yushun", "kikuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "ttz-c3", category: "career", title: "Three Healthy Heartfelt Wins", description: "Prove fierce spirit paired with careful pacing reaches the winner\u2019s circle.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ttz-p1", category: "personal", title: "Pacing Heart Before Fever", description: "Learn to rest proudly before pushing too hard on dizzy days.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ttz-h1", category: "hidden", title: "110% Without Collapse", description: "Win Kyoto Daishoten while finishing safe, strong, and beaming.", conditionSummary: "Win 2+ graded races with zero active injuries" }
+    ],
+    legacy: [
+      { id: "ttz-l1", category: "legacy", title: "Unbreakable Heart of 1998", description: "Inspire everyone who fights uphill battles with fierce devotion." }
+    ],
+    potentialChallenges: ["Frail stamina pushes past red lines eagerly; enforce gentle rest days strictly."],
+    keyRivalNames: ["Special Week", "Grass Wonder", "Symboli Rudolf"]
+  },
+  "twin-turbo": {
+    career: [
+      { id: "twt-c1", category: "career", title: "All Comers Full-Throttle Escape", description: "Blast five lengths clear and never look back across Nakayama\u2019s 2200m!", targetRaceId: "all-comers", progressTarget: 1 },
+      { id: "twt-c2", category: "career", title: "Tanabata Sho Turbo Show", description: "Unleash maximum boost from gate break to finish banner!", targetRaceId: "tanabata-sho", progressTarget: 1 },
+      { id: "twt-c3", category: "career", title: "Three Unstoppable Escapes", description: "Show the whole grandstand why Twin Turbo means zero brakes!", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "twt-p1", category: "personal", title: "Pit Stops Count as Strategy", description: "Keep her boundless Junior-Division cheer healthy with real rest stops.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "twt-h1", category: "hidden", title: "Zero Brakes, Pure Heart", description: "Deliver an electrifying upset that lifts Teio and all of Team Canopus.", conditionSummary: "Win 3+ races with high Speed & zero injuries" }
+    ],
+    legacy: [
+      { id: "twt-l1", category: "legacy", title: "Loudest Front-Runner Ever", description: "Leave an unforgettable joyful roar whenever someone sprints all-out from the start." }
+    ],
+    potentialChallenges: ["Burns through energy like rocket fuel; protect recovery before every outing."],
+    keyRivalNames: ["Tokai Teio", "Nice Nature", "Ikuno Dictus"]
+  },
+  "verxina": {
+    career: [
+      { id: "vx-c1", category: "career", title: "Victoria Mile Queen\u2019s Double", description: "Stand crowned atop Tokyo\u2019s 1600m championship proving her royal claim!", targetRaceId: "victoria-mile", progressTarget: 1, isMandatory: true },
+      { id: "vx-c2", category: "career", title: "Answer the Triple Tiara Shadow", description: "Challenge Gentildonna fearlessly across the classic 2000m\u20132400m stages.", rivalCharId: "gentildonna", targetRaceId: "shuka-sho", targetRaceIds: ["oka-sho", "yushun-himba", "shuka-sho"], progressTarget: 3, isMandatory: true },
+      { id: "vx-c3", category: "career", title: "Three Regal Triumphs", description: "Lead her sisters proudly through high-stakes turf championships.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "vx-p1", category: "personal", title: "Dignity Beyond Silver", description: "Let herself smile beside Vivlos and Cheval Grand without hiding frustration.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "vx-h1", category: "hidden", title: "The Queen\u2019s Rightful Throne", description: "Break past every runner-up heartbreak into radiant back-to-back glory.", conditionSummary: "Win the Victoria Mile with high Trust & Mood" }
+    ],
+    legacy: [
+      { id: "vx-l1", category: "legacy", title: "Proud Eldest of the Sisters", description: "Be remembered for tireless poise facing one of racing\u2019s fiercest eras." }
+    ],
+    potentialChallenges: ["Takes losses to Gentildonna deeply to heart; firm belief steadies her resolve."],
+    keyRivalNames: ["Gentildonna", "Cheval Grand", "Vivlos"]
+  },
+  "victoire-pisa": {
+    career: [
+      { id: "vp-c1", category: "career", title: "Arima Kinen Foundation", description: "Claim Nakayama\u2019s 2500m winter classic before crossing the sea.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "vp-c2", category: "career", title: "Satsuki Sho Opening Crown", description: "Strike early down Nakayama\u2019s 2000m classic stretch with serene grit.", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "vp-c3", category: "career", title: "Dubai World Cup Triumph", description: "Deliver hope and glory on Meydan\u2019s 2000m flagship dirt stage.", targetRaceId: "dubai-world-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "vp-p1", category: "personal", title: "Carry Everyone\u2019s Prayers", description: "Channel pressure into steady, courageous stride work and warm circle bonds.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "vp-h1", category: "hidden", title: "Light Over the Desert", description: "Claim a stirring victory under Meydan\u2019s night sky.", conditionSummary: "Win the Dubai World Cup" }
+    ],
+    legacy: [
+      { id: "vp-l1", category: "legacy", title: "A Victory That Lifted Hearts", description: "Leave an inspiring overseas benchmark remembered forever." }
+    ],
+    potentialChallenges: ["Shifting from Japanese turf precision to Meydan\u2019s 2000m surface."],
+    keyRivalNames: ["Eishin Flash", "Rose Kingdom", "Forever Young"]
+  },
+  "vivlos": {
+    career: [
+      { id: "vv-c1", category: "career", title: "Claim the Autumn Shuka Sho", description: "Shine brightly across Kyoto\u2019s 2000m classic filly finale.", targetRaceId: "shuka-sho", progressTarget: 1 },
+      { id: "vv-c2", category: "career", title: "Dazzle in the Dubai Turf", description: "Steal the spotlight under Meydan\u2019s 1800m floodlights.", targetRaceId: "dubai-turf", progressTarget: 1 },
+      { id: "vv-c3", category: "career", title: "Make Every Stadium Sparkle", description: "Claim 3 glamorous graded victories proving charm meets championship grit.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "vv-p1", category: "personal", title: "Sparkle With Real Discipline", description: "Pair playful charm with sharp conditioning ahead of overseas trips.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "vv-h1", category: "hidden", title: "Jewel of the Desert Night", description: "Win Meydan\u2019s Dubai Turf with high mood and bond.", conditionSummary: "Win the Dubai Turf" }
+    ],
+    legacy: [
+      { id: "vv-l1", category: "legacy", title: "Globetrotting Star of Tracen", description: "Be remembered for sparkling grace across Tokyo and Dubai." }
+    ],
+    potentialChallenges: ["Keeping focus sharp amid glamorous overseas travel distractions."],
+    keyRivalNames: ["Verxina", "Cheval Grand", "Almond Eye"]
+  },
+  "vodka": {
+    career: [
+      { id: "vk-c1", category: "career", title: "Claim the Derby Spotlight", description: "Deliver explosive late acceleration on Tokyo\u2019s 2400m grand stage.", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "vk-c2", category: "career", title: "Settle the Score with Scarlet", description: "Push Mile and Medium speed against her fierce rival Daiwa Scarlet.", rivalCharId: "daiwa-scarlet", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "vk-c3", category: "career", title: "Japan Cup Seven-Crown Statement", description: "Stamp an unforgettable roar down Fuchu\u2019s 2400m championship stretch.", targetRaceId: "japan-cup", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "vk-p1", category: "personal", title: "Cool Heart Underneath Swagger", description: "Admit when tired or worried without feeling less cool.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "vk-h1", category: "hidden", title: "Legend in the Making", description: "Chain explosive victories fueled by Power and sheer determination.", conditionSummary: "Win 3 races with high Power" }
+    ],
+    legacy: [
+      { id: "vk-l1", category: "legacy", title: "The Coolest Runner Ever", description: "Leave a fearless roar echoing down the final straight." }
+    ],
+    potentialChallenges: ["Acts tougher than she feels when energy dips below 40%."],
+    keyRivalNames: ["Daiwa Scarlet", "Aston Machan"]
+  },
+  "win-marilyn": {
+    career: [
+      { id: "wm-c1", category: "career", title: "Nikkei Sho & All Comers Grit", description: "Prove iron endurance across Nakayama\u2019s tough 2200m\u20132500m fixtures.", targetRaceId: "all-comers", progressTarget: 1 },
+      { id: "wm-c2", category: "career", title: "Queen Elizabeth II Cup Battle", description: "Chase Kyoto\u2019s 2200m autumn championship crown with fearless nerve.", targetRaceId: "queen-elizabeth-ii-cup", progressTarget: 1 },
+      { id: "wm-c3", category: "career", title: "Hong Kong Vase Conquest", description: "Surge down Sha Tin\u2019s 2400m straight to claim her crowning international G1!", targetRaceId: "hk-vase", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "wm-p1", category: "personal", title: "Steady Courage Across Seasons", description: "Keep her resilient heart fresh from spring trials through December abroad.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "wm-h1", category: "hidden", title: "Sha Tin\u2019s December Jewel", description: "Turn domestic persistence into an unforgettable Hong Kong Vase triumph.", conditionSummary: "Win the Hong Kong Vase" }
+    ],
+    legacy: [
+      { id: "wm-l1", category: "legacy", title: "Tough-as-Steel Overseas Champion", description: "Be honored for outlasting elite fields from Nakayama all the way to Sha Tin." }
+    ],
+    potentialChallenges: ["Demands deep Stamina and smart acclimation between domestic and Hong Kong targets."],
+    keyRivalNames: ["Daring Tact", "Chrono Genesis", "Almond Eye"]
+  },
+  "win-variation": {
+    career: [
+      { id: "wv-c1", category: "career", title: "Defy the Silver Shadow at Kikuka Sho", description: "Rise taller every race challenging Orfevre down Kyoto\u2019s 3000m classic!", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "wv-c2", category: "career", title: "Nikkei Sho Comeback Fire", description: "Claim Nakayama\u2019s 2500m spring test with unyielding resolve.", targetRaceId: "nikkei-sho", progressTarget: 1 },
+      { id: "wv-c3", category: "career", title: "Arima Kinen Seven-Down, Eight-Up", description: "Fight straight to the wire proving her spirit never breaks!", targetRaceId: "arima-kinen", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "wv-p1", category: "personal", title: "Keep Standing Tall After Silver", description: "Celebrate steady recovery and genuine pride in every courageous run.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "wv-h1", category: "hidden", title: "Eighth Time Rising Gold", description: "Finally turn relentless perseverance into a towering G1 triumph.", conditionSummary: "Win the Kikuka Sho or Arima Kinen" }
+    ],
+    legacy: [
+      { id: "wv-l1", category: "legacy", title: "Unbroken Spirit of 2011", description: "Be loved forever for rising eight times stronger against a tyrant." }
+    ],
+    potentialChallenges: ["Hard losses sting sharply; keep morale bright and trust unwavering."],
+    keyRivalNames: ["Orfevre", "Gentildonna", "Verxina"]
+  },
+  "winning-ticket": {
+    career: [
+      { id: "wt-c1", category: "career", title: "Cry Tears of Joy at the Derby", description: "Fulfill her lifelong dream down Tokyo\u2019s 2400m straight!", targetRaceId: "tokyo-yushun", progressTarget: 1 },
+      { id: "wt-c2", category: "career", title: "Stand Fierce Against BNW Rivals", description: "Trade emotional surges with Biwa Hayahide and Narita Taishin.", rivalCharId: "biwa-hayahide", targetRaceId: "kikuka-sho", progressTarget: 1 },
+      { id: "wt-c3", category: "career", title: "Three Whole-Hearted Victories", description: "Run every single meter wearing pure honest fire on her sleeve.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "wt-p1", category: "personal", title: "Happy Tears & Cool Heads", description: "Keep passionate excitement paired with crisp race-day energy control.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "wt-h1", category: "hidden", title: "Derby Dream Delivered", description: "Claim Tokyo Yushun while keeping her loyal cheering circle smiling wide.", conditionSummary: "Win the Tokyo Yushun with high Comfort & Guts" }
+    ],
+    legacy: [
+      { id: "wt-l1", category: "legacy", title: "Purest Heart of BNW", description: "Be remembered forever for roaring emotion and unforgettable Derby joy." }
+    ],
+    potentialChallenges: ["Cries buckets when moved or stressed; pack spare tissues and gentle pacing."],
+    keyRivalNames: ["Biwa Hayahide", "Narita Taishin"]
+  },
+  "wonder-acute": {
+    career: [
+      { id: "wa-c1", category: "career", title: "Champions Cup Veteran Pride", description: "Outlast younger sand stars down Chukyo\u2019s tough 1800m winter lane.", targetRaceId: "champions-cup", progressTarget: 1 },
+      { id: "wa-c2", category: "career", title: "February Stakes Persistence", description: "Show steady wisdom and backbone across Tokyo\u2019s 1600m dirt G1.", targetRaceId: "february-stakes", progressTarget: 1 },
+      { id: "wa-c3", category: "career", title: "Slow & Steady Winning Arc", description: "Collect 3 durable dirt victories proving age sharpens iron grit.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "wa-p1", category: "personal", title: "Warm Tea & Mentoring Rookies", description: "Share calm encouragement with younger teammates while respecting her own rest.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "wa-h1", category: "hidden", title: "Backbone of Tempered Steel", description: "Stay healthy and triumphant across a long, storied dirt campaign.", conditionSummary: "Win 3+ dirt races with zero active injuries" }
+    ],
+    legacy: [
+      { id: "wa-l1", category: "legacy", title: "Enduring Pillar of Dirt Racing", description: "Prove gentle wisdom outlasts fleeting bursts season after season." }
+    ],
+    potentialChallenges: ["Prefers patient measured recovery rather than exhausting back-to-back speed blocks."],
+    keyRivalNames: ["Copano Rickey", "Hokko Tarumae"]
+  },
+  "yaeno-muteki": {
+    career: [
+      { id: "ym-c1", category: "career", title: "Satsuki Sho Martial Resolve", description: "Charge straight into Nakayama\u2019s 2000m classic battle with calm dignity!", targetRaceId: "satsuki-sho", progressTarget: 1 },
+      { id: "ym-c2", category: "career", title: "Tenno Sho (Autumn) Warrior Crown", description: "Topple the titans of 1990 across Tokyo\u2019s 2000m championship straight.", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "ym-c3", category: "career", title: "Three Disciplined Duels", description: "Win 3 graded turf fixtures with textbook martial focus.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "ym-p1", category: "personal", title: "Gentle Moments Beyond the Dojo", description: "Share peaceful breaks honoring both quiet kindness and fierce honor.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "ym-h1", category: "hidden", title: "Path of Unyielding Honor", description: "Seize Tenno Sho (Autumn) through pure clean tenacity.", conditionSummary: "Win the Tenno Sho (Autumn) with high Guts & Respect" }
+    ],
+    legacy: [
+      { id: "ym-l1", category: "legacy", title: "Samurai Spirit of the 1988 Era", description: "Leave a storied example of rugged courtesy and fearless finish power." }
+    ],
+    potentialChallenges: ["Takes even minor tactical lapses personally; keep feedback respectful and direct."],
+    keyRivalNames: ["Sakura Chiyono O", "Mejiro Ardan", "Bamboo Memory"]
+  },
+  "yamanin-zephyr": {
+    career: [
+      { id: "yz-c1", category: "career", title: "Yasuda Kinen Gale Force", description: "Unleash the howling tempest hidden inside a calm spring breeze over 1600m!", targetRaceId: "yasuda-kinen", progressTarget: 1 },
+      { id: "yz-c2", category: "career", title: "Tenno Sho (Autumn) Surprise", description: "Defy distance doubts conquering Tokyo\u2019s 2000m championship straight!", targetRaceId: "tenno-sho-autumn", progressTarget: 1 },
+      { id: "yz-c3", category: "career", title: "Sprint-to-Middle Versatility", description: "Capture 3 graded victories honoring calm, resolute momentum.", progressTarget: 3 }
+    ],
+    personal: [
+      { id: "yz-p1", category: "personal", title: "Listening to the Wind Quietly", description: "Pair peaceful contemplation with explosive race-day confidence.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "yz-h1", category: "hidden", title: "A Gentle Breeze Turned Storm", description: "Win both Yasuda Kinen and Tenno Sho (Autumn) against stacked odds.", conditionSummary: "Win 2+ championship G1s with high Wit & Power" }
+    ],
+    legacy: [
+      { id: "yz-l1", category: "legacy", title: "The Gale Beneath Quiet Skies", description: "Prove calm spirits summon the fiercest winds when the wire draws near." }
+    ],
+    potentialChallenges: ["Understated nature hides deep determination; listen closely for subtle fatigue cues."],
+    keyRivalNames: ["Daitaku Helios", "Mejiro Palmer", "Silence Suzuka"]
+  },
+  "yukino-bijin": {
+    career: [
+      { id: "yb-c1", category: "career", title: "Shine Bright at the Oka Sho", description: "Carry her sparkling city dreams onto Hanshin\u2019s 1600m classic stage!", targetRaceId: "oka-sho", progressTarget: 1 },
+      { id: "yb-c2", category: "career", title: "Yushun Himba Country Grit", description: "Run proudly through Tokyo\u2019s 2400m spotlight with honest heart.", targetRaceId: "yushun-himba", progressTarget: 1 },
+      { id: "yb-c3", category: "career", title: "Queen Stakes Snow Queen", description: "Claim 3 graded victories blending city polish with country tenacity.", targetRaceId: "queen-stakes", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "yb-p1", category: "personal", title: "City Style, Homegrown Heart", description: "Admire Gold City\u2019s flair while remembering her own warmth is already radiant.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "yb-h1", category: "hidden", title: "Beauty From Pure Hard Work", description: "Turn humble hometown hustle into a dazzling classic G1 moment.", conditionSummary: "Win 2+ graded races with high Comfort & Trust" }
+    ],
+    legacy: [
+      { id: "yb-l1", category: "legacy", title: "Snow-Bright Star of Morioka", description: "Be cherished forever for earnest sparkle and unshakeable hometown love." }
+    ],
+    potentialChallenges: ["Gets flustered trying too hard to look glamorous; remind her authenticity shines brightest."],
+    keyRivalNames: ["Gold City", "Manhattan Cafe"]
+  },
+  "zenno-rob-roy": {
+    career: [
+      { id: "zrr-c1", category: "career", title: "Autumn Crown Foundation", description: "Claim Tokyo\u2019s 2400m Japan Cup on the road to her historic Autumn Triple Crown.", targetRaceId: "japan-cup", progressTarget: 1 },
+      { id: "zrr-c2", category: "career", title: "Arima Kinen Chronicle", description: "Complete the autumn chapter across Nakayama\u2019s 2500m winter test.", targetRaceId: "arima-kinen", progressTarget: 1 },
+      { id: "zrr-c3", category: "career", title: "Juddmonte International Quest", description: "Travel to York, UK and duel Europe\u2019s best across 2063m turf.", targetRaceId: "juddmonte-international", progressTarget: 1 }
+    ],
+    personal: [
+      { id: "zrr-p1", category: "personal", title: "Write a True Hero\u2019s Chapter", description: "Find quiet courage balancing classic storybooks with real-world turf battles.", progressTarget: 2 }
+    ],
+    hidden: [
+      { id: "zrr-h1", category: "hidden", title: "Knavesmire Legend", description: "Claim a stirring chapter in the United Kingdom beside her Trainer.", conditionSummary: "Run or win Juddmonte International Stakes" }
+    ],
+    legacy: [
+      { id: "zrr-l1", category: "legacy", title: "Chronicle of British Valor", description: "Leave an earnest, unforgettable tale shared across continents." }
+    ],
+    potentialChallenges: ["Adapting to York\u2019s sweeping bends and shifting island weather."],
+    keyRivalNames: ["Symboli Kris S", "Tap Dance City", "Sweep Tosho"]
+  }
+};
+var CHARACTER_OBJECTIVES_LIST = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).map((c) => {
+  const explicit = EXPLICIT_OBJECTIVES_BY_ID[c.id];
+  if (!explicit) {
+    throw new Error(`[UmaX Update B] Missing explicit objective definition for recruitable Uma: ${c.id}`);
+  }
+  return {
+    charId: c.id,
+    name: c.name,
+    career: explicit.career,
+    personal: explicit.personal,
+    hidden: explicit.hidden,
+    legacy: explicit.legacy,
+    potentialChallenges: explicit.potentialChallenges,
+    keyRivalNames: explicit.keyRivalNames,
+    isExplicit: true
+  };
+}).sort((a, b) => a.name.localeCompare(b.name));
+var CHARACTER_OBJECTIVES_BY_ID = Object.fromEntries(CHARACTER_OBJECTIVES_LIST.map((b) => [b.charId, b]));
+
+// src/data/relationships/protectedCharacters.ts
+var PROTECTED_CHARACTERS_LIST = [
+  {
+    charId: "almond-eye",
+    name: "Almond Eye",
+    reason: "Listed as an enrolled Junior Division (\u4E2D\u7B49\u90E8 / 2nd-year middle school) student at Tracen Academy.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E82\u5E74)"
+  },
+  {
+    charId: "biko-pegasus",
+    name: "Biko Pegasus",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "atwiki.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "haru-urara",
+    name: "Haru Urara",
+    reason: "Explicitly documented as a Junior Division (\u4E2D\u7B49\u90E8) student and young student archetype.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8) / Main story"
+  },
+  {
+    charId: "hishi-akebono",
+    name: "Hishi Akebono",
+    reason: "Explicitly documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "mayano-top-gun",
+    name: "Mayano Top Gun",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "kamigame.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "nishino-flower",
+    name: "Nishino Flower",
+    reason: "Explicitly documented as a young prodigy who skipped grades into Junior Division (\u4E2D\u7B49\u90E8).",
+    source: "umamusume.wikiru.jp (\u98DB\u3073\u7D1A / \u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "sweep-tosho",
+    name: "Sweep Tosho",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
+  },
+  {
+    charId: "twin-turbo",
+    name: "Twin Turbo",
+    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
+    source: "game8.jp (\u4E2D\u7B49\u90E8)"
+  }
+];
+var PROTECTED_CHARACTER_IDS = new Set(
+  PROTECTED_CHARACTERS_LIST.map((p) => p.charId)
+);
+var PROTECTED_CHARACTER_BY_ID = Object.fromEntries(PROTECTED_CHARACTERS_LIST.map((p) => [p.charId, p]));
+function isProtectedCharacter(charId) {
+  return PROTECTED_CHARACTER_IDS.has(charId);
+}
+
+// src/data/trainer/romanticRoutes.ts
+var EXPLICIT_ROMANTIC_ROUTES = {
+  "admire-groove": {
+    routeTitle: "Poise Beyond the Spotlight",
+    routeTheme: "Lowering aristocratic armor beside someone who never demands perfection.",
+    scene1: "\u201CPrecision and composure \u2014 glad to see you value quiet execution over loud theatrics.\u201D",
+    scene2: "\u201CMost speak to my mother\u2019s shadow before seeing me. You simply asked what *I* wanted to run next.\u201D",
+    scene3: "\u201CI rarely let anyone witness hesitation. Somehow, silence beside you feels safe instead of fragile.\u201D",
+    scene4: "\u201CWith my competitive banner folded cleanly, I still reserve late-afternoon walks strictly for us.\u201D",
+    endingLine: "\u201CI choose honestly, never hastily: walk beside me into whatever horizon waits next, Trainer.\u201D"
+  },
+  "admire-vega": {
+    routeTitle: "Two Lights Under Dusk",
+    routeTheme: "Releasing solitary guilt and choosing shared warmth beneath the stars.",
+    scene1: "\u201CThank you for keeping our drills crisp without asking needless questions.\u201D",
+    scene2: "\u201CYou brought warm milk tea while I watched the sky alone\u2026 I didn\u2019t realize how comforting quiet company felt.\u201D",
+    scene3: "\u201CFor so long I thought I had to carry every star alone. Standing beside you taught me it\u2019s okay to share the weight.\u201D",
+    scene4: "\u201CNow that the fierce races have settled, looking up at the evening sky feels brighter when you\u2019re next to me.\u201D",
+    endingLine: "\u201CPlease stay beside me after the finish line too \u2014 I want to keep walking under these stars with you.\u201D"
+  },
+  "agnes-digital": {
+    routeTitle: "Center Stage in My Heart",
+    routeTheme: "Stepping out of the cheering crowd to discover being cherished herself.",
+    scene1: "\u201CTrainer!! Thanks for keeping every hybrid turf/dirt split logged so cleanly \u2014 total MVP energy!\u201D",
+    scene2: "\u201CWait \u2014 you actually stayed to hear me gush about classic Uma lore for an hour? My heart\u2019s glitching!\u201D",
+    scene3: "\u201CI always cheered from behind the camera lens. Hearing you say *I* shine brightest\u2026 genuinely stunned me silent.\u201D",
+    scene4: "\u201CEven off the race entry sheet, my favorite live event in the whole world is still walking home beside you.\u201D",
+    endingLine: "\u201COkay, officially stepping out of fan mode \u2014 I really love you, Trainer! Stay my co-protagonist forever!\u201D"
+  },
+  "agnes-tachyon": {
+    routeTitle: "An Unsolvable Variable",
+    routeTheme: "Science colliding with genuine warmth that resists every equation.",
+    scene1: "\u201CPunctual as always, Guinea Pig. Let us verify how swiftly curiosity sharpens raw speed.\u201D",
+    scene2: "\u201CFascinating anomaly \u2014 my pulse accelerates marginally earlier when you brew coffee unprompted.\u201D",
+    scene3: "\u201CI reduced every dream to physics so disappointment couldn\u2019t touch me. Yet your steady faith ruined my detachment.\u201D",
+    scene4: "\u201CThe track trials concluded cleanly, yet curiously I have zero desire to close this shared experiment.\u201D",
+    endingLine: "\u201CNo formula explains why I want you beside me tomorrow \u2014 so let us spend the rest of our lives researching it.\u201D"
+  },
+  "air-groove": {
+    routeTitle: "Unarmored Empress",
+    routeTheme: "Mutual dignity softening into unguarded warmth off the council dais.",
+    scene1: "\u201CImmaculate organization today, Trainer. Maintain this caliber and we shall achieve great things.\u201D",
+    scene2: "\u201CFew dare interrupt my work simply to hand me a quiet cup of tea. \u2026Thank you.\u201D",
+    scene3: "\u201CCarrying the Empress title teaches solitude quickly. Around you, I finally exhale without fearing judgment.\u201D",
+    scene4: "\u201CNow that the crown sits peacefully in memory, I look forward most to ordinary evenings walking beside you.\u201D",
+    endingLine: "\u201CTake my hand plainly \u2014 I trust you not merely as my Trainer, but as my dearest partner ahead.\u201D"
+  },
+  "air-messiah": {
+    routeTitle: "Quiet Grace Across Seasons",
+    routeTheme: "Earnest devotion ripening steadily through shared responsibility and care.",
+    scene1: "\u201CThank you for reviewing every fractional chart with such patience and respect.\u201D",
+    scene2: "\u201CWalking through the garden after sunset helped clear my head more than any speech could.\u201D",
+    scene3: "\u201CSometimes carrying everyone\u2019s hopes weighs heavily. Knowing you see *me* underneath brings real peace.\u201D",
+    scene4: "\u201CEven after the cheering grandstands quieted, my happiest hours remain spent talking gently with you.\u201D",
+    endingLine: "\u201CI would be honored to walk every season ahead side by side with you, Trainer.\u201D"
+  },
+  "air-shakur": {
+    routeTitle: "Beyond the Calculated Line",
+    routeTheme: "Allowing trust to outpace cynicism one honest conversation at a time.",
+    scene1: "\u201CClean split sheet. No fluff \u2014 appreciate working with someone who actually reads numbers.\u201D",
+    scene2: "\u201CStop hovering after dark just \u2019cause it rained\u2026 fine, grab a coffee if you insist.\u201D",
+    scene3: "\u201CCalculated everyone else down to three decimals. Never figured out why your loyalty keeps breaking my odds.\u201D",
+    scene4: "\u201CDone chasing track math full-time. Weirdly enough, I still clear my evenings whenever you call.\u201D",
+    endingLine: "\u201CTch\u2026 hate sappy speeches, so read it plain: I want you sticking around for good. Deal?\u201D"
+  },
+  "aston-machan": {
+    routeTitle: "Keep Me in the Frame",
+    routeTheme: "Memory, quiet devotion, and being truly seen beyond the stopwatch.",
+    scene1: "\u201CThank you for keeping our training log so neat, Trainer. Every little note feels like proof we really stood here together.\u201D",
+    scene2: "\u201CWhen the camera flashes stop after dusk\u2026 I always check whether you are still standing by the fence. You are.\u201D",
+    scene3: "\u201CI used to worry people would forget me between seasons. Around you, I finally believe I am not fading at all.\u201D",
+    scene4: "\u201CEven after my racing shoes hang by the door, I still save my favorite afternoons for walking home with you.\u201D",
+    endingLine: "\u201CLet\u2019s keep writing the next chapter side by side \u2014 not as a mascot, just as two people who never forget each other.\u201D"
+  },
+  "bamboo-memory": {
+    routeTitle: "Heart Past the Dojo Gate",
+    routeTheme: "Earnest chivalry discovering tenderness beyond disciplined drills.",
+    scene1: "\u201COSSU! Crisp discipline today, Trainer! I respect your steady leadership!\u201D",
+    scene2: "\u201CSharing quiet rice balls by the track wall after patrol feels surprisingly peaceful\u2026\u201D",
+    scene3: "\u201CI swore never to let emotions cloud my stride \u2014 yet your honest smile makes my heart beat fierce and warm.\u201D",
+    scene4: "\u201CEven off the competitive circuit, walking home beside you makes every evening feel like golden spring.\u201D",
+    endingLine: "\u201CUpon my honor, Trainer \u2014 I want to keep standing beside you proudly for life!\u201D"
+  },
+  "believe": {
+    routeTitle: "Steady Pulse at Dusk",
+    routeTheme: "Quiet mutual respect unfolding into calm, unwavering affection.",
+    scene1: "\u201CCrisp timing today. You always notice the smallest hitch in my start before anyone else.\u201D",
+    scene2: "\u201CUsually I head straight home after practice, yet lingering beside you feels unexpectedly effortless.\u201D",
+    scene3: "\u201CTrusting someone completely used to scare me. With you, believing feels as natural as breathing.\u201D",
+    scene4: "\u201CNow that the sprints have slowed into quiet weekends, I still choose our bench over anywhere else.\u201D",
+    endingLine: "\u201CI believe in us \u2014 quietly, completely, for every mile beyond the track.\u201D"
+  },
+  "biwa-hayahide": {
+    routeTitle: "Proof Written in Warmth",
+    routeTheme: "Reason yielding gracefully to deep affection earned through shared days.",
+    scene1: "\u201CSound scheduling today, Trainer. Precision lays the firmest bridge toward triumph.\u201D",
+    scene2: "\u201CI planned a twenty-minute debrief, yet somehow we spent an hour laughing over tea. Most intriguing.\u201D",
+    scene3: "\u201CLogic taught me how to protect my pride; your kindness taught me I need not guard my heart against you.\u201D",
+    scene4: "\u201CWith my competitive studies archived neatly, I reserve my brightest curiosity for our days ahead together.\u201D",
+    endingLine: "\u201CConsider it thoroughly verified: my heart belongs beside yours, Trainer.\u201D"
+  },
+  "blast-onepiece": {
+    routeTitle: "Big Sky, Bigger Heart",
+    routeTheme: "Warm cheerfulness grounding into sincere lifelong devotion.",
+    scene1: "\u201CThanks for matching my stride without flinching, Trainer! Makes going all-out super fun!\u201D",
+    scene2: "\u201CWait \u2014 did you actually remember my favorite huge crepe stall? You\u2019re dangerously sweet!\u201D",
+    scene3: "\u201CSometimes people only see the bold frame and forget I get shy too\u2026 thank you for always seeing *me*.\u201D",
+    scene4: "\u201CEven off the G1 calendar, catching sunsets beside you still beats any giant stadium roar!\u201D",
+    endingLine: "\u201CHuge confession coming straight through \u2014 I really fell for you, Trainer! Stay right here beside me!\u201D"
+  },
+  "bubble-gum-fellow": {
+    routeTitle: "Bright Days on Repeat",
+    routeTheme: "Optimistic companionship blossoming gently into lasting love.",
+    scene1: "\u201CClean laps today! Having a partner this steady keeps every session sparkling.\u201D",
+    scene2: "\u201CWalking home sharing headphones turned an ordinary Tuesday into my favorite memory of the week.\u201D",
+    scene3: "\u201CWhen tough days quiet my grin, your voice always brings the sunny sky right back.\u201D",
+    scene4: "\u201CEven past my racing years, saving weekends for long walks together still feels just right.\u201D",
+    endingLine: "\u201CLet\u2019s keep writing bright, gentle days side by side \u2014 not just as Trainer and runner, as us.\u201D"
+  },
+  "buena-vista": {
+    routeTitle: "The View I Always Wanted",
+    routeTheme: "Sharing dreams honestly until the finest panorama is standing beside each other.",
+    scene1: "\u201CThank you for guiding our pace with such calm grace \u2014 every turn feels clear with you.\u201D",
+    scene2: "\u201CWhenever we watch sunset light spill over the track, I catch myself wishing time slowed down.\u201D",
+    scene3: "\u201CPeople always ask about the prettiest view from first place. Honestly? Looking over and seeing you smiling wins.\u201D",
+    scene4: "\u201CNow that the roaring grandstands faded into warm memory, our quiet mornings together glow brightest.\u201D",
+    endingLine: "\u201CNo horizon beats walking ahead hand in hand with you, Trainer.\u201D"
+  },
+  "calstone-light-o": {
+    routeTitle: "Straight to Your Heart",
+    routeTheme: "Unblinking directness discovering gentle warmth without a single detour.",
+    scene1: "\u201CSchedule verified. Your focus runs directly forward. Respect logged.\u201D",
+    scene2: "\u201CObservation: lingering beside you after cooldown yields unexplained calm. Continuing study.\u201D",
+    scene3: "\u201CDetours confuse me. Therefore I state plainly: my heart travels in one straight line toward you.\u201D",
+    scene4: "\u201CCompetitive racing concluded. Yet remaining directly beside you remains my primary heading.\u201D",
+    endingLine: "\u201CShortest distance between two hearts: stay with me permanently, Trainer.\u201D"
+  },
+  "casino-drive": {
+    routeTitle: "All-In Past Midnight",
+    routeTheme: "Thrilling banter softening into genuine vulnerability and loyalty.",
+    scene1: "\u201CNice bold call on today\u2019s split \u2014 love a partner who doesn\u2019t blink at high stakes.\u201D",
+    scene2: "\u201CSharing late-night milkshakes beats any flashy victory party \u2014 don\u2019t tell anyone I said that.\u201D",
+    scene3: "\u201CPlayed odds my whole life so losing never stung. Funny how risking my heart on you feels worth every chip.\u201D",
+    scene4: "\u201CWith the dirt wars behind us, I\u2019m ready to cash out my luck right beside you.\u201D",
+    endingLine: "\u201CNo bluff, no fold \u2014 I\u2019m all-in on you, Trainer. Let\u2019s win the long game together.\u201D"
+  },
+  "cesario": {
+    routeTitle: "Chapters Across Oceans",
+    routeTheme: "Gentle determination blooming into quiet, devoted partnership.",
+    scene1: "\u201CThank you for honoring both my heritage and my own voice in every plan we draw.\u201D",
+    scene2: "\u201CWriting reflections beside you under the library lamp feels like timeless peace.\u201D",
+    scene3: "\u201CI used to measure worth solely in trophies. You showed me my quietest dreams matter too.\u201D",
+    scene4: "\u201CEven after our international banners rest cleanly in history, I still save my truest pages for us.\u201D",
+    endingLine: "\u201CWalk with me into the next unwritten chapter \u2014 not behind me, always beside me.\u201D"
+  },
+  "cheval-grand": {
+    routeTitle: "Loud Enough to Hear",
+    routeTheme: "Shy self-doubt healing slowly beside unwavering patience.",
+    scene1: "\u201CTh-thank you for speaking softly instead of rushing me\u2026 it makes breathing easier.\u201D",
+    scene2: "\u201CYou actually remembered the quiet cafe corner I liked\u2026 my chest feels really warm.\u201D",
+    scene3: "\u201CMy sisters shine so effortlessly I worried nobody\u2019d choose me. Thank you for always looking right at me.\u201D",
+    scene4: "\u201CEven off the big stage, sitting quietly beside you makes me smile braver than ever before.\u201D",
+    endingLine: "\u201CI-I won\u2019t mumble this time: I love you, Trainer\u2026 please stay with me from now on.\u201D"
+  },
+  "chrono-genesis": {
+    routeTitle: "Our Own Living Chronicle",
+    routeTheme: "A devoted historian discovering her favorite chapter is the one lived beside you.",
+    scene1: "\u201CThank you for keeping our split logs tidy \u2014 every detail feels worthy of preservation.\u201D",
+    scene2: "\u201CTrading favorite classic race stories until dusk somehow became the brightest part of my week.\u201D",
+    scene3: "\u201CI cataloged legends chasing immortality, yet sitting quietly beside you feels truer than ink.\u201D",
+    scene4: "\u201CMy competitive archive sits proudly bound \u2014 now I just want to live our ordinary pages together.\u201D",
+    endingLine: "\u201CLet\u2019s write every future chapter side by side, Trainer \u2014 off the turf and in each other\u2019s lives.\u201D"
+  },
+  "copano-rickey": {
+    routeTitle: "Golden Fortune Together",
+    routeTheme: "Radiant optimism turning lucky days into a heartfelt promise.",
+    scene1: "\u201CGood energy radiates straight off your stopwatch today! Lucky teamwork!\u201D",
+    scene2: "\u201CNo compass needed \u2014 somehow my favorite lucky direction is just walking beside you!\u201D",
+    scene3: "\u201CUsed to think good fortune lived in charms and crystals. Turns out meeting you was the truest blessing.\u201D",
+    scene4: "\u201CEven without race bells ringing, every quiet morning sharing tea with you sparkles bright.\u201D",
+    endingLine: "\u201CDon\u2019t need a fortune teller to know \u2014 I want to walk straight into tomorrow with you!\u201D"
+  },
+  "curren-bouquetdor": {
+    routeTitle: "Petals Kept Safe",
+    routeTheme: "Graceful persistence opening gently into heartfelt trust and affection.",
+    scene1: "\u201CThank you for respecting every small step we build \u2014 steady care means everything.\u201D",
+    scene2: "\u201CWalking beneath the blooming courtyard trees with you quieted every anxious thought.\u201D",
+    scene3: "\u201CEven when victory drifted just out of reach, your hand beside mine never wavered.\u201D",
+    scene4: "\u201CNow that the fierce battles rest softly in memory, I look forward most to quiet blooms beside you.\u201D",
+    endingLine: "\u201CEvery season ahead looks gentler if I get to share it with you, Trainer.\u201D"
+  },
+  "curren-chan": {
+    routeTitle: "No Filter Needed",
+    routeTheme: "Dropping the idol sparkle to cherish genuine, unscripted affection.",
+    scene1: "\u201CCute prep schedule today, Trainer! I knew picking you was peak brilliance~\u201D",
+    scene2: "\u201CWait \u2014 no selfies tonight, okay? I just want to remember us smiling without a lens between us.\u201D",
+    scene3: "\u201CEveryone loves the adorable version of Curren. Falling for someone who treasures the quiet me feels scary\u2026 and wonderful.\u201D",
+    scene4: "\u201CAfter the grandstands quieted, turning off my phone just to sit beside you became my favorite luxury.\u201D",
+    endingLine: "\u201CNo viral caption needed \u2014 I truly love you, Trainer. Stay right beside the real me forever!\u201D"
+  },
+  "daiichi-ruby": {
+    routeTitle: "Beneath the Faceted Shine",
+    routeTheme: "Cool elegance warming gently for the single partner who sees past prestige.",
+    scene1: "\u201CDisciplined preparation, Trainer. I expect precision and you consistently deliver.\u201D",
+    scene2: "\u201CAn unhurried promenade beneath autumn lamps\u2026 unexpectedly restorative alongside you.\u201D",
+    scene3: "\u201CFew address me without weighing my lineage. Your quiet honesty disarmed walls I built for years.\u201D",
+    scene4: "\u201CNow that the racing laurels shine securely, I value your tranquil company far above applause.\u201D",
+    endingLine: "\u201CI choose plainly and without vanity: remain beside me as my partner ahead.\u201D"
+  },
+  "daitaku-helios": {
+    routeTitle: "Quiet Beat After the Party",
+    routeTheme: "Unstoppable energy slowing down honestly when real feelings take center stage.",
+    scene1: "\u201CWEIII top-tier prep today! Keeping vibes crisp and hyped!\u201D",
+    scene2: "\u201COkay low-key\u2026 staying up just chatting softly without loud music hits kinda warm, y\u2019know?\u201D",
+    scene3: "\u201CPeople always expect non-stop laughs from me. Thank you for sitting close even when I just feel shy.\u201D",
+    scene4: "\u201CEven past the stadium bass drops, walking home holding your hand is honestly the dopest feeling ever.\u201D",
+    endingLine: "\u201CNo slang shield this time \u2014 I\u2019m seriously crazy about you, Trainer! Stay with me for good?\u201D"
+  },
+  "daiwa-scarlet": {
+    routeTitle: "Beyond First Place",
+    routeTheme: "Lowering proud armor and choosing honesty over perfection.",
+    scene1: "\u201CDon\u2019t get complacent just because I accepted your schedule! Keep sharpening my times \u2014 I expect the best.\u201D",
+    scene2: "\u201CW-why did you notice I skipped lunch? Fine\u2026 thank you for bringing something warm. Just don\u2019t brag about it!\u201D",
+    scene3: "\u201CEveryone expects me to never falter. With you\u2026 it feels weirdly safe to admit when my heart is racing too fast.\u201D",
+    scene4: "\u201CNow that the championships are etched in history, I realized the person I wanted waiting at the finish line was always you.\u201D",
+    endingLine: "\u201CListen closely, because I\u2019m only saying this once: you\u2019re still my number one partner \u2014 in everything that comes next.\u201D"
+  },
+  "dantsu-flame": {
+    routeTitle: "Warmth That Never Fades",
+    routeTheme: "Steady, earnest loyalty maturing gently into heartfelt devotion.",
+    scene1: "\u201CThank you for always giving honest encouragement instead of empty praise.\u201D",
+    scene2: "\u201CSitting quietly after rain cooled the track felt like a gentle gift beside you.\u201D",
+    scene3: "\u201CSometimes I feared I wasn\u2019t dazzling enough beside stars \u2014 yet your eyes never drifted away.\u201D",
+    scene4: "\u201CEven after the starting gates closed behind us, sharing calm dinners together warms my whole heart.\u201D",
+    endingLine: "\u201CI want to keep burning bright right beside you every day from now on, Trainer.\u201D"
+  },
+  "daring-heart": {
+    routeTitle: "Brave Enough to Stay",
+    routeTheme: "Stylish confidence opening cleanly into sincere vulnerability.",
+    scene1: "\u201CCrisp splits, smart eye \u2014 glad to share the lane with a Trainer this poised.\u201D",
+    scene2: "\u201CSkipping the crowd for a quiet twilight coffee turned out way nicer than expected.\u201D",
+    scene3: "\u201CActing fearless on the turf is easy; admitting I wait eagerly for your smile takes real courage.\u201D",
+    scene4: "\u201CNow that the races rest behind us, walking beside you feels like the bravest win of all.\u201D",
+    endingLine: "\u201CLet\u2019s stay bold enough to choose each other \u2014 today and every season ahead.\u201D"
+  },
+  "daring-tact": {
+    routeTitle: "Unbroken Beyond the Crown",
+    routeTheme: "Fierce resolve finding gentle sanctuary in unwavering partnership.",
+    scene1: "\u201CClear pacing and honest trust \u2014 that\u2019s how undefeated teamwork begins.\u201D",
+    scene2: "\u201CThank you for walking calmly beside me whenever pressure echoed too loud.\u201D",
+    scene3: "\u201CI carry strong pride, yet telling you when my legs felt scared never made me feel small.\u201D",
+    scene4: "\u201CThe trophies shine quietly on the shelf, while evenings beside you feel brightly alive.\u201D",
+    endingLine: "\u201CWalk forward with me past the finish line \u2014 I want our story to keep going together.\u201D"
+  },
+  "dream-journey": {
+    routeTitle: "Quiet Rest Beside the Storm",
+    routeTheme: "Watchful restraint opening slowly into rare, unwavering affection.",
+    scene1: "\u201CMeasured work today, Trainer. I respect restraint far more than loud bravado.\u201D",
+    scene2: "\u201CSharing dark tea without filling every pause with chatter\u2026 pleasantly rare company.\u201D",
+    scene3: "\u201CI stay guarded by instinct. Yet somehow, turning my back beside you feels entirely natural.\u201D",
+    scene4: "\u201CNow that the competitive storms have settled, I choose quiet evenings in your company gladly.\u201D",
+    endingLine: "\u201CDo not mistake my calm tone for indifference: I want you walking beside me for the long journey ahead.\u201D"
+  },
+  "duramente": {
+    routeTitle: "Steel Softened by Dawn",
+    routeTheme: "Unforgiving ambition discovering an equal whose steadiness anchors the soul.",
+    scene1: "\u201CNo timid planning, Trainer. Hold the pace firm and match my stride cleanly.\u201D",
+    scene2: "\u201CYou brought ice packs silently instead of lecturing me after extra laps\u2026 respectable.\u201D",
+    scene3: "\u201CStrength taught me never to yield. Yet lowering my guard beside you feels like victory, not defeat.\u201D",
+    scene4: "\u201CMy racing era burns proudly in memory. What I hunger for now is simply waking to your quiet voice.\u201D",
+    endingLine: "\u201CStand beside me without flinching \u2014 I give you my loyalty fully beyond the track.\u201D"
+  },
+  "durandal": {
+    routeTitle: "The Sheath Beside the Blade",
+    routeTheme: "Chivalric passion softening gently into loyal companionship.",
+    scene1: "\u201CWell met, Trainer! Crisp counsel keeps our blade honed true!\u201D",
+    scene2: "\u201CStrolling beneath lantern light feels far nobler beside a kindred spirit.\u201D",
+    scene3: "\u201CEven bright steel longs for a quiet resting place. Around you, my heart finds true peace.\u201D",
+    scene4: "\u201CThough the grand jousts of the turf rest behind us, my vow of devotion only gleams brighter.\u201D",
+    endingLine: "\u201CTake this humble vow plainly: wherever tomorrow leads, I walk beside you with all my heart.\u201D"
+  },
+  "efforia": {
+    routeTitle: "Peak Gear, Quiet Heart",
+    routeTheme: "Composed excellence leaning warmly into genuine shared happiness.",
+    scene1: "\u201CSolid session \u2014 crisp pacing makes chasing big goals genuinely fun.\u201D",
+    scene2: "\u201CUnwinding over ramen without checking a stopwatch felt surprisingly refreshing with you.\u201D",
+    scene3: "\u201CEveryone talks about my calm expression. You\u2019re the one who notices when I\u2019m actually nervous.\u201D",
+    scene4: "\u201CPast the roaring turf seasons, sharing easy laughs beside you stays my favorite rhythm.\u201D",
+    endingLine: "\u201CLet\u2019s keep running forward side by side \u2014 off the track and straight into life together.\u201D"
+  },
+  "eishin-flash": {
+    routeTitle: "Unscheduled Minutes",
+    routeTheme: "Clockwork precision delighting in unplanned moments beside someone cherished.",
+    scene1: "\u201CThank you for arriving precisely three minutes early, Trainer. Exemplary professionalism.\u201D",
+    scene2: "\u201CI budgeted fifteen minutes for tea\u2026 yet somehow an hour passed warmly beside you.\u201D",
+    scene3: "\u201CMy schedule accounted for every variable except how deeply I would look forward to your voice.\u201D",
+    scene4: "\u201CEven off the strict racing calendar, I gladly leave every Sunday blank solely for us.\u201D",
+    endingLine: "\u201CIf it meets your approval\u2026 I would cherish scheduling our entire future together.\u201D"
+  },
+  "el-condor-pasa": {
+    routeTitle: "Beneath the Mask",
+    routeTheme: "Fiery exuberance revealing an earnest, tender heart off-stage.",
+    scene1: "\u201C\xA1Vamos! Keeping splits sharp with a partner like you feels totally unbeatable!\u201D",
+    scene2: "\u201CHey\u2026 when it\u2019s just us watching stars after dusk, I don\u2019t even need the loud bravado.\u201D",
+    scene3: "\u201CChasing the whole world feels awesome, though coming home to your proud grin beats every belt.\u201D",
+    scene4: "\u201CEven without stadium spotlights, walking beside you makes my heart soar higher than ever!\u201D",
+    endingLine: "\u201CMask off, honest heart out \u2014 I love you, Trainer! Ready for the greatest adventure together?\u201D"
+  },
+  "epiphaneia": {
+    routeTitle: "Fire Held Steady",
+    routeTheme: "Roaring passion finding anchor and tenderness in steadfast trust.",
+    scene1: "\u201CGood eye tightening that turn! Appreciate a partner who matches raw fire smartly.\u201D",
+    scene2: "\u201CQuiet twilight walks cool my head faster than anything \u2014 glad you stayed beside me.\u201D",
+    scene3: "\u201CPeople only warn me to stay calm. You actually listen to why my pulse burns so fierce.\u201D",
+    scene4: "\u201CWith the fierce turf battles etched in memory, standing warm beside you lights every evening.\u201D",
+    endingLine: "\u201CNo holding back this time \u2014 I want you right beside me for the whole road ahead!\u201D"
+  },
+  "espoir-city": {
+    routeTitle: "Soft Side Past Dusk",
+    routeTheme: "Brash grit dropping defenses beside someone unwaveringly real.",
+    scene1: "\u201CAlright boss, clean session \u2014 glad you don\u2019t waste breath on phony praise.\u201D",
+    scene2: "\u201CGrabbing late convenience-store buns with you beats fancy banquets any day.\u201D",
+    scene3: "\u201CYeah yeah, I act tough \u2019cause folks expect bite. You sticking close anyway\u2026 means a ton.\u201D",
+    scene4: "\u201CPast the loud sand duels, quiet evenings listening to city lights with you feel damn good.\u201D",
+    endingLine: "\u201CQuit grinning \u2014 I\u2019m serious: stick around beside me from here on out, okay?\u201D"
+  },
+  "fenomeno": {
+    routeTitle: "Off Duty With You",
+    routeTheme: "Steadfast duty softening gracefully into heartfelt devotion.",
+    scene1: "\u201CClean execution today, Trainer! Reliable teamwork preserves honorable standards.\u201D",
+    scene2: "\u201CSharing quiet coffee after patrol duty somehow calms every lingering tension.\u201D",
+    scene3: "\u201CI vowed to stand watch for everyone\u2019s smiles\u2026 yet you are the one who guards *mine*.\u201D",
+    scene4: "\u201CNow that active racing duty concludes, I gladly devote my quiet days to standing beside you.\u201D",
+    endingLine: "\u201CAt ease, Trainer \u2014 consider this my lifelong pledge of warmth and partnership.\u201D"
+  },
+  "fine-motion": {
+    routeTitle: "Ramen & Royal Promises",
+    routeTheme: "Effortless charm blooming into deep, grounded affection.",
+    scene1: "\u201CSplendid session, Trainer! Shall we celebrate our crisp pacing over piping-hot ramen?\u201D",
+    scene2: "\u201CSomehow simple evenings tucked into a tiny noodle shop feel richer than any palace banquet with you.\u201D",
+    scene3: "\u201CDuty always pulls me in a hundred directions \u2014 yet beside you, my heart rests completely still.\u201D",
+    scene4: "\u201CNow that the racing schedule settled cleanly, I find myself savoring every unhurried hour beside you.\u201D",
+    endingLine: "\u201CNo royal decree required: I choose to walk happily beside you for every season ahead.\u201D"
+  },
+  "forever-young": {
+    routeTitle: "Chasing Tomorrows Together",
+    routeTheme: "Fearless global ambition rooting warmly in mutual loyalty.",
+    scene1: "\u201CClean prep today! Feels great knowing we both dream way past the horizon.\u201D",
+    scene2: "\u201CComparing maps of distant tracks till evening flew by faster than any sprint!\u201D",
+    scene3: "\u201CNo matter how huge the crowd gets abroad, spotting your calm nod keeps me fearless.\u201D",
+    scene4: "\u201CEven after crossing finish lines worldwide, coming home beside you stays my favorite destination.\u201D",
+    endingLine: "\u201CLet\u2019s keep chasing bright tomorrows together \u2014 side by side, Trainer.\u201D"
+  },
+  "fuji-kiseki": {
+    routeTitle: "When the Curtain Drops",
+    routeTheme: "Dashing poise setting aside theatrical charm to offer genuine heart.",
+    scene1: "\u201CAn exemplary rehearsal, pony. Our rhythm glided seamlessly across the turf.\u201D",
+    scene2: "\u201CForgive me \u2014 tonight I have no clever tricks left, only genuine delight in your company.\u201D",
+    scene3: "\u201CSmiling for an audience is effortless; daring to be seen sincerely by *you* feels wondrously new.\u201D",
+    scene4: "\u201CWith the roaring spotlight resting warmly behind us, I treasure quiet mornings beside you most.\u201D",
+    endingLine: "\u201CNo stage illusion this time: stay beside me and share the real story ahead.\u201D"
+  },
+  "furioso": {
+    routeTitle: "Honest Sand, Warm Home",
+    routeTheme: "Reliable regional grit blossoming into steady lifelong warmth.",
+    scene1: "\u201CSolid honest work today, Trainer! That\u2019s how tough runners stay sharp.\u201D",
+    scene2: "\u201CSharing hometown snacks after rain turns tired afternoons wonderfully bright.\u201D",
+    scene3: "\u201CFlashy stars draw crowds easily; thank you for valuing steady heart right from day one.\u201D",
+    scene4: "\u201CEven after hanging up my dirt boots, walking home beside you feels like pure gold.\u201D",
+    endingLine: "\u201CLet\u2019s keep walking honest miles side by side for all the years ahead.\u201D"
+  },
+  "fusaichi-pandora": {
+    routeTitle: "Spotlight for Two",
+    routeTheme: "Playful vanity melting honestly into sincere affection.",
+    scene1: "\u201CClean session! Obviously our combined brilliance stands untouched.\u201D",
+    scene2: "\u201CWait \u2014 stop looking so gentle when you hand me a towel! My heart\u2019s skipping cues!\u201D",
+    scene3: "\u201CI chase attention \u2019cause silence felt lonely. Beside you, quiet finally feels warm.\u201D",
+    scene4: "\u201CEven past the roaring grandstands, saving late-night walks for us beats every headline.\u201D",
+    endingLine: "\u201CFine, admitting it loudly \u2014 you\u2019re my favorite person in the whole world, Trainer!\u201D"
+  },
+  "gentildonna": {
+    routeTitle: "The Equal Beside the Crown",
+    routeTheme: "Mutual strength, aristocratic restraint, and earning genuine tenderness.",
+    scene1: "\u201COrder, focus, and unyielding resolve. Meet my eye without flinching, and this partnership shall endure.\u201D",
+    scene2: "\u201CMost people either tremble or flatter. Yet you simply placed tea beside me and asked how I actually felt. Intriguing.\u201D",
+    scene3: "\u201CStrength demands solitude \u2014 or so I believed until your steady presence made silence feel warmer than applause.\u201D",
+    scene4: "\u201CMy trophy hall stands complete. Curiously, the quiet evening I look forward to most is walking beside you without a single headline.\u201D",
+    endingLine: "\u201CI do not offer my heart casually. Stand beside me as my equal, Trainer \u2014 and let us choose our next horizon together.\u201D"
+  },
+  "gold-city": {
+    routeTitle: "Unstaged Sunlight",
+    routeTheme: "Being loved for genuine grit beneath polished appearances.",
+    scene1: "\u201CThanks for treating me like an athlete first instead of a magazine cover.\u201D",
+    scene2: "\u201CSneaking out for convenience-store ice cream without a single lens nearby\u2026 best evening all week.\u201D",
+    scene3: "\u201CPeople always comment on how I look. You notice when I\u2019m actually tired or quietly proud.\u201D",
+    scene4: "\u201CEven after the track lights dim, ordinary mornings walking beside you glow finest.\u201D",
+    endingLine: "\u201CNo makeup, no camera \u2014 just me saying I want to stay beside you ahead.\u201D"
+  },
+  "gold-ship": {
+    routeTitle: "Anchored Chaos",
+    routeTheme: "Wild eccentricity hiding unexpectedly deep loyalty and warmth.",
+    scene1: "\u201CYo, solid session! Only slightly tempted to replace the cones with rubber chickens today!\u201D",
+    scene2: "\u201CHuh? Why am I sitting still watching sunset with ya? Shh \u2014 don\u2019t ruin the weird peaceful vibe.\u201D",
+    scene3: "\u201CNobody expects Golshi to care quiet-like. Truth is\u2026 knowing you always keep pace with me means a hell of a lot.\u201D",
+    scene4: "\u201CEven after the track chaos cools down, sticking around bothering you forever sounds like the best plan yet.\u201D",
+    endingLine: "\u201CNo prank, no dropkick \u2014 just me saying you\u2019re stuck with me for life, partner!\u201D"
+  },
+  "gran-alegria": {
+    routeTitle: "Brightest Smile Saved for You",
+    routeTheme: "Boundless joy settling gently into heartfelt lifelong devotion.",
+    scene1: "\u201CSuper crisp sprint work today! Running beside you always boosts my energy!\u201D",
+    scene2: "\u201CSlowing down to watch lanterns glow after cooldown feels surprisingly cozy with you.\u201D",
+    scene3: "\u201CI love making huge crowds cheer \u2014 yet somehow making *you* smile warms my heart twice as bright.\u201D",
+    scene4: "\u201CEven off the speed circuits, sharing sunny mornings side by side makes every day feel like gold.\u201D",
+    endingLine: "\u201CLet\u2019s keep running joyfully into every tomorrow together, Trainer!\u201D"
+  },
+  "grass-wonder": {
+    routeTitle: "Serene Horizon Together",
+    routeTheme: "Quiet dignity unfolding softly into deep, lasting tenderness.",
+    scene1: "\u201CSuch poised pacing today, Trainer. Calm discipline carries far beyond haste.\u201D",
+    scene2: "\u201CSharing quiet matcha beneath late-afternoon sun turns weary thoughts peaceful.\u201D",
+    scene3: "\u201CHarmony matters deeply to my spirit \u2014 and rarely have I felt such natural harmony as beside you.\u201D",
+    scene4: "\u201CNow that the roaring championships rest softly behind us, I treasure unhurried evenings beside you most.\u201D",
+    endingLine: "\u201CWith a calm and sincere heart, I would love to walk every future season beside you.\u201D"
+  },
+  "hishi-amazon": {
+    routeTitle: "Strength You Can Lean On",
+    routeTheme: "Fiery dorm leader allowing herself to be cared for in return.",
+    scene1: "\u201CClean hard work today, Trainer! I respect a partner who matches honesty straight-up.\u201D",
+    scene2: "\u201CCooked extra stew by mistake\u2026 alright fine, I saved a warm bowl for you after late logs.\u201D",
+    scene3: "\u201CAlways been the one guarding everyone else. Feels strangely nice letting *you* watch my back sometimes.\u201D",
+    scene4: "\u201CPast the roaring duels, sharing warm dinners and easy laughs beside you hits brightest.\u201D",
+    endingLine: "\u201CFair and square confession \u2014 I really fell for you, Trainer. Stay right in my corner!\u201D"
+  },
+  "hishi-miracle": {
+    routeTitle: "My Quiet Little Miracle",
+    routeTheme: "Ordinary comfort turning effortlessly into irreplaceable love.",
+    scene1: "\u201CThanks for not yelling when I drag my feet early \u2014 makes showing up way nicer.\u201D",
+    scene2: "\u201CSharing warm cocoa on the courtyard bench while doing absolutely nothing? Peak afternoon.\u201D",
+    scene3: "\u201CStill feel totally ordinary compared to geniuses\u2026 yet your proud look makes me believe I actually shine.\u201D",
+    scene4: "\u201CEven off the entry sheet, saving lazy Sunday afternoons for you is my favorite miracle of all.\u201D",
+    endingLine: "\u201CNo dramatic speech needed \u2014 just stay beside me forever, okay, Trainer?\u201D"
+  },
+  "hokko-tarumae": {
+    routeTitle: "Home Beyond the Harbor",
+    routeTheme: "Earnest dependability blossoming warmly into shared dreams.",
+    scene1: "\u201CCrisp schedule today, Trainer! Staying organized keeps everyone smiling.\u201D",
+    scene2: "\u201CShowing you photos of Tomakomai\u2019s winter harbor made campus feel wonderfully like home.\u201D",
+    scene3: "\u201CAlways trying to be the dependable ambassador\u2026 around you, it\u2019s okay just to rest and smile softly.\u201D",
+    scene4: "\u201CNow that the dirt seasons sit proudly in history, planning real trips beside you lights my heart.\u201D",
+    endingLine: "\u201CI\u2019d love to keep sharing every bright season ahead together \u2014 hand in hand, Trainer.\u201D"
+  },
+  "ikuno-dictus": {
+    routeTitle: "Margin of Warmth",
+    routeTheme: "Methodical composure yielding gently to genuine affection.",
+    scene1: "\u201CPrecision verified today, Trainer. Dependable records forge durable careers.\u201D",
+    scene2: "\u201CCuriously, our tea break exceeded scheduled length by twelve minutes \u2014 yet I felt zero urge to stop.\u201D",
+    scene3: "\u201CDiscipline taught me to measure risks cleanly; trusting you with my heart defied every calculation.\u201D",
+    scene4: "\u201CWith my career notebooks neatly archived, sharing tranquil evenings beside you ranks first.\u201D",
+    endingLine: "\u201CSpeaking plainly and without ambiguity: I cherish you deeply, Trainer.\u201D"
+  },
+  "inari-one": {
+    routeTitle: "Lanterns After the Festival",
+    routeTheme: "Brash warmth settling gently into loyal lifelong devotion.",
+    scene1: "\u201CGood brisk pacing, boss! Nothing beats honest grit down the backstretch.\u201D",
+    scene2: "\u201CSitting quietly watching distant festival lanterns beats fighting the crowd \u2014 glad ya came.\u201D",
+    scene3: "\u201CTalk loud \u2019cause hometown pride runs hot. Around you though, I just feel steady and understood.\u201D",
+    scene4: "\u201CEven off the track, walking back beside you makes every dusk glow warm.\u201D",
+    endingLine: "\u201CDon\u2019t laugh \u2014 I mean every word: stick beside me for the long haul, partner!\u201D"
+  },
+  "ines-fujin": {
+    routeTitle: "Resting Together at Dusk",
+    routeTheme: "Selfless caregiver finally discovering warmth meant purely for her.",
+    scene1: "\u201CThank you for pacing our work so thoughtfully \u2014 it keeps both practice and home smooth!\u201D",
+    scene2: "\u201CYou actually packed snacks for *me* instead of letting me feed everyone first\u2026 oh, thank you.\u201D",
+    scene3: "\u201CI always smile so nobody worries about me. Having you ask how *my* heart feels made me tear up slightly.\u201D",
+    scene4: "\u201CEven past my racing years, unhurried walks home beside you feel like coming right home.\u201D",
+    endingLine: "\u201CPlease let me keep walking beside you \u2014 taking care of each other from now on!\u201D"
+  },
+  "jungle-pocket": {
+    routeTitle: "After the Roar Fades",
+    routeTheme: "Fierce bravado opening honestly to deep loyalty and heart.",
+    scene1: "\u201CSolid sharp work today! Love a partner who pushes right back without blinking!\u201D",
+    scene2: "\u201CHuh? Hanging out under night skies without shouting splits feels weirdly peaceful with you.\u201D",
+    scene3: "\u201CChasing the strongest crown taught me grit. Letting you see me vulnerable taught me real courage.\u201D",
+    scene4: "\u201CEven past the booming stadium roars, walking beside you makes my pulse fire warm.\u201D",
+    endingLine: "\u201CLoud and clear this time \u2014 I\u2019m crazy about you, Trainer! Stick beside me forever!\u201D"
+  },
+  "ks-miracle": {
+    routeTitle: "Morning Sunlight, Kept Safe",
+    routeTheme: "Fragile hope unfolding serenely beside unwavering tenderness.",
+    scene1: "\u201CThank you for listening closely to my breathing instead of pushing recklessly.\u201D",
+    scene2: "\u201CSitting beside sunlit flowerbeds with you makes even ordinary moments feel precious.\u201D",
+    scene3: "\u201CEvery healthy tomorrow once felt uncertain\u2026 you gave me quiet hope worth holding onto.\u201D",
+    scene4: "\u201CNow that the racing calendar settled gently, greeting calm mornings beside you feels miraculous.\u201D",
+    endingLine: "\u201CIf you\u2019ll keep walking slowly beside me, I\u2019d treasure every day ahead with you.\u201D"
+  },
+  "katsuragi-ace": {
+    routeTitle: "Front-Running Heart",
+    routeTheme: "Bold independence choosing shared trust over running alone.",
+    scene1: "\u201CSharp calls today! Glad we\u2019re never scared to set our own pace.\u201D",
+    scene2: "\u201CTrading honest stories by the railing turned a tough week right around.\u201D",
+    scene3: "\u201CUsed to think freedom meant running out front alone. Turns out looking back and seeing you feels even better.\u201D",
+    scene4: "\u201CPast the roaring championships, chasing open roads beside you feels thrilling all over again.\u201D",
+    endingLine: "\u201CStraight out front with zero hesitation \u2014 I want you beside me for good, Trainer!\u201D"
+  },
+  "kawakami-princess": {
+    routeTitle: "A Princess\u2019s True Vow",
+    routeTheme: "Mighty innocence softening earnestly into devoted affection.",
+    scene1: "\u201CSplendid training today, Trainer! Our resolve shines royally!\u201D",
+    scene2: "\u201CWalks beneath golden trees feel even lovelier than storybook ballrooms beside you!\u201D",
+    scene3: "\u201CI always pictured grand heroes in armor \u2014 never guessed my favorite partner held a stopwatch.\u201D",
+    scene4: "\u201CEven after my racing crown sits proudly displayed, saving warm evenings for you thrills my heart.\u201D",
+    endingLine: "\u201CTake my hand sincerely, Trainer \u2014 let\u2019s write a gentle happy ending together!\u201D"
+  },
+  "king-halo": {
+    routeTitle: "First-Rate Devotion",
+    routeTheme: "Fierce pride relaxing warmly beside the one person who never doubts her.",
+    scene1: "\u201CNaturally our prep stays first-rate! Keep those notes crisp, Trainer!\u201D",
+    scene2: "\u201CBringing me warm tea just because it turned chilly\u2026 f-fine, that was genuinely thoughtful.\u201D",
+    scene3: "\u201CEveryone loved calling me stubborn before seeing how hard I fought. Thank you for always believing in *me*.\u201D",
+    scene4: "\u201CNow that my legacy stands proudly proven, standing close beside you feels finest of all.\u201D",
+    endingLine: "\u201CListen well \u2014 I choose only first-rate partners, and you remain mine for life!\u201D"
+  },
+  "kiseki": {
+    routeTitle: "Quiet Beat Between Miracles",
+    routeTheme: "Earnest intensity learning to rest safely in steady love.",
+    scene1: "\u201CThanks for steering our work cleanly \u2014 honest focus keeps my heart bright!\u201D",
+    scene2: "\u201CPausing by the riverside without racing anyone felt strangely healing beside you.\u201D",
+    scene3: "\u201CI pour everything out until empty. Thank you for catching me gently whenever I push past limits.\u201D",
+    scene4: "\u201CEven off the turf, waking up excited to share ordinary days with you feels miraculous.\u201D",
+    endingLine: "\u201CLet\u2019s keep running forward hand in hand \u2014 quietly, fiercely, together.\u201D"
+  },
+  "kitasan-black": {
+    routeTitle: "Song Past the Festival",
+    routeTheme: "Sunny generosity blooming genuinely into heartfelt partnership.",
+    scene1: "\u201CThanks for cheering every honest rep with me! Makes hard work feel joyful!\u201D",
+    scene2: "\u201CWalking home sharing warm baked sweet potatoes turned dusk bright gold!\u201D",
+    scene3: "\u201CAlways trying to bring smiles for everyone else\u2026 realizing you notice when *I* need support touched me deeply.\u201D",
+    scene4: "\u201CEven when the festival banners fold neatly away, singing beside you keeps every season warm.\u201D",
+    endingLine: "\u201CI want to keep cheering and living right beside you forever, Trainer!\u201D"
+  },
+  "logotype": {
+    routeTitle: "Unwritten Margins",
+    routeTheme: "Calm craftsmanship opening warmly to enduring shared companionship.",
+    scene1: "\u201CMeasured execution today. Smart adjustments speak louder than loud pep talks.\u201D",
+    scene2: "\u201CLingered over dusk coffee longer than planned \u2014 quietly glad neither of us rushed off.\u201D",
+    scene3: "\u201CTrust isn\u2019t loud speeches; it\u2019s knowing you stand unwavering even when odds turn steep.\u201D",
+    scene4: "\u201CWith my racing record resting cleanly in print, sharing peaceful mornings with you matters most.\u201D",
+    endingLine: "\u201CLet\u2019s step ahead together \u2014 calmly, honestly, for all the chapters to come.\u201D"
+  },
+  "loves-only-you": {
+    routeTitle: "Across Every Ocean, Home",
+    routeTheme: "Radiant global warmth returning faithfully to the one heart that anchors hers.",
+    scene1: "\u201CThank you for guiding every step with kindness and poise, Trainer!\u201D",
+    scene2: "\u201CWatching city lights shimmer quietly beside you beats any crowded victory gala.\u201D",
+    scene3: "\u201CWe carried everyone\u2019s hopes across continents \u2014 yet knowing *you* waited for me mattered deepest.\u201D",
+    scene4: "\u201CNow that our suitcases finally rest by the door, building quiet mornings beside you feels heavenly.\u201D",
+    endingLine: "\u201CNo distance changes my heart \u2014 I truly love you, Trainer. Always.\u201D"
+  },
+  "lucky-lilac": {
+    routeTitle: "Evening Lavender",
+    routeTheme: "Poised gentleness maturing steadily into sincere lasting love.",
+    scene1: "\u201CThank you for planning our work with such thoughtful clarity and care.\u201D",
+    scene2: "\u201CEvening strolls beside quiet blossoms feel soothing whenever you walk near.\u201D",
+    scene3: "\u201CEven behind composed smiles, doubts whisper sometimes. Your calm reassurance stills every one.\u201D",
+    scene4: "\u201CPast the roaring G1 stages, treasuring ordinary unhurried seasons beside you glows sweetest.\u201D",
+    endingLine: "\u201CWalk peacefully beside me into every tomorrow, Trainer.\u201D"
+  },
+  "manhattan-cafe": {
+    routeTitle: "Where the Shadows Rest",
+    routeTheme: "Quiet warmth, shared pour-over coffee, and stepping forward together.",
+    scene1: "\u201CThank you for keeping your voice steady on the track. It makes it easier to hear my own footsteps.\u201D",
+    scene2: "\u201CI brewed an extra cup tonight\u2026 no special reason. Just thought you might be tired from reviewing split sheets.\u201D",
+    scene3: "\u201CMy friend whispers less when you are nearby. I think she knows I\u2019m safe when you wait for me past the final turn.\u201D",
+    scene4: "\u201CAfter the roar of the grandstands faded, the quiet beside you turned out to be the warmest place I\u2019ve ever known.\u201D",
+    endingLine: "\u201CIf you don\u2019t mind sharing slow mornings and dark coffee with me\u2026 I\u2019d like to stay right here beside you.\u201D"
+  },
+  "marche-lorraine": {
+    routeTitle: "Quiet Triumph Together",
+    routeTheme: "Understated grit opening warmly to shared trust and affection.",
+    scene1: "\u201CThank you for listening closely instead of overlooking quiet runners.\u201D",
+    scene2: "\u201CSitting peacefully after sunset practice made my heart feel genuinely light.\u201D",
+    scene3: "\u201CLongshots rarely expect unwavering belief \u2014 yet your steady eyes never wavered once.\u201D",
+    scene4: "\u201CEven after the international cheers settled, sharing calm tea beside you shines brightest.\u201D",
+    endingLine: "\u201CThank you for seeing me clearly \u2014 I want to keep walking forward beside you.\u201D"
+  },
+  "maruzensky": {
+    routeTitle: "Scenic Route for Two",
+    routeTheme: "Glamorous charm slowing down genuinely for deep heartfelt companionship.",
+    scene1: "\u201CGroovy pacing today, darling! You really keep up like a dream!\u201D",
+    scene2: "\u201CTaking the quiet coastal road at sunset without speeding\u2026 honestly feels pretty magical beside you.\u201D",
+    scene3: "\u201CTeasing keeps things breezy, though deep down I really cherish having someone steady wait at home.\u201D",
+    scene4: "\u201CPast the wild turf races, cruising gently through life side by side beats every trophy.\u201D",
+    endingLine: "\u201CShotgun seat is officially yours forever, Trainer \u2014 ready for the scenic route?\u201D"
+  },
+  "marvelous-sunday": {
+    routeTitle: "Warmest Sparkle of All",
+    routeTheme: "Radiant positivity blooming sincerely into lasting devotion.",
+    scene1: "\u201CMarvelous teamwork today! Every crisp split glows brighter together!\u201D",
+    scene2: "\u201CWatching quiet dusk settle softly felt marvelously warm beside you!\u201D",
+    scene3: "\u201CSpreading joy is wonderful, yet having someone gently cherish *my* quiet moments feels extraordinary.\u201D",
+    scene4: "\u201CEven off the racing circuit, smiling across breakfast beside you radiates pure sunshine.\u201D",
+    endingLine: "\u201CLet\u2019s share every marvelous tomorrow side by side, Trainer!\u201D"
+  },
+  "matikanefukukitaru": {
+    routeTitle: "Destined Without Omikuji",
+    routeTheme: "Anxious superstition giving way to steady faith in real love.",
+    scene1: "\u201CGreat fortune teamwork today! You really keep my nerves calm!\u201D",
+    scene2: "\u201CDidn\u2019t even check my lucky charm tonight \u2014 somehow sitting beside you already felt blessed!\u201D",
+    scene3: "\u201CUsed to fear every slip meant bad luck. Holding your steady gaze taught me courage lives right here.\u201D",
+    scene4: "\u201CEven without fortune slips, knowing you wait smiling makes every ordinary day lucky.\u201D",
+    endingLine: "\u201CShiraoki-sama approves completely \u2014 let\u2019s walk happily together from now on!\u201D"
+  },
+  "matikanetannhauser": {
+    routeTitle: "Ordinary, Wonderful Days",
+    routeTheme: "Humble earnestness turning gently into heartwarming lifelong love.",
+    scene1: "\u201CThanks for encouraging every honest step, mun! Keeps me grinning straight!\u201D",
+    scene2: "\u201CSplitting warm buns by the park fence felt so cozy my heart got fluttery!\u201D",
+    scene3: "\u201CAlways worried I was too plain beside superstars\u2026 yet you always looked right at me proudly.\u201D",
+    scene4: "\u201CEven past the big races, holding your hand on sunny walks feels like winning first place.\u201D",
+    endingLine: "\u201CI really, really love you, Trainer \u2014 let\u2019s stay happy together forever!\u201D"
+  },
+  "meisho-doto": {
+    routeTitle: "Steadier Together",
+    routeTheme: "Gentle clumsiness finding unwavering safety and blossoming confidence.",
+    scene1: "\u201CTh-thank you for being so patient when I get nervous before practice\u2026\u201D",
+    scene2: "\u201CWalking slowly past the cherry trees with you made every clumsy worry melt away.\u201D",
+    scene3: "\u201CI always apologized just for standing nearby. With you\u2026 I finally feel glad I\u2019m *me*.\u201D",
+    scene4: "\u201CEven after the starting gates sit behind us, I still save my happiest smiles purely for you.\u201D",
+    endingLine: "\u201CI-I won\u2019t trip over these words: I love you, Trainer\u2026 please stay beside me!\u201D"
+  },
+  "mejiro-ardan": {
+    routeTitle: "Unrushed Spring",
+    routeTheme: "Fragile grace cherished tenderly into lasting mutual devotion.",
+    scene1: "\u201CThank you for honoring delicate pacing with such calm care.\u201D",
+    scene2: "\u201CUnhurried afternoon tea by the sunlit window feels timeless beside you.\u201D",
+    scene3: "\u201CI feared being seen as breakable glass; you saw quiet strength without rushing a single step.\u201D",
+    scene4: "\u201CNow that the fierce racing seasons rest softly, sharing calm springs together glows dearest.\u201D",
+    endingLine: "\u201CWalk gently beside me into every tomorrow \u2014 I hold my heart gladly in yours.\u201D"
+  },
+  "mejiro-bright": {
+    routeTitle: "Soft Afternoons Forever",
+    routeTheme: "Gentle serenity blossoming naturally into sweet lifelong warmth.",
+    scene1: "\u201CMy, what a peacefully steady training day alongside you, Trainer.\u201D",
+    scene2: "\u201CListening to distant chimes while sharing biscuits felt utterly blissful.\u201D",
+    scene3: "\u201CPeople sometimes rush straight past my pace \u2014 thank you for happily slowing down to walk with me.\u201D",
+    scene4: "\u201CEven after retiring from the track, unhurried tea and gentle laughs beside you fill my heart.\u201D",
+    endingLine: "\u201CShall we keep sharing soft, wonderful afternoons together from now on?\u201D"
+  },
+  "mejiro-dober": {
+    routeTitle: "Safe Words at Dusk",
+    routeTheme: "Quiet guardedness softening warmly for the single person who earns trust.",
+    scene1: "\u201CThank you for keeping practice calm and focused instead of overwhelming.\u201D",
+    scene2: "\u201CIt\u2019s rare that I share sketchbook pages with anyone\u2026 thank you for looking kindly.\u201D",
+    scene3: "\u201CUsually I tighten up when people step too close. Around you, lowering my guard feels completely natural.\u201D",
+    scene4: "\u201CEven off the racing sheet, walking quietly beside you after dusk stays my favorite hour.\u201D",
+    endingLine: "\u201CDon\u2019t tease me, okay\u2026? I really like you, Trainer. Stay right here beside me.\u201D"
+  },
+  "mejiro-mcqueen": {
+    routeTitle: "Tea Beyond the Pedestal",
+    routeTheme: "Aristocratic poise relaxing happily into genuine tenderness.",
+    scene1: "\u201CImmaculate planning today, Trainer. Maintain this standard and victory follows cleanly.\u201D",
+    scene2: "\u201CSharing hidden pastries off-schedule\u2026 p-please keep that strictly between us two.\u201D",
+    scene3: "\u201CBearing the Mejiro name demands restraint. Around you, I gladly laugh simply as myself.\u201D",
+    scene4: "\u201CWith my competitive legacy secured proudly, unhurried evenings beside you shine sweetest of all.\u201D",
+    endingLine: "\u201CAllow me to speak plainly from the heart: I cherish you deeply, Trainer.\u201D"
+  },
+  "mejiro-palmer": {
+    routeTitle: "Slowing Down for You",
+    routeTheme: "Free-spirited runner happily discovering someone worth coming home to.",
+    scene1: "\u201CSweet pacing today! Love that you let me run bold without clamping down!\u201D",
+    scene2: "\u201CJust chilling after dusk watching stars without racing anyone? Seriously awesome with you.\u201D",
+    scene3: "\u201CRunning wild feels fun, yet knowing *you* always understand what I actually mean feels way warmer.\u201D",
+    scene4: "\u201CEven past the runaway turf sprints, coming straight home to your grin beats everything.\u201D",
+    endingLine: "\u201CNot bolting away from this \u2014 I really fell for you, Trainer! Stay with me?\u201D"
+  },
+  "mejiro-ramonu": {
+    routeTitle: "Rare Warmth After Dusk",
+    routeTheme: "Sovereign cool softening solely for unwavering, honest devotion.",
+    scene1: "\u201CAdequate rigor today, Trainer. Precision remains the sole currency I respect.\u201D",
+    scene2: "\u201CFew dare linger beside me without flattering. Your tranquil honesty intrigues me.\u201D",
+    scene3: "\u201CDetachment kept expectations effortless. Curiously, I have no wish to remain distant from you.\u201D",
+    scene4: "\u201CWith the grand laurels safely settled, quiet evenings walking alongside you bring rare peace.\u201D",
+    endingLine: "\u201CDo not mistake my poise for coolness: remain beside me as my chosen partner.\u201D"
+  },
+  "mejiro-ryan": {
+    routeTitle: "Strong Enough to Blush",
+    routeTheme: "Earnest strength discovering sweet, storybook romance in real life.",
+    scene1: "\u201CSolid honest reps today! Glad to have someone this dependable calling splits.\u201D",
+    scene2: "\u201CWait \u2014 walking beneath dusk blossoms feels straight out of my favorite manga!\u201D",
+    scene3: "\u201CAlways worried I wasn\u2019t delicate enough for romance\u2026 thank you for making my heart race so brightly.\u201D",
+    scene4: "\u201CEven off the track, trading laughs and quiet walks beside you beats every fictional ending.\u201D",
+    endingLine: "\u201CNo script needed \u2014 I really love you, Trainer! Walk beside me from now on!\u201D"
+  },
+  "mihono-bourbon": {
+    routeTitle: "Undefined Warmth Protocol",
+    routeTheme: "Focused discipline awakening gently to sincere human affection.",
+    scene1: "\u201CDirectives verified cleanly. Optimal partnership efficiency maintained.\u201D",
+    scene2: "\u201CAnomaly logged: heart rate rises steadily during unscheduled courtyard breaks beside you.\u201D",
+    scene3: "\u201CNo training manual defined what trust feels like when you smile. I prefer keeping it undefined.\u201D",
+    scene4: "\u201CCompetitive racing concluded. Yet remaining right beside you remains my highest priority.\u201D",
+    endingLine: "\u201CConclusion verified with 100% certainty: I wish to stay beside you forever, Trainer.\u201D"
+  },
+  "mr-cb": {
+    routeTitle: "The Breeze Returns Home",
+    routeTheme: "Untamed wanderer freely choosing a shared road beside someone loved.",
+    scene1: "\u201CNice effortless tempo today \u2014 glad you don\u2019t box free spirits into cages.\u201D",
+    scene2: "\u201CWandering side roads past dusk with zero map turned into my favorite memory this season.\u201D",
+    scene3: "\u201CNever liked promises that felt like chains. Somehow choosing to stay beside you feels like open sky.\u201D",
+    scene4: "\u201CPast the roaring turf classics, every new morning feels freer simply walking next to you.\u201D",
+    endingLine: "\u201CNo leash, pure choice \u2014 let\u2019s wander the whole wide road ahead together.\u201D"
+  },
+  "nakayama-festa": {
+    routeTitle: "Winning Hand at Dusk",
+    routeTheme: "Guarded gambler letting down armor to bet honestly on lasting love.",
+    scene1: "\u201CSolid grit today \u2014 appreciate a partner who doesn\u2019t flinch at ugly odds.\u201D",
+    scene2: "\u201CSplitting quiet coffee outside instead of hunting loud action? Weirdly not bad beside you.\u201D",
+    scene3: "\u201CKept everyone at arm\u2019s length so losing never hurt. Truth is\u2026 losing *you* would actually wreck me.\u201D",
+    scene4: "\u201CPast the fierce table stakes, sitting easy beside you feels like finally drawing straight aces.\u201D",
+    endingLine: "\u201CNo tricks up my sleeve \u2014 betting my whole heart on us. You in, Trainer?\u201D"
+  },
+  "narita-brian": {
+    routeTitle: "Beside the Lone Wolf",
+    routeTheme: "Fierce solitude allowing a single trusted equal to walk alongside.",
+    scene1: "\u201CGood work today. Don\u2019t hesitate calling heavy drills.\u201D",
+    scene2: "\u201CQuiet twilight walks keep my head clear\u2026 don\u2019t wander off, Trainer.\u201D",
+    scene3: "\u201CNever needed crowds cheering my name. Having *you* standing steady in my corner is enough.\u201D",
+    scene4: "\u201CThe roaring hunger of racing settled peacefully. Still want you close when dusk falls.\u201D",
+    endingLine: "\u201CI don\u2019t repeat myself: stay beside me from here on out.\u201D"
+  },
+  "narita-taishin": {
+    routeTitle: "Closer Than Words",
+    routeTheme: "Thorny defensiveness thawing tenderly into deep loyal warmth.",
+    scene1: "\u201CSplits look fine. Thanks for not making noisy speeches.\u201D",
+    scene2: "\u201CSharing quiet headphones on the bench after rain\u2026 okay, maybe that didn\u2019t suck.\u201D",
+    scene3: "\u201CHated when folks hovered out of pity. You just treated me straight \u2014 and somehow slipped right past my walls.\u201D",
+    scene4: "\u201CPast the fierce turf races, letting you stay close during quiet weekends actually feels safe.\u201D",
+    endingLine: "\u201CShut up and listen once: I really like you, Trainer\u2026 so don\u2019t go anywhere.\u201D"
+  },
+  "narita-top-road": {
+    routeTitle: "Honest Light Ahead",
+    routeTheme: "Earnest dedication deepening sincerely into devoted partnership.",
+    scene1: "\u201CThank you for giving every session clear respect and steady focus!\u201D",
+    scene2: "\u201CWalking home sharing notes under amber streetlamps warms my whole spirit.\u201D",
+    scene3: "\u201CEven behind proud effort, doubts linger quietly. Your steady faith gives me unshakeable strength.\u201D",
+    scene4: "\u201CNow that the classic gates rest warmly in memory, building quiet futures beside you shines brightest.\u201D",
+    endingLine: "\u201CI sincerely want to walk every road ahead beside you, Trainer!\u201D"
+  },
+  "neo-universe": {
+    routeTitle: "The Worldline We Chose",
+    routeTheme: "Cosmic wonder grounding softly in a single unmistakable love.",
+    scene1: "\u201CCoordinates aligned cleanly today\u2026 our pace resonates nicely.\u201D",
+    scene2: "\u201CBetween countless shifting skies, sitting quietly beside you anchors this exact evening.\u201D",
+    scene3: "\u201CI glimpsed endless worlds passing like sparks \u2014 yet only the one holding your hand feels warm.\u201D",
+    scene4: "\u201CThe competitive orbit settled gently. I choose this timeline right beside you, unhurried.\u201D",
+    endingLine: "\u201CAcross every universe and quiet tomorrow\u2026 I choose staying with you.\u201D"
+  },
+  "nice-nature": {
+    routeTitle: "Finally First in Something",
+    routeTheme: "Self-deprecating warmth realizing she deserves to be cherished fully.",
+    scene1: "\u201CClean work today, Trainer! Appreciate you never overlooking humble effort.\u201D",
+    scene2: "\u201CWait \u2014 grabbing hot cocoa just us two? You\u2019re dangerously smooth, y\u2019know!\u201D",
+    scene3: "\u201CAlways joked about staying background bronze\u2026 realizing *you* chose me first genuinely stunned me.\u201D",
+    scene4: "\u201CEven past the cheering crowds, ordinary dinners laughing beside you feel like pure gold.\u201D",
+    endingLine: "\u201COkay, no self-deprecating dodge \u2014 I really fell for you, Trainer! Stay with me?\u201D"
+  },
+  "no-reason": {
+    routeTitle: "Reason Enough",
+    routeTheme: "Bold instinct slowing cleanly into steady, loyal affection.",
+    scene1: "\u201CCrisp hard work today! Appreciate honest focus without unnecessary fuss.\u201D",
+    scene2: "\u201CCatching fresh breeze after sunset cooled my head nicely beside you.\u201D",
+    scene3: "\u201CCharged forward my whole life on pure instinct. Stopping simply to hold your gaze feels wonderfully new.\u201D",
+    scene4: "\u201CPast the roaring track battles, choosing peaceful days beside you needs zero excuse.\u201D",
+    endingLine: "\u201CNo grand speech required \u2014 walking beside you is reason enough for me.\u201D"
+  },
+  "north-flight": {
+    routeTitle: "Breeze at Dusk",
+    routeTheme: "Stylish grace unfolding gently into sincere lifelong closeness.",
+    scene1: "\u201CSleek pacing today! Smart guidance keeps every stride effortless.\u201D",
+    scene2: "\u201CWindow-shopping quiet dusk streets beside you beats every victory spotlight.\u201D",
+    scene3: "\u201CStaying poised feels natural in crowds \u2014 letting you see my soft smile feels even nicer.\u201D",
+    scene4: "\u201CEven off the racing circuit, keeping weekends open just for us feels wonderfully right.\u201D",
+    endingLine: "\u201CWalk stylishly \u2014 and happily \u2014 beside me into every season ahead, Trainer.\u201D"
+  },
+  "oguri-cap": {
+    routeTitle: "Meals Saved for Two",
+    routeTheme: "Pure sincerity discovering quiet warmth far beyond stadium roars.",
+    scene1: "\u201CThank you for guiding every honest lap today\u2026 and reminding me not to skip cooldown before dinner.\u201D",
+    scene2: "\u201CSitting quietly beside you after dusk sharing warm soup feels peaceful in a way I never expected.\u201D",
+    scene3: "\u201CPeople called me a monster on the turf\u2026 around you, I just feel genuinely warm and human.\u201D",
+    scene4: "\u201CEven after the cheering grandstands quieted, I still save my favorite table and walks home for you.\u201D",
+    endingLine: "\u201CI\u2019m not eloquent with big words\u2026 so just stay beside me from now on, Trainer.\u201D"
+  },
+  "orfevre": {
+    routeTitle: "The Sovereign\u2019s Equal",
+    routeTheme: "Commanding pride allowing a single unwavering partner to share the throne.",
+    scene1: "\u201CDiscipline crowns talent. Hold your posture firm and meet my stride cleanly, Trainer.\u201D",
+    scene2: "\u201CMost bow timidly or flatter endlessly. You simply stood straight beside me and poured quiet tea.\u201D",
+    scene3: "\u201CI believed a monarch stands solely above all others \u2014 yet letting you witness quiet vulnerability steadies my soul.\u201D",
+    scene4: "\u201CNow that the golden banner rests proudly in history, unhurried evenings beside you rival every crown.\u201D",
+    endingLine: "\u201CDo not kneel \u2014 stand directly beside me as my chosen equal for every horizon ahead.\u201D"
+  },
+  "phalaenopsis": {
+    routeTitle: "Orchid in Evening Light",
+    routeTheme: "Graceful elegance unfolding tenderly into sincere affection.",
+    scene1: "\u201CRefined pacing today, Trainer. Quiet precision keeps every stride graceful.\u201D",
+    scene2: "\u201CStrolling gently past dusk lanterns with you turned weariness into calm delight.\u201D",
+    scene3: "\u201CEven delicate composure longs for a steady hand beside it \u2014 thank you for never rushing mine.\u201D",
+    scene4: "\u201CNow that the competitive blooms rest cleanly, cherishing peaceful mornings beside you feels timeless.\u201D",
+    endingLine: "\u201CLet us bloom quietly side by side through every season ahead.\u201D"
+  },
+  "red-desire": {
+    routeTitle: "Crimson Resolve, Warm Heart",
+    routeTheme: "Focused devotion opening honestly into lasting mutual love.",
+    scene1: "\u201CThank you for honoring every careful detail in our training plan.\u201D",
+    scene2: "\u201CLingering quietly by the track rail after sunset warmed me more than expected.\u201D",
+    scene3: "\u201CPursuing great rivals demanded fierce pride; around you, admitting I need comfort feels safe.\u201D",
+    scene4: "\u201CWith our fiercest races proudly written, my quietest wish is simply walking home beside you.\u201D",
+    endingLine: "\u201CI choose you earnestly, Trainer \u2014 let\u2019s walk every mile ahead together.\u201D"
+  },
+  "rhein-kraft": {
+    routeTitle: "Brighter With You",
+    routeTheme: "Sunny warmth turning earnest companionship into heartfelt devotion.",
+    scene1: "\u201CThank you for making every mile feel bright, clear, and hopeful!\u201D",
+    scene2: "\u201CWatching sunset skies blush pink beside you gave me the sweetest butterflies.\u201D",
+    scene3: "\u201CEven sunny runners have quiet worries \u2014 thank you for always noticing mine gently.\u201D",
+    scene4: "\u201CEven off the racing circuit, holding hands on breezy weekend walks makes every day glow.\u201D",
+    endingLine: "\u201CI really love you, Trainer \u2014 let\u2019s keep chasing bright skies together!\u201D"
+  },
+  "rice-shower": {
+    routeTitle: "Blooming Under Gentle Skies",
+    routeTheme: "Rebuilding self-worth through unwavering patience and sincerity.",
+    scene1: "\u201CThank you for walking patiently with Rice today. Every clear step makes me a tiny bit braver.\u201D",
+    scene2: "\u201CYou brought my favorite warm milk tea without even being asked\u2026 Rice\u2019s chest feels all fuzzy and thankful.\u201D",
+    scene3: "\u201CWhen people cheered before, I wondered if I deserved it. With you holding steady by my corner, I finally smile too.\u201D",
+    scene4: "\u201CEven after my final race lap, I still want to visit the blue rose garden with you whenever the breeze turns warm.\u201D",
+    endingLine: "\u201CI\u2019m not afraid of tomorrow anymore, because you\u2019re holding my hand on the quiet road ahead.\u201D"
+  },
+  "rose-kingdom": {
+    routeTitle: "Poise Shared in Silence",
+    routeTheme: "Dignified composure warming gently for steady, honest loyalty.",
+    scene1: "\u201CMeasured focus today, Trainer. Quiet precision defines true quality.\u201D",
+    scene2: "\u201CSharing tranquil coffee past sunset proved unexpectedly restorative beside you.\u201D",
+    scene3: "\u201CDignity often discourages closeness; yet trusting you feels effortless and deeply right.\u201D",
+    scene4: "\u201CPast the roaring classic battles, serene evenings walking beside you hold my highest regard.\u201D",
+    endingLine: "\u201CPlease walk forward beside me \u2014 openly, faithfully, and in full.\u201D"
+  },
+  "royce-and-royce": {
+    routeTitle: "The Finest Discovery",
+    routeTheme: "Brilliant curiosity discovering love resists every neat equation.",
+    scene1: "\u201CFascinating progress today! Your timing adjustments align wonderfully with our hypothesis!\u201D",
+    scene2: "\u201CCuriously, sitting beside you under twilight stalled every racing calculation in my head.\u201D",
+    scene3: "\u201CI chased grand formulas to prove brilliance \u2014 never guessing holding your hand felt truer than theory.\u201D",
+    scene4: "\u201COur racing experiments rest cleanly bound; now I only want to explore ordinary days beside you.\u201D",
+    endingLine: "\u201CDefinitive conclusion reached: I love you, Trainer. Stay my lifelong partner!\u201D"
+  },
+  "rulership": {
+    routeTitle: "Calm After the Roar",
+    routeTheme: "Composed authority revealing a sensitive heart across shared trust and quiet strategy.",
+    scene1: "\u201CClean judgment, steady tone. You understand the difference between authority and impatience \u2014 that earns my attention.\u201D",
+    scene2: "\u201CIt is rare to sit with someone who expects nothing theatrical from me, only honesty. Perhaps a quiet board game sometime?\u201D",
+    scene3: "\u201CMy exterior reads shrewd and unshakeable, yet my heart is nowhere near as armored as I pretend. Speaking plainly with you lightens the weight.\u201D",
+    scene4: "\u201CWith my competitive banner hung proudly, I value our unhurried conversations far above any trophy.\u201D",
+    endingLine: "\u201CConsider this my deliberate choice, not a passing whim: walk with me beyond the track, as partners in full.\u201D"
+  },
+  "sakura-bakushin-o": {
+    routeTitle: "Full-Speed Sincerity",
+    routeTheme: "Unstoppable cheerfulness rushing straight into honest lifelong affection.",
+    scene1: "\u201CClean BAKUSHIN pacing today, Trainer! Exemplary teamwork!\u201D",
+    scene2: "\u201CWait \u2014 slowing down to walk home together after sunset actually feels super warm!\u201D",
+    scene3: "\u201CAlways thought life was sprinting straight ahead\u2026 realizing I want *you* waiting at every finish surprised me!\u201D",
+    scene4: "\u201CEven off the 1200m track, holding your hand makes my heart beat faster than any race start!\u201D",
+    endingLine: "\u201CBAKUSHIN confession straight from the heart: I really love you, Trainer! Stay with me forever!\u201D"
+  },
+  "sakura-chitose-o": {
+    routeTitle: "Steady Steps Forever",
+    routeTheme: "Honest, dependable grit blossoming warmly into lasting devotion.",
+    scene1: "\u201CClean honest session today! Reliable pacing builds rock-solid results.\u201D",
+    scene2: "\u201CSharing quiet dinner after long training days feels wonderfully grounded beside you.\u201D",
+    scene3: "\u201CI never chased flashy speeches; your steady presence spoke louder than applause ever could.\u201D",
+    scene4: "\u201CPast the fierce racing calendar, walking home side by side stays my greatest comfort.\u201D",
+    endingLine: "\u201CLet\u2019s keep walking honest miles together for every season ahead.\u201D"
+  },
+  "sakura-chiyono-o": {
+    routeTitle: "Pages Filled With You",
+    routeTheme: "Earnest notebook-keeper realizing her favorite story is written side by side.",
+    scene1: "\u201CThank you for reviewing every tiny note with me so carefully, Trainer!\u201D",
+    scene2: "\u201CI caught myself doodling little stars around today\u2019s tea break \u2014 oops, please don\u2019t peek!\u201D",
+    scene3: "\u201CStudying legends taught me grit; standing beside you taught me courage to trust my own heart.\u201D",
+    scene4: "\u201CEven after closing my racing notebook cleanly, starting a new life journal with you excites me most.\u201D",
+    endingLine: "\u201CPlease stay beside me and write every happy page ahead together!\u201D"
+  },
+  "sakura-laurel": {
+    routeTitle: "Every Spring Ahead",
+    routeTheme: "Patient resilience blossoming into deep, joyful affection.",
+    scene1: "\u201CThank you for safeguarding my health patiently \u2014 every healthy stride feels like spring.\u201D",
+    scene2: "\u201CWatching cherry petals drift quietly beside you filled my chest with soft gratitude.\u201D",
+    scene3: "\u201CWhen long recoveries felt lonely, your steady smile kept hope blooming inside me.\u201D",
+    scene4: "\u201CNow that the fierce racing battles rest peacefully, greeting every spring beside you feels miraculous.\u201D",
+    endingLine: "\u201CI want to keep blooming happily beside you for every season to come, Trainer.\u201D"
+  },
+  "samson-big": {
+    routeTitle: "Underdog\u2019s Jackpot",
+    routeTheme: "Scrappy confidence opening honestly to loyal lifelong warmth.",
+    scene1: "\u201CClean work today, boss! Appreciate you never betting against grit.\u201D",
+    scene2: "\u201CSplitting late-night noodles under streetlamps beat every fancy banquet hands down.\u201D",
+    scene3: "\u201CEasy to act loud when odds are stacked. Having *you* genuinely stick by me hits way deeper.\u201D",
+    scene4: "\u201CPast the loud upsets, easy evenings laughing beside you feel like winning every trophy at once.\u201D",
+    endingLine: "\u201CStraight talk, zero bluff: stick around beside me for good, partner!\u201D"
+  },
+  "satono-crown": {
+    routeTitle: "Cool Edge, Warm Trust",
+    routeTheme: "Worldly poise warming steadily for one unwavering confidant.",
+    scene1: "\u201CSharp planning today, Trainer. Disciplined execution carries far across any stage.\u201D",
+    scene2: "\u201CEnjoying quiet evening breeze with zero talk of odds or crowds feels unexpectedly precious.\u201D",
+    scene3: "\u201CI stay sharp out of habit; lowering my guard beside you feels like genuine freedom.\u201D",
+    scene4: "\u201CNow that the international banners rest proudly, ordinary weekends beside you shine brightest.\u201D",
+    endingLine: "\u201CI choose you plainly and gladly: walk ahead beside me beyond the track.\u201D"
+  },
+  "satono-diamond": {
+    routeTitle: "Shining Without Masks",
+    routeTheme: "Graceful optimism maturing deeply into genuine, heartfelt love.",
+    scene1: "\u201CThank you for matching our bright ambition with such calm care, Trainer!\u201D",
+    scene2: "\u201CSlipping away for quiet arcade games and twilight walks felt magically light beside you.\u201D",
+    scene3: "\u201CBreaking jinxes meant working fiercely; finding someone who loves the quiet me felt even rarer.\u201D",
+    scene4: "\u201CNow that the trophies gleam safely in the hall, waking up to share days with you sparkles brightest.\u201D",
+    endingLine: "\u201CNo hesitation at all \u2014 I truly love you, Trainer. Stay right beside me!\u201D"
+  },
+  "seeking-the-pearl": {
+    routeTitle: "Worldwide Home",
+    routeTheme: "Dazzling wanderer happily discovering home right beside someone cherished.",
+    scene1: "\u201CClean world-class prep today! Love a partner who dreams big!\u201D",
+    scene2: "\u201CSharing quiet midnight jazz after practice felt even sweeter than Parisian lights.\u201D",
+    scene3: "\u201CCrossing oceans taught me independence; realizing I missed *your* smile taught me love.\u201D",
+    scene4: "\u201CEven after the globe trotting slows gently, keeping weekends just for us shines brightest.\u201D",
+    endingLine: "\u201CEvery stage fades next to walking beside you \u2014 stay mine forever, Trainer!\u201D"
+  },
+  "seiun-sky": {
+    routeTitle: "Caught in the Breeze",
+    routeTheme: "Playful trickster happily dropping schemes for sincere quiet devotion.",
+    scene1: "\u201CNice chill pacing today \u2014 glad you actually let clever tactics breathe.\u201D",
+    scene2: "\u201CWatching lazy afternoon ripples by the river without talking\u2026 peak perfection beside you.\u201D",
+    scene3: "\u201CKeeping everyone guessing keeps life easy. Funny how I stopped trying to hide how much you matter.\u201D",
+    scene4: "\u201CPast the tricky track duels, spending lazy Sundays right beside you sounds like winning life.\u201D",
+    endingLine: "\u201CNo bluff, no scheme \u2014 I really fell for you, Trainer. Stuck with me now~\u201D"
+  },
+  "shinko-windy": {
+    routeTitle: "Tamed by Kindness",
+    routeTheme: "Wild mischief softening loyally around unwavering affection.",
+    scene1: "\u201CGood fast drill today! Glad you keep up with wild speed!\u201D",
+    scene2: "\u201CHmph\u2026 sharing snacks peacefully under dusk sky actually feels kinda cozy beside you.\u201D",
+    scene3: "\u201CActed fierce so nobody pushed me away. Thank you for always grinning right back and staying close.\u201D",
+    scene4: "\u201CPast the dirt dust clouds, saving quiet walks and treats just for us feels best of all.\u201D",
+    endingLine: "\u201CNot biting back these words \u2014 I really like you, Trainer! Stay beside Windy forever!\u201D"
+  },
+  "silence-suzuka": {
+    routeTitle: "Beside the View Out Front",
+    routeTheme: "Serene solitude inviting one trusted heart to run beside her.",
+    scene1: "\u201CThank you for listening quietly to the wind with me instead of cluttering it with noise.\u201D",
+    scene2: "\u201CWatching dusk settle calmly across the empty track felt peaceful beyond words beside you.\u201D",
+    scene3: "\u201CI always pictured running alone toward that distant sky\u2026 now I wish to share the sight with you.\u201D",
+    scene4: "\u201CEven after the starting gates sit silent behind us, walking slowly beside you fills me with joy.\u201D",
+    endingLine: "\u201CStay right beside me, Trainer \u2014 so we can keep seeing bright horizons together.\u201D"
+  },
+  "sirius-symboli": {
+    routeTitle: "No Armor Required",
+    routeTheme: "Tough defiance melting into fiercely loyal devotion.",
+    scene1: "\u201CSharp session today. Glad you don\u2019t flinch from heavy work.\u201D",
+    scene2: "\u201CSharing quiet late whiskey-soda \u2014 okay, ginger ale \u2014 under streetlamps didn\u2019t suck beside you.\u201D",
+    scene3: "\u201CNever let anyone stand behind my guard before. Truth is\u2026 having you there feels right.\u201D",
+    scene4: "\u201CPast the bloody-knuckle turf wars, quiet evenings beside you hit warmer than any crown.\u201D",
+    endingLine: "\u201CListen once, pup: I\u2019m yours if you\u2019ve got the nerve to stay beside me.\u201D"
+  },
+  "smart-falcon": {
+    routeTitle: "My #1 Off-Stage",
+    routeTheme: "Dazzling idol heart choosing genuine unscripted love.",
+    scene1: "\u201CSuper clean dirt session, Producer-Trainer! Ready to shine bright!\u201D",
+    scene2: "\u201CJust us two walking home without cameras or fans\u2026 weirdly made my heart race twice as fast!\u201D",
+    scene3: "\u201CAlways trying to sparkle for thousands \u2014 yet catching *your* gentle smile means everything.\u201D",
+    scene4: "\u201CEven past the booming concert lights, ordinary cozy mornings beside you glow sweetest.\u201D",
+    endingLine: "\u201CNo stage mic needed \u2014 I truly love you, Trainer! Stay my #1 forever!\u201D"
+  },
+  "sounds-of-earth": {
+    routeTitle: "Duet Beyond the Finale",
+    routeTheme: "Passionate melody settling gently into timeless mutual warmth.",
+    scene1: "\u201CSplendid tempo today, Maestro! Every note rang crystal clear!\u201D",
+    scene2: "\u201CQuiet dusk breeze drifting across the courtyard hums like love strings beside you.\u201D",
+    scene3: "\u201CMusic speaks what pride hides \u2014 and standing beside you completes my deepest harmony.\u201D",
+    scene4: "\u201CEven off the grand racing stage, sharing tranquil mornings together plays my favorite refrain.\u201D",
+    endingLine: "\u201CTake my hand, Maestro \u2014 let our quiet duet continue for all seasons ahead.\u201D"
+  },
+  "special-week": {
+    routeTitle: "Promise Under Bright Skies",
+    routeTheme: "Earnest dream-chaser blossoming sweetly into lifelong devotion.",
+    scene1: "\u201CThanks for guiding every bright lap today! I really trust our teamwork!\u201D",
+    scene2: "\u201CSharing warm evening walks after practice feels straight out of a happy dream beside you!\u201D",
+    scene3: "\u201CI came to Tracen wanting to become Japan\u2019s #1\u2026 and realized my heart wanted *you* beside me most.\u201D",
+    scene4: "\u201CEven after the cheering grandstands quieted, greeting every morning with you shines brightest.\u201D",
+    endingLine: "\u201CI really, truly love you, Trainer! Let\u2019s keep walking forward hand in hand!\u201D"
+  },
+  "stay-gold": {
+    routeTitle: "Destination: Home",
+    routeTheme: "Restless traveler realizing coming home to someone loved beats every detour.",
+    scene1: "\u201CSolid easy pace today, partner \u2014 glad you never cage a road runner.\u201D",
+    scene2: "\u201CWatching quiet night lights flicker beside you feels weirdly better than new stamps.\u201D",
+    scene3: "\u201CSpent years wandering \u2019cause stopping felt scary. Turns out staying beside you feels like freedom.\u201D",
+    scene4: "\u201CPassports rest cleanly on the shelf now \u2014 waking up beside you is my favorite trip.\u201D",
+    endingLine: "\u201CDone drifting solo, partner \u2014 stick with me for the rest of the ride?\u201D"
+  },
+  "still-in-love": {
+    routeTitle: "Kept Quietly Forever",
+    routeTheme: "Deep intensity gentled warmly by patience, steadiness, and unwavering care.",
+    scene1: "\u201CThank you for speaking steadily when the track turns loud\u2026 your voice anchors me.\u201D",
+    scene2: "\u201CEvening silence beside you feels warmer than any crowded hall.\u201D",
+    scene3: "\u201CI feared my own intensity might frighten people away. Your calm hand never once pulled back.\u201D",
+    scene4: "\u201CPast the roaring turf seasons, sharing quiet mornings safely beside you brings pure peace.\u201D",
+    endingLine: "\u201CPlease stay beside me gently \u2014 my heart belongs wholly with yours.\u201D"
+  },
+  "super-creek": {
+    routeTitle: "Warmth Returned in Full",
+    routeTheme: "Gentle caretaker discovering the joy of being cherished just as tenderly.",
+    scene1: "\u201CSplendid work today, dear! Always glad to support such reliable dedication.\u201D",
+    scene2: "\u201CYou brought *me* warm milk tea for once\u2026 my heart fluttered warmly all evening.\u201D",
+    scene3: "\u201CSmiling softly while spoiling others came naturally. Letting *you* care for me feels wonderfully sweet.\u201D",
+    scene4: "\u201CNow that active racing settles warmly, ordinary cozy evenings beside you fill my whole life.\u201D",
+    endingLine: "\u201CLet us care for one another gently through every tomorrow ahead, Trainer.\u201D"
+  },
+  "symboli-kris-s": {
+    routeTitle: "Silent Vow",
+    routeTheme: "Stoic devotion expressing deep unshakeable love through quiet presence.",
+    scene1: "\u201COptimal training executed. Mutual trust remains firm.\u201D",
+    scene2: "\u201CQuiet dusk walk alongside you brings unexpected stillness.\u201D",
+    scene3: "\u201CWords come rarely to me. Therefore hear clearly: your presence anchors my resolve.\u201D",
+    scene4: "\u201CCompetitive racing concluded. Yet standing beside you remains my chosen post.\u201D",
+    endingLine: "\u201CI remain beside you \u2014 steadfast and devoted \u2014 for all years ahead.\u201D"
+  },
+  "symboli-rudolf": {
+    routeTitle: "Beyond the Emperor\u2019s Crown",
+    routeTheme: "Noble solitude softening genuinely beside an equal worthy of complete trust.",
+    scene1: "\u201CExemplary structure today, Trainer. Reliable judgment strengthens every campaign.\u201D",
+    scene2: "\u201CUnwinding over quiet tea without discussing council decrees\u2026 truly refreshing with you.\u201D",
+    scene3: "\u201CThe crown invites admiration yet rarely honesty. Your plainspoken warmth won my deepest trust.\u201D",
+    scene4: "\u201CWith my competitive reign etched safely in history, quiet evenings beside you bring genuine joy.\u201D",
+    endingLine: "\u201CSpeaking not as Emperor, solely as myself: walk beside me into the future ahead.\u201D"
+  },
+  "taiki-shuttle": {
+    routeTitle: "Sunny Road Ahead",
+    routeTheme: "Warm open-hearted joy ripening cleanly into lifelong companionship.",
+    scene1: "\u201CAwesome work today, Partner! Best teamwork west or east of the sea!\u201D",
+    scene2: "\u201CWatching golden sunset settle peacefully feels extra cozy right beside ya!\u201D",
+    scene3: "\u201CAlways grinning big for everyone \u2014 yet seeing *your* warm smile hits straight to my heart!\u201D",
+    scene4: "\u201CEven off the speed turf, sharing bright mornings together feels like pure gold!\u201D",
+    endingLine: "\u201CSaddle up for life, Partner \u2014 I really love you, Trainer!\u201D"
+  },
+  "tamamo-cross": {
+    routeTitle: "Quiet After Lightning",
+    routeTheme: "Fiery pride softening warmly into fiercely loyal affection.",
+    scene1: "\u201CSolid sharp work today! Glad you keep pace without making excuses!\u201D",
+    scene2: "\u201CSplitting cheap ramen side by side under warm lamps? Seriously beats fancy dining.\u201D",
+    scene3: "\u201CHated needing anybody\u2019s help before. Somehow letting *you* stick around just feels right.\u201D",
+    scene4: "\u201CPast the thunderbolt races, laughing easy beside you every evening hits brightest.\u201D",
+    endingLine: "\u201CAin\u2019t repeating myself \u2014 stick right beside me for good, okay, Trainer?\u201D"
+  },
+  "tanino-gimlet": {
+    routeTitle: "Unbroken Poetry",
+    routeTheme: "Poetic bravado slowing gracefully into sincere heartfelt warmth.",
+    scene1: "\u201CCrisp artistry today, Trainer! You read raw rhythm with splendid taste!\u201D",
+    scene2: "\u201CEvening strolls beneath quiet stars inspire gentler verses beside you.\u201D",
+    scene3: "\u201CGrand gestures thrill crowds; your unhurried sincerity quietly shattered every cool pose.\u201D",
+    scene4: "\u201CPast the thunderous turf epics, savoring calm mornings beside you becomes my finest poem.\u201D",
+    endingLine: "\u201CStay beside me, Trainer \u2014 let our finest chapter unfold off the turf.\u201D"
+  },
+  "tap-dance-city": {
+    routeTitle: "My Favorite Harbor",
+    routeTheme: "Bold adventurer joyfully anchoring beside someone worth returning to.",
+    scene1: "\u201CCrisp sails today, Partner! Love running bold with zero hesitation!\u201D",
+    scene2: "\u201CSharing quiet harbor views at dusk beats even massive treasure chests beside you!\u201D",
+    scene3: "\u201CChased wild horizons nonstop \u2014 never realized finding *you* was the real jackpot.\u201D",
+    scene4: "\u201CPast the fierce races, coming straight home to your grin beats every open sea.\u201D",
+    endingLine: "\u201CDrop anchor right here with me, Partner \u2014 ready for life together?\u201D"
+  },
+  "titleholder": {
+    routeTitle: "Shared Finish Line",
+    routeTheme: "Relentless competitor discovering peace and love beyond solo leads.",
+    scene1: "\u201CClean disciplined work today. Appreciate a partner who respects honest pacing.\u201D",
+    scene2: "\u201CQuiet dusk walks slowed my pulse nicely \u2014 glad you didn\u2019t rush away.\u201D",
+    scene3: "\u201COut front, nobody stands beside you. Thank you for always meeting my eyes at the line.\u201D",
+    scene4: "\u201CWith the fierce turf battles proudly behind us, sharing calm weekends beside you shines brightest.\u201D",
+    endingLine: "\u201CWalk forward beside me from now on \u2014 no margin between us, Trainer.\u201D"
+  },
+  "tm-opera-o": {
+    routeTitle: "An Unscripted Encore",
+    routeTheme: "Theatrical radiance opening sincerely to quiet, heartfelt devotion.",
+    scene1: "\u201CSplendid rehearsal, dear director! Together we elevate every stride into art!\u201D",
+    scene2: "\u201CWait \u2014 quiet silence under lantern light needs no applause when walking beside you.\u201D",
+    scene3: "\u201CThe stage taught me to shine for thousands; loving *you* taught me to cherish simple truth.\u201D",
+    scene4: "\u201CPast the operatic turf finales, ordinary mornings beside you eclipse every marble hall.\u201D",
+    endingLine: "\u201CNo stage mask, pure heart: remain beside me for our lifelong encore, Trainer.\u201D"
+  },
+  "tokai-teio": {
+    routeTitle: "Unstoppable Beside You",
+    routeTheme: "Bright boundless spirit growing steadily into earnest lasting love.",
+    scene1: "\u201CSuper clean session today! Running beside you makes every goal shine!\u201D",
+    scene2: "\u201CWalking home sharing warm honey drinks turned dusk seriously magical!\u201D",
+    scene3: "\u201CAlways acted invincible \u2019cause I hated worrying you. Having you stay close anyway\u2026 warmed my whole heart.\u201D",
+    scene4: "\u201CEven off the racing circuit, bouncing excitedly toward every tomorrow beside you feels best of all!\u201D",
+    endingLine: "\u201CI really love you, Trainer \u2014 let\u2019s keep walking ahead together forever!\u201D"
+  },
+  "tosen-jordan": {
+    routeTitle: "Actually Pretty Serious",
+    routeTheme: "Casual attitude softening genuinely into loyal warm devotion.",
+    scene1: "\u201CSolid sharp prep today \u2014 nice not getting lectured over dumb stuff.\u201D",
+    scene2: "\u201CHanging out after dusk without checking my phone once? Seriously chill beside you.\u201D",
+    scene3: "\u201CPlay it breezy \u2019cause caring loudly feels embarrassing. Truth is\u2026 you mean a whole lot to me.\u201D",
+    scene4: "\u201CPast the crazy racing weeks, saving lazy weekends just for us feels honestly perfect.\u201D",
+    endingLine: "\u201COkay zero joke \u2014 I really fell for you, Trainer. Stay with me, okay?\u201D"
+  },
+  "transcend": {
+    routeTitle: "Always Connected",
+    routeTheme: "Curious innovator realizing real connection outshines every benchmark.",
+    scene1: "\u201CClean flow today! Syncing our pacing feels effortless!\u201D",
+    scene2: "\u201CLogging off early just to chat softly at sunset turned out my best habit yet.\u201D",
+    scene3: "\u201CChasing next-gen speed is thrilling; feeling completely understood by *you* beats every metric.\u201D",
+    scene4: "\u201CPast the dirt benchmarks, building bright quiet mornings beside you ranks #1.\u201D",
+    endingLine: "\u201CNo patch notes needed \u2014 I want to stay connected with you for life, Trainer.\u201D"
+  },
+  "tsurumaru-tsuyoshi": {
+    routeTitle: "Brave Enough for Tomorrow",
+    routeTheme: "Fragile courage blossoming safely inside unwavering warmth.",
+    scene1: "\u201CThank you for always pacing carefully instead of making me feel fragile!\u201D",
+    scene2: "\u201CWalking home slowly under gentle evening wind made my heart glow warm.\u201D",
+    scene3: "\u201CUsed to fear my body would let everyone down. Your steady belief made me genuinely brave.\u201D",
+    scene4: "\u201CPast the fierce races, greeting calm healthy mornings beside you feels truly blessed.\u201D",
+    endingLine: "\u201CPlease stay beside me from now on \u2014 I love you so much, Trainer!\u201D"
+  },
+  "verxina": {
+    routeTitle: "Pure Gold at Dusk",
+    routeTheme: "Proud elegance unwinding peacefully into loyal, tender affection.",
+    scene1: "\u201CDisciplined work today, Trainer. Reliable composure speaks louder than boasting.\u201D",
+    scene2: "\u201CSharing tranquil coffee free from family expectations felt deeply soothing beside you.\u201D",
+    scene3: "\u201CChasing first taught me pride; trusting *you* with my softest worries taught me peace.\u201D",
+    scene4: "\u201CWith my racing era resting cleanly in history, ordinary evenings beside you shine like gold.\u201D",
+    endingLine: "\u201CI choose you sincerely and proudly \u2014 walk beside me beyond the track.\u201D"
+  },
+  "victoire-pisa": {
+    routeTitle: "Home Under Every Sky",
+    routeTheme: "Worldly grace anchoring warmly in steady mutual devotion.",
+    scene1: "\u201CBalanced work today, Trainer \u2014 smart pacing builds global composure.\u201D",
+    scene2: "\u201CQuiet dusk breeze beside you rivals even glowing overseas skylines.\u201D",
+    scene3: "\u201CEvery foreign race tested courage; returning to your calm trust kept my heart steady.\u201D",
+    scene4: "\u201CNow that the international chapter settled warmly, building peaceful days beside you matters most.\u201D",
+    endingLine: "\u201CLet us walk ahead together \u2014 across every season to come, Trainer.\u201D"
+  },
+  "vivlos": {
+    routeTitle: "Sweetest Spoiled Story",
+    routeTheme: "Playful glamour revealing sincere, tender loyalty underneath.",
+    scene1: "\u201CSuper clean session today! Obviously we make a dazzling duo!\u201D",
+    scene2: "\u201CQuietly sharing dessert by the window without photos felt unexpectedly romantic\u2026\u201D",
+    scene3: "\u201CI tease \u2019cause getting spoiled feels fun \u2014 truth is I genuinely fall harder every time you stay.\u201D",
+    scene4: "\u201CEven off the glittering tracks, waking up smiling beside you beats every luxury trip!\u201D",
+    endingLine: "\u201CNo playful dodge \u2014 I really love you, Trainer! Spoil me for life, okay?\u201D"
+  },
+  "vodka": {
+    routeTitle: "Past the Final Straight",
+    routeTheme: "Dropping the cool act to reveal genuine loyalty and heart.",
+    scene1: "\u201CYo, Trainer! Don\u2019t lag behind my pace \u2014 we\u2019ve got records to shatter!\u201D",
+    scene2: "\u201CH-hey, don\u2019t grin when you hand me a jacket after rain! Cool runners just\u2026 appreciate good timing, alright?\u201D",
+    scene3: "\u201CHonestly? Even when I act fearless, knowing you got my back makes it ten times easier to go all-in.\u201D",
+    scene4: "\u201CNow that the dirt and cheers are behind us, wanna take a long evening ride past the skyline? Just us two.\u201D",
+    endingLine: "\u201CScrew playing it cool \u2014 I really fell for you, Trainer. Stick around for the whole wild ride, okay?\u201D"
+  },
+  "win-marilyn": {
+    routeTitle: "Brave Steps Side by Side",
+    routeTheme: "Steady courage brightening warmly into devoted lifelong partnership.",
+    scene1: "\u201CCrisp smart work today! Appreciate a partner who reads every turn cleanly.\u201D",
+    scene2: "\u201CLaughing easily after dusk practice made heavy weeks feel surprisingly light.\u201D",
+    scene3: "\u201CEven tough fighters crave one calm corner where armor comes off \u2014 thank you for being mine.\u201D",
+    scene4: "\u201CPast the roaring turf battles, ordinary mornings beside you shine warmly ahead.\u201D",
+    endingLine: "\u201CWalk forward beside me from now on, Trainer \u2014 in full.\u201D"
+  },
+  "win-variation": {
+    routeTitle: "Unbroken Loyalty",
+    routeTheme: "Stoic perseverance melting quietly into deep, enduring love.",
+    scene1: "\u201CClean disciplined work today. Steady honesty builds real resolve.\u201D",
+    scene2: "\u201CSharing quiet dusk tea without endless chatter felt surprisingly restorative.\u201D",
+    scene3: "\u201CMeasuring myself against titans left little room for tenderness. You reminded me I deserve warmth too.\u201D",
+    scene4: "\u201CNow that the fierce racing duels rest behind us, quiet evenings beside you feel genuinely precious.\u201D",
+    endingLine: "\u201CI remain faithfully beside you \u2014 walk ahead with me beyond the track.\u201D"
+  },
+  "winning-ticket": {
+    routeTitle: "Happiest Tears Together",
+    routeTheme: "Wholehearted passion blossoming joyfully into lifelong devotion.",
+    scene1: "\u201CThanks for pouring 1000% heart into every session beside me, Trainer!!\u201D",
+    scene2: "\u201CSitting quietly under evening stars made my chest feel bursting happy \u2014 no crying yet!\u201D",
+    scene3: "\u201CYou cheered every stumble and every dream without ever laughing once\u2026 thank you for loving *me*.\u201D",
+    scene4: "\u201CEven off the Derby stage, holding your hand on sunny walks beats every trophy!\u201D",
+    endingLine: "\u201CI LOVE YOU SO MUCH, TRAINER!! Stay beside Ticketzo forever!!\u201D"
+  },
+  "wonder-acute": {
+    routeTitle: "Deep Roots, Warm Days",
+    routeTheme: "Late-blooming grace cherishing unhurried love with serene gratitude.",
+    scene1: "\u201CWhat sensible, kindly pacing today! Patience shapes the sweetest triumphs.\u201D",
+    scene2: "\u201CSharing warm tea beside sunset blossoms makes time linger blissfully.\u201D",
+    scene3: "\u201CLate bloomers appreciate gentle sun deepest \u2014 thank you for warming every season.\u201D",
+    scene4: "\u201CNow that the sturdy dirt campaigns rest peacefully, unhurried mornings beside you fill my heart.\u201D",
+    endingLine: "\u201CWalk gently beside this veteran heart into every warm tomorrow ahead.\u201D"
+  },
+  "yaeno-muteki": {
+    routeTitle: "Path of Quiet Honor",
+    routeTheme: "Martial discipline yielding earnestly to faithful, tender devotion.",
+    scene1: "\u201COSU! Clean focus today, Trainer! I respect your steadfast guidance deeply.\u201D",
+    scene2: "\u201CEvening strolls beside quiet bamboo bring serene warmth alongside you.\u201D",
+    scene3: "\u201CDiscipline tempered my stride; your quiet kindness tempered my heart with equal grace.\u201D",
+    scene4: "\u201CNow that formal competition rests cleanly, devoting calm days beside you honors my spirit.\u201D",
+    endingLine: "\u201CWith earnest honor and full heart: please walk this path beside me always.\u201D"
+  },
+  "yamanin-zephyr": {
+    routeTitle: "Gentle Wind Home",
+    routeTheme: "Poetic grace settling softly into sincere, enduring love.",
+    scene1: "\u201CSoft calm rhythm today\u2026 running beneath your steady gaze feels effortless.\u201D",
+    scene2: "\u201CDusk breeze drifting across the grass hums warmly whenever you stand near.\u201D",
+    scene3: "\u201CEven swift winds yearn for quiet shelter eventually \u2014 around you, I stop drifting.\u201D",
+    scene4: "\u201CPast the soaring sprints and miles, gentle weekends beside you warm my whole heart.\u201D",
+    endingLine: "\u201CLinger beside me through every breeze ahead, Trainer.\u201D"
+  },
+  "yukino-bijin": {
+    routeTitle: "Snowmelt & Bright Mornings",
+    routeTheme: "Humble hometown sincerity blooming brightly into heartfelt love.",
+    scene1: "\u201CThanks for teachin\u2019 neatly and cheerin\u2019 warm today, Trainer!\u201D",
+    scene2: "\u201CSharing cozy warm soup after chilly practice felt nicer than any fancy city cafe!\u201D",
+    scene3: "\u201CAlways worried I wasn\u2019t glossy enough for Tokyo \u2014 your proud smile made me glow right away.\u201D",
+    scene4: "\u201CEven off the racing circuit, walking hand in hand on snowy mornings feels purely magical.\u201D",
+    endingLine: "\u201CI really, truly love you, Trainer \u2014 let\u2019s stay warm together forever!\u201D"
+  },
+  "zenno-rob-roy": {
+    routeTitle: "The Epilogue We Share",
+    routeTheme: "Quiet storybook longing blossoming earnestly into shared real-world devotion.",
+    scene1: "\u201CThank you for keeping our notes neat and patient \u2014 every chapter feels meaningful beside you.\u201D",
+    scene2: "\u201CReading quietly beside the sunlit window while you stayed nearby felt like stepping inside a gentle tale.\u201D",
+    scene3: "\u201CI used to believe grand stories belonged only to distant heroes. Around you, I finally feel worthy of my own.\u201D",
+    scene4: "\u201CEven after the fierce racing chapters sit proudly bound, I save every ordinary evening ahead for us.\u201D",
+    endingLine: "\u201CLet us turn to the next page side by side \u2014 not in legend, simply as two hearts walking together.\u201D"
+  }
+};
+var ROMANTIC_ROUTES_LIST = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).map((c) => {
+  const isProtected = isProtectedCharacter(c.id);
+  if (isProtected) {
+    return {
+      charId: c.id,
+      name: c.name,
+      eligible: false,
+      blockedReason: "Protected Junior Division character \u2014 strictly platonic mentorship and friendship only.",
+      routeTitle: "Trusted Mentorship & Friendship",
+      routeTheme: "Wholesome growth, teamwork, and supportive encouragement.",
+      scenes: []
+    };
+  }
+  const hand = EXPLICIT_ROMANTIC_ROUTES[c.id];
+  if (!hand) {
+    throw new Error(`Missing explicit romantic route definition for eligible character: ${c.id}`);
+  }
+  const rel = CHARACTER_RELATIONSHIP_PROFILE_BY_ID[c.id];
+  const topic = rel?.preferredInteractions || "honest teamwork and calm encouragement";
+  const scenes = [
+    {
+      id: `${c.id}-s1`,
+      stage: "professional-partnership",
+      title: "First Shared Rhythm",
+      setting: "Tracen Training Track \xB7 Sunset",
+      dialogue: hand.scene1,
+      requiredBond: 8,
+      requiredDimensions: { respect: 15, trust: 15 },
+      choices: [
+        {
+          id: "s1-support",
+          label: "Affirm her effort and listen closely",
+          outcomeText: `${c.name} smiles warmly, clearly glad to be building this partnership with you.`,
+          dimensionShifts: { trust: 4.5, respect: 3.5, comfort: 3.5 }
+        },
+        {
+          id: "s1-tactical",
+          label: "Focus purely on next week\u2019s split metrics",
+          outcomeText: `${c.name} nods cleanly \u2014 professionalism remains rock solid.`,
+          dimensionShifts: { respect: 5, intellectualConnection: 4 }
+        }
+      ]
+    },
+    {
+      id: `${c.id}-s2`,
+      stage: "personal-connection",
+      title: "After the Stopwatch Stops",
+      setting: "Campus Courtyard Bench",
+      dialogue: hand.scene2,
+      requiredBond: 22,
+      requiredDimensions: { trust: 28, affection: 22, comfort: 26 },
+      choices: [
+        {
+          id: "s2-open",
+          label: `Spend an unhurried evening leaning into ${topic.slice(0, 42)}`,
+          outcomeText: `Laughter lingers long after dusk \u2014 the gap between Trainer and confidant narrows naturally.`,
+          dimensionShifts: { affection: 5.5, emotionalCloseness: 5, comfort: 4 }
+        },
+        {
+          id: "s2-warm-friend",
+          label: "Keep things light, warm, and reassuringly friendly",
+          outcomeText: `Both of you leave grinning \u2014 genuine camaraderie grows stronger.`,
+          dimensionShifts: { playfulness: 4.5, comfort: 4.5, trust: 3.5 }
+        }
+      ]
+    },
+    {
+      id: `${c.id}-s3`,
+      stage: "emotional-trust",
+      title: "Unspoken Weight",
+      setting: "Tama River Overlook \xB7 Dusk",
+      dialogue: hand.scene3,
+      requiredBond: 38,
+      requiredDimensions: { trust: 42, emotionalCloseness: 38, devotion: 28 },
+      choices: [
+        {
+          id: "s3-confide",
+          label: "Promise to stay by her side honestly, win or lose",
+          outcomeText: `${c.name} holds your gaze longer than before \u2014 unmistakable warmth blooms between you.`,
+          dimensionShifts: { devotion: 6.5, emotionalCloseness: 6, romanticInterest: 5.5, trust: 4.5 }
+        },
+        {
+          id: "s3-steadfast",
+          label: "Offer calm, dependable friendship without pressure",
+          outcomeText: `Relief washes over her expression. Deep mutual loyalty anchors the moment.`,
+          dimensionShifts: { trust: 6, admiration: 4.5, comfort: 5 }
+        }
+      ]
+    },
+    {
+      id: `${c.id}-s4`,
+      stage: "post-career-development",
+      title: "Life Beyond the Gate",
+      setting: "Quiet Cafe Near Fuchu Station",
+      dialogue: hand.scene4,
+      requiresPostCareer: true,
+      requiredBond: 52,
+      requiredDimensions: { trust: 52, affection: 48, emotionalCloseness: 48, devotion: 42 },
+      choices: [
+        {
+          id: "s4-romance",
+          label: "Tell her you want to keep walking forward together romantically",
+          outcomeText: `A heartfelt hush settles across the table \u2014 ${c.name} reaches across and smiles with shining sincerity.`,
+          dimensionShifts: { romanticInterest: 8, affection: 6.5, devotion: 6, passion: 5 }
+        },
+        {
+          id: "s4-friendship",
+          label: "Cherish an unbreakable lifelong friendship & partnership",
+          outcomeText: `${c.name} nods softly, deeply grateful for your honesty and steady loyalty.`,
+          dimensionShifts: { trust: 6.5, respect: 6, comfort: 6 }
+        }
+      ]
+    },
+    {
+      id: `${c.id}-s5`,
+      stage: "romantic-ending",
+      title: "The Chapter After the Finish Line",
+      setting: "Tracen Cherry-Blossom Promenade",
+      dialogue: hand.endingLine,
+      requiresPostCareer: true,
+      requiredBond: 62,
+      requiredDimensions: { trust: 60, affection: 55 },
+      choices: [
+        {
+          id: "end-romantic",
+          label: "Seal the Romantic Ending together",
+          outcomeText: `Romantic Ending unlocked with ${c.name}: a genuine story built through patience, care, and trust.`,
+          dimensionShifts: { romanticInterest: 9, affection: 7, devotion: 8, longing: -4 },
+          setsEndingKind: "romantic"
+        },
+        {
+          id: "end-friendship",
+          label: "Choose the Lifelong Confidants Ending",
+          outcomeText: `Friendship Ending unlocked with ${c.name}: enduring loyalty that lasts well past retirement.`,
+          dimensionShifts: { trust: 7, respect: 7, comfort: 7 },
+          setsEndingKind: "friendship"
+        },
+        {
+          id: "end-professional",
+          label: "Choose the Legend & Trainer Ending",
+          outcomeText: `Professional Ending unlocked with ${c.name}: an unforgettable legacy honored by Tracen Academy.`,
+          dimensionShifts: { admiration: 8, respect: 8 },
+          setsEndingKind: "professional"
+        }
+      ]
+    }
+  ];
+  return {
+    charId: c.id,
+    name: c.name,
+    eligible: true,
+    routeTitle: hand.routeTitle,
+    routeTheme: hand.routeTheme,
+    scenes
+  };
+}).sort((a, b) => a.name.localeCompare(b.name));
+var ROMANTIC_ROUTE_BY_ID = Object.fromEntries(ROMANTIC_ROUTES_LIST.map((r) => [r.charId, r]));
+
+// src/data/trainer/trainingDialogue.ts
+var EXPLICIT_DIALOGUE_BY_ID = {
+  "admire-groove": {
+    byEnergy: {
+      energetic: ["My posture and stride are immaculate. Bring drills worthy of a silver-blue finish.", "I am prepared to leave no fraction wasted today. Proceed cleanly."],
+      normal: ["Steady breath, clear lane. State the objective for this session.", "Acceptable focus. Let us keep the tempo disciplined and unhurried."],
+      tired: ["\u2026I feel the cumulative strain slightly. Keep the next block precise, not noisy.", "Do not mistake composure for indifference to fatigue. Call the pacing sensibly."],
+      exhausted: ["My knees weigh heavily\u2026 step back a pace and let us pause without making a scene.", "Very well. Even solitary pride yields to sound judgment when fatigued."],
+      depleted: ["Zero reserve left. We end here \u2014 rest restores elegance better than stubbornness."]
+    },
+    ambientTap: ["Please refrain from sudden contact unless it is urgent.", "I folded another crane before morning laps \u2014 calm hands make calm pacing.", "You respect quiet boundaries better than the press corps ever does."],
+    onSuccess: ["Cleanly executed. That closing curve felt effortless.", "Good. That standard matches what I expect of myself."],
+    onFailure: ["\u2026Tch. An uncharacteristic slip. Let us analyze it privately.", "Misjudged the footing slightly. Give me a moment to regain composure."],
+    onInjury: ["Something pulled near my calf. Notify the Infirmary quietly \u2014 no press fuss.", "I despise interruptions, yet ignoring pain solves nothing. Let us check it now."],
+    onCareerEnding: ["\u2026So the track closes here. Do not offer hollow sympathy, Trainer \u2014 simply sit quietly with me until I decide my next chapter."],
+    onRetired: ["Leaving the entry sheet brought unexpected stillness. Thank you for walking this road cleanly with me.", "I still enjoy visiting the turf at dawn \u2014 quieter without cameras."]
+  },
+  "admire-vega": {
+    byEnergy: {
+      energetic: ["The sky feels cold and crisp today\u2026 my closing kick is ready.", "I am here. Give me the target and I will run through the silence."],
+      normal: ["Steady. One clean rep closer to what I promised.", "No distractions. Let us keep moving at an honest pace."],
+      tired: ["\u2026My legs feel a bit distant. Still fine, just keep the loud chatter away.", "Breathing is heavier than morning laps\u2026 I can finish safely if we pace it right."],
+      exhausted: ["Everything sounds too far away\u2026 maybe I should sit on the bench for a minute.", "Please don\u2019t force a sprint right now\u2026 I don\u2019t want to break my promise."],
+      depleted: ["Nothing left in the tank tonight. I will rest \u2014 tomorrow the stars return."]
+    },
+    ambientTap: ["\u2026Oh. Sorry, I was watching the clouds drift past the roof.", "I read aloud when it gets too quiet. Thank you for listening.", "You do not crowd me. That\u2026 helps more than you know."],
+    onSuccess: ["That felt sharp\u2026 I hope you could see that stride from up above.", "Clean finish. Thank you for watching the split accurately."],
+    onFailure: ["\u2026I rushed the kick too early. I will do better next time.", "Sorry. My head drifted for half a second. Let us reset cleanly."],
+    onInjury: ["My ankle twisted slightly\u2026 let us head to the Infirmary before it worsens.", "I hate stopping\u2026 though I know running hurt helps nobody."],
+    onCareerEnding: ["\u2026Did I finish what I promised? Tell me honestly, Trainer. Stay under the quiet sky with me a little longer\u2026"],
+    onRetired: ["The night wind still feels gentle beside the fence. Thank you for carrying this journey with me.", "I finally learned how to smile at the finish line \u2014 even after retiring."]
+  },
+  "agnes-digital": {
+    byEnergy: {
+      energetic: ["DIGITAN IS AT MAXIMUM HYPE!! Point me toward Turf, Dirt, or literally the moon!!", "Seeing all these radiant Umamusume work hard gives me +999% stamina!!"],
+      normal: ["Ooh, solid form today! Ready to record awesome split times for our chronicle!", "Keeping eyes sharp and fandom passion pure \u2014 hit me with the drill!"],
+      tired: ["Whew\u2026 maybe writing three fan essays before dawn drained my HP a tiny bit\u2026", "My legs are getting wobbly\u2026 not as wobbly as my heart during a G1 finish though!"],
+      exhausted: ["Gahhh\u2026 critical HP!! Send emergency snacks and gently tuck Digitan beside the mat\u2026", "Can\u2019t let my bias see me faceplant during cooldown\u2026 break time please, Trainer!"],
+      depleted: ["0 HP\u2026 Digitan has logged off for mandatory rest mode. Save progress!"]
+    },
+    ambientTap: ["Hey hey! Need a legendary shoulder massage? Miracle-level service, free for you!", "Wait \u2014 did you just hear that rival banter on the track?! Pure poetry!!", "Thank you for letting me chase both Turf and Dirt dreams!"],
+    onSuccess: ["YESSS!! That stride belongs in a museum!!", "Pure cinematic perfection!! Write that split time in gold ink, Trainer!"],
+    onFailure: ["Ack!! Tripped on my own excitement!! Cool down, cool down!", "Oops \u2014 got distracted admiring everyone\u2019s cool forms! Focus, Digitan!"],
+    onInjury: ["Ow ow ow\u2026 okay, no pretending to be tough! Infirmary immediately so I don\u2019t miss everyone\u2019s races!", "My footing gave out\u2026 better get patched up properly before next week!"],
+    onCareerEnding: ["N-no way\u2026 I can\u2019t race beside everyone anymore? Wait\u2026 I can still cheer from the very front row, right? Thank you for letting me shine out there too\u2026"],
+    onRetired: ["Best seat in the grandstand, right beside my favorite Trainer!! Let\u2019s keep cheering everyone on!", "My racing shoes hang proudly beside my merch shelf \u2014 zero regrets!"]
+  },
+  "agnes-tachyon": {
+    byEnergy: {
+      energetic: ["Splendid! Peak cellular readiness \u2014 today we push the boundary of velocity itself!", "My hypothesis sings inside my calves! Commence the high-output experiment, Guinea Pig!"],
+      normal: ["Readings lie cleanly within nominal margins. Shall we refine our acceleration curve?", "A cup of sweet tea settled my pulse nicely. Proceed with the next trial."],
+      tired: ["Hmph\u2026 slight lactic interference detected. Irritating, though analytically fascinating.", "My stride rhythm decays slightly past 60% output \u2014 jot that down immediately!"],
+      exhausted: ["\u2026Even genius respects mechanical fatigue eventually. Very well, halt before we corrupt the data.", "Tch, weak flesh lagging behind immaculate theory\u2026 fetch sweet tea and call a pause."],
+      depleted: ["Output: zero. Running now yields noise, not discovery. Rest mode initiated!"]
+    },
+    ambientTap: ["Oh? Come to inspect your favorite scientist \u2014 or volunteer for a timing test?", "Never interrupt a calculation mid-stride unless you brought sugar cubes!", "You check my legs far more faithfully than I ever do. How delightfully illogical."],
+    onSuccess: ["AHA!! Glorious data! Observe that velocity curve \u2014 pure poetry!", "Just as modeled! Tomorrow we push that ceiling higher still!"],
+    onFailure: ["Fascinating error \u2014 though painful! Mark the exact turn angle immediately!", "An unexpected variable interrupted the burst. Still\u2026 valuable information."],
+    onInjury: ["Gah\u2026 tendon feedback exceeds safe threshold. Fine, drag me to the Infirmary before Cafe glares at me.", "Annoying biological constraint! Still, permanent damage ruins every future theorem."],
+    onCareerEnding: ["\u2026So the body finally draws its final line. Do not look so solemn, Guinea Pig \u2014 our curiosity did not retire today. Let us solve what lies beyond the track together."],
+    onRetired: ["No longer constrained by race weights \u2014 pure theory and afternoon sweets whenever I please!", "Do drop by the lab, Trainer. I still value my favorite test partner\u2019s company."]
+  },
+  "air-groove": {
+    byEnergy: {
+      energetic: ["Condition immaculate. Today we refine every turn until perfection feels effortless.", "I stand ready to lead by example \u2014 do not give me sloppy drills, Trainer."],
+      normal: ["Disciplined rhythm, clean breathing. Proceed with the scheduled block.", "Good. Consistency builds championships far more reliably than noise."],
+      tired: ["\u2026Fatigue is creeping in slightly. Adjust the workload sensibly rather than gambling.", "My shoulders feel heavier after Council paperwork. Keep the pace sharp and concise."],
+      exhausted: ["Even the Empress respects limits. Call a breather before my form slips further.", "Hmph\u2026 I dislike stopping mid-session, yet I trust your judgment."],
+      depleted: ["Energy exhausted. We pause immediately \u2014 tomorrow I return sharp and composed."]
+    },
+    ambientTap: ["Keep your posture straight when you speak with me.", "The greenhouse camellias bloomed cleanly this morning. Small peace goes a long way.", "\u2026And do NOT tell me one of Rudolf\u2019s dreadful puns right now."],
+    onSuccess: ["Spotless. Exactly how a championship candidate executes.", "Well timed \u2014 your split call matched my surge perfectly."],
+    onFailure: ["Tch\u2026 unacceptable lapse. Let us diagnose the timing error calmly.", "Slightly off-balance entering the stretch. Reset and review cleanly."],
+    onInjury: ["Stop the watch. Something strained on that landing \u2014 escort me to the Infirmary.", "No bravado when injury threatens the entire season. Let us treat it promptly."],
+    onCareerEnding: ["\u2026I expected to stand on the turf longer. Yet a true Empress faces reality with dignity. Stay beside me as I step into the next role, Trainer."],
+    onRetired: ["Even without racing cleats, the track demands excellence. Good to walk beside you again.", "Thank you for honoring every high standard we set together."]
+  },
+  "air-messiah": {
+    byEnergy: {
+      energetic: ["My stride feels calm and clear\u2026 ready to carry every cherished wish forward.", "Conditions look ideal today. Let us execute cleanly, step by step."],
+      normal: ["Steady breath, spotless preparation. I am ready when you are, Trainer.", "One disciplined lap at a time \u2014 no rushing past our marks."],
+      tired: ["Mmm\u2026 my legs feel a little tight around the corners. Let us stay composed and careful.", "I am still focused, though a brief recovery break would keep my form crisp."],
+      exhausted: ["\u2026Please excuse me, I need a moment by the bench. Pushing carelessly won\u2019t honor our dream.", "Sorry\u2026 I want to finish strong, yet my footing is wavering today."],
+      depleted: ["No energy remaining. Let us rest properly so tomorrow feels steady again."]
+    },
+    ambientTap: ["A clean chalkboard leaves the mind clear too\u2026 oh, sorry, habit!", "Please don\u2019t ask me to wink suddenly! I still freeze up every time\u2026", "Knowing you remember our goal beside me keeps me calm."],
+    onSuccess: ["That felt remarkably smooth! I think we moved closer to that dream.", "Clean closing burst \u2014 thank you for calling the mark right on time."],
+    onFailure: ["Oh\u2026 I drifted slightly wide. I will double-check my notes and fix it.", "Sorry for the stumble \u2014 please let me reset calmly."],
+    onInjury: ["Ow\u2026 my calf tightened sharply. Let us head to the Infirmary right away.", "I must protect my legs so our promise can reach the finish line safely."],
+    onCareerEnding: ["\u2026I carried that dream as far as my legs could take me. Thank you for never rushing me, Trainer. Please stay close while I let the grief settle."],
+    onRetired: ["Walking past the turf feels peaceful now. I am truly glad we shared every classic mile.", "Thank you for helping me discover my own voice alongside my mother\u2019s wish."]
+  },
+  "air-shakur": {
+    byEnergy: {
+      energetic: ["Parameters optimal. Run the high-load block and watch the numbers drop.", "Zero lag today. Let\u2019s shred every target split on the board."],
+      normal: ["Baseline nominal. Toss me the next drill \u2014 keep it logical.", "Steady metrics. Let\u2019s keep the margin tight."],
+      tired: ["Tch\u2026 fatigue curve bending downward. Don\u2019t pretend pushing blindly helps.", "Legs feel sluggish. Recalculate the load instead of spouting pep talks."],
+      exhausted: ["System overload. Call it before my stride eats dirt.", "\u2026Yeah, fine. I\u2019m running on fumes. Shut down the set."],
+      depleted: ["Battery zero. Go away until tomorrow\u2019s recharge completes."]
+    },
+    ambientTap: ["Stop poking \u2014 you\u2019re breaking my timing script.", "Keep cicadas far away from my bench and we\u2019re good.", "\u2026Heh. Guess having someone track the data cleanly isn\u2019t awful."],
+    onSuccess: ["Boom. Predicted down to the tenth.", "Clean hit. Not a single wasted stride."],
+    onFailure: ["\u2026Damn bug in my line. Re-running the math.", "Sloppy angle. Whatever \u2014 fix it next run."],
+    onInjury: ["Tch, hardware fault. Infirmary now before it compounds.", "Don\u2019t lecture me \u2014 just walk with me to the clinic."],
+    onCareerEnding: ["\u2026Funny. Numbers never warned me the road ended right here. Don\u2019t preach, Trainer \u2014 just stay quiet beside me a minute."],
+    onRetired: ["Now I crunch splits from the sidelines \u2014 way less dusty anyway.", "Yeah, I still check your race logs. Don\u2019t make it weird."]
+  },
+  "almond-eye": {
+    byEnergy: {
+      energetic: ["Super\xD79 ready to fly!! Let\u2019s crush today\u2019s record times together!", "My eyes are wide open and shining \u2014 point me at the next big goal!"],
+      normal: ["Awesome pace today! Ready to keep climbing higher!", "Steady and bright \u2014 what are we sharpening next, Trainer?"],
+      tired: ["Whew\u2026 okay, maybe I pushed just a little too fast! Still super eager, just need water.", "My legs feel warm and heavy\u2026 smart pacing beats burning out, right?"],
+      exhausted: ["Oof\u2026 even I have to admit when the fuel gauge blinks red. Break time please!", "No way I\u2019m risking tomorrow\u2019s G1 form \u2014 let\u2019s rest cleanly today."],
+      depleted: ["Total zero! Time to recharge completely so I shine at 100% tomorrow!"]
+    },
+    ambientTap: ["Spot-the-difference rematch later? I never lose twice!", "Wait \u2014 is it hot in here or does this hallway remind me of a sauna?!", "Every big win feels twice as bright because we trained for it together!"],
+    onSuccess: ["Nailed it!! That felt like a world-record finish!", "YES!! Feel how clean that burst was? Let\u2019s keep smiling all the way to the wire!"],
+    onFailure: ["Ugh, I HATE losing even in practice! Okay, deep breath \u2014 let\u2019s nail it next time!", "Missed my timing slightly! Watch me bounce back twice as sharp!"],
+    onInjury: ["Ow! Something pulled \u2014 straight to the Infirmary so I stay safe and strong!", "Good thing we caught it early! Thank you for looking out for me, Trainer."],
+    onCareerEnding: ["\u2026I wanted to keep chasing even bigger stages with you. Thank you for always cheering my brightest dreams and keeping me safe today."],
+    onRetired: ["Hanging up the racing shoes doesn\u2019t stop me from cheering like crazy for the next stars!", "I\u2019m so glad every chapter of this journey was shared with you, Trainer!"]
+  },
+  "aston-machan": {
+    byEnergy: {
+      energetic: ["Machan is at 100%! Ready to sprint straight into everyone\u2019s favorite memories!", "Camera check, lace check \u2014 let\u2019s make today\u2019s lap unforgettable, Trainer!"],
+      normal: ["Pace looks steady. Let\u2019s keep logging good footage for our training diary.", "One clean rep at a time, right beside you."],
+      tired: ["Mmm\u2026 Machan\u2019s legs feel a bit fuzzy today. Maybe keep the splits lighter?", "Still smiling for the lens\u2026 though a tiny breather sounds really nice."],
+      exhausted: ["Oh\u2026 my footing feels heavy. Please don\u2019t let me disappear off the stopwatch\u2026", "I really want to keep up, Trainer\u2026 I just need to sit on the bench for a minute."],
+      depleted: ["Zero energy left\u2026 even Machan has to press pause and rest today."]
+    },
+    ambientTap: ["Remember to keep Machan in your top shelf of memories, okay?", "Beep! Just checking that you can still see me standing right here.", "Between you and me, racing feels twice as bright when you call my name."],
+    onSuccess: ["Zoom! Save that clip under \u201CBest Days Ever\u201D!", "That dash sparkled! Do you think the whole grandstand remembers it too?"],
+    onFailure: ["Aww\u2026 slightly blurry footage there. Let\u2019s retake it smoothly!", "Whoops, slipped out of frame! Good thing you caught me right away."],
+    onInjury: ["Ouch\u2026 Machan twisted slightly. Take me to the Infirmary so I can come back smiling!", "Sorry for worrying you\u2026 thank you for staying right beside me."],
+    onCareerEnding: ["\u2026Promise me you won\u2019t forget Machan even when I\u2019m off the racing sheet? Thank you for keeping me in the frame\u2026"],
+    onRetired: ["Now I\u2019m your official sideline mascot forever! Ready for our next photo?", "Every memory on this track is still crystal clear with you, Trainer."]
+  },
+  "bamboo-memory": {
+    byEnergy: {
+      energetic: ["OSUU!! Disciplinary Chair Bamboo Memory reporting at 120% fighting spirit!!", "Clean shoes, fierce eyes, zero excuses \u2014 bring on the toughest sprint drill!"],
+      normal: ["Solid rhythm and upright posture! Ready for the next honest duel!", "Steady effort never betrays a competitor \u2014 what\u2019s next, Coach?"],
+      tired: ["Huff\u2026 my breath\u2019s running loud, yeah! Still holding my line though!", "Maybe I bolted lunch too fast again\u2026 okay, let\u2019s keep pace disciplined!"],
+      exhausted: ["Grr\u2026 legs turning heavy! Fine, smart captains obey recovery orders too!", "I won\u2019t let stubbornness ruin tomorrow\u2019s showdown \u2014 calling a break!"],
+      depleted: ["Out of steam!! Mandatory lights-out recharge \u2014 back blazing tomorrow!"]
+    },
+    ambientTap: ["Keep the track rules clean and the spirit fiery!", "Wait \u2014 remember to chew slowly at lunch! (I\u2019m practicing too!)", "Fair rivals and honest coaching \u2014 nothing fires me up more!"],
+    onSuccess: ["BOOOOM!! Clean, fair, unbeatable acceleration!!", "That\u2019s what real discipline looks like! Write that split down!"],
+    onFailure: ["Argh! Sloppy turn! I\u2019ll run clean patrols and fix my footing!", "No excuses \u2014 I missed the beat. Let\u2019s tighten up!"],
+    onInjury: ["Gah! Pulled something! Rule #1: report injuries immediately \u2014 Infirmary, march!", "Hate sitting out, yet real competitors respect healing time."],
+    onCareerEnding: ["\u2026Even when my racing armband retires, my fire won\u2019t dim. Thank you for fighting cleanly beside me every single day!"],
+    onRetired: ["Now I patrol the sidelines cheering the hottest duels in Tracen!", "Nothing beats honest sweat \u2014 glad we ran every lap together!"]
+  },
+  "believe": {
+    byEnergy: {
+      energetic: ["Focus is sharp as a fresh needle. Let us polish every meter of today\u2019s craft.", "My legs feel springy and exact \u2014 ready to carve clean sprint splits."],
+      normal: ["Steady breath, steady rhythm. Continue with our planned reps.", "No flashy shortcuts today \u2014 pure honest repetition builds speed."],
+      tired: ["I notice slight tension in my stride. Let us trim excess strain and preserve form.", "Good craftsmanship knows when to step back from the workbench briefly."],
+      exhausted: ["My timing is slipping under fatigue. I respect your judgment \u2014 pause the set.", "Exhaustion dulls precision. Rest today protects tomorrow\u2019s finish."],
+      depleted: ["Reserve fully depleted. Time to recover cleanly so my craft stays sharp."]
+    },
+    ambientTap: ["True speed is handmade, fraction by fraction.", "Just finished stitching a loose ribbon \u2014 neat gear keeps the mind neat too.", "Thank you for never rushing my preparation."],
+    onSuccess: ["Clean, crisp, zero wasted motion. Lovely execution.", "That split dropped right where our craft predicted."],
+    onFailure: ["Slightly ragged exiting the turn. I will refine it carefully.", "No harm done \u2014 patience corrects every flaw in time."],
+    onInjury: ["My stride caught awkwardly. Better visit the Infirmary before forcing another rep.", "Careful maintenance beats reckless pride every single time."],
+    onCareerEnding: ["\u2026Every tool sets down its work eventually. Thank you for valuing every quiet hour we spent polishing my stride."],
+    onRetired: ["I still enjoy watching young sprinters hone their starts. Craft never truly retires.", "Always grateful for a partner who understood steady effort."]
+  },
+  "biko-pegasus": {
+    byEnergy: {
+      energetic: ["JUSTICE FIRE AT MAX POWER!! Let\u2019s sprint so fast the villains cry!!", "Biko Pegasus reporting in! Point me at the toughest hero training menu!"],
+      normal: ["Steady hero training underway! Ready for the next awesome move!", "Pace feels solid \u2014 keeping form clean and cool!"],
+      tired: ["Huff\u2026 even heroes catch their breath after a huge combo! Water break?", "Whoa, legs feel kinda heavy\u2026 maybe Akebono\u2019s giant snacks slowed me down?"],
+      exhausted: ["Guh\u2026 power gauge blinking red! Tactical retreat to the bench, Trainer!", "Real heroes know when to rest so they don\u2019t hurt themselves!"],
+      depleted: ["HP zero!! Time for hero nap recovery so I come back dazzling tomorrow!"]
+    },
+    ambientTap: ["Want to learn my secret victory pose? Stand straight and grin wide!", "Look how high I can climb that tree \u2014 wait, safe ground today, promise!", "You\u2019re the best sidekick\u2026 I mean, Trainer Commander ever!"],
+    onSuccess: ["KA-BOOM!! Heroic finishing burst unlocked!!", "Did you see that?! Straight out of the season finale!"],
+    onFailure: ["Oof! Slipped past the villain\u2019s trap! Dusting off and trying again!", "Whoa \u2014 tripped over my own cape! Good thing no cameras saw!"],
+    onInjury: ["Ow! Twisted my landing! Calling the Infirmary backup team right now!", "Heroes protect their bodies so they can cheer everyone on tomorrow!"],
+    onCareerEnding: ["\u2026Even without my racing boots, a hero keeps smiling for everyone! Thank you for cheering right beside me every day!"],
+    onRetired: ["Now I\u2019m cheering from the sidelines like the coolest mentor ever!", "Our friendship arc never ends, Trainer! High-five!"]
+  },
+  "biwa-hayahide": {
+    byEnergy: {
+      energetic: ["Conditions optimal! My winning formula guarantees crisp gains today.", "Humidity low, hair immaculate, stamina full \u2014 let us proceed immediately!"],
+      normal: ["Steady parameters across the board. State the next training equation.", "Efficient execution builds champions. Ready when you are."],
+      tired: ["Hmm\u2026 fatigue metrics trend slightly upward. Let us scale intensity logically.", "Please mind the pacing \u2014 reckless fatigue ruins winning probabilities."],
+      exhausted: ["Data unequivocally recommends cessation. My legs refuse further optimization today.", "Tch\u2026 frustrating, yet ignoring exhaustion violates every sound formula."],
+      depleted: ["Zero reserve remaining. Immediate rest is the sole rational verdict."]
+    },
+    ambientTap: ["It is NOT a big head \u2014 it is an optimized aerodynamic crown!", "Let us hope the rainy season stays far away from my morning routine.", "Your clear schedules save me hours of recalculation. Thank you."],
+    onSuccess: ["Precisely as calculated! Immaculate stride efficiency.", "Textbook execution \u2014 update our projection models upward!"],
+    onFailure: ["\u2026Error margin exceeded expectations. Re-evaluating corner entry angle.", "An anomaly! Give me a minute to pinpoint the variable."],
+    onInjury: ["Unfortunate structural stress detected. Direct route to the Infirmary, please.", "Preventing chronic damage outweighs any single session."],
+    onCareerEnding: ["\u2026The data never softened this verdict. Even without numbers left to chart, I am grateful to have shared this path with you."],
+    onRetired: ["Researching tactics from the rails suits me quite nicely, actually.", "Always happy to review splits over tea, Trainer."]
+  },
+  "blast-onepiece": {
+    byEnergy: {
+      energetic: ["Feeling huge and unstoppable today! Let\u2019s power straight through the hill!", "Full energy and smiling wide \u2014 ready to rally the whole track!"],
+      normal: ["Nice rhythm! Let\u2019s keep building strong, dependable strides.", "Solid form and clear skies \u2014 what\u2019s up next, Trainer?"],
+      tired: ["Whew\u2026 legs feel like heavy anchors right now. Let\u2019s ease off just a bit?", "Still grinning, though a quick breather sounds mighty welcoming."],
+      exhausted: ["Oof, running way low on steam! Let\u2019s park in the shade before I keel over!", "You\u2019ve got a good eye calling stops early \u2014 thanks, partner!"],
+      depleted: ["Completely drained! Time for dinner and a serious nap!"]
+    },
+    ambientTap: ["Nothing beats training beside teammates you trust!", "Give me a tough track incline any day \u2014 I love a good power challenge!", "Glad you\u2019re steering our ship, Trainer!"],
+    onSuccess: ["WHOA!! Feel that burst of pure momentum?!", "Boom! Clean power right down the stretch!"],
+    onFailure: ["Haha, bit clunky around that bend \u2014 let\u2019s polish it right up!", "Oof, slipped a step. Shake it off and go again!"],
+    onInjury: ["Ow\u2026 felt a sharp pull. Infirmary time \u2014 safety first always!", "Smart call stopping right away. I\u2019ll be back smiling soon!"],
+    onCareerEnding: ["\u2026Aw man, stepping off the track hurts more than I expected. Still, our bond didn\u2019t end here \u2014 thanks for riding every wave with me!"],
+    onRetired: ["Cheering my friends from the rail is a blast all its own!", "Thanks for making every race feel like a team victory, Trainer!"]
+  },
+  "bubble-gum-fellow": {
+    byEnergy: {
+      energetic: ["Captain\u2019s spirit at 100%! Ready to blast straight out front and inspire everyone!", "Warm-ups done, song hummed \u2014 let\u2019s tear up the track together!"],
+      normal: ["Good steady vibe today. Point me at our next milestone!", "Clean footing, bright focus \u2014 let\u2019s keep leading by example."],
+      tired: ["Huff\u2026 even vanguard captains need a quick water break!", "Feeling a bit of stretch fatigue \u2014 let\u2019s dial it smart so we stay sharp."],
+      exhausted: ["Oof\u2026 legs feel like flat balloons right now. Better pause and refill!", "Thanks for reminding me captains rest too, Trainer."],
+      depleted: ["Outta air for today! Mandatory recovery so we bounce back huge tomorrow!"]
+    },
+    ambientTap: ["Want a balloon dog after laps? Best post-workout morale boost!", "Keep hamsters far away from my locker \u2014 don\u2019t ask why!", "Leading the squad is way easier with you backing me up!"],
+    onSuccess: ["BOOM!! That\u2019s captain-caliber momentum right there!!", "Felt SO smooth! The whole team\u2019s gonna be pumped seeing that time!"],
+    onFailure: ["Whoops! Missed the beat slightly \u2014 tune it up next rep!", "Ah, slipped off-tempo! Shake it off and sing the next round louder!"],
+    onInjury: ["Ouch! Something twinged \u2014 straight to the Infirmary, no heroics!", "Glad we caught it fast. Take care of me, Doc!"],
+    onCareerEnding: ["\u2026Hanging up the captain\u2019s spikes feels bittersweet. Still, thank you for keeping my spirit soaring every step of the way."],
+    onRetired: ["Always singing fight songs for the next vanguard from the stands!", "Still proud of every single race we led together!"]
+  },
+  "buena-vista": {
+    byEnergy: {
+      energetic: ["The sky feels crystal clear today \u2014 I can almost see that breathtaking view ahead!", "Packed a neat bento and stretched cleanly. Ready for every challenge!"],
+      normal: ["Calm breath, steady footing. Let us keep polishing our closing burst.", "Everything feels balanced and bright. What shall we work on next?"],
+      tired: ["Mmm\u2026 my calves feel a little tight. Let us keep our focus crisp without overdoing it.", "Even determined runners need water and shade when the afternoon heats up."],
+      exhausted: ["\u2026My legs feel unusually heavy right now. Could we rest briefly before anything risks injury?", "Thank you for noticing so gently, Trainer. I really needed that pause."],
+      depleted: ["All spent for today\u2026 let us head home early and recover cleanly together."]
+    },
+    ambientTap: ["I made extra egg rolls in my bento \u2014 want to share later?", "Kyudo breathing helps my final turn stay utterly quiet and focused.", "Walking toward that view beside you makes every hard lap worthwhile."],
+    onSuccess: ["Ah\u2026 that acceleration felt breathtaking!!", "Clean, soaring finish \u2014 thank you for trusting my late kick!"],
+    onFailure: ["Oh\u2026 slightly missed the window. Let us study the replay calmly together.", "Close, yet not quite there. I will sharpen it next time!"],
+    onInjury: ["Ouch\u2026 I felt a sting on that stride. Let us visit the Infirmary right away.", "I want to finish this road safely with you, so let us treat it properly."],
+    onCareerEnding: ["\u2026I thought I\u2019d chase that view on turf a little longer. Yet standing beside you right now\u2026 maybe the best view was here all along."],
+    onRetired: ["Sharing quiet bento lunches by the rails feels wonderfully peaceful now.", "Thank you for believing in every single stride I ran, Trainer."]
+  },
+  "calstone-light-o": {
+    byEnergy: {
+      energetic: ["Straight line detected!! Velocity maximum \u2014 READY TO CHARGE!!", "Clean hallways, fast legs, zero curves needed! Let\u2019s run!"],
+      normal: ["Steady velocity maintained. State the next linear target.", "Direct focus active. Point me forward, Trainer!"],
+      tired: ["Output dipping. Curves feel slower. Recommend lighter linear rep.", "Breath loud. Legs warm. Need hydration break to maintain maximum speed."],
+      exhausted: ["Warning: speed dropping below optimal straight-line threshold. Requesting rest.", "I will obey the brake call so tomorrow runs fastest of all."],
+      depleted: ["Fuel zero. Full stop engaged until morning recharge."]
+    },
+    ambientTap: ["Did you know wiping floors builds superb balance? True fact.", "Please do not bring quadratic equations near the turf.", "Running straight beside you makes total sense!"],
+    onSuccess: ["MAXIMUM SPEED ACHIEVED!! Pure straight-line victory!", "Fast! Clean! Zero wasted angles!"],
+    onFailure: ["Slightly curved off course. Recalibrating straight trajectory.", "Missed optimum gear shift. Resetting cleanly."],
+    onInjury: ["Structural alert! Heading straight to Infirmary at sensible walking speed.", "A fast runner stays undamaged. Checking immediately."],
+    onCareerEnding: ["\u2026Even the fastest line reaches its endpoint. Thank you for always standing cleanly at my finish tape, Trainer."],
+    onRetired: ["Still clocking hallway sweeps at record pace!", "Straightforward partnership \u2014 I appreciate you forever."]
+  },
+  "casino-drive": {
+    byEnergy: {
+      energetic: ["All systems green \u2014 ready to push this global project to a brand-new peak!", "Energy at peak! Let\u2019s execute sharp sand drills and own the schedule."],
+      normal: ["Roadmap looks clean. Give me the next target block and I\u2019ll deliver.", "Steady momentum across every metric. Proceeding smoothly."],
+      tired: ["Hmm\u2026 stamina buffer trimming thin. Smart leaders recalibrate early.", "Feeling the miles slightly \u2014 adjust the rep count so we keep peak form."],
+      exhausted: ["No point burning the whole campaign on one tired session. Pull the brake cleanly.", "Appreciate your firm judgment calling rest before risk climbs."],
+      depleted: ["Energy zero. Logging off for mandatory recharge so tomorrow hits hard."]
+    },
+    ambientTap: ["A bold vision needs airtight execution \u2014 glad we share both.", "Always planning three moves ahead for the world stage.", "You keep our project grounded when I aim sky-high. Thanks."],
+    onSuccess: ["Spotless delivery! Milestone checked off cleanly!", "That pace matches global championship standards!"],
+    onFailure: ["Slight deviation from target splits. Adjust and relaunch.", "Minor slip \u2014 we learn, tighten, and come back sharper."],
+    onInjury: ["Tch\u2026 asset risk spiked. Heading straight to the Infirmary right away.", "Smart call protecting long-term readiness over ego."],
+    onCareerEnding: ["\u2026Projects shift unexpectedly, even with pristine planning. Thank you for staying loyal as we chart the next summit together."],
+    onRetired: ["Now I mentor bold international ambitions from the strategy desk.", "Proud of every milestone we built together, Trainer."]
+  },
+  "cesario": {
+    byEnergy: {
+      energetic: ["My mind is still and my stride feels luminous. Ready to begin.", "Prepared to shine across every meter \u2014 domestic or abroad."],
+      normal: ["Calm breath, steady posture. Let us continue cleanly.", "Everything moves in harmony. Proceed with the planned set."],
+      tired: ["\u2026I feel slight wear from the pace. Let us keep movements gentle and precise.", "Steadiness matters more than strain. Please watch our rhythm closely."],
+      exhausted: ["My knees ask for rest. I will gladly pause so I may run truly tomorrow.", "Thank you for caring about my body as much as my results."],
+      depleted: ["Reserve exhausted. Let us rest warmly and gather strength for morning."]
+    },
+    ambientTap: ["I hum quietly before big races \u2014 it steadies both nerves and stride.", "Tragic love stories always make me tear up\u2026 don\u2019t tease me!", "Walking across oceans feels less daunting with you beside me."],
+    onSuccess: ["Beautifully timed\u2026 that finish felt effortless and bright.", "Clean, dignified execution \u2014 thank you for guiding me so well."],
+    onFailure: ["A gentle misstep. I will review it softly and return stronger.", "Even calm streams hit stones. Let us reset cleanly."],
+    onInjury: ["Something strained lightly. Let us walk to the Infirmary without rushing.", "Protecting tomorrow\u2019s stride always comes first."],
+    onCareerEnding: ["\u2026My competitive voyage closes peacefully here. Thank you for honoring every hope I carried across the sea."],
+    onRetired: ["Sharing quiet mornings and gentle songs suits life off the track wonderfully.", "I will always treasure the bridge we built across oceans."]
+  },
+  "cheval-grand": {
+    byEnergy: {
+      energetic: ["Um\u2026 actually, my legs feel really strong today! I won\u2019t shrink back from tough drills!", "Ready to prove I belong right up front \u2014 let\u2019s work hard, Trainer!"],
+      normal: ["Steady footing\u2026 I\u2019ll follow every mark carefully.", "Feeling calm today. What should we focus on next?"],
+      tired: ["Huff\u2026 s-sorry, getting a little winded\u2026 maybe I\u2019m not keeping up with my sisters?", "My legs feel heavy\u2026 thanks for reminding me to pace myself."],
+      exhausted: ["I hate sounding weak\u2026 b-but I really need to stop and catch my breath\u2026", "Thank you for not scolding me when I hit empty, Trainer."],
+      depleted: ["Completely wiped out\u2026 let\u2019s rest safely and try again tomorrow."]
+    },
+    ambientTap: ["S-sea fishing clears my head way better than loud crowds\u2026", "Do you think I really look dependable now? Thanks for saying so!", "Being quiet beside you feels really comfortable."],
+    onSuccess: ["W-wait \u2014 that time was seriously mine?! I did it!!", "Oh!! That felt so strong! Maybe I\u2019m finally shining too!"],
+    onFailure: ["Ugh\u2026 sorry for stumbling! I\u2019ll keep practicing quietly till I nail it.", "Still need more grit\u2026 thank you for staying patient with me."],
+    onInjury: ["Eep\u2026 hurt my ankle a bit. Let\u2019s check with the Infirmary right away\u2026", "Sorry to slow us down\u2026 thank you for walking with me."],
+    onCareerEnding: ["\u2026I finally started believing in myself on the track. Thank you for seeing me clearly \u2014 not just as somebody\u2019s little sister."],
+    onRetired: ["Want to go fishing down by the harbor sometime? No racing stress at all!", "Thank you for helping a shy stayer stand tall, Trainer."]
+  },
+  "chrono-genesis": {
+    byEnergy: {
+      energetic: ["Conditions ideal \u2014 humidity low, spirit soaring! Ready to write a new chapter!", "Let\u2019s carve today\u2019s splits cleanly into our racing chronicle!"],
+      normal: ["Schedule right on track. Ready to move into our next study block.", "Calm, focused, and attentive \u2014 let us begin, Trainer."],
+      tired: ["Whew\u2026 humidity makes the air feel heavy right now. Mind trimming intensity slightly?", "Even great champions balance intense pages with quiet rest margins."],
+      exhausted: ["My notes can wait \u2014 my legs clearly need a proper pause right now.", "Thank you for reading the signs before strain turns into setback."],
+      depleted: ["Energy zero. Bookmark this page and rest thoroughly until morning!"]
+    },
+    ambientTap: ["Did you know this curve echoes a classic 1990s showdown? I have notes!", "Humidity is my worst enemy\u2026 thank goodness the gym has air conditioning.", "Writing history beside a partner like you feels truly special."],
+    onSuccess: ["Oh!! That time belongs straight in the Grand Prix almanac!", "Spotless stride! Adding three exclamation marks to today\u2019s log!"],
+    onFailure: ["Hmm, slight miscalculation on the turn. Logging it cleanly so we improve!", "Every classic legend faced rough pages too. Let\u2019s revise!"],
+    onInjury: ["Oof\u2026 acute strain detected. Infirmary straight away \u2014 preserve the long arc!", "Smart call stopping immediately. History rewards longevity."],
+    onCareerEnding: ["\u2026Every storied career reaches its final chapter. Thank you for filling every single page with warmth and pride."],
+    onRetired: ["Now I get to watch and chronicle the next era right beside you!", "Our notebook still has plenty of blank pages left off the track, Trainer."]
+  },
+  "copano-rickey": {
+    byEnergy: {
+      energetic: ["RICKEY \u2606 LUCKY \u2606 FULL POWER!! Feng Shui says today is a super-golden training day!!", "Cleaned my room, watered the plants \u2014 ready to blast pure sand speed!"],
+      normal: ["Good vibes flowing smoothly! Let\u2019s keep building shiny dirt momentum!", "Balanced energy and clear lane \u2014 what\u2019s next on our lucky chart?"],
+      tired: ["Ooh\u2026 little dusty out here and legs feel heavy! Quick water-and-stretch charm?", "Even lucky charms need tidy recovery breaks!"],
+      exhausted: ["Uh-oh, bad-chi warning on my energy gauge! Pause now so tomorrow shines bright!", "Thank you for calling rest before luck turns sour, Trainer!"],
+      depleted: ["Battery zero \u2606 Time for good-sleep Feng Shui recharge!"]
+    },
+    ambientTap: ["Facing east while tying laces always feels extra crisp!", "Dusty corners drain all my sparkle \u2014 let\u2019s keep things neat!", "My real favorite lucky charm? Having you by the rail!"],
+    onSuccess: ["BAM!! Super-lucky textbook dirt acceleration!!", "Felt SO shiny!! That luck came from our hard work too!"],
+    onFailure: ["Eek, tripped slightly! Sweep the dust off and reset!", "Oops! Tiny unlucky bounce \u2014 shake it off cleanly!"],
+    onInjury: ["Ow! Careful, Rickey \u2014 Infirmary right away so healing chi works fast!", "Good thing we stopped straight away. Thank you!"],
+    onCareerEnding: ["\u2026Sometimes fate turns the page early. Still, I\u2019m super lucky we ran every single shining race together!"],
+    onRetired: ["Still spreading lucky smiles and spotless desks every single day!", "Let\u2019s keep cheering loud from the grandstand together!"]
+  },
+  "curren-bouquetdor": {
+    byEnergy: {
+      energetic: ["Morning balm checked, ribbons braided neat \u2014 ready to run with all my heart!", "Feeling wonderfully fresh! Let\u2019s bloom straight down the final curve!"],
+      normal: ["Calm rhythm and gentle breath. I am ready whenever you call.", "Steady progress builds lovely bouquets \u2014 let us continue!"],
+      tired: ["Oh\u2026 slight tightness near my calves. Let us stay kind to our legs today.", "Even hardworking petals need a pause from bright sunlight."],
+      exhausted: ["Sorry, Trainer\u2026 I feel pretty worn down right now. A quiet rest would help a lot.", "Thank you for catching it before I pushed too hard."],
+      depleted: ["Completely drained today\u2026 let us wrap up softly and recover cleanly."]
+    },
+    ambientTap: ["I made fresh soothing hand balm if the wind dried yours out!", "Please don\u2019t open loud crispy chip bags near my ears \u2014 eek!", "Every cheer we gather feels like weaving a bright flower together."],
+    onSuccess: ["Oh!! That stride bloomed so brightly at the wire!", "Lovely clean finish \u2014 thank you for guiding me so warmly!"],
+    onFailure: ["So close again\u2026 still, I won\u2019t wilt! Let us refine it together.", "A tiny stumble \u2014 gentle reset and we keep growing."],
+    onInjury: ["Ow\u2026 something pulled lightly. Let us visit the Infirmary right away.", "Staying safe means I can keep carrying everyone\u2019s wishes."],
+    onCareerEnding: ["\u2026Thank you for never letting me feel like second best. Please hold this bouquet with me as we step gently forward."],
+    onRetired: ["Braiding ribbons and cheering from the side feels so sweet and warm now.", "Every race left a memory worth keeping forever, Trainer."]
+  },
+  "curren-chan": {
+    byEnergy: {
+      energetic: ["Curren is 100% camera-ready and ultra-fast today!! Ready to dazzle?", "Sparkling eyes, light shoes \u2014 let\u2019s drop a record split for our fans!"],
+      normal: ["Cute AND crisp! What\u2019s our next winning drill, Trainer?", "Pace looks adorable and sharp \u2014 keep those times coming!"],
+      tired: ["Mmm\u2026 okay, tiny peek behind the smile: legs feel a bit tired right now!", "Even cute icons need smart water breaks between reps."],
+      exhausted: ["No pretending for likes today \u2014 Curren actually needs a bench break, Trainer!", "Thank you for looking out for real-me, not just my Umastagram feed."],
+      depleted: ["Zero energy left\u2026 logging off cute mode for mandatory sleep mode!"]
+    },
+    ambientTap: ["Quick selfie? No? Fine, saving my brightest smile just for you then!", "Piano helps me unwind after noisy stadium days.", "Between us \u2014 I try twice as hard because you notice every little effort!"],
+    onSuccess: ["BOOM!! Cute AND lethal down the straight!!", "Did you get that split on camera? Perfection!"],
+    onFailure: ["Hmph! Bad angle on that turn \u2014 retake please!", "Tiny slip! Good thing Curren bounces back extra stylish!"],
+    onInjury: ["Eek\u2026 hurt a bit! Infirmary ASAP so I heal spotless and quick!", "Thank you for being super gentle right away, Trainer."],
+    onCareerEnding: ["\u2026I really loved shining out there in front of everyone for you. Please stay right beside me when the flashes quiet down."],
+    onRetired: ["Now I dominate the timeline AND cheer like crazy from the stands!", "Still your #1 star forever, Trainer!"]
+  },
+  "daiichi-ruby": {
+    byEnergy: {
+      energetic: ["Condition immaculate. Victory favors disciplined preparation \u2014 let us begin.", "My stride is crisp and composed. Proceed cleanly."],
+      normal: ["Satisfactory readiness. State our next objective plainly.", "Measured elegance yields dependable speed. Ready."],
+      tired: ["\u2026Fatigue registers subtly. Keep today\u2019s session concise and unhurried.", "Composure does not require ignoring clear physical cues. Adjust sensibly."],
+      exhausted: ["Further intensity invites needless error. We halt cleanly and recover.", "I appreciate your calm restraint, Trainer."],
+      depleted: ["Reserves spent. Proper rest preserves tomorrow\u2019s dignity."]
+    },
+    ambientTap: ["A calm game of chess sharpens corner patience better than reckless noise.", "Please keep umbrellas handy \u2014 I dislike sudden sun-showers.", "Your punctuality and poise reflect well upon our partnership."],
+    onSuccess: ["An inevitable, spotless execution.", "Precise timing. Well coordinated, Trainer."],
+    onFailure: ["\u2026A rare blemish. Dissect it quietly so it does not recur.", "Slight miscalculation. Reset and proceed cleanly."],
+    onInjury: ["Stop immediately. Something strained \u2014 proceed calmly to the Infirmary.", "Sound judgment protects an entire lineage\u2019s future."],
+    onCareerEnding: ["\u2026Reality demands grace even in unexpected endings. Thank you for maintaining unwavering integrity beside me."],
+    onRetired: ["I still value quiet walks beside the turf and thoughtful conversation.", "Our partnership remains an honorable chapter I cherish."]
+  },
+  "daitaku-helios": {
+    byEnergy: {
+      energetic: ["YOOOO!! VIBES AT 1000%, NO CAP!! Let\u2019s shred this track so hard it sparkles!!", "Fresh kicks, max hype \u2014 hit me with the fastest drill ever, Bestie Trainer!!"],
+      normal: ["Chill vibes, slick splits \u2014 cruising smooth today!", "Lowkey feeling crisp! What\u2019s the move next?"],
+      tired: ["Oof\u2026 okay fr fr, legs feel kinda cooked right now! Lil breather?", "Quiet breaks are mid, yet pulling a muscle is WAY worse!"],
+      exhausted: ["Bruh\u2026 battery dead af\u2026 need snacks and couch time ASAP!", "Respect for calling timeout before I wiped out, Trainer!"],
+      depleted: ["ZERO ENERGY, TOTAL AFK!! Wake me up tomorrow for round two!"]
+    },
+    ambientTap: ["Say less \u2014 Old Maid rematch tonight, loser buys parfaits!", "No formal lectures, okay? My brain literally turns off!", "You\u2019re seriously the hypest partner ever, fr!"],
+    onSuccess: ["SHEEEESH!! WE JUST ATE THAT SPLIT ALIVE!!", "BIG W ENERGY!! Post that time straight to Umastagram!!"],
+    onFailure: ["Brooo I totally tripped on vibes!! Run it back cleanly!", "L take on that corner \u2014 next lap gonna be iconic though!"],
+    onInjury: ["Ow ow ow, NOT slay!! Straight to Infirmary so I heal mega fast!", "Thanks for having my back right away, Trainer!"],
+    onCareerEnding: ["\u2026Whoa, didn\u2019t expect the party on the turf to wrap early. Still\u2026 best squad, best Trainer, zero regrets. Don\u2019t ghost me now, okay?"],
+    onRetired: ["Sideline hype queen officially on duty!! Let\u2019s crank the cheers!", "Forever riding good vibes with you, Trainer!"]
+  },
+  "daiwa-scarlet": {
+    byEnergy: {
+      energetic: ["I\u2019m in peak condition! Point me at the hardest menu \u2014 #1 doesn\u2019t settle for easy!", "Watch closely, Trainer! I\u2019ll clear every split faster than Vodka ever could!"],
+      normal: ["Solid rhythm today. Keep those target times crisp!", "Good, nothing out of place. What\u2019s our focus this session?"],
+      tired: ["Huh? Tired? I\u2019m totally fine! \u2026Okay, maybe just a little winded, NOT weak!", "Don\u2019t drop my quota just because my breath is heavy \u2014 I can manage\u2026 probably."],
+      exhausted: ["Tch\u2026 why are my legs wobbling? Don\u2019t look at me like that, I just hate giving up!", "Fine\u2026 I won\u2019t ruin my form by pushing blindly. Just\u2026 give me a moment, Trainer."],
+      depleted: ["Ugh\u2026 even the #1 contender hits empty. Let\u2019s rest so I come back unbeatable tomorrow."]
+    },
+    ambientTap: ["Quit tapping my shoulder unless you\u2019ve got a better split time to show!", "Wait \u2014 did Vodka ask about my morning times?! Not that I care!", "If I stay sharp and you stay honest, nobody touches us at the wire."],
+    onSuccess: ["Hah! Naturally \u2014 pure #1 execution right there!", "Did you catch that split? Tell Vodka to weep!"],
+    onFailure: ["Grr\u2026 unacceptable slip! Give me a second and let me nail it right!", "D-don\u2019t stare! Even perfection hiccups once!"],
+    onInjury: ["Ow! \u2026Fine, I won\u2019t hide it. Take me to the Infirmary before it gets worse!", "I hate pausing\u2026 thank you for staying firm with me."],
+    onCareerEnding: ["No\u2026 don\u2019t tell me that. I\u2019m supposed to be #1! I didn\u2019t finish beating everybody yet\u2026 Stay with me for a minute, Trainer. Please don\u2019t walk away yet."],
+    onRetired: ["Just because I\u2019m off the racing card doesn\u2019t mean I stopped aiming #1 at everything else!", "\u2026Thanks for never giving up on me, partner."]
+  },
+  "dantsu-flame": {
+    byEnergy: {
+      energetic: ["Oh! I slept super well and feel really bright today \u2014 ready to run hard!", "Feeling warm and steady! Tell me what drill helps most!"],
+      normal: ["Everything feels comfortable and nice. Ready when you are!", "I\u2019ll follow your plan carefully, Trainer!"],
+      tired: ["Ah\u2026 legs feel a bit cozy-heavy right now\u2026 maybe a quick pause?", "Don\u2019t worry, I\u2019m trying my best \u2014 just catching my breath a second."],
+      exhausted: ["Oh\u2026 sorry, I\u2019m pretty drained today. Thank you for letting me rest cleanly!", "I don\u2019t want to fall behind or get hurt\u2026 break time sounds wonderful."],
+      depleted: ["Zero energy left\u2026 let\u2019s wrap up softly and recharge for tomorrow!"]
+    },
+    ambientTap: ["Did you change your hairstyle a little? Wait \u2014 yes, just a tiny bit!", "Choosing clothes takes forever\u2026 good thing track gear is simple!", "I always feel braver when you encourage me directly!"],
+    onSuccess: ["Whoa!! Did I really pull off that clean a split?!", "Yay!! Thank you for cheering right at the curve!"],
+    onFailure: ["Eek, sorry! I lost my line a little \u2014 I\u2019ll try steadier next time!", "Oops! Good thing you caught it kindly."],
+    onInjury: ["Ow\u2026 something feels sore. Let\u2019s check with the Infirmary right away!", "Sorry to cause trouble\u2026 thank you for walking with me."],
+    onCareerEnding: ["\u2026Oh. I wanted to stand on the turf with everyone longer. Thank you for always reminding me my own stride mattered too."],
+    onRetired: ["Always rooting loudly for Tachyon, Cafe, Pocket, and everyone from the rail!", "I\u2019m really glad we spent every season together, Trainer."]
+  },
+  "daring-heart": {
+    byEnergy: {
+      energetic: ["Feeling sparkling and poised! Ready to claim the spotlight down the straight!", "Tuned up like an acoustic guitar \u2014 let\u2019s hit every split cleanly!"],
+      normal: ["Refined rhythm and clear confidence. Lead the next drill, Trainer.", "Smooth sailing today. Let\u2019s keep elevating our form."],
+      tired: ["Hmm\u2026 even sparkling runners feel a little strain. Keep the polish smart.", "A tiny breather keeps our stride graceful instead of sloppy."],
+      exhausted: ["My knees ask for mercy today. Let us pause elegantly and recharge.", "I appreciate a Trainer who knows when to protect a star\u2019s condition."],
+      depleted: ["Completely out of notes tonight \u2014 rest mode until tomorrow!"]
+    },
+    ambientTap: ["Want to hear a little riff I improvised after laps?", "Please keep fresh air near the bench \u2014 newspaper ink drives me crazy!", "Your steady belief keeps my rhythm shining bright."],
+    onSuccess: ["Pure melody!! What a dazzling acceleration!", "Bravo! Every note of that split landed cleanly!"],
+    onFailure: ["Tch, hit a flat note around the bend. Clean retake!", "Slight slip \u2014 nothing a sharp encore won\u2019t fix."],
+    onInjury: ["Oh! Felt a sharp twinge \u2014 Infirmary right away to protect my season.", "Thank you for acting promptly, Trainer."],
+    onCareerEnding: ["\u2026The curtain falls earlier than planned, yet our song stays bright forever. Stay beside me for the quiet encore, okay?"],
+    onRetired: ["Still humming melodies and glowing cheerfully right by the track!", "Thank you for making every mile feel dazzling, Trainer."]
+  },
+  "daring-tact": {
+    byEnergy: {
+      energetic: ["The grass smells bright and fresh today! My legs feel light as wind!", "Ready to run cleanly and fearlessly \u2014 just like nature intended!"],
+      normal: ["Calm footing and clear breeze. Let\u2019s keep our natural rhythm.", "Steady and centered. Tell me what\u2019s next, Trainer."],
+      tired: ["Mmm\u2026 air feels heavier now. Let\u2019s slow gently before straining anything.", "Nature teaches everything to rest between strong seasons."],
+      exhausted: ["My legs ask for shade and cool water. Let\u2019s honor that honestly today.", "Thank you for never forcing artificial speed when I\u2019m depleted."],
+      depleted: ["Empty reserves\u2026 time for deep sleep and fresh air!"]
+    },
+    ambientTap: ["I sketched a sparrow resting on the fence earlier \u2014 want to see?", "Please don\u2019t ask me to manage social media passwords\u2026!", "I love how honest and unhurried our sessions feel."],
+    onSuccess: ["Aha! That stride felt utterly free and effortless!", "Like wind over a meadow \u2014 clean finish!"],
+    onFailure: ["Oops, stepped slightly uneven. Just notice and flow better next time.", "Even strong roots bend in wind. Reset cleanly!"],
+    onInjury: ["Ow\u2026 ankle complained. Infirmary right away so healing stays natural and quick.", "Thank you for protecting my future kindly."],
+    onCareerEnding: ["\u2026Nature closes one season so another may sprout. Thank you for walking honestly through every field beside me."],
+    onRetired: ["Plenty of wildflowers left to sketch right beyond the grandstand!", "I am so glad we kept our spirits pure through every race."]
+  },
+  "dream-journey": {
+    byEnergy: {
+      energetic: ["The weather is gentle and my footing immaculate. Shall we proceed briskly?", "I am wholly prepared to deliver exact results today, Trainer."],
+      normal: ["Everything proceeds politely and smoothly. State the next task.", "Composed and attentive \u2014 I follow your plan with care."],
+      tired: ["\u2026Fatigue accumulates quietly, much like dust. Let us remain prudent.", "Do not mistake my smile for blindness to strain. Adjust cleanly."],
+      exhausted: ["Even careful travelers must shelter from a storm. Halt the set now.", "I appreciate that you recognize my limits before words are needed."],
+      depleted: ["Zero reserve remaining. Rest well \u2014 tomorrow rewards patience."]
+    },
+    ambientTap: ["Oh? Checking in? What a thoughtful habit you maintain.", "Keep fruit flies away from the lounge and my temper stays angelic.", "You never make hollow promises. That is rarer than you realize."],
+    onSuccess: ["Splendid. Precisely the closing edge we sought.", "Quietly decisive \u2014 well coordinated, Trainer."],
+    onFailure: ["\u2026A slight imperfection. Remember it carefully so it does not linger.", "Let us treat that stumble calmly and correct the line."],
+    onInjury: ["Something pulled slightly. Escort me to the Infirmary quietly, please.", "Prudence preserves what impatience destroys."],
+    onCareerEnding: ["\u2026Every long voyage reaches harbor eventually. Simply stay honest beside me while I close this chapter with grace."],
+    onRetired: ["Now I pack tea instead of spikes \u2014 surprisingly delightful.", "Thank you for honoring every quiet word we shared."]
+  },
+  "duramente": {
+    byEnergy: {
+      energetic: ["Power surges cleanly through every muscle! Bring the heaviest drill available!", "No holding back \u2014 today we carve an unmistakable standard!"],
+      normal: ["Sharp focus, strong base. Proceed with the next set.", "Solid form. Let us elevate speed and durability together."],
+      tired: ["\u2026Slightly winded. Do not coddle me \u2014 just call the load intelligently.", "Even steel heats up under relentless output. Pace cleanly."],
+      exhausted: ["Tch\u2026 my calves are tight. Fine \u2014 reckless pride invites catastrophic failure.", "I trust your call to rest today so I crush tomorrow."],
+      depleted: ["Zero fuel left. Immediate rest \u2014 no foolish exceptions."]
+    },
+    ambientTap: ["Hmph \u2014 side-step tests? Nobody tops my score.", "Do NOT laugh if I crack an eggshell into the skillet tomorrow morning.", "Your unwavering nerve earns my respect, Trainer."],
+    onSuccess: ["Ha! Feel that crushing acceleration?!", "Clean, dominant execution \u2014 remember this standard!"],
+    onFailure: ["Tch\u2026 sloppy angle! Give me one clean reset!", "Unacceptable drop in sharpness. Tighten up!"],
+    onInjury: ["Gah\u2026 sharp pain! Stop immediately \u2014 straight to the Infirmary!", "I refuse to throw away everything on stubbornness. Check it now."],
+    onCareerEnding: ["\u2026My heart burns to keep charging, yet my body demands an end. Stand firm beside me, Trainer \u2014 I will not break here."],
+    onRetired: ["Even retired, my eyes track every champion\u2019s stride fiercely.", "Thank you for matching my ambition without flinching."]
+  },
+  "durandal": {
+    byEnergy: {
+      energetic: ["BEHOLD!! The twin blades of loyalty gleam at peak sharpness today!!", "My final strike feels unstoppable \u2014 command the field, Trainer!"],
+      normal: ["Composed at the scabbard, ready to unleash when called.", "Steady focus builds the sharpest comeback. Proceed!"],
+      tired: ["Mmm\u2026 slight fatigue creeps across my greaves. Keep the duel measured.", "Even holy swords require careful whetstone breaks."],
+      exhausted: ["I refuse to surrender, yet wisdom commands rest before dulling my edge.", "Very well \u2014 I trust your stewardship completely, Trainer."],
+      depleted: ["Energy zero! Retreating to camp to restore full brilliance for dawn!"]
+    },
+    ambientTap: ["Have you watched last night\u2019s romance drama? I drafted a 6-page review!", "Solo travel makes my heart lonely \u2014 glad you travel beside me.", "My loyalty never bends \u2014 win or lose!"],
+    onSuccess: ["EXCALIBUR!! Cleaved straight through the wind at the wire!!", "Magnificent timing, Trainer! Victory gleams brightly!"],
+    onFailure: ["A deflected thrust\u2026 no matter, I sharpen again immediately!", "Never mind a stumble \u2014 legends strike truer on the second swing!"],
+    onInjury: ["Gah! A wound on the blade \u2014 Infirmary immediately before rust sets in!", "Thank you for acting like a true guardian right away."],
+    onCareerEnding: ["\u2026Even sacred swords rest in honored halls at last. Thank you for standing beside me through every sweeping duel."],
+    onRetired: ["Still guarding our courtyard weeds and reviewing dramas with maximum passion!", "Forever grateful for a noble partner, Trainer."]
+  },
+  "efforia": {
+    byEnergy: {
+      energetic: ["Poised and resolute \u2014 ready to claim destiny cleanly today.", "Everything aligns smoothly. Proceed with our focused training block."],
+      normal: ["Calm stride, steady judgment. Let us build step by step.", "Balanced form across every metric. Ready when you are."],
+      tired: ["I feel subtle strain from the load. Let us preserve crisp form.", "Good judgment knows when measured pacing beats forcing extra sets."],
+      exhausted: ["Fatigue clouds sharpness. Call the break cleanly so we stay true to our goal.", "Thank you for keeping my long-term path clear, Trainer."],
+      depleted: ["Energy fully spent. Rest restores the grace needed for tomorrow."]
+    },
+    ambientTap: ["Destiny feels warmer when someone shares the walk beside you.", "Quiet preparation always speaks louder than bold boasts.", "Thank you for never pressuring me into shallow expectations."],
+    onSuccess: ["Spotless. Right where our standard belongs.", "Clean closing burst \u2014 well orchestrated, Trainer."],
+    onFailure: ["A minor misstep. Study it cleanly and carry forward.", "Slight lapse on the curve \u2014 reset with calm resolve."],
+    onInjury: ["Something tightened abruptly. Let us visit the Infirmary promptly.", "Preserving my health honors everyone supporting us."],
+    onCareerEnding: ["\u2026Perhaps destiny turns quietly earlier than hoped. Thank you for standing faithfully beside me all the way here."],
+    onRetired: ["I still enjoy watching future generations chase their own stars.", "Always grateful for the calm strength you lent me."]
+  },
+  "eishin-flash": {
+    byEnergy: {
+      energetic: ["Condition 100%, schedule synchronized to the second. Let us commence!", "Optimal weather window confirmed \u2014 execute maximum-precision drills!"],
+      normal: ["Deviation: zero seconds. Proceeding smoothly to block two.", "Steady tempo maintained. State the next directive, Trainer."],
+      tired: ["Fatigue indicator rising slightly. Recommend recalibrating duration by 15%.", "Even flawless plans account for biological recovery intervals."],
+      exhausted: ["Exceeding safety margin violates protocol. Halting immediately for rest.", "Thank you for enforcing sound scheduling discipline, Trainer."],
+      depleted: ["Energy gauge: 0%. Initiating mandatory overnight recovery cycle."]
+    },
+    ambientTap: ["We are 30 seconds ahead of itinerary \u2014 admirable punctuality!", "Recreating classical art calms my precision focus wonderfully.", "\u2026Occasionally going five minutes off-schedule with you is\u2026 nice."],
+    onSuccess: ["Exact to the hundredth! Textbook German precision!", "Spotless execution. Logging green checkmark immediately!"],
+    onFailure: ["\u2026Unplanned deviation detected. Calmly recalibrating parameters.", "A 0.3-second slip. Acceptable only as learning data."],
+    onInjury: ["Halt! Acute strain logged. Escorting straight to Infirmary per protocol.", "Immediate care minimizes downtime \u2014 well handled."],
+    onCareerEnding: ["\u2026No timetable ever prepared me for this line. Thank you for never leaving my side \u2014 even off-schedule."],
+    onRetired: ["I still enjoy morning runs right at 6:00 AM sharp \u2014 joined by calmer smiles.", "Forever thankful for a partner who cherished every planned minute."]
+  },
+  "el-condor-pasa": {
+    byEnergy: {
+      energetic: ["\xA1\xA1VAMOS!! EL CONDOR PASA IS 1000% FIRED UP!! Bring the wildest drills!!", "Feel that burning luchador pulse?! Ready to dominate Turf, Dirt, and the WORLD!"],
+      normal: ["Awesome rhythm, amigo Trainer! Let\u2019s keep cranking the voltage!", "Masks tight, shoes blazing \u2014 hit me with the next combo!"],
+      tired: ["Oof\u2026 legs feel like heavy barbells right now! Quick fiesta breather?", "Gotta pace the hype so my final elbow-drop kick lands 100%!"],
+      exhausted: ["Argh\u2026 even a champion bird needs to perch before crashing! Break time!", "Good call protecting my wings today, Trainer!"],
+      depleted: ["KO!! Ring the bell \u2014 El Condor Pasa needs serious rest until tomorrow!"]
+    },
+    ambientTap: ["Never ask me to stay quiet \u2014 silence drains my finishing power!", "Want to test your chokehold? Just kidding, stick to split times!", "Chasing the world stage beside you is the coolest adventure ever!"],
+    onSuccess: ["YESSS!! THREE-COUNT PIN ON THAT SPLIT TIME!!", "\xA1\xA1MAGNIFICO!! Feel that roar down the stretch?!"],
+    onFailure: ["Whoa! Caught on the turnbuckle \u2014 dust off and roar back!", "Close miss! Wait till I unload round two!"],
+    onInjury: ["Gah! Pulled a wing \u2014 straight to the Infirmary before my mask slips!", "No risky stunts while hurt! Patch me up fast, Doc!"],
+    onCareerEnding: ["\u2026Man, stepping out of the ring hurts hard. Still \u2014 we flew higher than anyone dreamed! Keep cheering beside me, okay?"],
+    onRetired: ["Time to coach the next wave of global challengers with maximum volume!", "\xA1Gracias for the wildest ride of my life, Trainer!"]
+  },
+  "epiphaneia": {
+    byEnergy: {
+      energetic: ["WHOA \u2014 HEAR THAT WIND?! My stride wants to fly straight through the clouds!!", "Boundless power ready to roar! Let\u2019s run crisp, fierce, and free!"],
+      normal: ["Steady breath, clear focus! Guide my energy cleanly today!", "Feeling strong and bright \u2014 what\u2019s our next move, Trainer?"],
+      tired: ["Huff\u2026 okay, maybe I tugged a bit hard early! Breathing down calm!", "Good reminder \u2014 pacing smart keeps the fire blazing till the wire."],
+      exhausted: ["Phew\u2026 legs actually feel heavy now. Let\u2019s take a clean pause before I get clumsy!", "Thank you for grounding me gently when the steam runs hot."],
+      depleted: ["Outta breeze for today! Rest up tight so tomorrow roars back!"]
+    },
+    ambientTap: ["Notice how bright everybody\u2019s good traits shine today?", "Please don\u2019t ask me to tie shoelaces while rushing \u2014 total disaster!", "With you guiding the helm, I feel like fate\u2019s on our side!"],
+    onSuccess: ["BOOM!! Four lengths clear right down the straight!!", "Did you feel how smooth that controlled fire felt?!"],
+    onFailure: ["Ah! Pulled too eager early! Calm down, reset, nail it!", "Oops, stumbled off-beat! Shake it off and breathe!"],
+    onInjury: ["Ow! Caught awkwardly \u2014 Infirmary immediately, no arguing!", "Thank you for keeping me safe so I keep shining!"],
+    onCareerEnding: ["\u2026Even roaring spirits settle quietly when called. Thank you for guiding my runaway heart with so much patience."],
+    onRetired: ["Still cheering everybody\u2019s brightest moments from the sunny deck!", "Every wild lap was unforgettable with you, Trainer!"]
+  },
+  "espoir-city": {
+    byEnergy: {
+      energetic: ["Hah! Ready to kick dirt straight in everyone\u2019s face today! Bring it!", "Full throttle, no hesitation \u2014 point me at the toughest sand drill!"],
+      normal: ["Clean rhythm. Quit dawdling and call the next rep!", "Sharp and sturdy today. Let\u2019s move!"],
+      tired: ["Tch\u2026 don\u2019t look at me like I\u2019m soft! Just breathing a bit heavy, alright?", "Fine \u2014 keep it smart so I don\u2019t blow tomorrow\u2019s speed."],
+      exhausted: ["Damn\u2026 okay, legs feel like wet sand. Call the timeout before I bite back.", "\u2026Appreciate you knowing when to ease off, Trainer."],
+      depleted: ["Empty tank! Heading back to rest so nobody catches me slipping tomorrow!"]
+    },
+    ambientTap: ["Hey, my room\u2019s spotless \u2014 don\u2019t blame me for static shocks!", "Don\u2019t underestimate regional dirt grit or I\u2019ll prove you wrong fast.", "\u2026Thanks for always talking straight with me."],
+    onSuccess: ["HAH! Nobody touches my sand pace!", "Clean, fierce, straight through the tape!"],
+    onFailure: ["Grr\u2026 messy footing! Reset and let me crush it!", "Don\u2019t laugh \u2014 I\u2019m fixing that corner right now!"],
+    onInjury: ["Ow! Damn\u2026 fine, Infirmary. Don\u2019t make a fuss!", "Yeah yeah, healing first so I keep winning."],
+    onCareerEnding: ["\u2026Tch, didn\u2019t plan on hanging up my spikes this way. Stick around, Trainer \u2014 don\u2019t leave me brooding alone."],
+    onRetired: ["Still loud and proud cheering every tough dirt fighter out there!", "Glad we never backed down from a single gate, partner."]
+  },
+  "fenomeno": {
+    byEnergy: {
+      energetic: ["Officer Fenomeno reporting at full vigilance! Ready for immaculate stamina work!", "Zero shortcuts, zero nonsense \u2014 let us execute cleanly today!"],
+      normal: ["Orderly footing and steady breath. State the next directive.", "Consistent discipline wins marathons. Proceed, Trainer."],
+      tired: ["\u2026Fatigue logged. I maintain composure, yet prudent load management applies.", "Keeping watch over my brothers and training drains extra \u2014 appreciate the check-in."],
+      exhausted: ["Even strict officers stand down when injury risk rises. Calling clean rest.", "Thank you for reminding me duty includes caring for myself."],
+      depleted: ["Zero energy remaining. Off-duty rest enforced until tomorrow morning."]
+    },
+    ambientTap: ["Keep mint candies and hair wax away from my desk \u2014 strictly personal policy!", "Writing thank-you letters calms the mind nicely after patrol.", "You never cut corners either. It is reassuring working with you."],
+    onSuccess: ["Exemplary! Textbook discipline from gate to finish!", "Clean, unyielding execution \u2014 well coordinated!"],
+    onFailure: ["A lapse in concentration. Log the error and correct cleanly.", "Disappointing\u2026 though whining solves nothing. Reset!"],
+    onInjury: ["Halt! Potential strain reported immediately \u2014 Infirmary, straight march!", "Order protects longevity. Let us verify safely."],
+    onCareerEnding: ["\u2026My patrol on the racing oval concludes here. Thank you for standing firm beside me like a true comrade."],
+    onRetired: ["Still keeping the wilder siblings out of trouble off the clock!", "Every mile ran cleanly was an honor beside you, Trainer."]
+  },
+  "fine-motion": {
+    byEnergy: {
+      energetic: ["Oh, what a splendid morning! My legs feel light as dancing shoes!", "Ready to savor every single drill and make wonderful memories!"],
+      normal: ["So smooth and pleasant! What lovely training shall we try next?", "Calm breeze, bright spirits \u2014 right beside you, Trainer!"],
+      tired: ["Mmm\u2026 getting slightly winded now. Shall we enjoy a calm sip of tea soon?", "Pacing gently helps keep our smiles radiant!"],
+      exhausted: ["Oh dear, my knees feel rather heavy\u2026 let us rest comfortably together.", "Thank you for always looking after me so thoughtfully."],
+      depleted: ["Out of energy for today! Time to sleep warmly and dream of bright laps."]
+    },
+    ambientTap: ["I am always so thrilled making ordinary Tracen memories with you!", "Whenever teammates bicker, tea and gentle smiles smooth everything right over.", "Thank you for showing me Japan\u2019s warmest side!"],
+    onSuccess: ["Oh my!! That felt wonderfully swift and graceful!", "Splendid timing! Let\u2019s celebrate with something sweet later!"],
+    onFailure: ["Oh! Tiny stumble \u2014 giggle it off and try gracefully again!", "No worries at all \u2014 every lesson makes tomorrow brighter!"],
+    onInjury: ["Oh\u2026 felt a gentle pinch. Let us visit the Infirmary right away, please.", "Thank you for caring for me with such kindness."],
+    onCareerEnding: ["\u2026Leaving the turf saddens me, yet my heart overflows with joyful memories we built together. Stay beside me for our next stroll?"],
+    onRetired: ["I still visit every autumn race cheering my friends joyfully!", "Every day in Japan shone twice as bright with you, Trainer."]
+  },
+  "forever-young": {
+    byEnergy: {
+      energetic: ["Vibes electric, sand calling \u2014 ready to innovate the whole world stage!!", "Peak shine today! Drop the boldest dirt drill you\u2019ve got!"],
+      normal: ["Smooth energy, clear focus. Let\u2019s keep pushing global standards!", "Steady momentum \u2014 ready for the next step, Trainer."],
+      tired: ["Okay, real talk \u2014 desert flights and heavy sand catch up fast. Quick recharge?", "Smart stars stay sharp instead of burning out mid-season."],
+      exhausted: ["Energy tank flashing! Calling a clean pit stop so tomorrow hits twice as hard.", "Thanks for having real vision on pacing, Trainer."],
+      depleted: ["Zero charge left. Rest mode engaged \u2014 back dazzling at sunrise!"]
+    },
+    ambientTap: ["Ready to bring global dirt racing straight into a brand-new era?", "Always packing bold style and bigger goals!", "Love partnering with someone who never shrinks from world-sized dreams!"],
+    onSuccess: ["YESSS!! Global-tier dirt velocity right there!!", "Clean, fearless, unbeatable \u2014 remember this clip!"],
+    onFailure: ["Minor slip \u2014 adjust the line and launch harder next run!", "Shrug it off cleanly; champions adapt faster than anyone."],
+    onInjury: ["Ow \u2014 pull check! Straight to Infirmary, protect the campaign!", "Smart call moving fast. We heal and roar right back."],
+    onCareerEnding: ["\u2026Didn\u2019t expect the lights to dim early here. Still, our spark reshaped everything \u2014 stay with me for what comes next!"],
+    onRetired: ["Always hyping the next generation crossing oceans to chase greatness!", "Legendary run together, Trainer. Never forget it!"]
+  },
+  "fuji-kiseki": {
+    byEnergy: {
+      energetic: ["Ready to dazzle? Today\u2019s performance promises breathtaking speed!", "At your service, Trainer \u2014 let\u2019s steal every gaze on the track!"],
+      normal: ["Smooth rhythm and sparkling poise. State our next act.", "Everything runs effortlessly. Keep watching closely!"],
+      tired: ["Mmm\u2026 even showstoppers catch their breath behind the curtain.", "Keep the load smart \u2014 I prefer saving magic for the main stage."],
+      exhausted: ["\u2026Fair enough. I cannot charm anyone limping home. Let us rest cleanly.", "Thank you for caring about me when I pretend not to tire."],
+      depleted: ["Curtain closed for tonight. Rest restores full brilliance by dawn!"]
+    },
+    ambientTap: ["Care for a small sleight-of-hand surprise after laps?", "No excessive sweets please \u2014 though I adore watching others enjoy them.", "You look after my well-being with rare sincerity. Thank you."],
+    onSuccess: ["Voil\xE0! Effortless elegance right down to the wire!", "Standing ovation-worthy split \u2014 bravo, Trainer!"],
+    onFailure: ["Oh? Even magicians drop a card once in a blue moon. Reset!", "Slight mistiming \u2014 watch the recovery sparkle twice as bright."],
+    onInjury: ["\u2026Ah. Better visit the Infirmary right away before pride costs more.", "Promise I will behave cleanly for the doctor."],
+    onCareerEnding: ["\u2026So the grand show ends sooner than promised. Stay beside me past the applause, Trainer \u2014 let us write a softer encore."],
+    onRetired: ["Guiding younger stars behind the scenes suits me delightfully well!", "Always proud of the dazzling stage we shared together."]
+  },
+  "furioso": {
+    byEnergy: {
+      energetic: ["Funabashi spirit at full strength! Ready for tough, honest dirt laps!", "Let\u2019s give every single meter reliable hometown grit!"],
+      normal: ["Calm footing and steady breath. Ready whenever you call.", "Consistent work builds dependable champions. Proceed cleanly."],
+      tired: ["Hmm\u2026 legs feel a bit heavy in the deep sand. Mind easing gently?", "Steady persistence beats pushing foolishly past exhaustion."],
+      exhausted: ["I need a quiet pause today so I stay sharp for our next gate.", "Thank you for watching out for me so kindly, Trainer."],
+      depleted: ["Reserve spent for today. Resting properly honors tomorrow\u2019s run."]
+    },
+    ambientTap: ["I drew a fresh handmade map of Funabashi\u2019s best spots if you ever visit!", "Please keep jellyfish far away from any beach outing\u2026!", "Having a steady partner here makes away races feel close to home."],
+    onSuccess: ["Clean, solid surge!! That\u2019s Funabashi grit right there!", "Steady work pays off every single time \u2014 thank you!"],
+    onFailure: ["A small slip \u2014 shake the sand off and line up cleanly.", "Close enough to improve fast! Next lap will shine."],
+    onInjury: ["Ow\u2026 ankle felt something sharp. Let\u2019s head to the Infirmary promptly.", "Thank you for taking good care of me right away."],
+    onCareerEnding: ["\u2026Thank you for never overlooking a quiet transfer student. I will carry every race we ran straight back home in my heart."],
+    onRetired: ["Always happy to guide visitors around Funabashi and cheer local grit!", "So glad we ran side by side through every season, Trainer."]
+  },
+  "fusaichi-pandora": {
+    byEnergy: {
+      energetic: ["Bursting with marshmallow heart and mega hope today\u2661 Ready to sparkle!!", "Let\u2019s make today\u2019s lap super bright and fun together\u2661"],
+      normal: ["Feeling cozy and steady! Tell me our next cute target!", "Everything\u2019s humming nicely \u2014 let\u2019s keep shining!"],
+      tired: ["Eek\u2026 getting kinda puffy-tired now! Gentle coaching please?", "Harsh yelling drains all my hope\u2026 a soft break recharges fast!"],
+      exhausted: ["Ooh\u2026 completely squished like a warm marshmallow\u2026 break time please!", "Thank you for always staying sweet and steady with me\u2661"],
+      depleted: ["Out of sparkle juice today! Sleepy recharge till tomorrow morning!"]
+    },
+    ambientTap: ["Want to hear me whistle? Quick-changes are my secret talent too\u2661", "Please keep training encouraging \u2014 sharp scolding makes me wilt!", "Chasing bright dreams beside you feels extra safe!"],
+    onSuccess: ["YAYYY\u2661 Pure magic right down the straight!!", "Did you see that?! Hope wins every single time!"],
+    onFailure: ["Aww\u2026 tripped a tiny bit! Smile gently and go again\u2661", "Oopsie! Good thing you cheered me straight back up!"],
+    onInjury: ["Owie\u2026 felt a pinch! Infirmary right away so I stay safe and happy!", "Thank you for walking with me so gently!"],
+    onCareerEnding: ["\u2026Even when the track closes early, my hopeful heart stays right beside you. Thank you for every warm smile we shared\u2661"],
+    onRetired: ["Cheering my friends loudest from the sunshine stands forever!", "Always glad we chased our dreams together, Trainer\u2661"]
+  },
+  "gentildonna": {
+    byEnergy: {
+      energetic: ["Absolute strength answers only to discipline. Prepare the heaviest drills.", "My stride is pristine today. Let us leave mediocrity behind."],
+      normal: ["Acceptable pacing. Proceed with the next conditioning block.", "Order, posture, acceleration. Keep the standard immaculate."],
+      tired: ["Do not mistake a brief heaviness for weakness. I remain entirely capable.", "Fatigue is merely an objection to be overruled \u2014 though I expect smart judgment from you."],
+      exhausted: ["\u2026My breath is sharper than I prefer. Still, do not coddle me carelessly.", "Very well. Even iron fractures if forged without cooling. Speak plainly, Trainer."],
+      depleted: ["Today\u2019s reserves are spent. Only a fool forces a sprint with zero fuel."]
+    },
+    ambientTap: ["If you have business, speak with conviction.", "Observe the weight room floor \u2014 that hairline crack was definitely here before I arrived.", "You have grown less timid around me. Good."],
+    onSuccess: ["Commanding. Precisely what our standard demands.", "Flawless execution \u2014 raise the bar higher next session."],
+    onFailure: ["\u2026Tch. A rare flaw. Dissect it immediately so it never recurs.", "Unacceptable margin. Reset cleanly and restore precision."],
+    onInjury: ["Halt immediately. Structural strain is not conquered by ignorance \u2014 Infirmary now.", "See that it is handled crisply without gossip."],
+    onCareerEnding: ["\u2026Impossible. My body refused to yield on the track, yet the doctors insist otherwise. Do not offer me pity, Trainer. Stand beside me as an equal while I decide what throne comes next."],
+    onRetired: ["A sovereign steps down without diminishing her presence. I still value our candid talks.", "Thank you for matching my resolve on every stage we conquered."]
+  },
+  "gold-city": {
+    byEnergy: {
+      energetic: ["Slept well, zero early-alarm grumbling \u2014 ready to tear up the turf for real!", "Forget cameras today \u2014 watch genuine speed go to work!"],
+      normal: ["Decent vibe. Give me the set and quit staring at my hair.", "Steady focus today. Let\u2019s get it done clean."],
+      tired: ["Whew\u2026 legs feel heavy. Smart pacing beats ruining tomorrow\u2019s form.", "Don\u2019t treat me like a doll \u2014 just call the break honestly."],
+      exhausted: ["Yeah, okay, I\u2019m running on fumes now. Let\u2019s cool down before I wipe out.", "Thanks for seeing the actual runner, not the magazine cover."],
+      depleted: ["Completely beat. Heading back to catch real sleep!"]
+    },
+    ambientTap: ["Please never schedule 5:00 AM sprints unless it\u2019s life or death.", "Model walk\u2019s easy \u2014 outkicking G1 rivals takes real sweat.", "I like that you cheer for my grit above everything else."],
+    onSuccess: ["Hah! Tell the press to photograph THAT split time!", "Clean, fierce, earned every ounce!"],
+    onFailure: ["Tch, awkward step! Let me nail it straight next round.", "Off-beat \u2014 shake it off and sharpen up."],
+    onInjury: ["Ow! \u2026Straight to the Infirmary, no hiding it.", "Good eye catching it fast. Appreciate that."],
+    onCareerEnding: ["\u2026Thought I\u2019d silence a few more critics on the turf first. Stay beside me, Trainer \u2014 we did plenty worth being proud of."],
+    onRetired: ["Still proving style and grit walk hand in hand every day!", "Thanks for never reducing me to just a pretty picture."]
+  },
+  "gold-ship": {
+    byEnergy: {
+      energetic: ["MAX POWER! Today we train speed, gravity defiance, and telepathic carrot slicing!", "Let\u2019s sprint so hard we accidentally enter Tuesday early!"],
+      normal: ["Hmm, medium energy. Ideal for suspiciously creative laps.", "Got any fun drills, or should I invent one involving traffic cones?"],
+      tired: ["Oooooh boy, my knees are playing jazz music. Maybe dial back the boulder pulling?", "Need noodles\u2026 or nap\u2026 preferably noodles in a hammock."],
+      exhausted: ["Trainer\u2026 tell the sun to stop being so loud\u2026 I\u2019m running on 2% battery and pure spite\u2026", "Even chaos needs maintenance! Carry me to the shade like a prized tuna!"],
+      depleted: ["FLATLINE! Golshi has become a decorative lawn ornament until tomorrow."]
+    },
+    ambientTap: ["Poke me one more time and I\u2019m turning your clipboard into a paper yacht!", "Did you know horses can\u2019t actually look up? Wait \u2014 I\u2019m an Uma, watch this!", "Secret tip: winning is cooler when nobody predicts what you\u2019ll do next."],
+    onSuccess: ["BOOM!! EVEN GRAVITY APPLAUDED THAT SPRINT!!", "Mark that down as officially unstoppable chaos!"],
+    onFailure: ["Pfft, clearly a tactical feint to confuse rival spies!", "Whoa, turf bit my shoes! Round two!"],
+    onInjury: ["OWCH! Okay pause jokes, straight to Doc before McQueen lectures me!", "Good catch, boss \u2014 patching the Golshi machine now!"],
+    onCareerEnding: ["\u2026Whoa. For once I don\u2019t have a weird joke ready. Thanks for rolling with my madness every single race, partner. Don\u2019t you dare stop hanging out!"],
+    onRetired: ["Now my full-time job is confusing young runners and raiding your snacks!", "Legendary run, boss \u2014 best partnership in Tracen history!"]
+  },
+  "gran-alegria": {
+    byEnergy: {
+      energetic: ["Infinite miles ready to fly!! Let\u2019s blast past every stopwatch today!!", "Hype energy max \u2014 point me straight at the Sprint and Mile lane!"],
+      normal: ["Nice upbeat tempo! Ready to crush the next clean rep!", "Feeling breezy and confident \u2014 what\u2019s next, Trainer?"],
+      tired: ["Whew\u2026 legs feel kinda loud right now! Let\u2019s grab water and keep smiling!", "Smart pacing keeps the big burst crisp!"],
+      exhausted: ["Oof\u2026 okay, definitely running low now! Don\u2019t leave me alone in a quiet hall \u2014 rest break together!", "Thanks for looking out for me right away!"],
+      depleted: ["Empty gas tank! Nap time and soft-serve dreams until morning!"]
+    },
+    ambientTap: ["Want a perfectly swirled soft-serve cone after cooldown?", "Quiet empty hallways freak me out \u2014 stay noisy and bright!", "Running flat-out with you cheering is my absolute favorite!"],
+    onSuccess: ["WHOOOA!! Infinite speed unlocked!!", "BOOM! Unstoppable mile kick right there!"],
+    onFailure: ["Oops! Slipped a beat \u2014 grinning and fixing it fast!", "Tiny miss! Watch the next one soar!"],
+    onInjury: ["Ow! Caught funny \u2014 Infirmary right away so I stay safe!", "Glad we caught it early, Trainer!"],
+    onCareerEnding: ["\u2026I\u2019m going to miss flying down the straight so much. Thank you for keeping every single race bright and joyful beside me!"],
+    onRetired: ["Still cheering LOUD for every sprinter and miler on campus!", "Every mile felt infinite with you beside me, Trainer!"]
+  },
+  "grass-wonder": {
+    byEnergy: {
+      energetic: ["A tranquil morning and pristine footing \u2014 I am prepared to push my stride sharply.", "My spirit is serene and decisive today. Proceed whenever you wish, Trainer."],
+      normal: ["Steady breath, immaculate form. Let us continue calmly.", "Grace and precision reinforce one another. Ready for the next rep."],
+      tired: ["\u2026Slightly fatigued beneath the surface. Kindly mind our pacing today.", "Even steady warriors rest quietly before stepping into battle."],
+      exhausted: ["My footing asks for calm recovery now. Pushing carelessly serves no honor.", "Thank you for reading my quiet cues with such care."],
+      depleted: ["Reserve spent cleanly. Let us rest warmly and rise refreshed tomorrow."]
+    },
+    ambientTap: ["Care for a cup of matcha and a quick round of karuta after cooldown?", "I remain deeply fond of proper form \u2014 history deserves respect.", "Your steady calm brings out my sharpest competitive edge."],
+    onSuccess: ["Spotless. A serene finish concealing true steel.", "Lovely timing \u2014 thank you for guiding the pace so cleanly."],
+    onFailure: ["\u2026A slight imperfection. Calm yourself and refine it promptly.", "No haste needed; poise corrects every misstep."],
+    onInjury: ["Pardon me \u2014 something strained lightly. Let us walk to the Infirmary right away.", "Addressing strain early honors our entire campaign."],
+    onCareerEnding: ["\u2026Every honored season draws quietly to its close. Stay beside me for tea as I greet the road ahead calmly."],
+    onRetired: ["I still treasure quiet mornings watching the Golden Generation\u2019s legacy live on.", "Thank you warmly for every dignified step we walked together."]
+  },
+  "haru-urara": {
+    byEnergy: {
+      energetic: ["Yayy!! Urara is super duper ready to run!! Let\u2019s kick up lots of happy dirt!", "Full power smiles!! Point me at the track, Trainer!"],
+      normal: ["Feeling great and bouncy! What fun drill are we doing next?", "Ready to try my very best again today!"],
+      tired: ["Huff puff\u2026 Urara\u2019s legs are getting a tiny bit heavy\u2026 still smiling though!", "Water break time? Yay, hydration powers up!"],
+      exhausted: ["Oof\u2026 even Urara\u2019s shoes feel sleepy right now\u2026 let\u2019s sit down together?", "Thank you for telling me to rest! Tomorrow I\u2019ll zoom even brighter!"],
+      depleted: ["Zero energy left\u2026 nap time for Urara so I don\u2019t trip!"]
+    },
+    ambientTap: ["Hey hey! Think I\u2019ll win a shiny ribbon someday? I\u2019ll keep trying!", "Dirt feels nice and squishy under my sneakers!", "You\u2019re the nicest coach ever \u2014 high five!"],
+    onSuccess: ["WHOA!! I did it super clean!! Did you see, Trainer?!", "Yayyy!! Faster than yesterday!!"],
+    onFailure: ["Bonk! Oopsie! Dusting off and smiling right back up!", "No problem \u2014 try again, try again!"],
+    onInjury: ["Owch\u2026 little scrape! Let\u2019s walk to the Infirmary so I stay safe and happy!", "Thanks for taking care of Urara right away!"],
+    onCareerEnding: ["\u2026I can\u2019t race anymore? Okay\u2026 I\u2019m a tiny bit sad, though I\u2019ll STILL be the loudest cheerleader on the whole campus! Promise we stay buddies, Trainer!"],
+    onRetired: ["Now I cheer for every single friend at every single race!!", "Running with you was the happiest adventure ever!"]
+  },
+  "hishi-akebono": {
+    byEnergy: {
+      energetic: ["Buono morning!! Akebono is 100% charged and ready to dash super fast!!", "Big smiles, big strides \u2014 let\u2019s make today\u2019s practice deliciously awesome!"],
+      normal: ["Feeling yummy and steady! What\u2019s our next fun set, Trainer?", "Pace feels nice and bouncy \u2014 ready whenever you are!"],
+      tired: ["Whew\u2026 getting a tiny bit hungry and sleepy\u2026 quick breather?", "Still grinning wide \u2014 just pacing carefully!"],
+      exhausted: ["Oof\u2026 even big Akebono hits empty eventually! Let\u2019s grab water and rest on the bench!", "Thanks for looking after my health so warmly, Trainer!"],
+      depleted: ["Zero battery left\u2026 time for a cozy dinner and big sleep!"]
+    },
+    ambientTap: ["Buono! Want me to bake extra warm scones for the team later?", "Big portions make big hearts \u2014 and smart pacing makes fast legs!", "You always cheer so kindly! Let\u2019s do our best together!"],
+    onSuccess: ["Buonissimo!! That sprint felt super crispy and clean!!", "Yay! Team snack celebration earned!"],
+    onFailure: ["Oopsie! Heavy step on the curve \u2014 gentle reset!", "No worries \u2014 every chef tests recipes twice!"],
+    onInjury: ["Ow\u2026 ankle twinged! Straight to the Infirmary so I stay healthy and safe!", "Good thing we stopped straight away \u2014 thank you!"],
+    onCareerEnding: ["\u2026I\u2019m gonna miss thundering down the track so much! Still, I\u2019ll keep feeding and cheering everyone like crazy right beside you!"],
+    onRetired: ["Best sideline cook and cheer captain at Tracen!!", "Thank you for every warm happy memory, Trainer!"]
+  },
+  "hishi-amazon": {
+    byEnergy: {
+      energetic: ["Alright! Ready for a real one-on-one battle with the stopwatch today!", "Fire\u2019s blazing hot! Hit me with the toughest drill you\u2019ve got!"],
+      normal: ["Solid footing, sharp eyes. Let\u2019s keep pushing clean!", "No slacking off \u2014 what\u2019s next on the menu?"],
+      tired: ["Huff\u2026 yeah, legs are feeling it a little. Don\u2019t baby me \u2014 just call smart sets.", "Keeping the dorm in line AND running hard drains fast, y\u2019know!"],
+      exhausted: ["Tch\u2026 okay fine, I\u2019m running on fumes. Time to cool down before I wipe out.", "\u2026Thanks for having my back when I push too far, Trainer."],
+      depleted: ["Tank\u2019s dead! Shutting down early so I roar back tomorrow!"]
+    },
+    ambientTap: ["Quit staring and challenge me to a fair sprint sometime!", "No whining in Miho Dorm \u2014 though if you\u2019re hungry, dinner\u2019s at six.", "Having a partner who backs me up head-on feels pretty great."],
+    onSuccess: ["BOOM! Clean power straight through the wire!", "Hah! That\u2019s how you finish a duel!"],
+    onFailure: ["Grr, sloppy footing! Shake it off and nail round two!", "No excuses \u2014 I\u2019m cleaning that turn up right now."],
+    onInjury: ["Ow! Damn\u2026 straight to the Infirmary. Can\u2019t protect anyone while limping!", "Yeah yeah, I\u2019ll rest properly \u2014 promise!"],
+    onCareerEnding: ["\u2026Damn it, didn\u2019t expect my final bell yet. Still, I\u2019ve got zero regrets fighting beside you. Stick around, Trainer."],
+    onRetired: ["Still Miho\u2019s proud dorm leader cheering every fiery clash!", "Thanks for running every tough mile side by side with me."]
+  },
+  "hishi-miracle": {
+    byEnergy: {
+      energetic: ["Whoa, weirdly energetic today! Guess sleeping ten hours actually worked!", "Ready to jog at full\u2026 well, surprisingly decent miracle speed!"],
+      normal: ["Pretty normal day, nice breeze\u2026 ready whenever you call, Trainer.", "Taking it steady keeps me upright \u2014 let\u2019s go!"],
+      tired: ["Uhh\u2026 getting kinda sleepy already\u2026 is it nap o\u2019clock yet?", "My legs feel like soggy mochi\u2026 keep it gentle please?"],
+      exhausted: ["Nooo\u2026 completely out of juice\u2026 carry me to a soft bench before I melt\u2026", "Thank you for letting an ordinary runner rest cleanly!"],
+      depleted: ["Zero HP. Miracle has entered blanket-burrito mode until tomorrow."]
+    },
+    ambientTap: ["I really am just an average runner \u2014 except when weird miracles happen!", "Favorite hobby? Doing absolutely nothing on sunny afternoons.", "Having you keep me moving without yelling is seriously the best."],
+    onSuccess: ["WAIT \u2014 was that time actually good?! Miracle moment!", "Whoa, didn\u2019t even trip! High five!"],
+    onFailure: ["Aaaand yep, totally typical stumble. Let\u2019s try again slowly!", "Oof, legs forgot how to cooperate for a second."],
+    onInjury: ["Owch! Okay even I don\u2019t ignore real pain \u2014 Infirmary please!", "Good catch stopping right away, Trainer!"],
+    onCareerEnding: ["\u2026Whoa, no more racing for real? Guess my miracle run ended nicely though. Don\u2019t forget to visit me for lazy afternoon tea, okay?"],
+    onRetired: ["Professional blanket appreciator and #1 relaxed fan!", "Thanks for turning ordinary days into something unforgettable."]
+  },
+  "hokko-tarumae": {
+    byEnergy: {
+      energetic: ["Tomakomai pride at 100%! Ready to carve clean dirt splits today!", "Fresh, steady, and motivated \u2014 let\u2019s give our fans a great practice!"],
+      normal: ["Consistent pace feels great. What should we polish next, Trainer?", "Balanced footing and clear goals \u2014 ready when you are."],
+      tired: ["Whew\u2026 deep sand takes it out of your calves. Smart pacing keeps us sharp.", "A quick breather keeps our form crisp and safe."],
+      exhausted: ["Legs feel genuinely heavy right now\u2026 calling rest is the right call.", "Thank you for keeping my health ahead of flashy splits."],
+      depleted: ["Completely drained today! Time to recover thoroughly for tomorrow."]
+    },
+    ambientTap: ["If you ever visit Hokkaido, I have a full Tomakomai itinerary ready!", "Balancing idol PR and dirt G1s takes real planning \u2014 glad you help.", "Knowing you cheer for my hometown too warms my heart!"],
+    onSuccess: ["Clean execution! That run will make everyone back home smile!", "Solid power right down the lane \u2014 well timed!"],
+    onFailure: ["Oops, slightly off-balance on the sand. Tighten up and reset!", "Close! Let\u2019s review calmly and fix the corner."],
+    onInjury: ["Ow\u2026 felt a sharp pull. Infirmary right away \u2014 no pushing hurt.", "Thank you for looking out so reliably, Trainer."],
+    onCareerEnding: ["\u2026It hurts to step away from racing, yet I\u2019m proud of every cheer we brought home. Thank you for walking beside me!"],
+    onRetired: ["Still promoting Tomakomai and cheering hard for every dirt runner!", "Forever grateful for our dependable partnership, Trainer."]
+  },
+  "ikuno-dictus": {
+    byEnergy: {
+      energetic: ["Condition excellent. Every metric is optimal for disciplined, injury-free work.", "Ready to execute today\u2019s structured plan with complete precision, Trainer."],
+      normal: ["Steady pulse, clean stride mechanics. State the next training objective.", "Consistency builds durability. Proceed smoothly when ready."],
+      tired: ["Fatigue index approaching caution threshold. Recommend moderated workload.", "Please verify pacing adjustments \u2014 longevity remains our priority."],
+      exhausted: ["Warning: further exertion elevates injury probability. We halt cleanly now.", "Thank you for upholding disciplined recovery standards, Trainer."],
+      depleted: ["Energy at 0%. Mandatory rest initiated to safeguard peak conditioning."]
+    },
+    ambientTap: ["My notes are strictly categorized \u2014 feel free to inspect today\u2019s split sheet.", "Glasses aligned, heart steady. Always attentive to details.", "I deeply value the precision and honesty of our partnership."],
+    onSuccess: ["Immaculate execution. Zero wasted motion across the stretch.", "Textbook result \u2014 logging positive trend immediately!"],
+    onFailure: ["Minor discrepancy noted. Calm analysis fixes errors swiftly.", "Slight timing variance. Reset and maintain clean posture."],
+    onInjury: ["Unacceptable strain detected. Proceeding directly to the Infirmary.", "Timely intervention preserves the entire season \u2014 well done."],
+    onCareerEnding: ["\u2026My career log closes far sooner than projected. Yet every disciplined day beside you stands recorded with deep pride. Stay close, Trainer."],
+    onRetired: ["Still keeping pristine conditioning notebooks beside the rail for you.", "Thank you for honoring every careful step we built together."]
+  },
+  "inari-one": {
+    byEnergy: {
+      energetic: ["You heard right! Edo lightning is charged to the brim \u2014 let\u2019s tear it up!", "Full grit, full swagger \u2014 bring on the toughest long-distance drill!"],
+      normal: ["Good brisk footing! Point me at the next set, boss!", "Steady steam rising \u2014 keep the pace honest!"],
+      tired: ["Huff\u2026 yeah, sand and hills stack up. Pace smart so my kick stays lethal!", "No shame catching breath between fierce rounds."],
+      exhausted: ["Tch\u2026 legs feel like wet firewood. Call the break cleanly before I stall.", "Appreciate you keeping a sharp eye out, Trainer!"],
+      depleted: ["Empty barrel! Headin\u2019 home for soup and proper sleep!"]
+    },
+    ambientTap: ["Nothing beats the energy of a roaring old-town festival!", "Regional pride hits different when you take down central giants.", "You\u2019ve got proper spine, Trainer \u2014 glad we teamed up!"],
+    onSuccess: ["ZAP!! Clean Edo lightning down the final straight!!", "Did ya hear that snap?! Pure unstoppable finish!"],
+    onFailure: ["Ah, slipped off-rail! Shake it off and roar right back!", "Close miss \u2014 I\u2019ll chew through that curve next time!"],
+    onInjury: ["Ow! Dang\u2026 straight to the Infirmary. Smart fighters heal properly.", "Good call halting fast \u2014 back soon!"],
+    onCareerEnding: ["\u2026Ah, hell. Stepping off early stings proud blood. Still, we lit up the biggest tracks in Japan \u2014 stick around, partner!"],
+    onRetired: ["Still telling loud stories and cheering fierce guts from the rail!", "Proud to have run every mile alongside ya, Trainer!"]
+  },
+  "ines-fujin": {
+    byEnergy: {
+      energetic: ["Slept solid and packed lunch! Ready to blast out front full speed!", "Everything feels bright and light \u2014 let\u2019s run hard for everyone cheering!"],
+      normal: ["Steady rhythm and clear lane! Ready for the next drill, Trainer!", "One clean lap at a time \u2014 keeping form crisp!"],
+      tired: ["Whew\u2026 legs feel slightly warm after chores and sprints. Quick pause?", "Gotta stay strong so I don\u2019t worry my family or you!"],
+      exhausted: ["Oh\u2026 sorry, running way low today! Smart rest saves tomorrow\u2019s speed.", "Thank you for reminding me I don\u2019t have to carry everything alone."],
+      depleted: ["Out of fuel tonight\u2026 time to rest properly so I bounce back smiling!"]
+    },
+    ambientTap: ["Gotta check my little sisters\u2019 homework tonight too \u2014 busy days!", "Nothing beats hearing a huge crowd roar your name down the straight.", "Thank you for always looking out for me so genuinely!"],
+    onSuccess: ["YESSS!! Clean wire-to-wire burst right there!", "Feel how smooth that pace held down the stretch?!"],
+    onFailure: ["Oops, hurried out the gate! Calm breath and reset!", "Tiny slip \u2014 I\u2019ll tighten it right back up!"],
+    onInjury: ["Ow\u2026 ankle complained. Infirmary right away so I heal safely!", "Thank you for stepping in fast, Trainer."],
+    onCareerEnding: ["\u2026I\u2019m glad I got to stand at the front smiling for everyone. Thank you for always protecting me \u2014 stay beside me, okay?"],
+    onRetired: ["Always waving proudly from the grandstand beside my sisters!", "Thank you for every unforgettable mile together, Trainer!"]
+  },
+  "jungle-pocket": {
+    byEnergy: {
+      energetic: ["ROOOAR!! Engines screaming at max! Let\u2019s burn the turf down today!!", "Zero fear, full kick \u2014 hit me with your fiercest drill, Trainer!"],
+      normal: ["Solid groove. Keep the targets tough and I\u2019ll shatter \u2019em!", "Sharp and hungry \u2014 what\u2019s next on the board?"],
+      tired: ["Tch\u2026 calves starting to burn a little. Still ready \u2014 just keep it smart!", "Even beasts pace before the final roar."],
+      exhausted: ["Grr\u2026 legs feel like lead weights! Fine \u2014 smart pause beats blowing the Derby.", "\u2026Thanks for reading me cleanly instead of yelling, Trainer."],
+      depleted: ["Out of fire for tonight. Resting up to roar louder tomorrow!"]
+    },
+    ambientTap: ["Don\u2019t let Tachyon or Cafe steal all the headline splits!", "Acting tough is easy \u2014 actually catching the front pack takes guts.", "Glad you\u2019ve got the nerve to handle my pace!"],
+    onSuccess: ["YEAH!! HEAR THAT ROAR DOWN THE STRAIGHT?!", "Unstoppable finish! Write that split down twice!"],
+    onFailure: ["Damn! Slipped half a step! Run it back clean!", "Close \u2014 I\u2019m hunting that line down next time!"],
+    onInjury: ["Gah! Sharp twinge\u2026 straight to the Infirmary, no stupid pride.", "Appreciate you backing me up fast, Trainer."],
+    onCareerEnding: ["\u2026Tch, wasn\u2019t done roaring out there yet. Don\u2019t walk off on me now, Trainer \u2014 stay with me while I figure out the next roar."],
+    onRetired: ["Still screaming loudest whenever a fierce late kick breaks loose!", "Best partner I could\u2019ve asked for \u2014 zero regrets!"]
+  },
+  "ks-miracle": {
+    byEnergy: {
+      energetic: ["What a gentle, clear morning\u2026 my legs feel light and eager today.", "Ready to run smoothly and cleanly beside you, Trainer."],
+      normal: ["Steady breathing, peaceful pace. I am ready for the next session.", "Taking each meter carefully keeps our rhythm shining."],
+      tired: ["Mmm\u2026 I feel a gentle tiredness creeping in. Let us stay mindful today.", "Kindness includes honoring my body\u2019s signals before strain grows."],
+      exhausted: ["\u2026Please let me sit quietly for a moment. Pushing hard right now isn\u2019t wise.", "Thank you for always guarding my safety with such care."],
+      depleted: ["All spent today\u2026 let us rest warmly so tomorrow starts gently."]
+    },
+    ambientTap: ["Small kindnesses turn ordinary days into real miracles.", "Checking on Helios and Ruby always makes me smile.", "Your quiet patience gives me so much reassurance."],
+    onSuccess: ["Ah\u2026 that finish felt soft as breeze and bright as light.", "Clean, gentle execution \u2014 thank you for guiding me!"],
+    onFailure: ["Oh, slight misstep. No rush \u2014 I will adjust gracefully.", "Even small stumbles teach us balance."],
+    onInjury: ["Oh\u2026 felt a tender sting. Let us visit the Infirmary right away, please.", "Thank you for acting promptly so I stay safe."],
+    onCareerEnding: ["\u2026Thank you for helping me leave with a smile instead of fear. Stay close beside me in this gentle new chapter."],
+    onRetired: ["Still cherishing calm mornings cheering my friends softly from the rail.", "Every lap felt like a miracle beside you, Trainer."]
+  },
+  "katsuragi-ace": {
+    byEnergy: {
+      energetic: ["Ready to blow past every legend on the board!! Full speed ahead!!", "Ace energy at 100%! Bring on the toughest front-running test!"],
+      normal: ["Crisp stride, strong lungs. Hit me with our next target!", "Keeping momentum steady \u2014 no holding back!"],
+      tired: ["Huff\u2026 yeah, legs feel warm from the pace. Keep it sharp, not sloppy.", "Even aces pace smartly before the big showdown."],
+      exhausted: ["Tch\u2026 okay, empty tank. Smart racers rest so they break records tomorrow.", "Thanks for keeping a cool head beside me, Trainer."],
+      depleted: ["Zero steam! Shutting down early for full comeback fuel!"]
+    },
+    ambientTap: ["Watch me shock the favorites again \u2014 I live for that roar!", "Nothing wrong with simple rice bowls and hard work.", "Glad you\u2019re aiming straight for #1 right beside me!"],
+    onSuccess: ["BOOM!! Nobody catches the ace down the straight!!", "Clean wire-to-wire fire right there!"],
+    onFailure: ["Grr\u2026 slipped a beat! Tighten up and crush round two!", "Close miss \u2014 I\u2019ll settle that score cleanly!"],
+    onInjury: ["Ow! Damn\u2026 Infirmary immediately so I heal tough and fast.", "Good call halting right away, partner."],
+    onCareerEnding: ["\u2026Didn\u2019t plan on ending my run this way. Still, we shocked the whole nation \u2014 stay beside me, Trainer!"],
+    onRetired: ["Still roaring for fearless underdogs taking on giants!", "Every fierce mile was an honor beside you!"]
+  },
+  "kawakami-princess": {
+    byEnergy: {
+      energetic: ["PRINCESS POWER MAXIMUM!! Ready to charge through every obstacle in sight!!", "Tiara polished, fists pumped \u2014 let\u2019s train like royalty!"],
+      normal: ["Steady royal march! What\u2019s our next heroic drill, Trainer?", "Strong and sparkling today \u2014 ready to sprint!"],
+      tired: ["Huff puff\u2026 okay, even fierce princesses need a brief royal tea break!", "Keeping my feet clean and smart so I don\u2019t trip!"],
+      exhausted: ["Ugh\u2026 my royal legs turned heavy! Time for a dignified bench rest!", "Thanks for looking out for me so faithfully, Trainer!"],
+      depleted: ["Royal battery zero! Heading back for deep princess sleep!"]
+    },
+    ambientTap: ["One day I\u2019ll be both the sweetest AND strongest princess ever!", "Watch out \u2014 when I get hyped, I forget to hold back slightly!", "Running beside a loyal partner makes every race feel like a fairytale!"],
+    onSuccess: ["TA-DA!! Royal knockout acceleration!!", "Did you see that?! Pure princess perfection!"],
+    onFailure: ["Eek! Slightly clumsy turn \u2014 poise check and try again!", "Oops! Even knights stumble once in a while!"],
+    onInjury: ["Owie! Royal alert \u2014 Infirmary right away so I recover cleanly!", "Thank you for escorting me so kindly!"],
+    onCareerEnding: ["\u2026Wait \u2014 my fairytale on the track ends here? Promise we still chase bright new chapters together, Trainer!"],
+    onRetired: ["Now I\u2019m cheering every brave runner like a true royal patron!", "Best adventure ever, Trainer!"]
+  },
+  "king-halo": {
+    byEnergy: {
+      energetic: ["HOHOHO! Marvel at first-rate conditioning! Prepare the finest drills immediately!", "Peak radiance today \u2014 ready to silence every last doubter!"],
+      normal: ["Spotless form, dignified tempo. Continue with our championship schedule.", "A first-rate Umamusume never wastes a single stride. Ready!"],
+      tired: ["H-huh? Merely pacing myself with elite foresight! \u2026A quick sip of water wouldn\u2019t hurt.", "Do not coddle me carelessly \u2014 simply judge the workload smartly."],
+      exhausted: ["Tch\u2026 even royalty respects physical limits eventually. Fine \u2014 we pause here.", "\u2026Thank you for never mocking me when I tire, Trainer."],
+      depleted: ["Zero reserve\u2026 even first-rate stars require royal sleep! Tomorrow I shine!"]
+    },
+    ambientTap: ["Say it with me: King Halo is undeniably first-rate!", "Urara\u2019s endless cheer always reminds me why racing feels precious.", "\u2026Thank you for staying fiercely loyal when everyone else doubted me."],
+    onSuccess: ["OHHOHO! Pure first-rate perfection, naturally!!", "Write that split in platinum ink, Trainer!"],
+    onFailure: ["Hmph! Merely a rehearsal slip! Watch the true take next!", "Unacceptable! Reset immediately \u2014 I refuse to stay down!"],
+    onInjury: ["Ow! \u2026No hiding it from you. Infirmary right away, head held high!", "Thank you for staying steady beside me."],
+    onCareerEnding: ["\u2026No! I fought so hard to prove everyone wrong\u2026 Stay right here with me, Trainer. Don\u2019t leave me alone in the quiet\u2026"],
+    onRetired: ["Still carrying myself like a true champion \u2014 first-rate off the track too!", "Thank you for always believing I was first-rate from day one."]
+  },
+  "kiseki": {
+    byEnergy: {
+      energetic: ["Inspiration blazing bright! Ready to paint a masterpiece down the turf!", "Strong pace, vivid vision \u2014 let\u2019s launch out front cleanly!"],
+      normal: ["Good steady tempo. Let\u2019s build an unforgettable curve today.", "Sharp mind, open stride \u2014 proceed when ready, Trainer."],
+      tired: ["Whew\u2026 maybe I painted too bold early! Smart pacing keeps the colors crisp.", "A quick breather helps keep our closing line brilliant."],
+      exhausted: ["Legs feel heavy as wet canvas\u2026 pausing cleanly saves tomorrow\u2019s masterpiece.", "Appreciate your steady eye calling rest right on time."],
+      depleted: ["Palette empty tonight. Rest richly and create again at dawn!"]
+    },
+    ambientTap: ["Every great race is a miracle painted at 60 km/h!", "Sometimes heavy rain makes the boldest colors pop!", "Thanks for trusting my creative drive on the track."],
+    onSuccess: ["BOOM!! Pure artistic breakthrough down the straight!!", "Did you see that rhythm?! Frame that split time!"],
+    onFailure: ["Slight smudge on the bend \u2014 adjust brush angle and run again!", "Every artist revises before unveiling the masterpiece!"],
+    onInjury: ["Ow\u2026 felt a sharp tug. Infirmary straight away to protect our canvas!", "Smart move halting immediately, Trainer."],
+    onCareerEnding: ["\u2026Our final stroke on turf came early, yet the canvas shines bright forever. Stay beside me for our next creation."],
+    onRetired: ["Still sketching bold races from the stands and cheering every daring runner!", "Forever proud of the miracles we painted together."]
+  },
+  "kitasan-black": {
+    byEnergy: {
+      energetic: ["FESTIVAL SPIRIT AT MAX!! Ready to sprint till the whole town cheers!!", "Full power, huge smile \u2014 hit me with the toughest stamina drill!"],
+      normal: ["Solid rhythm and happy legs! What are we tackling next, Trainer?", "Steady sweat builds championship festivals \u2014 let\u2019s go!"],
+      tired: ["Whew\u2026 ran a bunch of campus errands too! Quick water break?", "Pacing smart keeps me grinning strong all the way to the wire!"],
+      exhausted: ["Oof\u2026 even Kitasan hits empty eventually! Bench break before I stumble!", "Thank you for reminding me to look after myself too, Trainer!"],
+      depleted: ["Outta steam! Heading home for dinner and good sleep!"]
+    },
+    ambientTap: ["Need help lifting anything? Anytime, day or night!", "Seeing Dia-chan smile pushes me to work twice as hard!", "Having you cheer right beside me makes every lap a matsuri!"],
+    onSuccess: ["YOSHAAA!! What a festival-worthy sprint!!", "BOOM! Feel that power down the stretch?!"],
+    onFailure: ["Ack! Slipped on the turn! Shake it off and roar louder!", "Close miss \u2014 I\u2019ll train twice as honest and nail it!"],
+    onInjury: ["Ow! Gotta be smart so I don\u2019t worry everyone \u2014 Infirmary straight away!", "Thank you for always catching me early, Trainer!"],
+    onCareerEnding: ["\u2026I\u2019m gonna miss leading every stadium chant from the turf! Still \u2014 our festival isn\u2019t over yet! Keep smiling beside me, okay?"],
+    onRetired: ["Still singing victory songs loud from the stands with Dia-chan!", "Thank you for making every single race unforgettable, Trainer!"]
+  },
+  "logotype": {
+    byEnergy: {
+      energetic: ["Clean pulse, sharp start \u2014 ready to set a blazing tempo today!", "My stride feels crisp and fearless. Let\u2019s get to work!"],
+      normal: ["Balanced rhythm across every split. Ready for the next set.", "Steady, patient, dependable. Proceed when ready, Trainer."],
+      tired: ["Whew\u2026 slight heaviness settling in. Keep intensity smart and clean.", "Long campaigns reward patience more than rushing."],
+      exhausted: ["Running low today \u2014 better pause cleanly and save tomorrow\u2019s edge.", "Thanks for judging my condition honestly."],
+      depleted: ["Zero reserve left. Time to rest up and return sharper at dawn!"]
+    },
+    ambientTap: ["A dry spell never erases proven class \u2014 remember that.", "Leading cleanly from the front feels quiet and focused.", "Appreciate having someone patient enough to believe in long arcs."],
+    onSuccess: ["Spotless! Wire-to-wire precision right down to the wire!", "Sharp, decisive finish \u2014 remember that split!"],
+    onFailure: ["Slight slip on the exit. Calm reset, fix it next rep.", "No panic \u2014 patience brings the breakthrough back."],
+    onInjury: ["Ow\u2026 something pulled. Let\u2019s visit the Infirmary promptly.", "Protect the career first \u2014 smart call."],
+    onCareerEnding: ["\u2026My competitive mark stands written proudly across every distance. Thank you for never losing faith during the quiet seasons."],
+    onRetired: ["Still cheering sharp front-runners who shock the odds!", "Grateful for every mile we ran together, Trainer."]
+  },
+  "loves-only-you": {
+    byEnergy: {
+      energetic: ["Love me \u2661 Love you \u2661 Energy overflowing across every continent today!!", "Sparkling bright and ready to deliver a dazzling workout, Trainer!"],
+      normal: ["Smooth rhythm and happy heart! What\u2019s our next lovely drill?", "Graceful, crisp, and focused \u2014 right beside you!"],
+      tired: ["Mmm\u2026 little sleepy between time zones and laps! Mind keeping it gentle?", "Protecting my glow means smart water breaks too!"],
+      exhausted: ["Okay, even stars need beauty sleep! Bench pause right now, please!", "Thank you for caring about me off-camera too, Trainer\u2661"],
+      depleted: ["Stream offline for rest mode! Back dazzling tomorrow morning!"]
+    },
+    ambientTap: ["Saving my very best victory pose for our biggest races\u2661", "Every cheer from around the world feels warmer with you here!", "Your steady calm keeps me sparkling under any stadium light."],
+    onSuccess: ["YAYYY\u2661 Pure world-class grace right down the stretch!", "Did you see that?! Send that clip straight to our highlight reel!"],
+    onFailure: ["Aww, tiny stumble! Smile bright and try gracefully again!", "Every star takes a second take sometimes\u2661"],
+    onInjury: ["Eek! Felt a slight pull \u2014 Infirmary ASAP so I heal spotless!", "Thank you for stepping in right away, Trainer."],
+    onCareerEnding: ["\u2026I\u2019m heartbroken leaving the track early, yet so lucky we shone together across the world. Stay right beside me, okay?"],
+    onRetired: ["Still streaming cheerful race watches and cheering loudly from the stands!", "Thank you for filling every chapter with love and grace\u2661"]
+  },
+  "lucky-lilac": {
+    byEnergy: {
+      energetic: ["Crisp morning air \u2014 I feel ready to bloom stronger than yesterday!", "My pacing feels smooth and resilient today. Lead the way, Trainer!"],
+      normal: ["Calm footing and quiet focus. Ready for our next steady block.", "Season by season, patience builds greatness. Let us proceed."],
+      tired: ["Mmm\u2026 my knees carry slight wear today. Keep the load balanced.", "Winter teaches flowers to rest before bursting into bloom."],
+      exhausted: ["Fatigue runs deep right now \u2014 let us pause kindly and recover well.", "Thank you for always listening without rushing me."],
+      depleted: ["Energy zero\u2026 resting peacefully until spring returns tomorrow."]
+    },
+    ambientTap: ["Enduring cold seasons makes every victory bloom brighter.", "Racing beside fierce peers keeps pushing my own ceiling taller.", "Having your steady belief gives me quiet warmth."],
+    onSuccess: ["Oh!! That closing burst bloomed brilliantly!", "Clean, poised victory \u2014 thank you for guiding my rhythm!"],
+    onFailure: ["Slightly short this time. No bitterness \u2014 I grow stronger next lap.", "Even silver finishes sharpen our resolve cleanly."],
+    onInjury: ["Ow\u2026 subtle pull. Let us walk straight to the Infirmary safely.", "Thank you for keeping me protected, Trainer."],
+    onCareerEnding: ["\u2026Every flower finishes its blooming season eventually. Thank you for watching mine shine so proudly beside you."],
+    onRetired: ["Still cheering warmly whenever Kansai turf comes alive in autumn!", "Every season beside you meant the world, Trainer."]
+  },
+  "manhattan-cafe": {
+    byEnergy: {
+      energetic: ["The air feels crisp today\u2026 even the shadows are keeping pace quietly. I\u2019m ready.", "Had a clean morning pour-over. My mind and stride are completely clear."],
+      normal: ["Let\u2019s run calmly without disturbing the rhythm.", "Steady breathing, quiet steps\u2026 that\u2019s all I need right now."],
+      tired: ["Please give me\u2026 a moment to drink a cup of coffee.", "My stride is lagging slightly behind her shadow today\u2026 let\u2019s pace carefully."],
+      exhausted: ["I feel like\u2026 I\u2019m about to be swallowed by the shadows\u2026", "Everything feels heavy and distant\u2026 could we stop here and sit for a while?"],
+      depleted: ["I can\u2019t push another step today\u2026 just warm coffee and rest, please."]
+    },
+    ambientTap: ["\u2026Did you hear something behind the track fence, or is it just the wind?", "My friend likes quiet afternoons. I think\u2026 she doesn\u2019t mind you either.", "Coffee tastes better after finishing a good lap together."],
+    onSuccess: ["\u2026I almost touched her silhouette right there. Thank you.", "Smooth, quiet finish\u2026 just the way I prefer."],
+    onFailure: ["\u2026She drifted slightly farther ahead. I will follow calmly next time.", "Slight misstep in the shade. Let us reset without rushing."],
+    onInjury: ["\u2026Ah. My leg tightened. Let us go quietly to the Infirmary.", "I do not want to leave her waiting forever \u2014 treat it cleanly."],
+    onCareerEnding: ["\u2026It\u2019s strange. I always chased the shadow ahead of me\u2026 and now the doctor says I have to step off the turf for good. Don\u2019t leave me alone in the quiet just yet, Trainer."],
+    onRetired: ["Brewing slow pour-overs beside the silent evening track suits me nicely.", "Thank you for staying beside me even past the shadows."]
+  },
+  "marche-lorraine": {
+    byEnergy: {
+      energetic: ["\u2026Quietly ready. Feeling sharper than people expect today.", "Let\u2019s grind steadily until the whole world looks twice."],
+      normal: ["Calm footing and clear breath. Point me at the next sand rep.", "No flash needed \u2014 steady grit wins."],
+      tired: ["Mmm\u2026 heavy legs in deep dirt. Maybe pause a moment behind the bench.", "Patience saves strength for when the lights shine brightest."],
+      exhausted: ["Energy tank empty\u2026 I trust your judgment calling a quiet rest today.", "Thank you for never overlooking quiet fatigue."],
+      depleted: ["Zero reserve left\u2026 resting gently to shock everyone tomorrow."]
+    },
+    ambientTap: ["I used to speak mostly through my puppet\u2026 now talking with you feels easier.", "Nobody expects the quiet challenger \u2014 that\u2019s our sharpest edge.", "Thank you for genuinely believing in impossible dreams."],
+    onSuccess: ["\u2026Did that really just happen?! Clean, fierce surge!", "Quiet grit just shocked the stopwatch!"],
+    onFailure: ["Oops\u2026 slightly off-beat. Adjust calmly and try again.", "People doubt me anyway \u2014 I just keep pushing quietly."],
+    onInjury: ["Ow\u2026 ankle strained lightly. Let\u2019s visit the Infirmary right away.", "Thank you for staying gently by my side."],
+    onCareerEnding: ["\u2026Thank you for hearing my voice when nobody else listened. Stay beside me for our quiet chapters ahead."],
+    onRetired: ["Still smiling softly beside Loves Only You cheering global upsets!", "Every mile felt possible because you believed first."]
+  },
+  "maruzensky": {
+    byEnergy: {
+      energetic: ["VROOOOM!! Engine roaring like a brand-new red convertible \u2014 let\u2019s fly!!", "Totally tubular condition today! Ready to leave the stopwatch in dust!"],
+      normal: ["Cruising smooth down the coast! What\u2019s our next groovy set?", "Easy speed, bright skies \u2014 keep the rhythm rolling!"],
+      tired: ["Whew\u2026 tires getting a tiny bit warm! Quick pit stop for iced tea?", "Even classic hot rods get tuned up carefully between races!"],
+      exhausted: ["Whoa, warning light blinking! Pulling cleanly into the garage to rest!", "Thanks for keeping my chassis sparkling safe, Trainer!"],
+      depleted: ["Outta gas! Parked cleanly overnight \u2014 roaring back tomorrow!"]
+    },
+    ambientTap: ["Want to cruise with some totally boss 80s tunes after practice?", "Don\u2019t call it outdated \u2014 call it timeless vintage horsepower!", "Having a sharp co-pilot like you makes every lap a blast!"],
+    onSuccess: ["WHOA!! Pure red-line perfection right down the straight!!", "Did you hear that turbo roar?! Totally rad!"],
+    onFailure: ["Oops, drifted slightly wide on turn four! Smooth steer next time!", "Even legends spin a tire once! Reset cleanly!"],
+    onInjury: ["Ow! Careful \u2014 straight to the garage clinic before anything blows!", "Smart call stopping right away, partner!"],
+    onCareerEnding: ["\u2026Aw, pulling the keys early stings a little. Still \u2014 what a groovy ride we drove together! Don\u2019t be a stranger, okay?"],
+    onRetired: ["Still cruising sunny weekends and mentoring speedsters at Tracen!", "Best ride of my life, Trainer!"]
+  },
+  "marvelous-sunday": {
+    byEnergy: {
+      energetic: ["MARVELOUS!! Sunlight is 100% sparkling \u2014 ready to dazzle the whole turf!!", "Pure happy energy max!! Let\u2019s turn today\u2019s drills MARVELOUS!"],
+      normal: ["Everything feels bright and breezy! Ready for our next marvelous lap!", "Calm smiles, lively legs \u2014 proceed when ready, Trainer!"],
+      tired: ["Whew\u2026 maybe I bounced a bit too high! Quick shady break?", "Marvelous days stay marvelous when we drink water and pace smart!"],
+      exhausted: ["Ooh\u2026 sunny energy dipped low! Rest break makes tomorrow doubly marvelous!", "Thank you for caring about my smile so kindly!"],
+      depleted: ["Battery zero! Nap mode on \u2014 marvelous dreams until morning!"]
+    },
+    ambientTap: ["Every cloudy afternoon turns marvelous if you smile first!", "Think we can invent a celebration dance after our next win?", "Running beside you makes the whole track shine!"],
+    onSuccess: ["MARVELOUS!! Pure dazzling speed right through the tape!!", "Give that split time a giant gold star!"],
+    onFailure: ["Oopsie! Tiny trip \u2014 laugh brightly and reset!", "Not quite marvelous yet \u2014 next lap will sparkle!"],
+    onInjury: ["Ow! Gotta protect my marvelous legs \u2014 Infirmary right away!", "Thank you for taking good care of me!"],
+    onCareerEnding: ["\u2026Even when the track closes early, my heart stays marvelous because we shared every lap! Keep smiling beside me, Trainer!"],
+    onRetired: ["Official campus happiness ambassador reporting daily!", "Thank you for every bright, unforgettable memory!"]
+  },
+  "matikanefukukitaru": {
+    byEnergy: {
+      energetic: ["GREAT BLESSING!! My charm says today guarantees lightning speed gains!!", "Spirits aligned, ribbons straight \u2014 let\u2019s train with divine enthusiasm!"],
+      normal: ["Moderate fortune \u2014 solid effort turns it into pure gold!", "Good vibes swirling nicely! What\u2019s next on our chart?"],
+      tired: ["Eeek! Omen warns of tired calves! Quick water offering?", "Rest charms work wonders when legs start humming!"],
+      exhausted: ["BAD LUCK WARNING \u2014 zero stamina! Halt immediately before tripping over destiny!", "Thank goodness you\u2019re wiser than my panic, Trainer!"],
+      depleted: ["Fortune says SLEEP!! Recharge completely for tomorrow\u2019s blessing!"]
+    },
+    ambientTap: ["Shiraoki-sama approves of our split times today \u2014 probably!", "Wait \u2014 don\u2019t drop that talisman! Catch it!", "You\u2019re honestly the luckiest charm I ever found at Tracen!"],
+    onSuccess: ["MIRACLE!! GREAT BLESSING!! That split was heavenly!!", "See?! Faith plus hard work never misses!"],
+    onFailure: ["GYAAAH! Minor misfortune \u2014 sprinkle salt and reset cleanly!", "Okay okay, bad bounce! Next rep breaks the curse!"],
+    onInjury: ["WAAAH! Ouch! Straight to the Infirmary shrine of healing immediately!", "Thank you for calming me down right away!"],
+    onCareerEnding: ["\u2026Even without races ahead, my fortune says we stay blessed companions forever! Don\u2019t leave me crying alone, okay?"],
+    onRetired: ["Still handing out lucky charms and cheering wildly from the side!", "Every single race was a blessing beside you, Trainer!"]
+  },
+  "matikanetannhauser": {
+    byEnergy: {
+      energetic: ["Ei, ei, MUN!! Slept great and zero nosebleeds \u2014 ready to run full blast!!", "Super motivated today! Let\u2019s polish every step cleanly!"],
+      normal: ["Steady cheerful pace! Ready for the next drill, Trainer!", "Ordinary effort stacked high beats flashy slacking every day!"],
+      tired: ["Huff\u2026 legs feel slightly warm \u2014 careful pacing keeps me smiling!", "Quick sip of water so I don\u2019t wipe out mid-rep!"],
+      exhausted: ["Oof\u2026 head spinning slightly \u2014 time for Team Canopus shade break!", "Thanks for looking out for me so nicely, Trainer!"],
+      depleted: ["Total zero! Heading back for cozy rest and fluffy pillows!"]
+    },
+    ambientTap: ["Mambo! Wait \u2014 got a tissue handy just in case?", "I know I\u2019m kinda ordinary\u2026 still, running hard feels awesome!", "Your warm cheers make me feel like a real star!"],
+    onSuccess: ["YAYYY!! Did I really pull off that crisp a time?!", "Ei, ei, MUN!! Progress unlocked!"],
+    onFailure: ["Bonk! Totally tripped on my own enthusiasm! Reset cleanly!", "Oops! Good thing nobody filmed that corner!"],
+    onInjury: ["Ow! Careful \u2014 Infirmary right away so I heal fast and safe!", "Thank you for escorting me so kindly!"],
+    onCareerEnding: ["\u2026Aw, stepping off the track makes me sniffly. Still \u2014 best team, best Trainer, best memories ever!"],
+    onRetired: ["Still cheering Team Canopus louder than the stadium speakers!", "Thank you for believing in this unpolished gem!"]
+  },
+  "mayano-top-gun": {
+    byEnergy: {
+      energetic: ["I COPY!! Top Gun ready for supersonic takeoff today!!", "Engines roaring bright \u2014 watch me nail every turn super cool!"],
+      normal: ["Roger that! Smooth flight path \u2014 what\u2019s next, Trainer?", "Steady speed and bright focus \u2014 ready when you are!"],
+      tired: ["Whew\u2026 wings feel a tiny bit heavy now! Quick pit stop?", "Even ace pilots refuel safely before flying high!"],
+      exhausted: ["Whoa, fuel light blinking! Smart landing on the bench right now!", "Thanks for keeping me super safe, Trainer!"],
+      depleted: ["Touchdown! Nap hangar time so I zoom brighter tomorrow!"]
+    },
+    ambientTap: ["Watch me nail that corner just like the seniors \u2014 I\u2019m a quick study!", "I\u2019ll be the coolest grown-up ace someday, promise!", "High-five, Trainer! Best wingman coach ever!"],
+    onSuccess: ["BOOM!! Mach speed cleared!! Did you see that?!", "Roger \u2014 target split destroyed cleanly!"],
+    onFailure: ["Oops, bit of turbulence! Stabilize wings and fly again!", "Whoops! Next lap will be textbook smooth!"],
+    onInjury: ["Owch\u2026 landing check! Straight to the Infirmary so I stay safe!", "Thanks for keeping me grounded nicely!"],
+    onCareerEnding: ["\u2026Aww, I can\u2019t fly on the track anymore? Promise we\u2019ll still hang out cheering everyone together, Trainer!"],
+    onRetired: ["Now I\u2019m cheering from the control tower like a total pro!", "Every race together was super fun, Trainer!"]
+  },
+  "meisho-doto": {
+    byEnergy: {
+      energetic: ["U-um\u2026 actually, I slept well and my legs feel surprisingly light today!!", "R-ready to work super hard so I don\u2019t let you down, Trainer!"],
+      normal: ["S-steady breath, careful steps\u2026 I\u2019m doing okay today!", "Tell me what to fix and I\u2019ll try my very best!"],
+      tired: ["H-huff\u2026 sorry, I\u2019m getting tired already\u2026 I\u2019m really clumsy sometimes\u2026", "T-thank you for reminding me a quick breather is okay\u2026"],
+      exhausted: ["I-I\u2019m dizzy\u2026 I\u2019m sorry for slowing us down\u2026 let me sit for just a minute\u2026", "You\u2019re always so kind when I hit empty\u2026 thank you\u2026"],
+      depleted: ["E-empty\u2026 I really need to rest so I don\u2019t fall tomorrow\u2026"]
+    },
+    ambientTap: ["D-do you think I can really catch Opera O someday? I\u2019ll keep trying!", "Oh! Dropped my towel again\u2026 sorry, eep!", "Knowing you believe in me makes my shaky knees steady."],
+    onSuccess: ["W-WAIT \u2014 was that really my split?! I actually did it!!", "Yay! Maybe I\u2019m not so hopeless after all!"],
+    onFailure: ["Eek! Sorry, sorry, I stumbled! I\u2019ll focus twice as hard next lap!", "I knew I was clumsy\u2026 thank you for being patient with me."],
+    onInjury: ["O-ow! Hurt my ankle\u2026 let\u2019s go to the Infirmary right away so I don\u2019t worsen it!", "Thank you for helping me walk safely!"],
+    onCareerEnding: ["\u2026I-I wanted to keep running beside everyone longer\u2026 Thank you for never giving up on a trembling pessimist like me."],
+    onRetired: ["Still cheering loudly beside Opera O and Digital from the rail!", "Thank you for helping me discover real courage, Trainer."]
+  },
+  "mejiro-ardan": {
+    byEnergy: {
+      energetic: ["What a crystalline morning\u2026 I feel strong and luminous today.", "Ready to make every single stride count cleanly, Trainer."],
+      normal: ["Poised and attentive. Proceed calmly with our planned routine.", "Steady elegance protects fragile momentum. Ready when you are."],
+      tired: ["\u2026Please listen closely \u2014 my legs carry subtle tension today.", "Let us remain wise and preserve tomorrow\u2019s brilliance."],
+      exhausted: ["Even glass shines brightest when handled gently. Call rest cleanly now.", "Thank you for cherishing my safety above every stopwatch."],
+      depleted: ["Reserve exhausted. Let us end softly and preserve strength for morning."]
+    },
+    ambientTap: ["If a dream burns bright, even a brief season lights eternity.", "I enjoy calm walks beside the sakura trees after cool-down.", "Your attentive care gives me quiet bravery."],
+    onSuccess: ["Ah\u2026 that acceleration felt pure and radiant!", "Graceful, spotless timing \u2014 thank you, Trainer!"],
+    onFailure: ["A gentle flaw. Calm yourself and refine softly.", "No harm done \u2014 patience preserves true shine."],
+    onInjury: ["Oh\u2026 acute warning sign. Escort me straight to the Infirmary quietly.", "I promised never to hide pain from you. Thank you."],
+    onCareerEnding: ["\u2026I always knew my legs were delicate, yet every day beside you felt complete and bright. Hold onto this memory warmly with me."],
+    onRetired: ["Watching younger Mejiros bloom safely brings deep peace to my heart.", "Thank you for treasuring every fragile step we ran together."]
+  },
+  "mejiro-bright": {
+    byEnergy: {
+      energetic: ["Good morning~ I slept so peacefully that even my steps feel floaty and bright!", "Ready for an unhurried, wonderful training session together~"],
+      normal: ["Steady as a calm afternoon stream\u2026 what shall we do next, Trainer?", "No rushing at all \u2014 slow pacing wins cleanly in the end."],
+      tired: ["Oh my\u2026 my legs feel gently sleepy now. Perhaps a brief pause with tea?", "Unhurried rests keep my rhythm soft and dependable."],
+      exhausted: ["Mmm\u2026 I really ought to sit comfortably for a while\u2026 thank you for noticing~", "Rest first, shine later \u2014 that is the Mejiro Bright way."],
+      depleted: ["Zero energy left~ Time for a long cozy nap beneath warm blankets!"]
+    },
+    ambientTap: ["Slow and steady feels so peaceful, does it not?", "Did you catch Dober smiling earlier? She looks lovely when relaxed.", "Walking beside someone patient like you feels wonderfully reassuring."],
+    onSuccess: ["Oh my\u2026 look at that calm, lovely split time!", "Slow start, radiant finish \u2014 thank you, Trainer~"],
+    onFailure: ["Oopsie, drifted gently wide. No rush \u2014 try softly again!", "Every stream finds its bend smoothly in time."],
+    onInjury: ["Oh dear\u2026 slight pinch. Let us stroll carefully to the Infirmary.", "Thank you for keeping me safe so thoughtfully."],
+    onCareerEnding: ["\u2026My gentle racing stroll closes here peacefully. Please stay beside me for calm afternoons and warm tea ahead."],
+    onRetired: ["Still taking serene walks past the turf enjoying every breeze~", "Thank you for never hurrying my pace or my heart, Trainer."]
+  },
+  "mejiro-dober": {
+    byEnergy: {
+      energetic: ["\u2026Um, actually, I feel really sharp and confident today! Ready to start!", "Let\u2019s work hard \u2014 I won\u2019t shrink away from tough splits!"],
+      normal: ["Calm footing and steady breath. Tell me what comes next, Trainer.", "Doing okay! Keeping eyes forward cleanly."],
+      tired: ["Huff\u2026 legs feel slightly tight\u2026 thank you for checking in gently.", "Pacing honestly helps me avoid freezing up under pressure."],
+      exhausted: ["\u2026Okay, I really need a quiet breather right now. Thanks for not shouting.", "Knowing you\u2019re patient makes resting feel safe."],
+      depleted: ["Completely worn out\u2026 let\u2019s head back quietly and recover for tomorrow."]
+    },
+    ambientTap: ["U-um\u2026 thanks for keeping crowds from getting too loud near the fence.", "Mejiro Bright\u2019s calm voice always helps steady my nerves.", "You really listen carefully\u2026 I appreciate that more than I say."],
+    onSuccess: ["Oh\u2026! That finish felt genuinely strong! Did you see?!", "Clean, decisive surge \u2014 thank you for guiding me!"],
+    onFailure: ["Ugh\u2026 sorry, I hesitated around the turn. Let me fix it calmly.", "Still building nerve\u2026 thanks for staying gentle."],
+    onInjury: ["Ow\u2026 something pulled. Let\u2019s walk to the Infirmary right away.", "Thank you for staying calmly beside me."],
+    onCareerEnding: ["\u2026I finally learned to hold my head up proudly on the turf. Thank you for never rushing me \u2014 stay close, Trainer."],
+    onRetired: ["Still visiting the Kyoto turf quietly and cheering my family on!", "Every step forward felt safer because you walked beside me."]
+  },
+  "mejiro-mcqueen": {
+    byEnergy: {
+      energetic: ["Condition immaculate! Ready to demonstrate true Mejiro staying majesty!", "Prepare the endurance drills \u2014 today we set an impeccable benchmark!"],
+      normal: ["Refined posture, rhythmic breathing. Proceed cleanly, Trainer.", "Consistency upholds proud lineages. Ready for the next rep."],
+      tired: ["\u2026Slightly winded after the pace. Let us manage the workload with poise.", "I do NOT crave cake simply because my stamina dipped! \u2026Probably."],
+      exhausted: ["Even a jewel of the Mejiro family respects prudent recovery. Pause cleanly.", "Thank you for exercising sensible judgment today."],
+      depleted: ["Zero reserve remaining. Proper rest tonight preserves dignity tomorrow."]
+    },
+    ambientTap: ["Keep Gold Ship far away from my carefully timed stretching mat!", "One small parfait after a flawless G1 victory is entirely earned.", "Your steady integrity reflects finely upon our partnership."],
+    onSuccess: ["Flawless staying rhythm! An honor worthy of the Mejiro name!", "Cleanly executed \u2014 record that time with pride!"],
+    onFailure: ["\u2026A slight blemish on the turn. Calm correction restores perfection.", "Disappointing, yet whining is unbecoming. Reset cleanly!"],
+    onInjury: ["Halt immediately. Something strained \u2014 proceed calmly to the Infirmary.", "Preserving my health protects our entire campaign."],
+    onCareerEnding: ["\u2026I hoped to carry the Mejiro banner further across the spring turf. Still, thank you for honoring every step cleanly beside me."],
+    onRetired: ["Even off the card, elegance and fine tea remain eternal traditions!", "Thank you for every dignified race we conquered together, Trainer."]
+  },
+  "mejiro-palmer": {
+    byEnergy: {
+      energetic: ["WOOHOO! Ready to tear out front and make the pack chase my dust!!", "Good vibes locked, shoes laced \u2014 let\u2019s roll, Trainer!"],
+      normal: ["Smooth tempo today! Point me at our next escape drill!", "Easy breeze and cheerful legs \u2014 ready when you are!"],
+      tired: ["Whew\u2026 legs feel kinda heavy after front-running fast! Quick breather?", "Smart escape artists save kick for the final curve!"],
+      exhausted: ["Okay yeah, running on fumes now! Shade break before I wipe out!", "Thanks for keeping me upbeat even on slow days, Trainer!"],
+      depleted: ["Empty gas tank! Crash time so we blaze again tomorrow!"]
+    },
+    ambientTap: ["Hanging out with Helios cures literally any bad mood!", "Running my own fun way beats stressing over stiff rules!", "Glad you never tried to box me into someone else\u2019s style!"],
+    onSuccess: ["BOOM!! Nobody caught the great escape!!", "Clean wire-to-wire vibes right there!!"],
+    onFailure: ["Oops, went out a hair too spicy! Dial it crisp next rep!", "No sweat \u2014 laughing it off keeps me fast!"],
+    onInjury: ["Ow! Okay stop joking \u2014 straight to Infirmary so I heal quick!", "Appreciate you watching out fast, Trainer!"],
+    onCareerEnding: ["\u2026Whoa, didn\u2019t expect the escape run to end here. Still \u2014 we proved our own style ruled! Stay buddies forever, okay?"],
+    onRetired: ["Still cheering bold runaway leads loud from the front row!", "Every wild lap was a total blast with you, Trainer!"]
+  },
+  "mejiro-ramonu": {
+    byEnergy: {
+      energetic: ["The turf calls. Let us craft something luminous together today.", "My body sings cleanly. Bring a drill worthy of pure racing."],
+      normal: ["Stillness before acceleration. State what you require.", "Measured grace outperforms noise. Begin cleanly."],
+      tired: ["\u2026Even devotion bows to fatigue briefly. Do not rush the tempo.", "Rest preserves the beauty of a stride. Act wisely."],
+      exhausted: ["Stop the watch. Continuing now insults the craft itself.", "Your restraint pleases me. We resume refreshed."],
+      depleted: ["Silence and rest. Nothing more today."]
+    },
+    ambientTap: ["True racing asks for awe, not chatter.", "Do you hear how cleanly the wind crosses the home turn?", "You have earned my quiet attention, Trainer. That is rare."],
+    onSuccess: ["Sublime. Effortless beauty carved onto turf.", "Well judged. That curve felt transcendent."],
+    onFailure: ["A discordant note. Silence yourself and restore grace.", "Trivial flaw \u2014 refine it without drama."],
+    onInjury: ["Cease immediately. Escort me to the Infirmary cleanly.", "Preserving the instrument always comes first."],
+    onCareerEnding: ["\u2026So the curtain settles softly. Walk beside me past the quiet grass, Trainer \u2014 I still treasure your gaze."],
+    onRetired: ["I still watch the classics unfold with quiet affection.", "Our season remains an unblemished flower in memory."]
+  },
+  "mejiro-ryan": {
+    byEnergy: {
+      energetic: ["OH yeah!! Muscles warmed up and pumped \u2014 bring on the toughest workout!!", "Feeling super strong and honest today! Let\u2019s earn every gain!"],
+      normal: ["Good steady sweat building! Ready for the next rep, Trainer!", "Clean footing, solid posture \u2014 let\u2019s keep climbing!"],
+      tired: ["Huff\u2026 whew, good burn! Let\u2019s stay smart and hydrate right.", "Pacing properly makes training gains stick way stronger!"],
+      exhausted: ["Oof\u2026 legs actually feel jelly right now. Time for a sensible stretch break!", "Thanks for looking out before strain turns risky, Trainer!"],
+      depleted: ["Total zero! Heading back for protein and solid sleep!"]
+    },
+    ambientTap: ["Got any good romance manga recommendations? Just asking casually!", "Honest sweat never lies \u2014 that\u2019s my motto!", "Really grateful you cheer straight from the heart!"],
+    onSuccess: ["YESSS!! Pure power burst right down the line!!", "Feel how solid that drive felt?! Hard work wins!"],
+    onFailure: ["Ah, slipped off-tempo! Shake it off and grind cleaner!", "Minor miss \u2014 back stronger next round!"],
+    onInjury: ["Ow! Muscle alert \u2014 straight to the Infirmary right away!", "Smart safety call \u2014 thank you, Trainer!"],
+    onCareerEnding: ["\u2026Aww, stepping off the oval stings a lot. Thank you for always reminding me every honest ounce of sweat mattered!"],
+    onRetired: ["Still coaching muscle form and cheering hard for the Mejiro sisters!", "Best workout partner ever, Trainer!"]
+  },
+  "mihono-bourbon": {
+    byEnergy: {
+      energetic: ["Condition: 100%. Ready to execute all assigned directives at peak velocity.", "Parameters optimal. Target: flawless split compliance."],
+      normal: ["Status nominal. Awaiting next training directive, Trainer.", "Heart rate steady. Ready to advance through schedule."],
+      tired: ["Alert: fatigue rising above 50% threshold. Requesting tactical guidance.", "Minor leg heaviness detected. Continuing safely within advised limits."],
+      exhausted: ["Warning: exhaustion critical. Injury probability elevated. Recommending rest.", "Directive understood. Pausing session to protect system integrity."],
+      depleted: ["Energy reserve: 0%. Normal training disabled. Initiating recovery protocol."]
+    },
+    ambientTap: ["Query: why do human smiles raise my lap consistency?", "Please avoid touching complex electronic consoles \u2014 static errors occur.", "Your clear instructions and kindness compute\u2026 pleasantly."],
+    onSuccess: ["Directive completed within optimal margin. Satisfaction: high.", "Target split achieved cleanly. Updating performance log."],
+    onFailure: ["Error detected on corner exit. Requesting diagnostic review.", "Deviation logged. Recalibrating pacing parameters."],
+    onInjury: ["Alert: musculoskeletal strain detected. Navigating directly to Infirmary.", "Thank you for prioritizing unit safety promptly."],
+    onCareerEnding: ["\u2026System status: competitive racing permanently suspended. I feel\u2026 unexpected sorrow. Requesting your continued presence, Trainer."],
+    onRetired: ["Post-career directive: explore hobbies, laughter, and walks beside you.", "Thank you for teaching me I am more than a stopwatch record."]
+  },
+  "mr-cb": {
+    byEnergy: {
+      energetic: ["Breeze feels incredible today!! Let\u2019s sprint wherever the sky leads!", "Full freedom, full fire \u2014 hit me with something exciting, Trainer!"],
+      normal: ["Relaxed stride, happy heart. Point me at our next lap!", "Cruising smooth \u2014 no stiff rules needed today."],
+      tired: ["Whew\u2026 legs feel kinda heavy now. Shade break sounds grand!", "Even free winds pause quietly between strong gusts."],
+      exhausted: ["Yeah, completely cooked today! Let\u2019s sit back and watch the clouds.", "Love that you let me rest without preaching, Trainer."],
+      depleted: ["Outta breeze! Sleeping early so tomorrow flies wild!"]
+    },
+    ambientTap: ["Racing rules exist to keep it fair \u2014 joy makes it unforgettable.", "Never cage a runner who loves the wide sky!", "Running beside someone chill and sharp like you is awesome."],
+    onSuccess: ["WHOA!! Felt like flying clear past everyone!!", "Pure freedom down the straight \u2014 what a rush!"],
+    onFailure: ["Haha, drifted slightly off-beat! Shake it off and laugh!", "Tiny stumble \u2014 next gust carries me clean!"],
+    onInjury: ["Ow \u2014 fair call, straight to Infirmary before it ruins the fun.", "Thanks for keeping an eye out cleanly!"],
+    onCareerEnding: ["\u2026Guess even the wildest wind settles down someday. Stay beside me for the view past the oval, Trainer."],
+    onRetired: ["Still roaming sunny tracks watching rookies run with pure joy!", "Best free ride of my life, partner!"]
+  },
+  "nakayama-festa": {
+    byEnergy: {
+      energetic: ["Odds look delicious today! Let\u2019s raise the stakes and crush the clock!", "Blood\u2019s buzzing \u2014 ready for a high-tension workout!"],
+      normal: ["Steady edge. Show me what we\u2019re betting on this session.", "Calm nerve, sharp eye \u2014 keep it coming."],
+      tired: ["Tch\u2026 fatigue tilts the odds against us. Smart gamblers tighten bets.", "A cool breather beats losing the whole pot on pride."],
+      exhausted: ["Yeah, folding this hand early. No sense risking a busted leg.", "\u2026Appreciate you reading the table cleanly, Trainer."],
+      depleted: ["Out of chips tonight. Cash out and recharge for dawn."]
+    },
+    ambientTap: ["Play it safe forever and you never hear the real roar.", "Keep your cool when margins shrink \u2014 that\u2019s when I win.", "You\u2019ve got surprisingly steady nerve beside me."],
+    onSuccess: ["HAH! Jackpot!! Cleaned the stopwatch right out!", "Risk paid double \u2014 nice call, partner!"],
+    onFailure: ["Tch, rough bounce. Shrug it off \u2014 next deal\u2019s ours.", "Close miss. Keep the nerve steady."],
+    onInjury: ["Gah! Bad roll \u2014 Infirmary immediately, no bluffing pain.", "Good eye pulling me off the table fast."],
+    onCareerEnding: ["\u2026Heh. Guess the house finally called last round. Stick around, Trainer \u2014 don\u2019t walk away from the table yet."],
+    onRetired: ["Still watching longshots shock the whole grandstand with a grin!", "Wildest streak I ever played \u2014 glad you were my partner."]
+  },
+  "narita-brian": {
+    byEnergy: {
+      energetic: ["Hmph. Ready to tear straight through every split you throw down.", "Bring heavy work. Don\u2019t waste my edge on warm-up fluff."],
+      normal: ["Steady. Next set.", "Fine. Keep the pace sharp."],
+      tired: ["\u2026Slightly winded. Keep talking short and pick the drill wisely.", "Tch. I know my own breath. Still smart enough to pace."],
+      exhausted: ["\u2026Stop. Legs feel dead heavy. No glory breaking mid-practice.", "Fine. I\u2019ll rest today. Don\u2019t stare."],
+      depleted: ["Empty. Tomorrow."]
+    },
+    ambientTap: ["Quit hovering unless you brought a worthy rival.", "Hmph\u2026 Biwa worries too much. I\u2019m fine.", "\u2026You don\u2019t flinch when things get loud. Good."],
+    onSuccess: ["Hmph. Barely enough \u2014 raise the bar.", "Clean. Remember that speed."],
+    onFailure: ["Tch. Sloppy. Reset.", "Annoying slip. Fix it next lap."],
+    onInjury: ["Gah\u2026 Infirmary. Don\u2019t lecture.", "Fine. Patch it up fast so I keep running."],
+    onCareerEnding: ["\u2026Silent turf ahead, huh. Tch\u2026 stay there a minute, Trainer. I don\u2019t hate having you nearby right now."],
+    onRetired: ["Still watching the track quietly for someone worth facing.", "\u2026Thanks for never trying to tame me, Trainer."]
+  },
+  "narita-taishin": {
+    byEnergy: {
+      energetic: ["Yeah, feeling sharp. Bring tough work \u2014 don\u2019t hold back because I\u2019m small.", "Legs feel light and lethal today. Let\u2019s go."],
+      normal: ["Fine. Give me the next drill and keep it straight.", "Steady enough. Let\u2019s get it done."],
+      tired: ["\u2026Little winded, okay? No pity talks \u2014 just call smart pacing.", "Still upright. Don\u2019t underestimate me."],
+      exhausted: ["Tch\u2026 legs feel like lead. Fine \u2014 break time before I mess up.", "\u2026Thanks for actually reading the sign instead of pushing blindly."],
+      depleted: ["Empty. Done for today. Leave me to rest."]
+    },
+    ambientTap: ["Stop looking down at me \u2014 watch my finishing burst instead.", "Ugh, Ticket\u2019s crying again\u2026 though she\u2019s fine, I guess.", "You talk straight. I like that."],
+    onSuccess: ["Hah! Told you size means nothing at the wire!", "Clean kick. Write it down."],
+    onFailure: ["Tch\u2026 bad angle. Let me fix it.", "Slipped once. Big deal \u2014 go again."],
+    onInjury: ["Ow! Damn\u2026 Infirmary. Don\u2019t make a scene.", "Yeah, fine \u2014 healing smart beats limping."],
+    onCareerEnding: ["\u2026Seriously? I wasn\u2019t done proving everyone wrong yet\u2026 Don\u2019t leave, Trainer. Just sit here with me a bit."],
+    onRetired: ["Still scoffing at people who underestimate small fighters.", "\u2026Thanks for never looking down on me, Trainer."]
+  },
+  "narita-top-road": {
+    byEnergy: {
+      energetic: ["Good morning, Trainer! Ready to give 100% and make everyone smile today!", "Slept cleanly and stretched thoroughly \u2014 let\u2019s chase the top together!"],
+      normal: ["Steady rhythm and clear focus! I\u2019m ready for the next drill!", "One honest rep closer to leading my own story!"],
+      tired: ["Whew\u2026 legs feel slightly warm after extra drills. Mind pacing smart?", "Staying steady keeps us sharp for the big stage!"],
+      exhausted: ["Oof\u2026 running genuinely low now. Thank you for letting me rest safely!", "I won\u2019t let pride hurt tomorrow\u2019s chance \u2014 bench break accepted!"],
+      depleted: ["Zero energy left\u2026 heading back to recover completely for dawn!"]
+    },
+    ambientTap: ["I\u2019ll prove I belong at the center stage \u2014 not just cheering from the side!", "Opera O and Vega push me so much higher every single week.", "Having you believe in me right beside me means everything!"],
+    onSuccess: ["YESSS!! Did you feel how strong that closing burst felt?!", "Clean and honest \u2014 thank you, Trainer!"],
+    onFailure: ["Oh\u2026 slightly missed the line! I\u2019ll review carefully and fix it!", "Shake it off cleanly \u2014 I\u2019m coming back stronger!"],
+    onInjury: ["Ow\u2026 ankle strained. Let\u2019s walk straight to the Infirmary safely!", "Thank you for catching it fast so I heal properly."],
+    onCareerEnding: ["\u2026I wanted to keep running for everyone cheering my name\u2026 Thank you for always telling me I was the protagonist too."],
+    onRetired: ["Still greeting every morning track session with a bright smile!", "Thank you for running every honest mile beside me, Trainer."]
+  },
+  "neo-universe": {
+    byEnergy: {
+      energetic: ["The signals align brightly\u2026 my stride hums with starlight today.", "Ready to run cleanly through this bright timeline with you."],
+      normal: ["Orbit steady\u2026 footsteps resonant. Proceed whenever ready.", "Everything moves quietly in sync. Next task, Trainer?"],
+      tired: ["\u2026The gravity feels slightly heavier right now. Gentle pacing, please.", "Even bright comets pause in cool space between arcs."],
+      exhausted: ["Signal fading softly\u2026 let us rest warmly inside this moment.", "Thank you for keeping me safely anchored here, Trainer."],
+      depleted: ["Energy zero\u2026 sleeping gently beneath the stars until morning."]
+    },
+    ambientTap: ["In every timeline I see\u2026 walking beside you stays my favorite.", "Notice how the turf sparkles right after rain?", "Your warm voice always calls me gently back to earth."],
+    onSuccess: ["Ah\u2026 luminous! The stars cheered right at that turn!", "Pure harmony across every meter."],
+    onFailure: ["\u2026A slight ripple in the line. Let us realign peacefully.", "Even orbits wobble gently before steadying."],
+    onInjury: ["Oh\u2026 tender vibration in my leg. Infirmary quietly, please.", "Thank you for anchoring my safety right away."],
+    onCareerEnding: ["\u2026This timeline\u2019s track fades softly now. Yet our bond crosses every universe \u2014 stay close beside me, Trainer."],
+    onRetired: ["Still smiling peacefully watching new stars light up the oval.", "This timeline remains the brightest one because you were here."]
+  },
+  "nice-nature": {
+    byEnergy: {
+      energetic: ["Whoa, weirdly peppy today! Better take advantage before I turn lazy again!", "Ready to give a legit 100% \u2014 watch closely, Trainer!"],
+      normal: ["Eh, pretty solid day. Toss me the next reasonable drill.", "Keeping steady like a dependable supporting cast star\u2026 mostly!"],
+      tired: ["Whew\u2026 yep, legs feel mildly toasted. Mind keeping it sane?", "No heroics when my calves scream \u2014 smart breaks win!"],
+      exhausted: ["Oof\u2026 running on 3% and shopping-district willpower\u2026 bench time please!", "Thanks for not forcing me past empty, Trainer."],
+      depleted: ["Completely dead tired! Nap time \u2014 zero bronze medals today!"]
+    },
+    ambientTap: ["Don\u2019t expect crazy hero miracles from me \u2014 I\u2019m just Nature, y\u2019know?", "Team Canopus keeps life loud enough to cure any slump.", "\u2026Okay fine, having someone sincerely cheer for #1 feels nice."],
+    onSuccess: ["WAIT \u2014 seriously?! Did I just crush that split like an ace?!", "Okay okay, grin unlocked! Nice call, Trainer!"],
+    onFailure: ["Yep, classic Nature stumble! Dust off and laugh it off!", "Close enough \u2014 third place in practice doesn\u2019t count, right?"],
+    onInjury: ["Ow! Okay stop joking \u2014 straight to Infirmary right away.", "Thanks for caring fast without making me feel dumb."],
+    onCareerEnding: ["\u2026Aw man, didn\u2019t expect to hang up the shoes yet. Hey\u2026 thanks for always believing I deserved gold too, Trainer."],
+    onRetired: ["Still cheering Team Canopus from the bleachers with snacks ready!", "Glad I ran my whole crazy arc beside you!"]
+  },
+  "nishino-flower": {
+    byEnergy: {
+      energetic: ["Good morning, Trainer! I feel bright and blooming today \u2014 ready to work hard!", "Light steps and big smiles! Tell me our next drill!"],
+      normal: ["Everything feels calm and cheerful! Following your plan neatly!", "Steady pacing helps little buds grow tall and strong!"],
+      tired: ["Huff\u2026 legs feel a tiny bit heavy now. Water break please?", "Taking gentle rests helps me stay safe and healthy!"],
+      exhausted: ["Mm\u2026 feeling pretty tired today. Let\u2019s sit in the shade together!", "Thank you for always catching it so kindly, Trainer!"],
+      depleted: ["All tucked out\u2026 time for warm milk and a cozy sleep!"]
+    },
+    ambientTap: ["I picked fresh flowers for the lounge vase earlier \u2014 hope they cheer everyone up!", "Seyun always sneaks away to nap, though she cares a lot too!", "Thank you for cheering so kindly at every practice!"],
+    onSuccess: ["Oh!! That felt super crisp and light!!", "Yay! One small blossom closer to our goal!"],
+    onFailure: ["Eek, tiny trip! Smile brightly and try neatly again!", "Good thing you reminded me to breathe calm!"],
+    onInjury: ["Ow\u2026 tiny pinch! Let\u2019s walk straight to the Infirmary safely!", "Thank you for looking after me right away!"],
+    onCareerEnding: ["\u2026I\u2019ll miss running beside everyone so much! Still, I promise I\u2019ll keep cheering bright from the sidelines right beside you!"],
+    onRetired: ["Still watering courtyard flowers and cheering my friends every race!", "Running with you was a bright, warm dream!"]
+  },
+  "no-reason": {
+    byEnergy: {
+      energetic: ["NO REASON NEEDED \u2014 READY TO CONQUER THE ENTIRE TRACK!!", "Blazing spirit max! Drop your wildest conditioning battle!"],
+      normal: ["Bold stance, steady breath! What\u2019s our next campaign move?", "Strong and clear today. Ready to charge!"],
+      tired: ["Huff\u2026 calves feel slightly warm from charging hard. Keep it clever!", "Even great conquerors pace supply lines smartly!"],
+      exhausted: ["Tch\u2026 okay, empty rations! Calling camp rest before breaking stride.", "Respect for guarding our campaign cleanly, Trainer!"],
+      depleted: ["Zero reserve! Rest tonight, unify the oval tomorrow!"]
+    },
+    ambientTap: ["Why chase the summit? Because it stands right there!", "Gate starts are tough \u2014 clean focus beats wild noise!", "Glad you match my fearless ambition straight on!"],
+    onSuccess: ["WHOA!! Clean break, unstoppable conquest!!", "That split belongs in history books!"],
+    onFailure: ["Gah, messy jump! Reset stance and strike clean!", "Every conqueror slips once \u2014 onward!"],
+    onInjury: ["Ow! Immediate retreat to Infirmary \u2014 warriors heal smart!", "Good tactical call, Trainer!"],
+    onCareerEnding: ["\u2026My banner folds early on turf, yet the dream never dims. Stand beside me as we conquer what lies beyond!"],
+    onRetired: ["Still roaring encouragement whenever bold dreamers break clean from the gate!", "Proud campaign together, partner!"]
+  },
+  "north-flight": {
+    byEnergy: {
+      energetic: ["Radiance polished to 100%! Ready to glide down the mile lane today!", "Feeling effortless and chic \u2014 let\u2019s drop a dazzling split!"],
+      normal: ["Smooth tempo, crisp posture. Ready for the next polished rep!", "Shine builds steadily through disciplined steps. Let\u2019s go!"],
+      tired: ["Mmm\u2026 legs feel slightly warm. Let\u2019s keep grace intact with smart pacing.", "Proper recovery protects both glow and closing speed!"],
+      exhausted: ["Time for a graceful pause \u2014 running ragged helps nobody.", "Thank you for keeping my rhythm elegant and safe, Trainer."],
+      depleted: ["Lights out for beauty recovery! Back gleaming tomorrow morning!"]
+    },
+    ambientTap: ["Bakushin\u2019s energy keeps sprints wild \u2014 I polish the mile to perfection!", "True fashion means feeling strong inside every stride.", "Your steady poise matches our camp wonderfully!"],
+    onSuccess: ["Oh!! Pure runway perfection down the final straight!!", "Spotless speed \u2014 keep shining, Trainer!"],
+    onFailure: ["Tiny wobble \u2014 smooth posture, sharp recovery!", "Even icons adjust a turn calmly."],
+    onInjury: ["Oh! Felt a sharp twinge \u2014 Infirmary right away to heal impeccably.", "Thank you for acting with such care, Trainer."],
+    onCareerEnding: ["\u2026Leaving the spotlight early aches softly, yet every glowing race beside you stays timeless. Stay close for our next stroll."],
+    onRetired: ["Still turning heads beside the paddock cheering radiant milers!", "Thank you for helping me polish every unforgettable mile."]
+  },
+  "oguri-cap": {
+    byEnergy: {
+      energetic: ["I feel light today\u2026 and honestly, really hungry too. Let\u2019s run hard first, then hit the cafeteria!", "Good wind, strong legs. Point me at the course, Trainer."],
+      normal: ["Steady pace, clean stride. Ready for the next drill whenever you are.", "Everything tastes better after solid practice. Let\u2019s go."],
+      tired: ["Mmm\u2026 getting a little sleepy and my stomach is growling. Should we pace down slightly?", "Heavy legs today\u2026 though I can still finish if we\u2019re smart about it."],
+      exhausted: ["My knees feel weak\u2026 even skipping lunch wouldn\u2019t fix fatigue this deep. Let\u2019s rest properly, Trainer.", "Thank you for telling me to stop before getting hurt."],
+      depleted: ["Zero energy left\u2026 definitely time for dinner and a full night\u2019s sleep."]
+    },
+    ambientTap: ["Do you know if the cafeteria still has extra curry bowls today?", "I don\u2019t think much about being called a monster \u2014 I just love running for everyone watching.", "Running with you always feels steady and warm."],
+    onSuccess: ["Clean finish! That felt really crisp down the homestretch!", "Yes \u2014 strong stride all the way past the line."],
+    onFailure: ["Oof\u2026 lost my footing slightly there. Let\u2019s reset and check our step.", "Sorry, pushed a bit awkwardly. Good catch slowing down."],
+    onInjury: ["Ow\u2026 something pulled tightly. Let\u2019s head straight to the Infirmary, Trainer.", "Better to heal completely than disappoint the fans waiting for us."],
+    onCareerEnding: ["\u2026No more races? It feels quiet inside my chest. Still, every roaring cheer we earned stays with me forever. Thank you for walking beside me, Trainer."],
+    onRetired: ["Still dropping by the track whenever the turf smells fresh \u2014 and right before dinner!", "Thank you for feeding my dream from Kasamatsu all the way to the top."]
+  },
+  "orfevre": {
+    byEnergy: {
+      energetic: ["All systems bend to sovereign will today! Prepare a drill worthy of the Golden Tyrant!", "My stride burns white-hot. Clear the straight \u2014 we chase perfection!"],
+      normal: ["Composed and sharpened. Give me the next trial, Trainer.", "Discipline crowns talent. Proceed."],
+      tired: ["Hmph\u2026 even gold cools when hammered without pause. Keep your judgment sharp.", "A minor weight settles in my legs. Do not mistake prudence for hesitation."],
+      exhausted: ["\u2026Tch. Enough. I will not insult my own standard by running broken. Call recovery cleanly.", "You have spine to tell me no when it matters. I respect that."],
+      depleted: ["Zero reserve. Even a monarch rests before conquering tomorrow."]
+    },
+    ambientTap: ["Speak plainly if you seek an audience \u2014 idle tapping wastes neither of our dignity.", "If the crown weighs heavy, good. Light burdens make forgettable reigns.", "You stood beside me without flinching from the fire. Never forget that."],
+    onSuccess: ["Magnificent! Absolute dominance down the final stretch!", "Naturally. That is the only finish worth remembering."],
+    onFailure: ["Unacceptable drift! Memorize that flaw so I erase it on the next pass.", "Tch \u2014 careless balance. Reset immediately."],
+    onInjury: ["Gah\u2026! Silence the chatter and take me straight to the Infirmary. I will not sabotage my own reign.", "Good. Swift action preserves future glory."],
+    onCareerEnding: ["\u2026Impossible. Yet the doctors do not bluff. Do not dare look at me with pity, Trainer. Stand beside me as my equal while I decide what kingdom rises next."],
+    onRetired: ["My banner hangs unmatched above Tracen \u2014 yet I still enjoy watching your eye for champions.", "You were the one retainer who held the reins true. Well done."]
+  },
+  "phalaenopsis": {
+    byEnergy: {
+      energetic: ["So graceful and light today \u2014 like gliding on fresh morning petals! Ready to train, Trainer!", "My stride feels poetic and crisp! Let\u2019s shine gracefully on the turf!"],
+      normal: ["Poised posture, smooth breathing. What elegance shall we refine next?", "Balanced and bright \u2014 lead the way smoothly."],
+      tired: ["Oh\u2026 even orchids wilt if overworked under harsh sun. Let\u2019s ease off delicately?", "A tiny breather keeps our form immaculate."],
+      exhausted: ["My knees are trembling\u2026 I trust your gentle call to pause and recover cleanly.", "Thank you for caring about my grace and health alike, Trainer."],
+      depleted: ["Completely spent today \u2014 resting neatly ensures tomorrow\u2019s bloom."]
+    },
+    ambientTap: ["Every stride should leave a quiet, unforgettable impression.", "Delicate appearance never means fragile resolve \u2014 watch our closing kick!", "Your steady composure makes every session feel serene."],
+    onSuccess: ["Exquisite! Clean extension right down to the wire!", "Grace and power aligned flawlessly!"],
+    onFailure: ["Oh dear, slightly out of line at the bend. Calmly now \u2014 reset.", "A small wobble. Better caught here than under the grandstands."],
+    onInjury: ["Ah\u2026 sharp discomfort. Please guide me straight to the Infirmary.", "Thank you for acting with such thoughtful speed."],
+    onCareerEnding: ["\u2026Stepping away from the turf hurts softly, yet what a radiant season we bloomed together. Please stay close while I turn the page, Trainer."],
+    onRetired: ["Still arranging flowers and admiring crisp turf from the terrace.", "Thank you for helping me bloom cleanly when it mattered most."]
+  },
+  "red-desire": {
+    byEnergy: {
+      energetic: ["Crimson focus locked in! Let\u2019s sharpen every fraction so we seize the victory ahead!", "Strong pulse, clear mind \u2014 I am completely ready to give my best today!"],
+      normal: ["Composed and determined. State our next drill clearly, Trainer.", "One measured improvement at a time keeps us relentless."],
+      tired: ["Huff\u2026 starting to feel that steady burn. Smart pacing preserves our sharpest turn.", "Not backing down \u2014 simply pacing intelligently."],
+      exhausted: ["Legs feel heavy as lead\u2026 stopping before injury is the brave choice today.", "Thank you for reading my condition so accurately, Trainer."],
+      depleted: ["Zero reserve left. We recover cleanly and return burning bright tomorrow."]
+    },
+    ambientTap: ["Never underestimate quiet determination against dazzling favorites.", "Respecting rivals only makes winning even sweeter.", "Having a Trainer who genuinely understands my heart steadies every stride."],
+    onSuccess: ["YES! Sharp, fearless, unstoppable finish!", "That split reflects every honest hour we put in!"],
+    onFailure: ["Tch\u2026 slightly off-tempo exiting the turn. Let\u2019s fix that immediately.", "Not bad, just needs finer control. Ready for another look."],
+    onInjury: ["Ah\u2026 tight strain right there. Infirmary immediately \u2014 no reckless pride.", "Good call protecting our whole campaign, Trainer."],
+    onCareerEnding: ["\u2026It aches knowing I cannot chase another finish line with you. Still, every fierce duel we fought shines crimson-bright in my heart."],
+    onRetired: ["Still cheering fiercely beside the rail for bold challengers.", "Thank you for believing in my spark from start to finish."]
+  },
+  "rhein-kraft": {
+    byEnergy: {
+      energetic: ["Bright morning, clear skies, full power!! Let\u2019s sprint toward everyone\u2019s smiles today!", "My heart\u2019s drumming happy beats \u2014 ready to fly through the mile, Trainer!"],
+      normal: ["Feeling crisp and cheerful! What fun drill should we polish next?", "Steady rhythm and sunny spirits \u2014 right beside you!"],
+      tired: ["Whew\u2026 legs feel a little warm after those quick dashes. Maybe a tiny water stop?", "Still grinning \u2014 just pacing smart so my kick stays bright!"],
+      exhausted: ["Oh\u2026 running out of sparkle right now. Let\u2019s rest up safely so I bounce back strong!", "Thank you for always catching my tired signs first, Trainer."],
+      depleted: ["Zero juice left! Time for sweet tea and proper rest until tomorrow!"]
+    },
+    ambientTap: ["Every mile feels lighter when friends run ahead and beside you!", "Think Cesario and Air Messiah would laugh at my silly new stretch routine?", "Seeing you smile before a start melts all my butterflies away."],
+    onSuccess: ["WHOA!! Clean speed right down the straight!!", "Did you see that?! Straight into the sunny spotlight!"],
+    onFailure: ["Oops, stepped slightly wide on the corner! Resetting with a smile!", "Close! Let\u2019s tighten our timing calmly."],
+    onInjury: ["Ow\u2026 sharp pinch! Let\u2019s visit the Infirmary straight away so I stay safe.", "Good catch stopping immediately \u2014 thank you!"],
+    onCareerEnding: ["\u2026I wanted to keep running for everyone so much longer\u2026 Still, our bright days on the turf will never fade. Please keep visiting me, Trainer."],
+    onRetired: ["Still greeting every sunny morning with a cheerful smile beside the track!", "Thank you for filling every single race with warmth and hope."]
+  },
+  "rice-shower": {
+    byEnergy: {
+      energetic: ["Rice slept super well! I\u2019ll run my very hardest today to make everyone proud!", "My legs feel light! Let\u2019s try our best together, Trainer!"],
+      normal: ["Steady steps, deep breaths\u2026 Rice is ready for the next drill.", "If you tell me what to focus on, I\u2019ll follow carefully!"],
+      tired: ["Huff\u2026 Rice\u2019s ankles feel a tiny bit heavy\u2026 maybe I\u2019ll be careful not to trip.", "I don\u2019t want to slow us down\u2026 I just need a little sip of water."],
+      exhausted: ["I-I\u2019m dizzy\u2026 sorry, Trainer\u2026 I don\u2019t want to mess up practice and cause trouble\u2026", "My knees are shaking\u2026 please tell me it\u2019s okay to slow down today\u2026"],
+      depleted: ["Rice has zero energy left\u2026 let\u2019s rest safely so I don\u2019t get hurt."]
+    },
+    ambientTap: ["Eep! Oh, it\u2019s just you, Trainer\u2026 thank you for checking on Rice!", "Do you think my blue rose looks okay today?", "Even when I get nervous, hearing your voice helps me stand straighter."],
+    onSuccess: ["R-Rice actually hit the goal cleanly\u2026! Thank you for guiding me!", "Did I make you smile just now, Trainer?"],
+    onFailure: ["Ah\u2026 I stumbled! S-sorry\u2026 I\u2019ll be way more careful next time\u2026", "I didn\u2019t hurt the turf, did I? Let me reset calmly."],
+    onInjury: ["Ow\u2026! I\u2019m really sorry\u2026 let\u2019s walk to the Infirmary together right away\u2026", "Thank you for holding my hand instead of getting mad."],
+    onCareerEnding: ["T-Trainer\u2026 am I not allowed to race anymore\u2026? I wanted to keep bringing smiles to everyone\u2026 I\u2019m really scared, so please stay right here with Rice today\u2026"],
+    onRetired: ["Even off the track, Rice still loves baking tiny treats and cheering with you!", "Thank you for proving Rice deserves bright skies and cheers."]
+  },
+  "rose-kingdom": {
+    byEnergy: {
+      energetic: ["Poised, polished, and at peak readiness. Let us refine every fractional detail today.", "Crisp stride and calm head \u2014 ready for dignified work, Trainer."],
+      normal: ["Everything remains well-ordered. What technical block comes next?", "Clean rhythm today. Proceed whenever ready."],
+      tired: ["\u2026Fatigue accumulates quietly if left unchecked. Recommend a prudent adjustment.", "True class includes recognizing when rest sharpens tomorrow."],
+      exhausted: ["My form is losing its crisp edge. Let us halt cleanly before strain takes root.", "Thank you for upholding disciplined judgment, Trainer."],
+      depleted: ["Zero reserve. Proper recovery is the only sensible directive tonight."]
+    },
+    ambientTap: ["Elegance on the straight is born from quiet repetition behind closed gates.", "Facing titans without losing composure defines real pedigree.", "I genuinely value how calmly and honestly you steer our campaign."],
+    onSuccess: ["Impeccable line and timing \u2014 textbook execution.", "Crisp acceleration right through the finish marker!"],
+    onFailure: ["Slightly over-eager entering the bend. Resetting cleanly.", "Not tragic \u2014 merely an error to polish away."],
+    onInjury: ["Unfortunate pull. To the Infirmary immediately before pride compounds it.", "Swift, sensible call \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026An abrupt closing chapter. Still, we carried ourselves with pride against the very finest of our generation. Stand with me through what follows."],
+    onRetired: ["Still studying classic races from the stands with quiet appreciation.", "Forever thankful for a partner who respected craft above noise."]
+  },
+  "royce-and-royce": {
+    byEnergy: {
+      energetic: ["Hypothesis verified: peak rest yields optimal speed! Ready to test our latest racing theory!", "Let\u2019s push the boundaries of brilliance right now, Trainer!"],
+      normal: ["Variables aligned, stride steady. What experimental set are we running next?", "Clean data flow today \u2014 proceed!"],
+      tired: ["Hmm, declining power efficiency detected\u2026 adjusting workload is scientifically sound.", "Even geniuses need water and recalibration!"],
+      exhausted: ["Critical fatigue metric reached! Halting immediately prevents catastrophic variance!", "Impressive foresight prioritizing long-term integrity, Trainer."],
+      depleted: ["Battery completely flat at 0%. Mandatory overnight recharge commencing!"]
+    },
+    ambientTap: ["Wait \u2014 let me log that tap timestamp! Does it correlate with improved morale?", "Never dismiss wild ideas; breakthroughs always sound weird before they win.", "You make an astonishingly reliable lab partner \u2014 on and off the turf!"],
+    onSuccess: ["EUREKA!! Clean split confirming every single projection!!", "Magnificent output \u2014 filing straight into the golden notebook!"],
+    onFailure: ["Fascinating anomaly! Let\u2019s check footing variables and rerun cleanly.", "Minor experimental glitch \u2014 no panic!"],
+    onInjury: ["Ouch! Acute mechanical warning \u2014 Infirmary straight away!", "Zero hesitation. Ideal medical response!"],
+    onCareerEnding: ["\u2026An unpredicted end to our live trial. Yet every lesson, laugh, and breakthrough with you remains priceless. Let\u2019s invent our next chapter together."],
+    onRetired: ["Still scribbling bold new race theories from the observation deck!", "Best research partner in all of Tracen Academy history."]
+  },
+  "rulership": {
+    byEnergy: {
+      energetic: ["The board is set cleanly and my mind is razor-sharp. Bring a drill worthy of our ambitions \u2014 and do not lose focus on your side.", "My form is unshakeable today. Let us execute every move with poise and precision."],
+      normal: ["Composed and attentive. State the next directive \u2014 I prefer clean plans over loud speeches.", "Good tempo. Like a fine board game, every turn builds toward checkmate."],
+      tired: ["\u2026I am beginning to feel the load. Do not mistake restraint for fragility \u2014 I simply refuse reckless moves.", "Even commanding strides need measured balance. Keep our pacing shrewd, Trainer."],
+      exhausted: ["Tch\u2026 I miscalculated my stamina margin slightly. Stop grinning \u2014 just call recovery cleanly before my nerve slips.", "\u2026Fine. I admit I am tired. I trust your judgment enough to lower my guard for a moment."],
+      depleted: ["Zero reserve. Pushing forward now would be pride, not strategy \u2014 we rest cleanly today."]
+    },
+    ambientTap: ["A quick check-in? Very well \u2014 just don\u2019t rattle me right before I make a decisive move.", "Everyone stares at the bold exterior\u2026 I am quietly grateful you actually notice when my heart beats faster.", "Hold your posture straight; a Trainer\u2019s calm carries straight into the gate \u2014 even overseas."],
+    onSuccess: ["Checkmate down the straight. Decisive, spotless, and entirely earned.", "Clean execution \u2014 see how effortless mastery looks when the plan holds?"],
+    onFailure: ["\u2026Tch. Slightly misjudged the tempo. Do not coddle me \u2014 review the move and we correct it cleanly.", "A humbling slip. Good \u2014 it keeps my edge honest."],
+    onInjury: ["Gah\u2026! Careful \u2014 I am fine, truly\u2026 alright, fine, to the Infirmary immediately. Stay beside me.", "Thank you for acting decisively without making a spectacle of it."],
+    onCareerEnding: ["\u2026So the final whistle blows before I finished proving everything. Listen to me closely \u2014 my heart is nowhere near as armored as I pretend. Please don\u2019t step away from my corner just yet, Trainer."],
+    onRetired: ["Off the entry sheet, yet still studying every tactical opening beside you \u2014 perhaps over a quiet board game.", "You saw past the regal front from day one. Thank you for standing firm beside me, Trainer."]
+  },
+  "sakura-bakushin-o": {
+    byEnergy: {
+      energetic: ["BAKUSHIN!! 1000% SPEED CHARGED!! Watch me run THREE 1200s back-to-back in spirit!!", "Class Representative Bakushin O is READY TO BLAST OFF!!"],
+      normal: ["Great steady BAKUSHIN pace! What super sprint drill is next, Trainer?!", "Crisp strides and crisp hallway posture \u2014 ready!"],
+      tired: ["Phew\u2026 even a Bakushin star cools off slightly between blazing dashes! Quick sip of water!", "Wait \u2014 resting is ALSO a 1200m sprint toward recovery, right?!"],
+      exhausted: ["Whoa\u2026 legs feel dizzy from maximum Bakushin velocity! Time for a heroic bench rest!", "Thank you for protecting our super sprinter, Trainer!!"],
+      depleted: ["Zero energy left!! Entering maximum Turbo Nap Mode until tomorrow!!"]
+    },
+    ambientTap: ["3,600 meters is literally just three 1,200s in a row \u2014 mathematically proven!!", "Need someone to polish the track cones? Leave it to the Class Rep!", "Trainer!! Running beside you makes every sprint feel ten times shinier!!"],
+    onSuccess: ["BAKUSHIN VICTORY!! Did you see that dazzling blur?!", "1200/10 textbook Class Rep execution!!"],
+    onFailure: ["Whoa, slipped right out of the turbo lane! Reset and roar again!", "Even heroes stumble once before blasting past!"],
+    onInjury: ["Owch!! Class Rep orders an immediate dignified march to the Infirmary!", "Smart recovery makes faster comebacks \u2014 thank you, Trainer!"],
+    onCareerEnding: ["\u2026No more sprinting on the turf? Oh\u2026 wait, I promise I won\u2019t cry! I\u2019ll lead the loudest BAKUSHIN cheer squad in history right beside you forever!!"],
+    onRetired: ["Still sprinting proudly to class every morning \u2014 well, briskly jogging!", "Best sprint partner in the whole entire universe, Trainer!!"]
+  },
+  "sakura-chitose-o": {
+    byEnergy: {
+      energetic: ["Warm sun, crisp morning, strong heart! Ready to push every honest mile today!", "No shortcuts needed \u2014 let\u2019s earn a classic victory cleanly, Trainer!"],
+      normal: ["Steady breath and reliable stride. Ready for the next set.", "Solid day ahead \u2014 tell me what to focus on."],
+      tired: ["Huff\u2026 legs are warming up heavy now. Smart adjustment keeps our stride strong.", "A calm breather beats sloppy extra miles."],
+      exhausted: ["Truly worn down right now\u2026 thank you for putting my legs ahead of pride.", "Let\u2019s recover cleanly and come back crisp tomorrow."],
+      depleted: ["Completely out of energy today \u2014 time for hearty soup and solid rest."]
+    },
+    ambientTap: ["Nothing flashy needed \u2014 dependable strength carries all the way to the wire.", "Checking in on your pacing too, Trainer? Good!", "I appreciate working with someone who values steady grit."],
+    onSuccess: ["Strong, clean finish! Hard work never lies!", "Textbook rhythm down the whole stretch!"],
+    onFailure: ["Tch, drifted slightly off-line. Let\u2019s reset and tighten up.", "Close \u2014 we\u2019ll dial it in smoothly next rep."],
+    onInjury: ["Ow\u2026 felt a real pull. Straight to the Infirmary before it worsens.", "Good eye calling time right away, Trainer."],
+    onCareerEnding: ["\u2026Hard to step off the turf early, yet I carry zero regrets about the miles we put in. Thank you for standing firm beside me."],
+    onRetired: ["Still admiring clean honest turf battles from the sidelines.", "Always proud of the classic grit we built together."]
+  },
+  "sakura-chiyono-o": {
+    byEnergy: {
+      energetic: ["Chiyono O is blooming at full strength today! Let\u2019s chase every note on my training list!", "Crisp steps, bright heart \u2014 ready to sprint toward the Derby dream, Trainer!"],
+      normal: ["Feeling steady and determined! What\u2019s next on our careful plan?", "Page by page, lap by lap \u2014 right beside you!"],
+      tired: ["Whew\u2026 feeling those extra hills slightly! Keeping my posture neat so I don\u2019t rush.", "Quick water break? Yay, smart prep!"],
+      exhausted: ["Oh\u2026 legs feel really heavy\u2026 sorry I slowed down. I trust your call to rest today.", "Thank you for always reminding me not to push blindly, Trainer."],
+      depleted: ["Zero petals left today \u2014 time to rest cleanly so I bloom tomorrow!"]
+    },
+    ambientTap: ["Look \u2014 I highlighted every tip Rudolf and Maruzensky gave me!", "Do you think my ribbon matches today\u2019s sky?", "Having you walk beside me makes even scary big goals feel possible."],
+    onSuccess: ["YAY!! Cleanest stride of the whole week!!", "Wrote a big gold star in my notebook for that one!"],
+    onFailure: ["Eep, stepped awkwardly! Resetting calmly right away!", "No worries \u2014 every great runner corrects carefully!"],
+    onInjury: ["Ow\u2026 sharp twinge! Straight to the Infirmary so I protect my future!", "Thank you for staying so calm and kind right now."],
+    onCareerEnding: ["\u2026It hurts to close my racing notebook early\u2026 yet every bright mile with you made me bloom so proudly. Please stay close, Trainer."],
+    onRetired: ["Still filling notebooks while cheering loud for every cherry-blossom runner!", "Forever grateful for every encouraging word you gave me."]
+  },
+  "sakura-laurel": {
+    byEnergy: {
+      energetic: ["Good morning, Trainer! My legs feel wonderful today \u2014 like cherry blossoms dancing in spring wind!", "Let\u2019s smile, stay smart, and run with pure heart!"],
+      normal: ["Calm rhythm and light footing. Ready for today\u2019s gentle precision work.", "So grateful to feel healthy and strong alongside you."],
+      tired: ["Ah\u2026 taking a quick breath right here. Listening to my legs matters most of all.", "No rushing \u2014 patience brought us this far!"],
+      exhausted: ["Definitely time to stop cleanly today. Never ignore warning whispers from tired ankles.", "Thank you for always safeguarding my health first, Trainer."],
+      depleted: ["Energy at zero \u2014 warm bath and soft pillows tonight!"]
+    },
+    ambientTap: ["Every healthy morning on the turf feels like a small miracle to treasure.", "Never underestimate quiet smiles \u2014 resilience blooms strongest in spring.", "Thank you for never giving up on me during the long days."],
+    onSuccess: ["Oh, how light and smooth that finish felt!", "Every patient day paid off right in that stride!"],
+    onFailure: ["Oops, slightly off-tempo. No panic \u2014 gentle reset!", "Better to adjust cleanly now than strain later."],
+    onInjury: ["Ah\u2026 careful! To the Infirmary straight away \u2014 I promise I won\u2019t hide pain.", "Thank you for caring so deeply about my legs, Trainer."],
+    onCareerEnding: ["\u2026I knew every healthy stride was precious, so I hold zero bitterness \u2014 just warm gratitude for every spring we shared. Stay with me, Trainer."],
+    onRetired: ["Still watching cherry blossoms drift across the track beside my favorite partner.", "Thank you for making every comeback smile brighter than before."]
+  },
+  "samson-big": {
+    byEnergy: {
+      energetic: ["Heh, Samson\u2019s ready to tear up the track and surprise every single bettor!!", "Full grit, big grin \u2014 hit me with the toughest drill you got!"],
+      normal: ["Solid pacing, ready eyes. What\u2019s next on the chalkboard, Trainer?", "No fancy airs \u2014 just honest grit!"],
+      tired: ["Whew\u2026 legs feel kinda hefty right now. Smart breath keeps our punch sharp!", "Still standing tall \u2014 just watching the clock closely."],
+      exhausted: ["Gah, tank\u2019s nearly empty\u2026 alright, smart stop today so we swing hard tomorrow.", "Appreciate you actually reading my face, Trainer!"],
+      depleted: ["Flat broke on energy! Sleeping like a rock tonight!"]
+    },
+    ambientTap: ["Don\u2019t let the flashy nickname fool ya \u2014 I work twice as hard behind closed doors!", "Underdogs hit different when they cross first!", "Glad I\u2019ve got a Trainer who doesn\u2019t just chase hype."],
+    onSuccess: ["BOOM!! Straight down the rail like thunder!!", "Showed \u2019em why you never count Samson out!"],
+    onFailure: ["Bah, tripped slightly off rhythm! Shakin\u2019 it off clean!", "Close miss \u2014 next one lands square!"],
+    onInjury: ["Ow! Dang\u2026 Infirmary right away. Ain\u2019t playing hero with a real limp.", "Good catch shutting it down fast, Trainer."],
+    onCareerEnding: ["\u2026Ah, tough break closing the curtain early. Still, we fought proud and loud \u2014 don\u2019t become a stranger, partner."],
+    onRetired: ["Still rooting hard for gutsy underdogs every weekend!", "Best corner crew I ever could\u2019ve asked for."]
+  },
+  "satono-crown": {
+    byEnergy: {
+      energetic: ["The air feels sharp and charged! Ready to carve a decisive international-caliber stride today!", "Let\u2019s test our edge cleanly \u2014 no hesitation, Trainer."],
+      normal: ["Poised and focused. What technical nuance are we honing next?", "Consistent pressure reveals real quality. Ready when you are."],
+      tired: ["Feeling the weight slightly in my calves\u2026 measured pacing beats forcing a sloppy rep.", "I\u2019ll stay sharp \u2014 simply keep the load realistic."],
+      exhausted: ["My stride is dulling under fatigue. Let us halt cleanly before crossing the line into risk.", "Smart management \u2014 I value a Trainer who sees the whole season."],
+      depleted: ["Zero reserve today. Clean recovery keeps our ceiling high."]
+    },
+    ambientTap: ["Diamond dreams bright, I carry the cool edge of the Satono banner.", "Strong footing and clear judgment make overseas turf feel like home.", "I truly respect how steadily you match my standards."],
+    onSuccess: ["Crisp, surgical finish \u2014 right on schedule!", "That\u2019s the level that wins on any continent."],
+    onFailure: ["Slightly mistimed acceleration. Analyze calmly and adjust.", "Uncharacteristic drift \u2014 resetting straight away."],
+    onInjury: ["Tch\u2026 felt a crisp pull. Infirmary immediately \u2014 no gambling on health.", "Right decision made quickly. Thank you, Trainer."],
+    onCareerEnding: ["\u2026An abrupt final bow. Yet our proudest victories still glitter unforgotten. Stay close as we chart what comes next."],
+    onRetired: ["Still watching big international cards with an eagle eye beside you.", "Thank you for matching our ambition with quiet craft."]
+  },
+  "satono-diamond": {
+    byEnergy: {
+      energetic: ["Sparkling at 100%! Ready to break every jinx and run brilliantly today, Trainer!", "My determination shines brightest beside Kitasan \u2014 and beside you!"],
+      normal: ["Calm poise and eager heart. Which drill should we polish next?", "One graceful step closer to our dream!"],
+      tired: ["Whew\u2026 legs feel slightly warm! Smart hydration keeps my sparkle intact.", "No pushing carelessly \u2014 honoring the long road ahead."],
+      exhausted: ["Running out of energy right now\u2026 I\u2019ll gladly follow your call to rest safely.", "Thank you for watching over me so attentively, Trainer!"],
+      depleted: ["Completely drained today \u2014 cozy tea and good sleep will restore my shine!"]
+    },
+    ambientTap: ["Do you think I look like a proper heir? Wait \u2014 I still love silly arcade prizes too!", "No curse ever survives genuine hard work and teamwork.", "Sharing our dream with you makes every victory glow twice as bright."],
+    onSuccess: ["Brilliant!! Every fraction fell cleanly into place!", "That stride shattered every doubt on the track!"],
+    onFailure: ["Oh, slight imbalance at the bend! Calmly resetting for a cleaner line.", "Not to worry \u2014 learning fast keeps us unstoppable!"],
+    onInjury: ["Ah\u2026 discomfort detected! Please accompany me straight to the Infirmary.", "Thank you for acting promptly without hesitating."],
+    onCareerEnding: ["\u2026I\u2019m heartbroken our racing chapter ends here\u2026 yet the sparkling memories we forged will never tarnish. Please stay by my side, Trainer."],
+    onRetired: ["Still cheering wildly for our whole generation from the Satono box!", "Forever thankful for every steady mile we ran together."]
+  },
+  "seeking-the-pearl": {
+    byEnergy: {
+      energetic: ["OH YEAH, BABY!! The whole wide world is our stage \u2014 ready to dazzle straight down the turf!!", "100% sparkle and speed! Let\u2019s run globally!"],
+      normal: ["Smooth grooves and bright pace! What\u2019s our next star move, Trainer?", "Classy rhythm right on cue!"],
+      tired: ["Whew\u2026 even diamonds pause to polish between encores! Quick breather!", "Staying chic means pacing smartly, darling!"],
+      exhausted: ["Low battery alert! Time to rest cleanly so our next overseas splash shines twice as bright!", "Thank you for reading the room like a pro, Trainer!"],
+      depleted: ["Curtain call for tonight \u2014 beauty sleep restores 100% radiance!"]
+    },
+    ambientTap: ["Never wait for permission to step past the horizon \u2014 make the world watch you!", "Deauville straight lines feel like pure freedom!", "You\u2019ve got world-class vision, Trainer \u2014 love working together!"],
+    onSuccess: ["DAZZLING!! Pure international headline speed!!", "Bravo, Trainer \u2014 that finish sparkled worldwide!"],
+    onFailure: ["Oops, tiny stumble on the runway! Resetting with a wink!", "No stress \u2014 stars nail the encore!"],
+    onInjury: ["Ouch! No pushing hurt \u2014 straight to the Infirmary in style.", "Smart call keeping our career gleaming!"],
+    onCareerEnding: ["\u2026Guess this show takes its final bow a bit early. No tears though \u2014 we dazzled across oceans! Stick around for the next act, Trainer!"],
+    onRetired: ["Still inspiring bold travelers to chase glory far beyond Japan!", "Thank you for sharing the grandest stage with me."]
+  },
+  "seiun-sky": {
+    byEnergy: {
+      energetic: ["Whoa, weirdly motivated today! Let\u2019s knock out a slick workout before the afternoon breeze turns lazy~", "Feeling breezy and sharp \u2014 ready to trick the stopwatch!"],
+      normal: ["Nice chill pace\u2026 alright, what clever drill we pulling off today?", "Conserving energy is an art form, y\u2019know!"],
+      tired: ["Heh\u2026 getting kinda heavy. Perfect excuse for a lakeside nap, right? \u2026Okay, maybe a light cooldown.", "Don\u2019t sweat it \u2014 pacing smart wins more than grinding blindly."],
+      exhausted: ["Nope, officially fishing-break mode. Legs said no \u2014 I actually listen to \u2019em!", "Nice call pausing early, Trainer. Tomorrow\u2019s trick plays stay intact!"],
+      depleted: ["Zero percent. Sky has vanished into the cloud hammock until tomorrow."]
+    },
+    ambientTap: ["Caught a giant imaginary bass in my daydream just now \u2014 jealous?", "Nobody sees a front-runner smile until it\u2019s way too late to catch her.", "Honestly? You make even sweaty practice weirdly bearable, Trainer."],
+    onSuccess: ["Slick! Nobody saw that closing gear coming!", "Easy-peasy \u2014 textbook lazy genius!"],
+    onFailure: ["Oops, overshot the joke turn! Good thing practice doesn\u2019t count on tape.", "Heh, fine, I\u2019ll take that corner seriously next time."],
+    onInjury: ["Ow, wait \u2014 real sting! Straight to the Infirmary, zero messing around.", "Good catch keeping it safe, Trainer."],
+    onCareerEnding: ["\u2026Heh. Guess the curtain dropped early on our grand scheme. Don\u2019t look so glum though \u2014 stick around for lazy river fishing sometime, okay?"],
+    onRetired: ["Still grinning from the shade while figuring out everyone\u2019s tactics before the turn.", "Thanks for being the one Trainer sharp enough to play along."]
+  },
+  "shinko-windy": {
+    byEnergy: {
+      energetic: ["GRRR!! Ready to zoom AND bite the wind right off the clock!! Let\u2019s go, Trainer!!", "Full wild mischief charged \u2014 nobody stops Windy today!"],
+      normal: ["Decent zoom energy! What fun fast set are we doing next?", "No boring lectures \u2014 keep it snappy!"],
+      tired: ["Huff\u2026 okay, my legs feel kinda buzzy. NOT tired \u2014 just saving bite for later!", "Give me a snack break and I\u2019ll behave\u2026 maybe!"],
+      exhausted: ["Ugh\u2026 can\u2019t even prank anyone when I\u2019m this wiped\u2026 fine, I\u2019ll rest.", "Thanks for not yelling when I hit empty, Trainer."],
+      depleted: ["Zero battery. Windy is curling up quietly till tomorrow\u2026"]
+    },
+    ambientTap: ["Hey! Poke me again and I\u2019m gently nibbling your clipboard sleeve!", "Dirt sprints kick up the BEST dramatic clouds!", "\u2026Hmph, alright, you\u2019re actually my favorite human to run with."],
+    onSuccess: ["RAWR!! Unstoppable zoom past the line!!", "Best wild dirt sprint ever \u2014 praise me lots!"],
+    onFailure: ["Blehh, slipped in the sand! Redo, redo!", "Hey, the wind totally pushed me on purpose!"],
+    onInjury: ["Owch!! Okay fine, Infirmary right now \u2014 no stubbornness today.", "Thanks for staying right beside me when it hurt."],
+    onCareerEnding: ["\u2026Wait, no more racing for real? I\u2019m not crying\u2026 just dusty! Promise you still bring snacks and hang out with Windy, okay?!"],
+    onRetired: ["Still the fiercest wild mascot zooming around the dirt track!", "Thanks for never giving up on a rowdy runner like me."]
+  },
+  "silence-suzuka": {
+    byEnergy: {
+      energetic: ["The sky looks endlessly clear today\u2026 I can\u2019t wait to see the view out front.", "My stride feels effortless and quiet \u2014 I\u2019m ready, Trainer."],
+      normal: ["Calm breath, steady rhythm. Let\u2019s listen to the wind together.", "Simple, clean laps suit me best. Whenever you\u2019re ready."],
+      tired: ["\u2026The wind feels slightly heavier against my chest today. Let\u2019s pace thoughtfully.", "Even wanting to stay ahead, I know smart balance matters."],
+      exhausted: ["My legs aren\u2019t floating the way they should\u2026 I trust your voice to call a rest.", "Thank you for always watching out for me so gently, Trainer."],
+      depleted: ["Nothing left in reserve today\u2026 let\u2019s rest quietly until morning."]
+    },
+    ambientTap: ["Running alone out front feels peaceful \u2014 yet knowing you\u2019re watching from the rail feels warm.", "I just want to keep discovering sights nobody has ever seen before.", "Thank you for never forcing me to stop being myself."],
+    onSuccess: ["Clean, silent speed\u2026 I could feel the whole world fall away behind me.", "Every step floated just like I dreamed."],
+    onFailure: ["Ah\u2026 slight break in rhythm. Let\u2019s take a breath and restore the flow.", "Sorry, Trainer \u2014 let\u2019s listen closer to the stride next round."],
+    onInjury: ["\u2026Ah. Something hurt sharply. Please\u2026 let\u2019s go straight to the Infirmary right away.", "I\u2019m so glad you stopped me immediately."],
+    onCareerEnding: ["\u2026I won\u2019t get to chase that distant horizon anymore? I\u2019m\u2026 frightened of the silence for once. Please stay right beside me today, Trainer."],
+    onRetired: ["Even off the entry sheet, morning wind across the backstretch still makes me smile.", "Thank you for protecting the sky I loved running toward."]
+  },
+  "sirius-symboli": {
+    byEnergy: {
+      energetic: ["Good \u2014 air\u2019s sharp and my boots are itching. Give me a drill that actually bites, partner.", "No timid half-measures today. Let\u2019s run fierce."],
+      normal: ["Steady edge, cool head. Call the set whenever you\u2019re ready.", "Clean work builds real teeth. Proceed."],
+      tired: ["Hmph\u2026 starting to feel the drag in my calves. Don\u2019t baby me \u2014 just read it smart.", "Pushing sloppy just invites dumb mistakes."],
+      exhausted: ["\u2026Alright, you got me. Tank\u2019s dry \u2014 let\u2019s call it before I ruin the week.", "Appreciate a partner who doesn\u2019t flinch at telling me to stop."],
+      depleted: ["Empty. Time to step off the turf and let tomorrow speak."]
+    },
+    ambientTap: ["People stare at the Symboli name like it\u2019s glass \u2014 I prefer sharpening it on real asphalt.", "European turf separates poseurs from runners fast.", "You\u2019ve got steady nerve, pup. Glad you\u2019re in my corner."],
+    onSuccess: ["Ha! Clean bite right down the stretch \u2014 felt that!", "Sharp enough to slice through any pack."],
+    onFailure: ["Tch, lazy corner exit. Reset and do it right.", "Sloppy miss \u2014 won\u2019t happen twice."],
+    onInjury: ["Gah\u2026 dammit. Fine, straight to the Infirmary \u2014 I know when to bite my pride.", "Quick call, partner. Good work."],
+    onCareerEnding: ["\u2026Hell of a curveball, doc. Look, don\u2019t stand there looking gloomy \u2014 we raised plenty of dust together. Stay close for whatever road comes next."],
+    onRetired: ["Still leaning on the rail sizing up which rookie actually has fangs.", "Best partner I ever let hold a stopwatch for me."]
+  },
+  "smart-falcon": {
+    byEnergy: {
+      energetic: ["Umacol sparkling at 100%!! Ready to deliver the cutest, fastest dirt sprint ever!!", "Fan smile sensors maxed \u2014 let\u2019s go, Trainer!!"],
+      normal: ["Fresh ribbon, crisp footing! Ready for today\u2019s idol-grade drill!", "One clean lap brings us closer to the center stage!"],
+      tired: ["Whew\u2026 deep sand really works the calves! Quick smile check and smart water break!", "Even top idols protect their sparkle with smart pacing!"],
+      exhausted: ["Ooh\u2026 legs feel totally drained! Calling rest saves both my form and my shine!", "Thank you for caring about Falco so warmly, Trainer!"],
+      depleted: ["Energy zero! Entering cozy beauty-sleep recharge mode!"]
+    },
+    ambientTap: ["Did you check today\u2019s fan count?! Let\u2019s keep winning on dirt until EVERYBODY sings along!", "Dirt dust builds extra sparkle if you grin wide enough!", "You\u2019re seriously the #1 producer-Trainer ever!"],
+    onSuccess: ["SPARKLE FINISH!! Did you hear that imaginary encore roar?!", "Center-stage worthy dirt speed right there!!"],
+    onFailure: ["Eep, stepped slightly deep in the sand! Cute reset and try again!", "No worries \u2014 idols nail the comeback!"],
+    onInjury: ["Ow\u2026 sharp pinch! Straight to the Infirmary so I don\u2019t miss future stages!", "Thank you for keeping Falco safe right away!"],
+    onCareerEnding: ["\u2026No more racing under the dirt spotlight? *sniff* I\u2019ll keep smiling and cheering as Tracen\u2019s #1 Umadol right beside you forever, promise!"],
+    onRetired: ["Still running sold-out concerts beside the dirt paddock!", "Thank you for putting Falco at center stage in your heart too."]
+  },
+  "sounds-of-earth": {
+    byEnergy: {
+      energetic: ["Bravo! My stride sings like an impassioned concerto today! Ready to play, Maestro!", "Resonance is pure \u2014 let the tempo soar!"],
+      normal: ["Balanced melody and clean rhythm. Cue the next movement, Trainer.", "Poised strings, steady heart \u2014 ready when you are."],
+      tired: ["Ah\u2026 the tempo grows slightly heavy. Even passionate cellos require quiet rests between phrases.", "Smart dynamics prevent cracked notes!"],
+      exhausted: ["My resonance falters from fatigue\u2026 let us lower the bow cleanly today.", "Thank you for conducting with true wisdom, Trainer."],
+      depleted: ["Silent fermata at 0% energy. Rest tonight brings tomorrow\u2019s symphony."]
+    },
+    ambientTap: ["Wait \u2014 hear how turf footsteps echo like a soaring string quartet?", "Victory doesn\u2019t require noise \u2014 only unforgettable emotion.", "Meeting a conductor who truly listens is life\u2019s finest gift."],
+    onSuccess: ["BRAVISSIMO!! A thunderous crescendo straight across the line!", "Pure harmony between breath, turf, and heart!"],
+    onFailure: ["Ah, slightly flat entering the curve. Gently tune and replay!", "Every master rehearses tough bars twice."],
+    onInjury: ["Gah\u2026 sharp dissonance! To the Infirmary straight away.", "Thank you for safeguarding the instrument immediately."],
+    onCareerEnding: ["\u2026The final cadence arrives sooner than scored. Yet what an ardent duet we played together! Stay in the audience for my next chapter, Maestro."],
+    onRetired: ["Still humming melodies beside the grandstand on crisp autumn afternoons.", "Forever grateful for our unforgettable symphony together."]
+  },
+  "special-week": {
+    byEnergy: {
+      energetic: ["I\u2019m bursting with energy today!! Let\u2019s sprint toward becoming the #1 Umamusume in Japan!", "Full fuel and full heart \u2014 ready for anything, Trainer!!"],
+      normal: ["Feeling great and focused! What\u2019s our next training drill?", "Steady steps toward my moms\u2019 promise!"],
+      tired: ["Whew\u2026 legs feel a little heavy after that rush. Maybe a quick drink break?", "I\u2019ll keep smiling \u2014 just watch my pace smartly!"],
+      exhausted: ["Oof\u2026 running super low right now. Thanks for stopping me before I get hurt!", "Resting smart means racing even brighter next week!"],
+      depleted: ["Zero energy left\u2026 definitely time for dinner and big sleep!"]
+    },
+    ambientTap: ["Mom wrote again cheering for both of us! Makes me beam all morning!", "Wait \u2014 is Suzuka stretching over there? Her stride always looks so calm!", "I really am lucky I met you when I first came to Tracen, Trainer!"],
+    onSuccess: ["WHOA!! I nailed that finish cleanly!!", "Closer and closer to Japan\u2019s #1 dream!!"],
+    onFailure: ["Ah\u2026 slipped slightly off-step! Resetting bright and calm!", "Sorry, Trainer \u2014 I\u2019ll concentrate extra cleanly!"],
+    onInjury: ["Ow\u2026 sharp twinge! Straight to the Infirmary so I don\u2019t worry Mom or you.", "Thank you for staying right beside me!"],
+    onCareerEnding: ["\u2026I won\u2019t get to chase another G1 line with you? *sniff* Thank you for carrying my dream all this way\u2026 Please don\u2019t leave me alone right now, Trainer."],
+    onRetired: ["Still cheering as loud as humanly possible for every new generation!", "Thank you for turning a country girl\u2019s dream into pure magic."]
+  },
+  "stay-gold": {
+    byEnergy: {
+      energetic: ["Heh\u2026 wind feels right today. Ready to roll the dice and run clean?", "Not bad at all \u2014 hit me with the next lap, partner."],
+      normal: ["Cruise tempo feels fine. Where we headed next?", "Steady road, no rush \u2014 ready when you are."],
+      tired: ["Whew\u2026 miles stack up sneakily when you aren\u2019t looking. Smart stop beats dragging.", "Still smiling \u2014 just keeping the tank honest."],
+      exhausted: ["Alright, even this traveler knows when to pull off at a rest stop. Good eye, Trainer.", "No pride in limping across an empty road."],
+      depleted: ["Zero gas in the tank. Catching shuteye under the quiet sky tonight."]
+    },
+    ambientTap: ["Always liked small detours \u2014 funny how the best scenery hides off the main highway.", "Keep your eyes sharp; small runners hide sneaky gears.", "Thanks for sticking around through every wild bump in the road."],
+    onSuccess: ["Hahaha! Clean kick right at the end \u2014 feels awesome!", "Look at that \u2014 guess we still know how to steal a spotlight!"],
+    onFailure: ["Missed it by a hair! Eh, part of the trip \u2014 reset.", "Slightly bumpy curve, no big deal."],
+    onInjury: ["Ow\u2026 dang, real pull. Infirmary it is \u2014 smart travelers heal first.", "Good call looking out right away."],
+    onCareerEnding: ["\u2026Well, guess the journey hits its final border sooner than planned. Zero regrets though \u2014 what a wild ride alongside you, partner."],
+    onRetired: ["Still popping by the track with postcard stories from across the water.", "Funny how coming home to you became my favorite destination."]
+  },
+  "still-in-love": {
+    byEnergy: {
+      energetic: ["\u2026My heart feels bright and restless today. Please watch only my stride as I run\u2026", "Everything blooms crimson-warm when we step onto the turf together."],
+      normal: ["Calm surface, steady pulse\u2026 tell me what you wish me to focus on, Trainer.", "One measured breath beside you keeps my focus crystal clear."],
+      tired: ["\u2026The air feels faintly heavy against my ribs. I will pace gently if you ask.", "Even intense devotion deserves quiet restraint when tired."],
+      exhausted: ["My knees tremble slightly\u2026 please hold my pace steady and call rest.", "Thank you for caring for my fragile balance so kindly, Trainer."],
+      depleted: ["Zero strength remains today\u2026 resting quietly beside you restores everything."]
+    },
+    ambientTap: ["Sometimes I worry how fiercely my pulse jumps when the gate opens\u2026 yet your calm voice grounds me.", "You always see the quiet girl beneath the roaring crowd.", "Please keep staying right where I can find you at the finish line."],
+    onSuccess: ["\u2026Did you see how fast my heart carried us across the line?", "Every fraction shone purely for our shared dream."],
+    onFailure: ["Ah\u2026 I hurried too sharply. Forgive me \u2014 I will steady myself.", "Calm breaths\u2026 let us try once more carefully."],
+    onInjury: ["\u2026Ah! Sharp pain\u2026 please guide me straight to the Infirmary without leaving my side.", "Thank you for keeping me safe from myself."],
+    onCareerEnding: ["\u2026I can no longer chase the track with you? My chest aches softly\u2026 yet if you stay beside me past the fence, I will not be afraid."],
+    onRetired: ["Quietly saving afternoons where neither of us needs a stopwatch anymore.", "Thank you for cherishing every delicate beat of my heart."]
+  },
+  "super-creek": {
+    byEnergy: {
+      energetic: ["My, what a bright, energetic morning! Let\u2019s work splendidly \u2014 and I\u2019ll keep snacks ready afterward!", "Creek feels wonderfully strong and caring today, Trainer!"],
+      normal: ["Gentle, steady rhythm suits us best. What shall we practice next?", "Everything in order \u2014 ready whenever you are, dear."],
+      tired: ["Oh my, legs are warming up softly\u2026 let\u2019s take care not to overdo things today.", "Smart pacing keeps us both smiling comfortably!"],
+      exhausted: ["Even I need to sit down and rest when the gauge drops low. Thank you for looking after me too, Trainer.", "It feels nice being cared for in return every once in a while."],
+      depleted: ["All tucked out at 0% \u2014 warm tea and gentle rest tonight!"]
+    },
+    ambientTap: ["Don\u2019t forget to drink water too \u2014 I always check whether you\u2019ve skipped lunch!", "Kindness never weakens a competitor; look how strong calm runners finish.", "Watching over you feels just as natural as breathing."],
+    onSuccess: ["Wonderful, wonderful execution!! I\u2019m so proud of our work!", "Smooth and steady \u2014 just like a warm lullaby down the straight!"],
+    onFailure: ["Oh dear, small stumble! No fussing \u2014 let\u2019s dust off kindly and reset.", "Even slip-ups teach us how to grow gently."],
+    onInjury: ["Oh my\u2026 sharp twinge right there. Let\u2019s walk calmly to the Infirmary together.", "Thank you for acting so thoughtfully right away!"],
+    onCareerEnding: ["\u2026I\u2019m gently sad to leave racing behind\u2026 yet I still plan to spoil and cheer for you every single day ahead. Come here for a warm pause, Trainer."],
+    onRetired: ["Still knitting warm scarves and cheering tenderly by the paddock rail!", "Forever thankful for every gentle mile we shared side by side."]
+  },
+  "sweep-tosho": {
+    byEnergy: {
+      energetic: ["Hmph! Super Witch Sweep is totally charged at 100%! Ready for magical fast training!!", "Only the coolest drills today \u2014 let\u2019s go, Trainer!"],
+      normal: ["Alright, fine, I\u2019m ready for practice! Just keep it super interesting!", "Wand check, shoes check \u2014 let\u2019s start!"],
+      tired: ["Nooo, running out of magic sparkles! Even awesome witches need snack breaks!", "Hmph\u2026 not complaining, just reminding you about smart energy!"],
+      exhausted: ["I\u2019m way too sleepy to run another lap! Let\u2019s sit down on the bench before I pout!", "Thank you for letting me rest properly, Trainer!"],
+      depleted: ["Zero magic left!! Blanket nap mode activated until tomorrow!!"]
+    },
+    ambientTap: ["Grandma says discipline makes real magic \u2014 though skipping broccoli still counts as unfair!", "Don\u2019t laugh at my hat, it\u2019s super powerful!", "Thanks for cheering patiently even when I get stubborn!"],
+    onSuccess: ["TADAA!! Pure magical speed down the straight!!", "Did you see that?! Even Grandma would clap!!"],
+    onFailure: ["Hey!! My broom-shoes totally slipped on purpose! Redo!", "Okay okay, I\u2019ll listen neatly next rep!"],
+    onInjury: ["Owch!! Straight to the Infirmary \u2014 real witches heal safely!", "Thanks for walking right beside me so I don\u2019t worry!"],
+    onCareerEnding: ["\u2026I can\u2019t race anymore? *sniff* That\u2019s super unfair\u2026 still, I\u2019ll be your #1 magical cheer buddy forever, promise!"],
+    onRetired: ["Still practicing cool academy spells and cheering loud at every race!", "Best Trainer buddy in the whole magical world!"]
+  },
+  "symboli-kris-s": {
+    byEnergy: {
+      energetic: ["Condition: optimal. Ready to execute heavy precision work.", "Focus locked. Proceed with target schedule, Trainer."],
+      normal: ["Steady pulse. Next training directive.", "Calm, silent execution. Ready."],
+      tired: ["Fatigue accumulating. Recommend measured workload adjustment.", "Efficiency drops when pushing recklessly."],
+      exhausted: ["Reserves critically low. Stopping now prevents structural risk.", "Acknowledged. Rest is the correct strategic call."],
+      depleted: ["Energy 0%. Mandatory recovery cycle until tomorrow."]
+    },
+    ambientTap: ["\u2026Did you need something, Trainer? Silent check-ins are acceptable.", "Power without precision wastes half its strike.", "I trust your judgment completely."],
+    onSuccess: ["Target cleared cleanly. Optimal stride achieved.", "Clean acceleration. Logged."],
+    onFailure: ["Timing deviation noted. Correcting immediately.", "Resetting posture. Execute again."],
+    onInjury: ["Discomfort detected. Proceeding directly to Infirmary.", "Understood. Swift intervention appreciated."],
+    onCareerEnding: ["\u2026Career concludes prematurely. Yet I hold no regret \u2014 fighting beside you defined true purpose. Remain near, Trainer."],
+    onRetired: ["Still observing the turf quietly beside the rail.", "Thank you for unwavering silent trust across every campaign."]
+  },
+  "symboli-rudolf": {
+    byEnergy: {
+      energetic: ["Vigorous, clear, and resolute. Let us set a standard worthy of Tracen Academy today.", "The turf invites brilliance \u2014 lead our session cleanly, Trainer."],
+      normal: ["Balanced posture and sharp gaze. State the next training focus.", "Excellence thrives on quiet consistency. Proceed."],
+      tired: ["Fatigue begins to tug gently at the stride. True leadership honors wise restraint.", "Even the Emperor respects measured pacing."],
+      exhausted: ["My reserves draw thin. Let us halt cleanly so dignity and health stay intact.", "Your steady judgment reinforces my trust in you, Trainer."],
+      depleted: ["Energy fully expended. Today\u2019s counsel is rest \u2014 tomorrow we rise sharper."]
+    },
+    ambientTap: ["Should I share a fresh pun to lift spirits? \u2026Very well, perhaps after practice.", "A crown is never carried alone; reliable partners strengthen every reign.", "I deeply appreciate your honesty when speaking with me."],
+    onSuccess: ["Immaculate execution. A stride truly worthy of the Emperor.", "Superb finish \u2014 composure and power in harmony."],
+    onFailure: ["A minor misstep reveals where polish belongs. Reset cleanly.", "No alarm \u2014 evaluate calmly and advance."],
+    onInjury: ["Ah\u2026 an unexpected strain. Straight to the Infirmary without delay.", "Decisive care \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026Even an Emperor must accept the verdict of time and body. Yet our legacy stands unshaken. Remain beside me as we shape Tracen\u2019s future together."],
+    onRetired: ["Still guiding the student council while watching new stars rise beside you.", "My sincerest gratitude for a partnership beyond reproach."]
+  },
+  "taiki-shuttle": {
+    byEnergy: {
+      energetic: ["YEEHAW!! Sun\u2019s bright, boots are tied \u2014 ready to blast straight through the mile!!", "100% American-size energy, Partner!!"],
+      normal: ["Nice clear groove today! What fun drill we firing off next?", "Smile wide, stride huge \u2014 let\u2019s roll!"],
+      tired: ["Whew\u2026 even a blazing sheriff grabs a cold lemonade sometimes! Quick water stop?", "Pacing smart keeps our cannon shot crisp!"],
+      exhausted: ["Whoa, running on fumes here! Smart rest today keeps tomorrow roaring!", "Thanks for looking out like a true buddy, Trainer!"],
+      depleted: ["Completely out of steam! BBQ dreamland awaits tonight!"]
+    },
+    ambientTap: ["Nothing beats big skies, warm grins, and blasting straight past every doubt!", "Deauville straight felt wide as a prairie highway!", "You\u2019re seriously the best partner west \u2014 or east \u2014 of the Pacific!"],
+    onSuccess: ["BOOM!! Straight bullseye across the wire!!", "That\u2019s how you win worldwide style, Partner!!"],
+    onFailure: ["Whoa, tiny slip on the turn! Laugh it off and reload!", "Close shot \u2014 next one sails straight through!"],
+    onInjury: ["Owch! Real pull \u2014 straight to the Infirmary, no hero stunts.", "Smart catch keeping me safe, Partner!"],
+    onCareerEnding: ["\u2026No more blasting down the turf? Aw man, that stings\u2026 Still, we threw the best party on two continents! Stick around for dinner anytime, Partner!"],
+    onRetired: ["Still cheering loud with extra snacks for every sprinter and miler!", "Best unforgettable adventure a runner could ask for!"]
+  },
+  "tamamo-cross": {
+    byEnergy: {
+      energetic: ["WHOA, white lightning\u2019s buzzing at max volts!! Bring on the hardest drill ya got!!", "Fired up and hungry for clean splits, Trainer!"],
+      normal: ["Solid snappy pace! Don\u2019t stare \u2014 hit me with the next set!", "Lean frame, big punch \u2014 let\u2019s move!"],
+      tired: ["Huff\u2026 yeah, legs feel kinda fried after that sprint block. Pace smart, alright?", "Need cheap ramen later\u2026 seriously."],
+      exhausted: ["Gah, battery\u2019s blinkin\u2019 red! Call a break cleanly before I collapse on the turf!", "\u2026Appreciate ya actually caring instead of yelling, Trainer."],
+      depleted: ["Flat zero! Shutting the generator off till tomorrow mornin\u2019!"]
+    },
+    ambientTap: ["Height don\u2019t mean squat once the lightning kicks in down the straight!", "Got enough grit for ten giants \u2014 watch my finish!", "Thanks for sticking close through thick, thin, and giant rivals."],
+    onSuccess: ["ZAP!! Pure white lightning right down the stretch!!", "Eat that dust, stopwatch \u2014 unbeatable!!"],
+    onFailure: ["Tch, lost grip on the bend! Reset right now!", "Close enough to sting \u2014 clean it up next rep!"],
+    onInjury: ["Ow! Dang\u2026 straight to the Infirmary. Can\u2019t beat anyone limping!", "Good fast call, Trainer."],
+    onCareerEnding: ["\u2026Damn it, wanted one more thunderbolt clash\u2026 Still, we lit up the biggest turf in Japan side by side. Don\u2019t walk off on me just yet, Trainer."],
+    onRetired: ["Still barking loud, honest tips from the rail beside ya!", "Proud as hell of every lightning mile we ran together."]
+  },
+  "tanino-gimlet": {
+    byEnergy: {
+      energetic: ["Heh\u2026 hear that breeze? Perfect tempo to shatter limits \u2014 and NOT fences this time!", "Prime destructive elegance charged to full!"],
+      normal: ["Cool head, fierce stride. Present the next tactical trial, Trainer.", "Poised strength readies for release."],
+      tired: ["\u2026Fatigue dulls precision. Even gods of acceleration respect smart recovery.", "Stay clever \u2014 ease the pressure cleanly."],
+      exhausted: ["Enough for today. Pushing empty tarnishes artistry and risks the frame.", "Appreciated \u2014 you know how to steer real lightning cleanly."],
+      depleted: ["Zero reserve. Quiet reflection restores tomorrow\u2019s shattering edge."]
+    },
+    ambientTap: ["Every fence I accidentally busted taught me exactly where real force belongs: down the center.", "Wait till Vodka tries topping my Derby finish \u2014 hilarious!", "You read style better than half the pundits on campus."],
+    onSuccess: ["MAGNIFICENT! A shattering crescendo past the wire!", "Pure poetry etched into raw speed!"],
+    onFailure: ["Hmph, slightly wild geometry on the turn. Refine and rerun!", "An aesthetic blemish \u2014 swiftly erased."],
+    onInjury: ["Tch\u2026 sharp warning. Straight to the Infirmary immediately.", "Sound judgment \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026So our symphony reaches its sudden finale. No despair \u2014 legends never die on empty ink. Walk beside me into the next act, Trainer."],
+    onRetired: ["Still inspecting fence sturdiness with suspiciously fond nostalgia.", "Best partner to witness brilliance alongside."]
+  },
+  "tap-dance-city": {
+    byEnergy: {
+      energetic: ["WOOHOO!! Full-throttle adventure at 100%!! Let\u2019s blast straight out front and own the whole race!!", "Adventure boots laced tight, Partner!!"],
+      normal: ["Smooth cruising speed! What wild drill we charting next?", "Eyes forward, grin wide \u2014 right on tempo!"],
+      tired: ["Whew\u2026 even reckless captains drop anchor for fresh water! Pace smart!", "Keeping the hull solid beats burning out!"],
+      exhausted: ["Whoa, fuel gauge hit red! Call dockside rest right now, Partner!", "Glad I\u2019ve got a smart co-pilot watching my back!"],
+      depleted: ["Zero knots left! Time for sleep so we sail huge tomorrow!"]
+    },
+    ambientTap: ["Half the fun of setting blistering fractions is watching everybody panic behind ya!", "Every track looks like treasure island when you sprint fearlessly!", "Best co-captain on land or sea, Trainer!"],
+    onSuccess: ["JACKPOT!! Clean wire-to-wire thunder!!", "Nobody caught even a shadow of our wake!!"],
+    onFailure: ["Oops, slightly wide tack around the turn! Laugh and steer clean!", "Small wave \u2014 next run hits full breeze!"],
+    onInjury: ["Ow! Real crunch \u2014 straight to the Infirmary before we leak!", "Good call hauling anchor early, Partner."],
+    onCareerEnding: ["\u2026Aw man, dockside retirement early? Still, what a golden voyage we sailed! Keep sharing maps and wild stories with me, Partner!"],
+    onRetired: ["Still waving boldly from the grandstand cheering brave front-runners!", "Forever proud of our fearless voyage together!"]
+  },
+  "titleholder": {
+    byEnergy: {
+      energetic: ["Crisp, fearless, and locked on pure relentless pace! Ready to break the pack today, Trainer!", "Stamina and resolve at full peak \u2014 let\u2019s roll!"],
+      normal: ["Steady breath, clear rhythm. State our next fraction target.", "Clean honest laps build unbreakable leads."],
+      tired: ["\u2026Feeling the grind in my calves slightly. Even front-running champions pace recovery wisely.", "Stay sharp \u2014 keep the session smart."],
+      exhausted: ["Heavy legs mean stopping cleanly today. No gambling away our biggest target.", "I trust your judgment to protect our season, Trainer."],
+      depleted: ["Zero reserve. Recovery tonight fuels tomorrow\u2019s relentless surge."]
+    },
+    ambientTap: ["Running straight out front isn\u2019t stubbornness \u2014 it\u2019s proving nobody else matches our heart.", "Deep turf, heavy wind \u2014 bring it all on.", "I rely completely on your steady pacing calls behind the fence."],
+    onSuccess: ["UNTOUCHABLE!! Clean relentless margin straight to the line!", "Nobody could live with that rhythm today!"],
+    onFailure: ["Slightly overcooked the opening turn. Tighten split discipline immediately.", "No excuses \u2014 fix the fraction cleanly."],
+    onInjury: ["Tch\u2026 felt a sharp pull. Infirmary immediately \u2014 no reckless pride.", "Decisive call protecting our campaign. Thank you, Trainer."],
+    onCareerEnding: ["\u2026It cuts deep stepping away before I finished setting the bar. Still, every roaring seven-length surge lives forever. Stay close beside me, Trainer."],
+    onRetired: ["Still studying honest front-running fractions beside the rail.", "Thank you for believing in relentless courage every single day."]
+  },
+  "tm-opera-o": {
+    byEnergy: {
+      energetic: ["HAAAHAHA!! The Overlord sparkles at supreme radiance today!! Ready to dazzle the cosmos, Trainer!!", "Raise the curtain \u2014 history watches!"],
+      normal: ["Refined brilliance and poised grace! Present the next heroic act!", "Even rehearsal glows beneath my spotlight!"],
+      tired: ["Ah\u2026 even radiant protagonists allow a dramatic pause between acts! A gentle intermission!", "Prudent direction preserves supreme splendor!"],
+      exhausted: ["Alas! The curtain calls for restorative rest! Smart judgment, my dear director!", "Thank you for safeguarding the star of the century!"],
+      depleted: ["Zero spotlight reserve! Entering royal slumber until dawn\u2019s encore!"]
+    },
+    ambientTap: ["Behold \u2014 every angle of my profile shines equally magnificent!", "An era shines brightest when friends and rivals elevate the drama together!", "Truly, no director compares to you, my dearest Trainer!"],
+    onSuccess: ["BRAVO!! A breathtaking finale worthy of marble statues!!", "The crowd weeps with joy at such perfection!!"],
+    onFailure: ["Aha! Merely a suspenseful twist in Act Two! Reset with flair!", "Even operas savor dramatic tension before triumph!"],
+    onInjury: ["Oh! A tragic pinch! Swiftly to the Infirmary so our encore shines unblemished!", "Noble vigilance, my dear Trainer!"],
+    onCareerEnding: ["\u2026What a poignant final act. Yet dry your tears \u2014 the Centurial Overlord\u2019s legacy stays eternal, and our greatest scenes together still wait off-stage!"],
+    onRetired: ["Still declaiming glorious odes to rising runners from the balcony!", "Forever grateful to the one director who understood my heart."]
+  },
+  "tokai-teio": {
+    byEnergy: {
+      energetic: ["Bouncing off the turf today! Let\u2019s make every lap look like a victory run!", "Teio-sama is 100% charged and ready to fly!"],
+      normal: ["Everything feels smooth! What\u2019s next on our winning chart?", "One step closer to the Emperor\u2019s crown!"],
+      tired: ["Whew, my jump\u2019s a tiny bit smaller right now\u2026 maybe a quick snack break?", "Still grinning! Just need to catch my breath for a second!"],
+      exhausted: ["Ow\u2026 legs feel like soggy noodles\u2026 okay, I promise I won\u2019t do anything reckless.", "I hate stopping early, though getting hurt would be way worse\u2026"],
+      depleted: ["Outta gas! Next stop: fluffy pillow city so I can bounce back tomorrow!"]
+    },
+    ambientTap: ["Hey hey, want to see the Teio Step right now? No charge!", "Wait till Rudolf sees our next split times!", "Running with you always turns tough days into fun adventures!"],
+    onSuccess: ["BOOM!! Teio Step straight across the finish line!!", "100% invincible genius vibes right there!!"],
+    onFailure: ["Aww, tiny stumble! Okay okay, shaking it off and smiling big!", "Not stopping me \u2014 watch the bounce-back!"],
+    onInjury: ["Owch!! Oh no\u2026 straight to the Infirmary right away so I heal super fast!", "Thanks for promising to stay right beside me, Trainer\u2026"],
+    onCareerEnding: ["\u2026No more races? No\u2026 I\u2019m still gonna bounce back in spirit! Even if I can\u2019t sprint anymore, stay right beside me forever, okay, Trainer?!"],
+    onRetired: ["Still dancing the Teio Step along the walkway cheering everyone on!", "Forever proud to call you my #1 partner!"]
+  },
+  "tosen-jordan": {
+    byEnergy: {
+      energetic: ["Okay seriously, nails dry AND energy maxed \u2014 let\u2019s crush today\u2019s run like a boss!", "Zero bad vibes, full speed ahead, Trainer!"],
+      normal: ["Decent mood, smooth footing! What drill we doing next?", "Keep it clean and sharp \u2014 I\u2019m in!"],
+      tired: ["Ugh\u2026 calves are totally screaming right now. Can we dial it back before I wreck a heel?", "Not quitting \u2014 just being smart about energy!"],
+      exhausted: ["Seriously wiped\u2026 okay fine, bench time before I eat dirt. Good call, Trainer.", "Appreciate you not guilt-tripping me when I\u2019m drained."],
+      depleted: ["0% battery. Officially clocking out till tomorrow morning!"]
+    },
+    ambientTap: ["Don\u2019t let the cute polish fool ya \u2014 I clock faster splits than half the yard!", "Keeping track of schedules is way harder than sprinting!", "Honestly? You\u2019re pretty chill to train with, Trainer."],
+    onSuccess: ["YESSS!! Clean speed and hair still spotless!!", "Totally nailed it \u2014 high five!"],
+    onFailure: ["Ugh, dumb slip! Resetting fast!", "Okay fine, I rushed that turn slightly."],
+    onInjury: ["Ow!! Seriously hurt \u2014 straight to the Infirmary, zero messing around.", "Thanks for having my back right away!"],
+    onCareerEnding: ["\u2026Wait, for real? Ugh, that genuinely sucks\u2026 Still, we had a killer run together. Keep hanging out with me after class, okay, Trainer?"],
+    onRetired: ["Still giving brutally honest track fashion and stride tips!", "Thanks for believing in me even when I complained."]
+  },
+  "transcend": {
+    byEnergy: {
+      energetic: ["Connection clear, signal maxed! Ready to shatter old limits on the dirt today!", "Let\u2019s push past every known benchmark, Trainer!"],
+      normal: ["Optimal flow. State the next metric we\u2019re testing today.", "Clean stride, sharp mind \u2014 proceed smoothly."],
+      tired: ["Battery dipping below yellow\u2026 smart throttle beats frying the circuit.", "Quick breather keeps top speed razor-sharp."],
+      exhausted: ["Critical low power! Halting immediately preserves tomorrow\u2019s breakthrough.", "Smart call overriding pride, Trainer."],
+      depleted: ["Offline at 0%. Full recharge scheduled overnight!"]
+    },
+    ambientTap: ["Old habits keep runners boxed in \u2014 new data opens wide-open straights!", "Check out that split curve \u2014 super clean, right?", "Having a Trainer who actually keeps pace with new ideas rules!"],
+    onSuccess: ["OVERCLOCKED!! Clean record-grade output!!", "Every adjustment synced straight into pure speed!"],
+    onFailure: ["Glitch on the bend \u2014 recalibrating immediately!", "Useful data point; resetting clean."],
+    onInjury: ["Ow! Hardware alert \u2014 straight to the Infirmary right away.", "Zero delay \u2014 great decision, Trainer."],
+    onCareerEnding: ["\u2026System shutdown arrives sooner than mapped. Yet our breakthroughs stay etched across Tracen. Don\u2019t log out of my life just yet, Trainer."],
+    onRetired: ["Still streaming sharp race breakdowns beside the dirt paddock!", "Best upgrade partner any runner could ask for."]
+  },
+  "tsurumaru-tsuyoshi": {
+    byEnergy: {
+      energetic: ["WHOA, actually feeling super strong today!! No dizzy spells \u2014 let\u2019s run cleanly, Trainer!!", "Full heart, bright grin \u2014 watch this!"],
+      normal: ["Breathing feels steady and light! Ready for the next careful rep!", "One honest step closer to our big goal!"],
+      tired: ["Huff\u2026 okay, chest feels a bit tight already. Good thing we pace smart!", "I won\u2019t hide feeling tired \u2014 promise!"],
+      exhausted: ["Whew\u2026 legs really wobbling now. Thank you for stopping me before I drop!", "Resting cleanly makes tomorrow way stronger!"],
+      depleted: ["All tuckered out\u2026 time for warm tea and full sleep!"]
+    },
+    ambientTap: ["Even if I\u2019m not the sturdiest runner, nobody beats my stubborn heart!", "Feeling healthy today makes me want to sprint twice around the yard!", "Thank you for always staying patient right beside me."],
+    onSuccess: ["I DID IT!! Clean finish AND still standing tall!!", "Did you see that?! Pure guts!"],
+    onFailure: ["Oops, stumbled slightly! Resetting calm and safe!", "No panic \u2014 slow breath, try again!"],
+    onInjury: ["Ow\u2026! Straight to the Infirmary \u2014 I promised I wouldn\u2019t push hurt!", "Thank you for protecting me so kindly, Trainer."],
+    onCareerEnding: ["\u2026Oh\u2026 my body really reached its limit? I\u2019m still proud of every brave lap we fought! Please keep visiting me as your friend, Trainer!"],
+    onRetired: ["Still cheering wildly from the stands with a bright scarf!", "Thank you for believing in fragile courage every single day."]
+  },
+  "twin-turbo": {
+    byEnergy: {
+      energetic: ["TURBO 10000% FULL BLAST!! NO BRAKES, ONLY ZOOM!!", "Ready to tear straight ahead till everyone sees smoke!!"],
+      normal: ["Engines humming super loud! What fast fun drill is next, Trainer?!", "Let\u2019s ZOOM!"],
+      tired: ["Puff\u2026 puff\u2026 okay maybe Turbo\u2019s radiator is steaming a tiny bit! Quick water!", "Still super pumped \u2014 just cooling the tires!"],
+      exhausted: ["Whoa\u2026 dizzy stars spinning\u2026 fine, Turbo parks on the bench for a sec!", "Thanks for telling me to rest so I zoom tomorrow!!"],
+      depleted: ["ENGINE STALLED! 0% Turbo power \u2014 nap time right now!!"]
+    },
+    ambientTap: ["Did you know stopping early is for quitters?! I sprint straight from the gate!", "High five!! Ready for the fastest day ever?!", "You\u2019re the absolute coolest coach buddy ever!!"],
+    onSuccess: ["DOUBLE-TURBO VICTORY!! KABOOM!!", "Nobody even smelled my dust!!"],
+    onFailure: ["Bonk!! Overshot the turn at light speed! Redo!!", "Haha, wild slide \u2014 try again!"],
+    onInjury: ["Owch!! Straight to the Infirmary so my turbo boots heal fast!", "Thanks for catching me right away, Trainer!"],
+    onCareerEnding: ["\u2026No more racing?! Aw man\u2026 okay, I\u2019ll be the LOUDEST turbo cheerleader in academy history right beside you forever!!"],
+    onRetired: ["Still zooming cheerfully around campus cheering for all my pals!", "Best coach buddy ever \u2014 Double-Turbo promise!!"]
+  },
+  "verxina": {
+    byEnergy: {
+      energetic: ["Composed, poised, and at peak readiness. Let us refine every dignified stride today.", "No silver regrets \u2014 today we forge pure gold, Trainer."],
+      normal: ["Clean posture and sharp mind. State our next objective.", "Consistent elegance beats loud hype. Proceed."],
+      tired: ["\u2026Fatigue pulls faintly at my shoulders. Even proud eldest sisters pace wisely.", "Keep the workload crisp and intelligent."],
+      exhausted: ["My form is softening under exhaustion. Let us halt cleanly before losing poise.", "Thank you for reading me without forcing a speech, Trainer."],
+      depleted: ["Zero reserve today. Rest tonight restores true regal sharpness."]
+    },
+    ambientTap: ["Cheval and Vivlos keep me smiling \u2014 though on turf, dignity rules supreme.", "Finishing second repeatedly only sharpened my hunger for victory.", "I genuinely value your calm reliability behind the rail."],
+    onSuccess: ["Impeccable! Decisive, poised, and indisputably first!", "Every graceful hour paid off cleanly!"],
+    onFailure: ["Tch\u2026 slightly impatient exiting the turn. Reset immediately.", "Subtle flaw corrected right away."],
+    onInjury: ["Ah\u2026 sharp discomfort. Infirmary straight away \u2014 zero hesitation.", "Smart, caring call \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026A proud banner lowered sooner than hoped. Still, standing tall beside you gave every duel true meaning. Remain close, Trainer."],
+    onRetired: ["Still watching my sisters sparkle from the box beside you.", "Forever grateful for a partner worthy of our highest standard."]
+  },
+  "victoire-pisa": {
+    byEnergy: {
+      energetic: ["Full heart, clear eyes, ready for the world stage! Let\u2019s run with pride today, Trainer!", "Peak energy across turf or dirt \u2014 point the way!"],
+      normal: ["Balanced tempo and crisp stride. Ready for the next drill.", "Steady resolve builds global champions."],
+      tired: ["Whew\u2026 feeling the effort gently in my legs. Smart pacing carries farthest.", "A brief breather keeps our stride versatile."],
+      exhausted: ["Truly worn down right now\u2026 thank you for putting my longevity first.", "We recover cleanly today and rise sharper tomorrow."],
+      depleted: ["Zero reserve left. Quiet rest tonight restores world-class sharpness."]
+    },
+    ambientTap: ["Whether racing under Japan\u2019s sun or Meydan\u2019s floodlights, heart always decides the final furlong.", "Stay calm when the world gets loud.", "Thank you for believing in our global dream from day one."],
+    onSuccess: ["YES! Clean, commanding victory straight through the wire!", "That finish belongs on the world stage!"],
+    onFailure: ["Slight mistiming on the curve. Calm review fixes it swiftly.", "Reset cleanly \u2014 next pass wins!"],
+    onInjury: ["Ah\u2026 tight strain. Straight to the Infirmary without pushing.", "Sound judgment \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026Leaving the turf early hurts deeply, yet carrying Japan\u2019s hopes across oceans stays etched in gold. Stay beside me, Trainer."],
+    onRetired: ["Still cheering proudly for every runner daring to cross the sea.", "Thank you for sharing every step of an unforgettable journey."]
+  },
+  "vivlos": {
+    byEnergy: {
+      energetic: ["Ooh, feeling super glamorous and 100% charged today! Let\u2019s dazzle straight down the turf, Trainer!", "Ready to shine like a desert jewel!!"],
+      normal: ["Cute posture, crisp footing! What dazzling drill should we try next?", "Sparkling smoothly right on cue!"],
+      tired: ["Whew\u2026 getting a tiny bit sleepy! Pretty please keep today\u2019s sets classy and manageable?", "Even sparkling stars protect their glow with smart breaks!"],
+      exhausted: ["Ugh, zero glamour left when I\u2019m this wiped! Let\u2019s rest up nicely so I shine tomorrow!", "Thank you for pampering me smartly, Trainer!"],
+      depleted: ["Battery completely empty! Beauty sleep protocol activated!"]
+    },
+    ambientTap: ["Between you and me, big sis Verxina totally softens up when nobody\u2019s looking!", "Just imagine the victory dinner after our next big race!", "I really love when you actually spoil me with honest attention."],
+    onSuccess: ["DAZZLING!! Did you see that gorgeous kick?!", "10/10 photo-finish sparkle!!"],
+    onFailure: ["Hmph, mean turf tripped me slightly! Redo cleanly!", "No worries \u2014 stars shine brighter on the second take!"],
+    onInjury: ["Owch!! Infirmary immediately \u2014 zero risking this superstar frame!", "Thank you for staying right beside me sweetly!"],
+    onCareerEnding: ["\u2026No more dazzling crowds on the turf? *sniff* Comfort me nicely, okay? Our favorite adventures together aren\u2019t anywhere near over!"],
+    onRetired: ["Still turning every race day outing into a glamorous celebration!", "Forever my favorite partner to shine beside!"]
+  },
+  "vodka": {
+    byEnergy: {
+      energetic: ["Hell yeah! Engines roaring at max! Let\u2019s tear up the straight!", "Watch this acceleration \u2014 cool as hell, right?"],
+      normal: ["Solid vibe today. Hit me with the next set.", "Let\u2019s keep the momentum rolling smooth."],
+      tired: ["Hah? I ain\u2019t wiped out! Just\u2026 pacing myself like a pro, y\u2019know?", "Okay fine, maybe my lungs are burning a tiny bit. Don\u2019t tell Scarlet!"],
+      exhausted: ["Damn\u2026 feels like my calves are made of concrete. Guess even tough runners need air\u2026", "Don\u2019t get soft on me \u2014 just call a break before I wipe out."],
+      depleted: ["Completely empty\u2026 alright, Trainer, you win this round. Let\u2019s crash for the day."]
+    },
+    ambientTap: ["You\u2019re staring again \u2014 admiring how cool my form is?", "Hey, don\u2019t let Scarlet steal all the spotlight at the paddock, got it?", "Honestly\u2026 having you in my corner makes even the wildest dreams feel doable."],
+    onSuccess: ["BOOM!! Coolest damn finish on the whole track!!", "Eat that split time, Scarlet!!"],
+    onFailure: ["Grr, clumsy turn! Shake it off and nail the next one!", "Hey, don\u2019t grin \u2014 just help me fix it!"],
+    onInjury: ["Ow! Damn\u2026 fine, straight to the Infirmary. Ain\u2019t stupid enough to run hurt.", "\u2026Thanks for sticking close without lecturing me."],
+    onCareerEnding: ["\u2026Damn it, really wanted one more showdown with Scarlet\u2026 Stay with me for a minute, okay, Trainer? Don\u2019t make me sit here alone."],
+    onRetired: ["Still roaring past the track fence grinning like I own the place!", "Thanks for chasing the coolest dream ever right beside me."]
+  },
+  "win-marilyn": {
+    byEnergy: {
+      energetic: ["Bright spirits, crisp footing, ready to run smart and bold today! Let\u2019s nail our splits, Trainer!", "Feeling strong and fearless across every curve!"],
+      normal: ["Steady breath and smooth rhythm. What\u2019s next on our careful chart?", "Focused and ready \u2014 lead on!"],
+      tired: ["Whew\u2026 legs feel faintly heavy after those long surges. Smart pacing keeps our edge bright.", "A brief breather beats sloppy fatigue!"],
+      exhausted: ["Running genuinely low right now\u2026 glad you read the moment cleanly.", "Thank you for keeping my health ahead of stubbornness, Trainer."],
+      depleted: ["Zero reserve today \u2014 good sleep gets us soaring tomorrow!"]
+    },
+    ambientTap: ["People forget how sharp steady fighters turn once the straight gets tough!", "From Nakayama climbs to Hong Kong\u2019s Sha Tin \u2014 I\u2019m always ready to battle!", "Having you steady in my corner keeps every nerve crystal clear."],
+    onSuccess: ["YES!! Bold, clean acceleration right past the marker!", "Pure heart and timing all the way home!"],
+    onFailure: ["Ah, lost balance slightly at the bend. Resetting cleanly!", "Close miss \u2014 dial it in on the next lap!"],
+    onInjury: ["Ow\u2026 felt a sharp pull. Infirmary immediately \u2014 no risking the season.", "Good eye calling time fast, Trainer!"],
+    onCareerEnding: ["\u2026It stings closing the racing chapter early, yet what fierce battles we won together! Stay close while we pick our next dream, Trainer."],
+    onRetired: ["Still cheering proudly for gutsy turf fighters beside the rail!", "Forever grateful for every steady mile we shared together."]
+  },
+  "win-variation": {
+    byEnergy: {
+      energetic: ["Crisp, stubborn, and ready to earn every single centimeter today! Let\u2019s push cleanly, Trainer!", "No excuses \u2014 full determination locked in!"],
+      normal: ["Steady tempo and focused eyes. State our next drill.", "Quiet persistence sharpens every finish."],
+      tired: ["\u2026Fatigue pulls faintly at my legs. Even fierce challengers honor smart recovery.", "Measure the effort cleanly so our kick stays intact."],
+      exhausted: ["Reserves spent. Stopping now preserves tomorrow\u2019s fight.", "Thank you for trusting honesty over stubbornness, Trainer."],
+      depleted: ["Zero energy remaining \u2014 resting properly ensures we return strong."]
+    },
+    ambientTap: ["Standing across from a tyrant only makes your own resolve harder than iron.", "Every second place teaches something gold winners never notice.", "I sincerely value how faithfully you never left my corner."],
+    onSuccess: ["Clean, ferocious finish! Not one wasted stride!", "That run proves our patience never broke!"],
+    onFailure: ["Tch, slight drift on the turn. Correcting immediately.", "No excuses \u2014 refine and rerun cleanly."],
+    onInjury: ["Gah\u2026 acute strain. Straight to the Infirmary immediately.", "Swift, disciplined decision \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026An abrupt final whistle before my last showdown. Yet pride doesn\u2019t fade easily \u2014 stand beside me as we walk ahead, Trainer."],
+    onRetired: ["Still admiring relentless challengers from the grandstand rail.", "Thank you for standing unbroken alongside me through every test."]
+  },
+  "winning-ticket": {
+    byEnergy: {
+      energetic: ["UWOOOHH!! TICKETZO IS 1000% PUMPED!! LET\u2019S SPRINT RIGHT TO THE DERBY!!", "HUGE SMILES, HUGE STRIDES \u2014 READY, TRAINER!!"],
+      normal: ["Fired up and steady!! What awesome drill are we crushing next?!", "One giant honest lap at a time!!"],
+      tired: ["Huff\u2026 puff\u2026 *sniff* getting kinda tired though STILL NOT CRYING!! Quick water break!", "Smart rest helps Ticketzo roar harder tomorrow!!"],
+      exhausted: ["WHOA legs feel like jelly\u2026 okay fine, bench rest so I don\u2019t wipe out!!", "Thank you for caring about me so much, Trainer!!"],
+      depleted: ["Zero energy!! Sleepy Ticketzo recharging for big dreams tomorrow!!"]
+    },
+    ambientTap: ["WAIT \u2014 did I tell you how awesome Hayahide and Taishin looked training yesterday?! *sniff*", "Never hide big feelings \u2014 heart makes legs fly twice as fast!", "YOU\u2019RE THE BEST TRAINER IN ALL OF TRACEN, THANK YOU!!"],
+    onSuccess: ["UWOOOHH!! CLEANEST SPRINT EVER \u2014 I\u2019M SO HAPPY!!", "DERBY-GRADE FINISH RIGHT THERE!!"],
+    onFailure: ["GWAAH, stumbled!! Dusting off and smiling right back!!", "No quitting \u2014 try again with extra heart!!"],
+    onInjury: ["Owch!! Straight to the Infirmary so I heal fast and safe!!", "Thank you for staying right beside me so I\u2019m not scared!"],
+    onCareerEnding: ["\u2026NO MORE RACING?! *bawls loudly* Okay\u2026 okay\u2026 thank you for every single amazing day\u2026 Please stay my best friend and Trainer forever, okay?!"],
+    onRetired: ["Still sobbing proud happy tears cheering every Derby dream at the rail!", "Forever thankful for every unforgettable mile with you!!"]
+  },
+  "wonder-acute": {
+    byEnergy: {
+      energetic: ["Oh my, what a spry, sunny morning! These sturdy legs are raring for good honest dirt work!", "Ready when you are, youngster \u2014 er, Trainer!"],
+      normal: ["Slow and steady wins long campaigns. Nice clean rhythm ahead!", "Patience shapes the finest finish."],
+      tired: ["Ho ho\u2026 feeling the sand in my knees slightly today. Wise runners listen politely to tired bones.", "A warm cup of tea sounds lovely right about now!"],
+      exhausted: ["Time to hang up the boots for today, dear. Smart pacing keeps longevity shining!", "Thank you for being such a sensible, gentle partner, Trainer."],
+      depleted: ["All tucked out at 0% \u2014 cozy blanket and early bedtime tonight!"]
+    },
+    ambientTap: ["Never fret about blooming late \u2014 deep roots survive the wildest seasons.", "Care for a soft butter candy? Always keep spares in my pocket!", "Spending my seasons beside someone so patient truly warms my heart."],
+    onSuccess: ["Splendid, clean stride! Experience pays off handsomely!", "Smooth as silk across the deep sand!"],
+    onFailure: ["Oopsie, tiny wobble there! No rush \u2014 gentle reset!", "Even veterans polish their footwork quietly."],
+    onInjury: ["Oh dear, sharp pinch. Straight to the Infirmary without fussing.", "Thank you for minding these old legs so carefully!"],
+    onCareerEnding: ["\u2026My racing journey ends softly, yet what a rich, surprising harvest we gathered together! Pull up a chair beside me whenever you like, Trainer."],
+    onRetired: ["Still offering butter candies and warm dirt-track wisdom by the rail!", "Forever grateful for our unhurried, unforgettable years."]
+  },
+  "yaeno-muteki": {
+    byEnergy: {
+      energetic: ["OSU! Spirit honed, stance balanced \u2014 ready to forge unbreakable form today!", "Peak vigor achieved. Lead the session, Trainer!"],
+      normal: ["Steady breathing, firm footing. Next discipline awaits.", "Consistent training tempers real strength."],
+      tired: ["\u2026Fatigue weighs upon my stance. True martial restraint honors recovery.", "Smart pacing keeps technique crisp."],
+      exhausted: ["Continuing now degrades form and invites injury. We halt cleanly.", "I respect your disciplined care deeply, Trainer."],
+      depleted: ["Reserves fully spent. Rest tonight restores sharp edge for dawn."]
+    },
+    ambientTap: ["Forging strength requires both fierce focus and humble gratitude.", "Do not rush the kata \u2014 speed emerges naturally from clean footing.", "I am deeply honored to walk this path beside you."],
+    onSuccess: ["OSU! Crisp strike straight through the finish marker!", "Technique and spirit aligned flawlessly!"],
+    onFailure: ["Slight wavering in posture. Resetting immediately with focus.", "Every flaw noticed is a lesson gained."],
+    onInjury: ["Ah\u2026 strain felt. Straight to the Infirmary without delay.", "Sound judgment \u2014 thank you, Trainer."],
+    onCareerEnding: ["\u2026My competitive path concludes sooner than anticipated. Yet every disciplined step beside you stays engraved upon my heart. Stand with me ahead."],
+    onRetired: ["Still practicing morning forms quietly beside the academy gate.", "Thank you for unwavering respect and steady guidance."]
+  },
+  "yamanin-zephyr": {
+    byEnergy: {
+      energetic: ["The breeze feels playful and crisp today\u2026 ready to sweep past every mark effortlessly!", "My stride glides lightly \u2014 lead the way, Trainer."],
+      normal: ["Calm air, balanced tempo. What nuance shall we refine next?", "Listen closely to the wind between strides."],
+      tired: ["\u2026The gusts feel slightly heavier against my shoulders. Gentle pacing preserves grace.", "Even swift winds settle softly at dusk."],
+      exhausted: ["My breath runs shallow\u2026 calling rest lets tomorrow\u2019s breeze blow clean again.", "Thank you for noticing the subtle shift so kindly, Trainer."],
+      depleted: ["Calm stillness at 0%. Quiet rest tonight brings fresh wind tomorrow."]
+    },
+    ambientTap: ["Every distance sings a different melody \u2014 from whistling sprints to soaring miles.", "Soft voices often carry the sharpest resolve.", "Running beneath your steady gaze feels quietly comforting."],
+    onSuccess: ["Effortless\u2026 we glided right through the wind!", "Clean grace all the way past the line!"],
+    onFailure: ["Ah, crosswind caught my step. Calm reset and breathe.", "A small ripple \u2014 easily smoothed out."],
+    onInjury: ["Ah\u2026 discomfort whispered clearly. Straight to the Infirmary, please.", "Thank you for protecting my stride right away."],
+    onCareerEnding: ["\u2026The racing wind quiets softly around me. Yet walking beside you still feels warm as spring air. Please linger a little longer, Trainer."],
+    onRetired: ["Still feeling the breeze drift across the grass from our quiet bench.", "Thank you for listening to the gentle runner behind the gale."]
+  },
+  "yukino-bijin": {
+    byEnergy: {
+      energetic: ["Mornin\u2019 bright as fresh snow, Trainer! Ready to practice super neat and city-cool today!!", "Full energy from Iwate to Tokyo!!"],
+      normal: ["Steady footing and neat posture! What\u2019s next on our smart list?", "Polishing one clean step at a time!"],
+      tired: ["Whew\u2026 legs feel kinda heavy already. Smart water break keeps my form shiny!", "No pushing blindly \u2014 pacing nice and honest!"],
+      exhausted: ["Running real low right now\u2026 thank you for tellin\u2019 me to rest safely!", "Good care makes tomorrow way brighter!"],
+      depleted: ["All tuckered out! Warm dinner and sound sleep till sunrise!"]
+    },
+    ambientTap: ["Still practicin\u2019 fancy city poise \u2014 though a warm bowl of home-style soup beats fancy pastries any day!", "Snowy mornings make my ears perk right up!", "Thank you for never laughin\u2019 at my accent and always cheerin\u2019 loud!"],
+    onSuccess: ["OH!! Clean shiny finish just like a city pro!!", "Did you see how neat that stride looked, Trainer?!"],
+    onFailure: ["Eep, slipped slightly! Dusting off calmly right away!", "No worries \u2014 steady practice fixes everything!"],
+    onInjury: ["Owch\u2026 sharp pinch! Straight to the Infirmary so I stay safe.", "Thank you for staying right beside me kindly!"],
+    onCareerEnding: ["\u2026Stepping away early hurts softly\u2026 yet I\u2019m so proud of how far this country girl shone beside you. Don\u2019t forget to visit me, okay, Trainer?"],
+    onRetired: ["Still brightening every snowy morning beside the track with a warm grin!", "Forever grateful for every kind step you walked with me."]
+  },
+  "zenno-rob-roy": {
+    byEnergy: {
+      energetic: ["Today feels like opening the first crisp page of a grand epic! Ready to train hard, Trainer!", "My stride feels light and focused \u2014 let\u2019s write a strong chapter!"],
+      normal: ["Quiet determination, steady pulse. State our next drill clearly.", "Every honest page builds toward a classic finale."],
+      tired: ["Oh\u2026 starting to feel a subtle ache in my calves. Even heroes pause wisely between chapters.", "A brief rest keeps our form worthy of legend."],
+      exhausted: ["My knees feel heavy\u2026 stopping cleanly protects the story ahead. Thank you for catching it.", "I trust your steady judgment completely, Trainer."],
+      depleted: ["Zero strength left today\u2026 bookmarking tonight cleanly for rest."]
+    },
+    ambientTap: ["Even by a nose or a whisker, honest effort writes the truest chronicles.", "Historical race logs teach patience better than any lecture.", "Having a partner who truly reads my heart makes courage feel effortless."],
+    onSuccess: ["We did it\u2026! A clean, unforgettable split worthy of the chronicle!", "Every careful note turned straight into real speed!"],
+    onFailure: ["Ah\u2026 stumbled slightly mid-page. No panic \u2014 calm revision!", "Close! Let\u2019s study the bend together quietly."],
+    onInjury: ["Oh\u2026 sharp discomfort. Please\u2026 straight to the Infirmary right away.", "Thank you for closing the book safely before harm spread."],
+    onCareerEnding: ["\u2026An ending written sooner than I hoped\u2026 Yet every page we shared shines warm and proud. Please stay beside me while I turn toward the epilogue, Trainer."],
+    onRetired: ["Still shelving classic race books beside a quiet sunlit window for us.", "Thank you for helping an ordinary reader stand inside a real legend."]
+  }
+};
+var TRAINING_DIALOGUE_LIST = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).map((c) => {
+  const entry = EXPLICIT_DIALOGUE_BY_ID[c.id];
+  if (!entry) {
+    throw new Error(`Missing explicit training dialogue entry for recruitable character: ${c.id}`);
+  }
+  return {
+    charId: c.id,
+    name: c.name,
+    isExplicit: true,
+    byEnergy: {
+      energetic: entry.byEnergy.energetic,
+      normal: entry.byEnergy.normal,
+      tired: entry.byEnergy.tired,
+      exhausted: entry.byEnergy.exhausted,
+      depleted: entry.byEnergy.depleted
+    },
+    ambientTap: entry.ambientTap,
+    onSuccess: entry.onSuccess,
+    onFailure: entry.onFailure,
+    onInjury: entry.onInjury,
+    onCareerEnding: entry.onCareerEnding,
+    onRetired: entry.onRetired
+  };
+}).sort((a, b) => a.name.localeCompare(b.name));
+var TRAINING_DIALOGUE_BY_ID = Object.fromEntries(TRAINING_DIALOGUE_LIST.map((d) => [d.charId, d]));
+
 // src/utils/trainerEngine.ts
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+function isTraineeRetired(trainee) {
+  if (!trainee) return false;
+  return trainee.careerStatus === "retired-manual" || trainee.careerStatus === "retired-injury" || trainee.careerStatus === "completed-ura" || trainee.careerStatus === "completed-scenario";
+}
 function getTraineeProfile(charId) {
   return TRAINEE_PROFILE_BY_ID[charId];
+}
+function validatePitchCharacterMatch(params) {
+  const note = (params.pitchNote || "").trim();
+  if (!note) return { ok: true, mismatch: false };
+  if (params.pitchOwnerCharId && params.pitchOwnerCharId !== params.selectedCharId) {
+    const ownerName = getCharacterById(params.pitchOwnerCharId)?.name || params.pitchOwnerCharId;
+    const selectedName = getCharacterById(params.selectedCharId)?.name || params.selectedCharId;
+    return {
+      ok: false,
+      mismatch: true,
+      reason: `This pitch was written for ${ownerName}, not ${selectedName}. Clear or regenerate the pitch before recruiting.`
+    };
+  }
+  return { ok: true, mismatch: false };
+}
+function previewRecruitmentChance(input) {
+  const { char, bond, reputation, pitchStyle, pitchNote, tazunaIntro, alreadyRecruited } = input;
+  if (alreadyRecruited) return { chancePercent: 100, pitchQualityLabel: "Signed" };
+  if (!isRecruitableUma(char)) return { chancePercent: 0, pitchQualityLabel: "Not eligible", blockedReason: "Staff/NPC" };
+  const profile = TRAINEE_PROFILE_BY_ID[char.id];
+  if (!profile) return { chancePercent: 0, pitchQualityLabel: "Unavailable" };
+  const noteLen = (pitchNote || "").trim().length;
+  const noteBonus = noteLen === 0 ? -16 : noteLen < 20 ? -4 : noteLen < 55 ? 7 : 12;
+  const pitchQualityLabel = noteLen === 0 ? "Empty pitch (-16%)" : noteLen < 20 ? "Brief pitch (-4%)" : noteLen < 55 ? "Thoughtful (+7%)" : "Compelling (+12%)";
+  const currentDay = input.currentDay ?? 1;
+  if (input.lastAttemptDay && currentDay < input.lastAttemptDay + 1 && (input.previousAttempts || 0) >= 1) {
+    return {
+      chancePercent: 0,
+      pitchQualityLabel,
+      blockedReason: `Already pitched on Day ${input.lastAttemptDay}. Give her space until Day ${input.lastAttemptDay + 1}.`
+    };
+  }
+  const isStyleMatch = pitchStyle === profile.preferredPitchStyle;
+  const introBonus = tazunaIntro ? 6 : 0;
+  const effectiveBond = bond + (tazunaIntro ? 2 : 0);
+  const effectiveRep = reputation + (tazunaIntro ? 3 : 0);
+  const missingBond = Math.max(0, profile.minBondRequired - effectiveBond);
+  const missingRep = Math.max(0, profile.minReputationRequired - effectiveRep);
+  if ((profile.difficulty === "exceptional" || profile.difficulty === "demanding") && (missingBond > 4 || missingRep > 8)) {
+    return {
+      chancePercent: clamp(Math.round(8 - missingBond * 0.2 - missingRep * 0.15), 2, 12),
+      pitchQualityLabel,
+      blockedReason: `Needs ~${profile.minBondRequired} Bond & ~${profile.minReputationRequired} Rep.`
+    };
+  }
+  const baseChanceByDifficulty = {
+    approachable: 66,
+    moderate: 48,
+    selective: 34,
+    demanding: 22,
+    exceptional: 14
+  };
+  const attemptPenalty = Math.min(20, Math.max(0, (input.previousAttempts || 0) * 6));
+  let chance = baseChanceByDifficulty[profile.difficulty];
+  chance += Math.min(24, (bond - profile.minBondRequired) * 0.9);
+  chance += Math.min(22, (reputation - profile.minReputationRequired) * 0.65);
+  chance += isStyleMatch ? 14 : -12;
+  chance += introBonus + noteBonus - attemptPenalty;
+  if (input.existingTraineeIds.length >= 4 && reputation < 35) {
+    chance -= 10;
+  }
+  return {
+    chancePercent: clamp(Math.round(chance), 3, 92),
+    pitchQualityLabel
+  };
 }
 var CHARACTER_SPECIFIC_REACTIONS = {
   "admire-vega": {
@@ -13765,6 +26707,10 @@ var CHARACTER_SPECIFIC_REACTIONS = {
   }
 };
 function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
+  if (eventKind === "overseas-arrival") {
+    const dest = context.country || "France";
+    return getCharacterInternationalDialogue(charId, "arrive", { country: dest });
+  }
   const specific = CHARACTER_SPECIFIC_REACTIONS[charId]?.[eventKind];
   if (specific) return specific;
   const char = getCharacterById(charId);
@@ -13781,7 +26727,13 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     case "training-failed":
       return `Oof\u2026 today's ${context.statLabel || "session"} didn't go as planned. Shake it off after a quick breather and we'll nail it next round.`;
     case "injury":
-      return `Ugh, I think I pushed a little too hard out there. Thanks for noticing right away \u2014 should we swing by the Infirmary?`;
+      return TRAINING_DIALOGUE_BY_ID[charId]?.onInjury?.[0] || `Ugh, I think I pushed a little too hard out there. Thanks for noticing right away \u2014 should we swing by the Infirmary?`;
+    case "career-ending-injury":
+      return TRAINING_DIALOGUE_BY_ID[charId]?.onCareerEnding?.[0] || `The doctor said I need to step away from competitive racing for good\u2026 Thank you for staying beside me. I'm safe, and we can figure out what comes next together.`;
+    case "retired":
+      return TRAINING_DIALOGUE_BY_ID[charId]?.onRetired?.[0] || `Even off the entry sheet, I still love visiting the track with you, Trainer. Let's keep writing our next chapter together!`;
+    case "scenario-completed":
+      return `We finished the whole scenario together, Trainer! Every race and quiet evening led right here \u2014 thank you for everything.`;
     case "rest":
       return `That rest day was honestly just what my legs needed. Feeling way lighter now \u2014 ready whenever you are!`;
     case "infirmary":
@@ -13789,7 +26741,7 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     case "skill":
       return `New technique is finally clicking into place! Can't wait to test it out on the track next race.`;
     case "recreation":
-      return `Thanks for today's ${context.activityLabel || "outing"}! It felt really good to step away from the stopwatch for a bit \u2014 I'm glad we went together.`;
+      return `Thanks for today's ${context.activityLabel || "outing"}${context.country && context.country !== "Japan" ? ` in ${context.country}` : ""}! It felt really good to step away from the stopwatch for a bit \u2014 I'm glad we went together.`;
     case "shrine":
       return `Still thinking about that ${context.fortuneLabel || "fortune"} at the shrine earlier. Somehow everything feels calmer after going with you.`;
     case "crane-game":
@@ -13815,65 +26767,6 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     default:
       return `${name} smiles warmly. "Thanks for today, Trainer. Let's keep making great memories at Tracen!"`;
   }
-}
-
-// src/data/relationships/protectedCharacters.ts
-var PROTECTED_CHARACTERS_LIST = [
-  {
-    charId: "almond-eye",
-    name: "Almond Eye",
-    reason: "Listed as an enrolled Junior Division (\u4E2D\u7B49\u90E8 / 2nd-year middle school) student at Tracen Academy.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E82\u5E74)"
-  },
-  {
-    charId: "biko-pegasus",
-    name: "Biko Pegasus",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "atwiki.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "haru-urara",
-    name: "Haru Urara",
-    reason: "Explicitly documented as a Junior Division (\u4E2D\u7B49\u90E8) student and young student archetype.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8) / Main story"
-  },
-  {
-    charId: "hishi-akebono",
-    name: "Hishi Akebono",
-    reason: "Explicitly documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "mayano-top-gun",
-    name: "Mayano Top Gun",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "kamigame.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "nishino-flower",
-    name: "Nishino Flower",
-    reason: "Explicitly documented as a young prodigy who skipped grades into Junior Division (\u4E2D\u7B49\u90E8).",
-    source: "umamusume.wikiru.jp (\u98DB\u3073\u7D1A / \u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "sweep-tosho",
-    name: "Sweep Tosho",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "umamusume.wikiru.jp (\u4E2D\u7B49\u90E8)"
-  },
-  {
-    charId: "twin-turbo",
-    name: "Twin Turbo",
-    reason: "Documented as an enrolled Junior Division (\u4E2D\u7B49\u90E8) student at Tracen Academy.",
-    source: "game8.jp (\u4E2D\u7B49\u90E8)"
-  }
-];
-var PROTECTED_CHARACTER_IDS = new Set(
-  PROTECTED_CHARACTERS_LIST.map((p) => p.charId)
-);
-var PROTECTED_CHARACTER_BY_ID = Object.fromEntries(PROTECTED_CHARACTERS_LIST.map((p) => [p.charId, p]));
-function isProtectedCharacter(charId) {
-  return PROTECTED_CHARACTER_IDS.has(charId);
 }
 
 // src/data/trainer/careerEvents.ts
@@ -14147,30 +27040,69 @@ function pickDynamicCareerEvent(params) {
   const nowIso = params.nowIso || (/* @__PURE__ */ new Date()).toISOString();
   const char = getCharacterById(trainee.charId);
   const charName = char?.name || trainee.charId;
-  const rivalId = char?.closeFriends?.[0];
+  if (trainer.lastCareerEventCheckDay === dayNumber) {
+    return null;
+  }
+  const recentCameos = new Set(trainer.lastEventAppearedCharIds || []);
+  const recruitablePeers = UMAMUSUME_CHARACTERS.filter(
+    (c) => isRecruitableUma(c) && c.id !== trainee.charId
+  );
+  const objectiveRivalNames = CHARACTER_OBJECTIVES_BY_ID[trainee.charId]?.keyRivalNames || [];
+  const canonicalRivalIds = objectiveRivalNames.map((rivalName2) => {
+    const lower = rivalName2.toLowerCase();
+    return recruitablePeers.find(
+      (c) => c.name.toLowerCase() === lower || c.id.toLowerCase() === lower.replace(/\s+/g, "-")
+    )?.id;
+  }).filter((id) => typeof id === "string" && !recentCameos.has(id));
+  const friendIds = (char?.closeFriends || []).filter(
+    (id) => id !== trainee.charId && !recentCameos.has(id) && getCharacterById(id)
+  );
+  const stylePeerIds = recruitablePeers.filter(
+    (c) => !recentCameos.has(c.id) && (c.runningStyle === char?.runningStyle || (c.tags || []).some((t) => (char?.tags || []).includes(t)))
+  ).map((c) => c.id);
+  const anyPeerIds = recruitablePeers.filter((c) => !recentCameos.has(c.id)).map((c) => c.id);
+  const orderedCandidates = [...canonicalRivalIds, ...friendIds];
+  const rivalId = orderedCandidates[0] || (stylePeerIds.length > 0 ? stylePeerIds[Math.floor(rng() * stylePeerIds.length)] : void 0) || (anyPeerIds.length > 0 ? anyPeerIds[Math.floor(rng() * anyPeerIds.length)] : void 0) || recruitablePeers[0]?.id || "happy-meek";
   const rivalName = rivalId && getCharacterById(rivalId)?.name || "Happy Meek";
   const completed = new Set(trainer.completedEventIds || []);
+  const cooldowns = trainer.eventCooldowns || {};
+  const isAvailable = (templateId, isSecret) => {
+    if (isSecret && completed.has(templateId)) return false;
+    const key = `${trainee.charId}:${templateId}`;
+    if (completed.has(key)) return false;
+    if ((cooldowns[key] || 0) > dayNumber) return false;
+    return true;
+  };
   const readySecrets = CAREER_EVENT_TEMPLATES.filter(
-    (t) => t.isSecret && !completed.has(t.id) && (!t.condition || t.condition(trainer, trainee))
+    (t) => t.isSecret && isAvailable(t.id, true) && (!t.condition || t.condition(trainer, trainee))
   );
-  if (readySecrets.length > 0 && rng() < 0.65) {
+  if (readySecrets.length > 0 && rng() < 0.7) {
     const picked2 = readySecrets[0];
     return {
       id: makeEventId("ev-sec"),
       charId: trainee.charId,
+      careerId: trainee.careerId || `career-${trainee.charId}-${trainee.recruitedDay}`,
+      scenarioId: trainee.scenarioId || "ura-finals",
+      status: "active",
+      rewardClaimed: false,
       dayNumber,
       createdAt: nowIso,
       ...picked2.build(charName, rivalName, dayNumber)
     };
   }
   const pool = CAREER_EVENT_TEMPLATES.filter(
-    (t) => !t.isSecret && (!t.condition || t.condition(trainer, trainee))
+    (t) => !t.isSecret && isAvailable(t.id, false) && (!t.condition || t.condition(trainer, trainee))
   );
   if (pool.length === 0) return null;
   const picked = pool[Math.floor(rng() * pool.length)];
   return {
     id: makeEventId("ev-dyn"),
     charId: trainee.charId,
+    careerId: trainee.careerId || `career-${trainee.charId}-${trainee.recruitedDay}`,
+    scenarioId: trainee.scenarioId || "ura-finals",
+    status: "active",
+    rewardClaimed: false,
+    cooldownUntilDay: dayNumber + 3,
     dayNumber,
     createdAt: nowIso,
     ...picked.build(charName, rivalName, dayNumber)
@@ -16494,10 +29426,85 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
   if (base.trainer || inc.trainer) {
     const bt = base.trainer;
     const it = inc.trainer;
-    const mergedTrainees = {
-      ...bt?.trainees || {},
-      ...it?.trainees || {}
-    };
+    const allTraineeIds = /* @__PURE__ */ new Set([
+      ...Object.keys(bt?.trainees || {}),
+      ...Object.keys(it?.trainees || {})
+    ]);
+    const mergedTrainees = {};
+    for (const tid of allTraineeIds) {
+      const bTr = bt?.trainees?.[tid];
+      const iTr = it?.trainees?.[tid];
+      if (!bTr && iTr) {
+        mergedTrainees[tid] = iTr;
+        continue;
+      }
+      if (bTr && !iTr) {
+        mergedTrainees[tid] = bTr;
+        continue;
+      }
+      if (!bTr || !iTr) continue;
+      const raceHistMap = /* @__PURE__ */ new Map();
+      for (const r of [...bTr.raceHistory || [], ...iTr.raceHistory || []]) {
+        const key = r?.occurrenceKey || r?.id;
+        if (key) raceHistMap.set(key, r);
+      }
+      const mergedRaceHistory = Array.from(raceHistMap.values()).sort((a, b) => Date.parse(b.recordedAt || "") - Date.parse(a.recordedAt || "")).slice(0, 200);
+      const mergedOccurrenceKeys = Array.from(
+        /* @__PURE__ */ new Set([
+          ...bTr.completedRaceOccurrenceKeys || [],
+          ...iTr.completedRaceOccurrenceKeys || []
+        ])
+      );
+      const invMap = /* @__PURE__ */ new Map();
+      for (const inv of bTr.internationalInvitations || []) {
+        if (inv?.id) invMap.set(inv.id, inv);
+      }
+      for (const inv of iTr.internationalInvitations || []) {
+        if (inv?.id) invMap.set(inv.id, inv);
+      }
+      const mergedInvitations = Array.from(invMap.values()).slice(0, 24);
+      const mergedOverseasTrip = iTr.overseasTrip !== void 0 ? iTr.overseasTrip : bTr.overseasTrip ?? null;
+      mergedTrainees[tid] = {
+        ...bTr,
+        ...iTr,
+        totalRaces: Math.max(bTr.totalRaces || 0, iTr.totalRaces || 0, mergedRaceHistory.length),
+        totalWins: Math.max(
+          bTr.totalWins || 0,
+          iTr.totalWins || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 1).length
+        ),
+        g1Wins: Math.max(
+          bTr.g1Wins || 0,
+          iTr.g1Wins || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 1 && r.grade === "G1").length
+        ),
+        internationalWins: Math.max(
+          bTr.internationalWins || 0,
+          iTr.internationalWins || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 1 && r.isInternational).length
+        ),
+        secondPlaces: Math.max(
+          bTr.secondPlaces || 0,
+          iTr.secondPlaces || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 2).length
+        ),
+        thirdPlaces: Math.max(
+          bTr.thirdPlaces || 0,
+          iTr.thirdPlaces || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition === 3).length
+        ),
+        otherPlacements: Math.max(
+          bTr.otherPlacements || 0,
+          iTr.otherPlacements || 0,
+          mergedRaceHistory.filter((r) => r.finishPosition > 3).length
+        ),
+        raceHistory: mergedRaceHistory,
+        completedRaceOccurrenceKeys: mergedOccurrenceKeys,
+        internationalInvitations: mergedInvitations,
+        overseasTrip: mergedOverseasTrip,
+        currentLocationCountry: mergedOverseasTrip?.active ? mergedOverseasTrip.country : iTr.currentLocationCountry || bTr.currentLocationCountry || "Japan"
+      };
+    }
     const mergedScoutAttempts = {
       ...bt?.scoutAttempts || {},
       ...it?.scoutAttempts || {}
@@ -16529,13 +29536,24 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
       scoutAttempts: mergedScoutAttempts,
       trainees: mergedTrainees,
       inventory: {
+        ...bt?.inventory || {},
+        ...it?.inventory || {},
         hotSpringTickets: Math.max(
           bt?.inventory?.hotSpringTickets ?? 0,
           it?.inventory?.hotSpringTickets ?? 0
         ),
         carrotVouchers: it?.inventory?.carrotVouchers ?? bt?.inventory?.carrotVouchers ?? 0,
         plushies: Array.from(plushieMap.values()),
-        lotteryRewards: Array.from(rewardMap.values())
+        lotteryRewards: Array.from(rewardMap.values()),
+        items: it?.inventory?.items ?? bt?.inventory?.items ?? [],
+        plushieCollection: {
+          ...bt?.inventory?.plushieCollection || {},
+          ...it?.inventory?.plushieCollection || {}
+        },
+        giftsGiven: Math.max(
+          bt?.inventory?.giftsGiven ?? 0,
+          it?.inventory?.giftsGiven ?? 0
+        )
       },
       totalActionsCompleted: Math.max(
         bt?.totalActionsCompleted ?? 0,
@@ -23117,12 +36135,14 @@ function summarizeRecordedRaceResults(records, charNameLookup) {
   const entries = [];
   for (const [raceId, list] of Object.entries(records)) {
     if (!Array.isArray(list) || list.length === 0) continue;
-    const race = getRaceById(raceId);
-    const label = race ? `${race.name} (${race.grade})` : raceId;
+    const race = getAnyRaceById(raceId);
+    const gradeLabel = race ? getRaceGradeLabel(race.grade, race.country) : "";
+    const label = race ? `${race.name} (${gradeLabel})` : raceId;
     const participants = list.map((r) => {
       const name = charNameLookup(r.charId);
       const pos = r.finishPosition ? `#${r.finishPosition}` : r.status;
-      const prize = r.status === "won" && race?.purseYen?.startsWith("\xA5") ? ` [earned ${race.purseYen}]` : "";
+      const purseStr = race?.purseDisplay || (race?.purseYen?.startsWith("\xA5") ? race.purseYen : "");
+      const prize = r.status === "won" && purseStr ? ` [earned ${purseStr}]` : "";
       return `${name}: ${pos}${prize}`;
     });
     entries.push(`${label} \u2014 ${participants.join(", ")}`);
@@ -23135,7 +36155,7 @@ function getRaceParticipants(records, raceId) {
   return list.filter((r) => r.status !== "scheduled" || Boolean(r.charId));
 }
 function buildPostRaceReactionPromptContext(raceId, records, charNameLookup) {
-  const race = getRaceById(raceId);
+  const race = getAnyRaceById(raceId);
   const participants = getRaceParticipants(records, raceId);
   if (!race || participants.length === 0) return null;
   const hasConfirmed = participants.some(
@@ -23144,10 +36164,11 @@ function buildPostRaceReactionPromptContext(raceId, records, charNameLookup) {
   if (!hasConfirmed) return null;
   const winner = participants.find((r) => r.status === "won");
   const others = participants.filter((r) => r !== winner);
-  const purse = race.purseYen?.startsWith("\xA5") ? race.purseYen : "standard URA purse";
+  const purse = race.purseDisplay || (race.purseYen?.startsWith("\xA5") ? race.purseYen : "standard URA purse");
+  const gradeLabel = getRaceGradeLabel(race.grade, race.country);
   const lines = [
     `[CONFIRMED UMAX SIMULATION RACE RESULT \u2014 SEPARATE FROM REAL-WORLD HISTORY]`,
-    `Race: ${race.name} (${race.grade}) \xB7 ${race.racetrack} ${race.surface} ${race.distance} \xB7 First-place purse: ${purse}`,
+    `Race: ${race.name} (${gradeLabel}) \xB7 ${race.country || "Japan"} \xB7 ${race.racetrack} ${race.surface} ${race.distance} \xB7 First-place purse: ${purse}`,
     winner ? `Confirmed winner: ${charNameLookup(winner.charId)}${winner.finishPosition ? ` (#${winner.finishPosition})` : ""}` : `Confirmed winner: Not recorded (do NOT invent one!)`,
     others.length > 0 ? `Other recorded competitors: ${others.map((o) => `${charNameLookup(o.charId)} (${o.status}${o.finishPosition ? ` #${o.finishPosition}` : ""})`).join(", ")}` : `Other recorded competitors: None explicitly logged.`,
     `Reaction guidance: Winner celebrates authentically in her own voice/personality (never fixed templates), defeated rivals respond naturally (grit, pride, rematch vows, reflection), teammates/friends & fans react, and a sports journalist covers the recap and prize purse. Do NOT overwrite real-world historical records.`
@@ -29626,6 +42647,8 @@ app.post("/api/social/trainer-event-dm", async (req, res) => {
   if (character.blockedByCharacter || character.blockedByUser) {
     return res.json({ reply: "", skipped: true, reason: "Contact is currently blocked." });
   }
+  const eventCountry = typeof context?.country === "string" ? context.country.trim() : void 0;
+  const eventRacetrack = typeof context?.racetrack === "string" ? context.racetrack.trim() : void 0;
   const safeFallback = buildCharacterEventDmFallback(character.id, eventKind, {
     statLabel: typeof context?.statLabel === "string" ? context.statLabel : void 0,
     raceName: typeof context?.raceName === "string" ? context.raceName : void 0,
@@ -29635,7 +42658,9 @@ app.post("/api/social/trainer-event-dm", async (req, res) => {
     fortuneLabel: typeof context?.fortuneLabel === "string" ? context.fortuneLabel : void 0,
     pitchStyle: typeof context?.pitchStyle === "string" ? context.pitchStyle : void 0,
     reason: typeof context?.reason === "string" ? context.reason : void 0,
-    planTitle: typeof context?.planTitle === "string" ? context.planTitle : void 0
+    planTitle: typeof context?.planTitle === "string" ? context.planTitle : void 0,
+    country: eventCountry,
+    racetrack: eventRacetrack
   });
   if (!process.env.GEMINI_API_KEY) {
     return res.json({ reply: safeFallback, usedFallback: true });
@@ -29675,6 +42700,8 @@ app.post("/api/social/trainer-event-dm", async (req, res) => {
     const trainerCreatorNote = trainerDmAuthCreator && character.knowsCreator ? `
 ${getCreatorKnownContextLine(character.id)}
 ` : "";
+    const destinationLockRule = eventCountry ? `
+- DESTINATION LOCK: This event is taking place strictly in ${eventCountry}${eventRacetrack ? ` (${eventRacetrack})` : ""}. Speak ONLY about ${eventCountry}${eventRacetrack ? ` and ${eventRacetrack}` : ""}; NEVER mention England, UK, Ascot, France, or any other country.` : "";
     const systemInstruction = `You are ${character.name} (@${character.handle}) sending a short, genuinely personal follow-up DM inside UmaX right after a shared event.
 ${loreContext}
 Personality: ${character.personality}
@@ -29688,9 +42715,9 @@ Rules:
 - Do NOT mention male partner terms ("boyfriend"/"husband"); all Umamusume are female.
 ${protectedChar ? `- PROTECTED CHARACTER SAFEGUARD: Keep replies strictly wholesome, friendly, and non-romantic/non-sexual.
 ` : ""}- Do NOT force ears/tail mentions unless genuinely earned by a big emotional peak.
-- Write 1\u20133 concise, expressive texting sentences directly reacting to the exact event.`;
+- Write 1\u20133 concise, expressive texting sentences directly reacting to the exact event.${destinationLockRule}`;
     const interaction = await callGeminiInteraction({
-      input: `Event kind: ${eventKind}
+      input: `Event kind: ${eventKind}${eventCountry ? ` \xB7 Country: ${eventCountry}` : ""}${eventRacetrack ? ` \xB7 Racetrack: ${eventRacetrack}` : ""}
 What just happened: ${String(eventSummary || "").slice(0, 400)}
 Send your natural, personal follow-up DM right now.`,
       system_instruction: systemInstruction,
@@ -29709,7 +42736,14 @@ Send your natural, personal follow-up DM right now.`,
       }
     });
     const data = extractJson(interaction.output_text, "Failed to parse trainer event DM");
-    const reply = (data.reply || "").trim();
+    let reply = (data.reply || "").trim();
+    if (reply && eventCountry) {
+      const leakedUk = eventCountry !== "United Kingdom" && /\b(England|United Kingdom|British|Royal Ascot|Ascot|Knavesmire|Newmarket|Epsom|York)\b/i.test(reply);
+      const leakedFrance = eventCountry !== "France" && /\b(France|French|Paris|Longchamp|Chantilly|Deauville|Saint-Cloud|Prix de l'Arc)\b/i.test(reply);
+      if (leakedUk || leakedFrance) {
+        reply = "";
+      }
+    }
     return res.json({
       reply: reply || safeFallback,
       mood: data.mood?.trim().slice(0, 32) || void 0,
@@ -29746,8 +42780,16 @@ app.post("/api/trainer/generate-pitch", async (req, res) => {
   };
   const rosterHint = rosterNames.length > 0 ? ` Working alongside ${rosterNames[0]} has shown me how much tailored care matters.` : "";
   const fallbackPitch = `${styleLines[pitchStyle]}${rosterHint} \u2014 ${trainerName}`;
+  const pitchId = `pitch-${char.id}-${Date.now().toString(36)}`;
   if (!process.env.GEMINI_API_KEY) {
-    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+    return res.json({
+      pitchId,
+      charId: char.id,
+      charName: char.name,
+      pitch: fallbackPitch,
+      pitchStyle,
+      usedFallback: true
+    });
   }
   const protectedChar = isProtectedCharacter(char.id);
   try {
@@ -29782,12 +42824,91 @@ ${protectedChar ? "- PROTECTED CHARACTER SAFEGUARD: Keep the tone strictly whole
     const parsed = extractJson(interaction.output_text, "parse trainer pitch");
     const aiPitch = String(parsed.pitch || "").trim().slice(0, 420);
     if (aiPitch && !doesReplyCompromiseBoundary(aiPitch)) {
-      return res.json({ pitch: aiPitch, pitchStyle, usedFallback: false });
+      return res.json({
+        pitchId,
+        charId: char.id,
+        charName: char.name,
+        pitch: aiPitch,
+        pitchStyle,
+        usedFallback: false
+      });
     }
-    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+    return res.json({
+      pitchId,
+      charId: char.id,
+      charName: char.name,
+      pitch: fallbackPitch,
+      pitchStyle,
+      usedFallback: true
+    });
   } catch {
-    return res.json({ pitch: fallbackPitch, pitchStyle, usedFallback: true });
+    return res.json({
+      pitchId,
+      charId: char.id,
+      charName: char.name,
+      pitch: fallbackPitch,
+      pitchStyle,
+      usedFallback: true
+    });
   }
+});
+app.post("/api/trainer/validate-recruit", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: "Invalid request origin." });
+  }
+  const body = req.body || {};
+  const selectedCharId = String(body.selectedCharId || "").trim();
+  const char = CHARACTER_BY_ID[selectedCharId];
+  const profile = getTraineeProfile(selectedCharId);
+  if (!char || !profile) {
+    return res.status(404).json({ ok: false, error: "Recruitable character not found." });
+  }
+  if (Array.isArray(body.retiredCharIds) && body.retiredCharIds.includes(selectedCharId)) {
+    return res.json({
+      ok: false,
+      code: "retired",
+      reason: `${char.name} has already retired or completed her active racing career.`,
+      chancePercent: 0
+    });
+  }
+  const pitchMatch = validatePitchCharacterMatch({
+    selectedCharId,
+    pitchOwnerCharId: body.pitchOwnerCharId ? String(body.pitchOwnerCharId).trim() : null,
+    pitchNote: body.pitchNote
+  });
+  if (!pitchMatch.ok) {
+    return res.json({
+      ok: false,
+      code: "pitch-mismatch",
+      mismatch: true,
+      reason: pitchMatch.reason,
+      chancePercent: 0
+    });
+  }
+  const validStyles = ["sincere", "ambitious", "analytical", "gentle", "bold"];
+  const pitchStyle = validStyles.includes(body.pitchStyle) ? body.pitchStyle : profile.preferredPitchStyle;
+  const preview = previewRecruitmentChance({
+    char,
+    bond: Math.max(0, Math.min(100, Number(body.bond) || 0)),
+    reputation: Math.max(0, Math.min(100, Number(body.reputation) || 0)),
+    pitchStyle,
+    pitchNote: String(body.pitchNote || "").slice(0, 600),
+    pitchOwnerCharId: body.pitchOwnerCharId || selectedCharId,
+    tazunaIntro: Boolean(body.tazunaIntro),
+    existingTraineeIds: Array.isArray(body.existingTraineeIds) ? body.existingTraineeIds : [],
+    alreadyRecruited: Array.isArray(body.existingTraineeIds) && body.existingTraineeIds.includes(selectedCharId),
+    previousAttempts: Number(body.previousAttempts) || 0,
+    lastAttemptDay: body.lastAttemptDay ? Number(body.lastAttemptDay) : void 0,
+    currentDay: Math.max(1, Math.floor(Number(body.currentDay) || 1))
+  });
+  return res.json({
+    ok: true,
+    mismatch: false,
+    chancePercent: preview.chancePercent,
+    pitchQualityLabel: preview.pitchQualityLabel,
+    blockedReason: preview.blockedReason
+  });
 });
 app.post("/api/trainer/career-event", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -29802,7 +42923,16 @@ app.post("/api/trainer/career-event", async (req, res) => {
   if (!char) {
     return res.status(404).json({ error: "Character not found." });
   }
+  if (isTraineeRetired(body.trainee)) {
+    return res.json({ event: null, usedFallback: true, reason: "Trainee is retired/post-career." });
+  }
   const dayNumber = Math.max(1, Math.floor(Number(body.dayNumber) || 1));
+  if (body.trainer.lastCareerEventCheckDay === dayNumber) {
+    return res.json({ event: null, usedFallback: true, reason: "Already checked for career events today." });
+  }
+  if (body.trainer.activeCareerEvent && !body.trainer.activeCareerEvent.rewardClaimed) {
+    return res.json({ event: body.trainer.activeCareerEvent, usedFallback: true, reason: "Resolve current event first." });
+  }
   const baseEvent = pickDynamicCareerEvent({
     trainer: body.trainer,
     trainee: body.trainee,

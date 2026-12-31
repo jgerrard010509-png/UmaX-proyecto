@@ -202,7 +202,7 @@ export const RaceHistoryModal: React.FC<RaceHistoryModalProps> = ({ trainee, onC
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-black border ${getRaceGradeBadgeClass(grade)}`}
                           >
-                            {getRaceGradeLabel(grade)}
+                            {rec.gradeLabel || getRaceGradeLabel(grade, rec.country)}
                           </span>
                           <span className="text-sm font-bold text-[var(--x-text)]">{rec.raceName}</span>
                           {rec.isInternational && (

@@ -5451,6 +5451,9 @@ app.post('/api/social/trainer-event-dm', async (req: Request, res: Response) => 
     return res.json({ reply: '', skipped: true, reason: 'Contact is currently blocked.' });
   }
 
+  const eventCountry = typeof context?.country === 'string' ? context.country.trim() : undefined;
+  const eventRacetrack = typeof context?.racetrack === 'string' ? context.racetrack.trim() : undefined;
+
   const safeFallback = buildCharacterEventDmFallback(character.id, eventKind, {
     statLabel: typeof context?.statLabel === 'string' ? context.statLabel : undefined,
     raceName: typeof context?.raceName === 'string' ? context.raceName : undefined,
@@ -5461,6 +5464,8 @@ app.post('/api/social/trainer-event-dm', async (req: Request, res: Response) => 
     pitchStyle: typeof context?.pitchStyle === 'string' ? context.pitchStyle : undefined,
     reason: typeof context?.reason === 'string' ? context.reason : undefined,
     planTitle: typeof context?.planTitle === 'string' ? context.planTitle : undefined,
+    country: eventCountry,
+    racetrack: eventRacetrack,
   });
 
   if (!process.env.GEMINI_API_KEY) {
@@ -5508,6 +5513,9 @@ app.post('/api/social/trainer-event-dm', async (req: Request, res: Response) => 
       trainerDmAuthCreator && character.knowsCreator
         ? `\n${getCreatorKnownContextLine(character.id)}\n`
         : '';
+    const destinationLockRule = eventCountry
+      ? `\n- DESTINATION LOCK: This event is taking place strictly in ${eventCountry}${eventRacetrack ? ` (${eventRacetrack})` : ''}. Speak ONLY about ${eventCountry}${eventRacetrack ? ` and ${eventRacetrack}` : ''}; NEVER mention England, UK, Ascot, France, or any other country.`
+      : '';
     const systemInstruction = `You are ${character.name} (@${character.handle}) sending a short, genuinely personal follow-up DM inside UmaX right after a shared event.
 ${loreContext}
 Personality: ${character.personality}
@@ -5520,10 +5528,10 @@ Rules:
 - Stay strictly in character — distinct voice, never generic template phrasing.
 - Do NOT mention male partner terms ("boyfriend"/"husband"); all Umamusume are female.
 ${protectedChar ? `- PROTECTED CHARACTER SAFEGUARD: Keep replies strictly wholesome, friendly, and non-romantic/non-sexual.\n` : ''}- Do NOT force ears/tail mentions unless genuinely earned by a big emotional peak.
-- Write 1–3 concise, expressive texting sentences directly reacting to the exact event.`;
+- Write 1–3 concise, expressive texting sentences directly reacting to the exact event.${destinationLockRule}`;
 
     const interaction = await callGeminiInteraction({
-      input: `Event kind: ${eventKind}\nWhat just happened: ${String(eventSummary || '').slice(0, 400)}\nSend your natural, personal follow-up DM right now.`,
+      input: `Event kind: ${eventKind}${eventCountry ? ` · Country: ${eventCountry}` : ''}${eventRacetrack ? ` · Racetrack: ${eventRacetrack}` : ''}\nWhat just happened: ${String(eventSummary || '').slice(0, 400)}\nSend your natural, personal follow-up DM right now.`,
       system_instruction: systemInstruction,
       timeoutMs: 10_000,
       response_format: {
@@ -5540,7 +5548,18 @@ ${protectedChar ? `- PROTECTED CHARACTER SAFEGUARD: Keep replies strictly wholes
       },
     });
     const data = extractJson<{ reply?: string; mood?: string }>(interaction.output_text, 'Failed to parse trainer event DM');
-    const reply = (data.reply || '').trim();
+    let reply = (data.reply || '').trim();
+    if (reply && eventCountry) {
+      const leakedUk =
+        eventCountry !== 'United Kingdom' &&
+        /\b(England|United Kingdom|British|Royal Ascot|Ascot|Knavesmire|Newmarket|Epsom|York)\b/i.test(reply);
+      const leakedFrance =
+        eventCountry !== 'France' &&
+        /\b(France|French|Paris|Longchamp|Chantilly|Deauville|Saint-Cloud|Prix de l'Arc)\b/i.test(reply);
+      if (leakedUk || leakedFrance) {
+        reply = '';
+      }
+    }
     return res.json({
       reply: reply || safeFallback,
       mood: data.mood?.trim().slice(0, 32) || undefined,

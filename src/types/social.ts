@@ -639,6 +639,9 @@ export interface TraineeObjective {
   title: string;
   description: string;
   targetRaceId?: string;
+  targetRaceIds?: string[]; // Update C: explicit multi-race objective targets (Triple Crown, Triple Tiara, Doubles)
+  completedRaceIds?: string[]; // Update C: tracks individual completed targetRaceIds
+  isMandatory?: boolean; // Update C: marks career-critical objective races that lock day-skipping on race day
   rivalCharId?: string;
   conditionSummary?: string;
   revealed: boolean;
@@ -753,6 +756,9 @@ export interface RaceHistoryRecord {
   racetrack: string;
   surface: 'Turf' | 'Dirt';
   distance: string;
+  distanceMeters?: number;
+  distanceCategory?: 'Sprint' | 'Mile' | 'Medium' | 'Long';
+  gradeLabel?: string;
   isInternational: boolean;
   year: number;
   month: number;
@@ -816,6 +822,7 @@ export interface OverseasTripState {
   travelFatigueApplied: boolean;
   culturalNotes: string[];
   arrivalReaction?: string;
+  extendedDaysCount?: number;
 }
 
 export type InventoryItemCategory =
@@ -1134,6 +1141,9 @@ export interface RaceDayOutcome {
   racetrack?: string;
   surface?: 'Turf' | 'Dirt';
   distance?: string;
+  distanceMeters?: number;
+  distanceCategory?: 'Sprint' | 'Mile' | 'Medium' | 'Long';
+  gradeLabel?: string;
   isInternational?: boolean;
   occurrenceKey?: string;
   year?: number;

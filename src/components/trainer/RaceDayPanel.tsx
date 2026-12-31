@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -17,6 +18,7 @@ import { getCharacterById } from '../../data/characters';
 import {
   getRaceGradeBadgeClass,
   getRaceGradeLabel,
+  resolveCanonicalRaceId,
   type RaceGrade,
 } from '../../data/racesLorebook';
 import {
@@ -30,6 +32,7 @@ import type {
   TrainerState,
 } from '../../types/social';
 import {
+  getMandatoryCareerRacesDueToday,
   getSavedPaddockCall,
   getUpcomingMatchingRaces,
 } from '../../utils/trainerEngine';
@@ -56,6 +59,7 @@ interface RaceDayPanelProps {
   onDiscussInvitation?: (charId: string, invitationId: string) => void;
   onAcceptInvitation?: (charId: string, invitationId: string) => void;
   onDeclineInvitation?: (charId: string, invitationId: string) => void;
+  onExtendOverseasTrip?: (charId: string, extraDays?: number) => void;
   onReturnToJapan?: (charId: string) => void;
 }
 
@@ -83,6 +87,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
   onDiscussInvitation,
   onAcceptInvitation,
   onDeclineInvitation,
+  onExtendOverseasTrip,
   onReturnToJapan,
 }) => {
   const char = getCharacterById(trainee.charId);
@@ -125,8 +130,35 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
     });
   }, [dayNumber, epochDateKey, trainee, trainer, regionFilter, currentCountry]);
 
+  useEffect(() => {
+    if (selectedRaceId && !upcomingRaces.some((u) => u.race.id === selectedRaceId)) {
+      setSelectedRaceId('');
+    }
+  }, [selectedRaceId, upcomingRaces]);
+
   const activeRaceId = selectedRaceId || upcomingRaces[0]?.race.id || '';
   const activeRace = upcomingRaces.find((u) => u.race.id === activeRaceId)?.race;
+
+  const mandatoryRaceIdsForTrainee = useMemo(() => {
+    const ids = new Set<string>();
+    for (const obj of trainee.objectives || []) {
+      if (obj.category !== 'career' || obj.completed) continue;
+      if (obj.targetRaceId) ids.add(resolveCanonicalRaceId(obj.targetRaceId));
+      for (const rId of obj.targetRaceIds || []) {
+        if (!obj.completedRaceIds?.includes(rId)) {
+          ids.add(resolveCanonicalRaceId(rId));
+        }
+      }
+    }
+    return ids;
+  }, [trainee.objectives]);
+
+  const dueMandatoryToday = useMemo(() => {
+    if (!trainer) return [];
+    return getMandatoryCareerRacesDueToday(trainer, dayNumber, epochDateKey).filter(
+      (d) => d.charId === trainee.charId
+    );
+  }, [trainer, dayNumber, epochDateKey, trainee.charId]);
 
   const savedCall =
     trainer && activeRaceId
@@ -169,6 +201,33 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
         )}
       </div>
 
+      {/* Mandatory Career Race Today Notice */}
+      {dueMandatoryToday.length > 0 && (
+        <div className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-3.5 space-y-1.5">
+          <div className="flex items-center gap-2 text-xs font-black text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+            <span>
+              Mandatory Career Race Scheduled Today for {char?.name || trainee.charId}
+            </span>
+          </div>
+          {dueMandatoryToday.map((item) => (
+            <div key={item.race.id} className="text-[11px] text-[var(--x-text)] leading-relaxed">
+              <strong>{item.race.name}</strong> ({getRaceGradeLabel(item.race.grade, item.race.country)} ·{' '}
+              {item.race.country || 'Japan'}) — Objective: {item.objectiveTitle}.
+              {item.blockedReason ? (
+                <span className="ml-1 font-semibold text-rose-600 dark:text-rose-400">
+                  Blocked: {item.blockedReason}
+                </span>
+              ) : (
+                <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                  Ready to enter below.
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Active Overseas Trip Banner */}
       {activeTrip && (
         <div className="rounded-2xl border border-sky-500/45 bg-sky-500/10 p-4 space-y-2.5">
@@ -191,16 +250,27 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                 · Return scheduled Day {activeTrip.returnDay} ({Math.max(0, activeTrip.returnDay - dayNumber)}d remaining)
               </p>
             </div>
-            {onReturnToJapan && (
-              <button
-                type="button"
-                onClick={() => onReturnToJapan(trainee.charId)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-3 py-1.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)]"
-              >
-                <PlaneLanding className="w-3.5 h-3.5" />
-                <span>Return to Japan</span>
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {onExtendOverseasTrip && (
+                <button
+                  type="button"
+                  onClick={() => onExtendOverseasTrip(trainee.charId, 30)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-sky-500/45 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-500/25"
+                >
+                  <span>+30d Extend Stay</span>
+                </button>
+              )}
+              {onReturnToJapan && (
+                <button
+                  type="button"
+                  onClick={() => onReturnToJapan(trainee.charId)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)] px-3 py-1.5 text-xs font-bold text-[var(--x-text)] hover:bg-[var(--x-hover)]"
+                >
+                  <PlaneLanding className="w-3.5 h-3.5" />
+                  <span>Return to Japan</span>
+                </button>
+              )}
+            </div>
           </div>
           {activeTrip.culturalNotes?.length > 0 && (
             <p className="text-[11px] text-[var(--x-text)]/90 leading-relaxed">
@@ -229,7 +299,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                   lastOutcome.grade as RaceGrade
                 )}`}
               >
-                {getRaceGradeLabel(lastOutcome.grade as RaceGrade)}
+                {lastOutcome.gradeLabel || getRaceGradeLabel(lastOutcome.grade as RaceGrade, lastOutcome.country)}
               </span>
               <span>
                 {lastOutcome.raceName} — #{lastOutcome.finishPosition}/{lastOutcome.fieldSize}
@@ -401,7 +471,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
         {invitations.length === 0 ? (
           <p className="text-xs text-[var(--x-muted)]">
             No active overseas invitations right now. Win domestic fixtures or build Trainer Reputation,
-            then check for invitations from France, UK, Ireland, USA, Hong Kong, UAE, Germany, Australia, or Saudi Arabia.
+            then check for invitations from France, UK, Ireland, USA, Hong Kong, UAE, Saudi Arabia, Australia, Germany, New Zealand, or South Africa.
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -563,7 +633,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
             { id: 'local', label: `Current (${currentCountry})` },
             { id: 'japan', label: 'Japan (JRA)' },
             { id: 'international', label: 'All International' },
-            ...INTERNATIONAL_COUNTRIES.slice(0, 6).map((c) => ({ id: c, label: c })),
+            ...INTERNATIONAL_COUNTRIES.map((c) => ({ id: c, label: c })),
           ].map((f) => (
             <button
               key={f.id}
@@ -600,6 +670,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                 ? 'Enter Race'
                 : eligibility?.label || 'Locked';
               const grade = race.grade as RaceGrade;
+              const isMandatoryGoalRace = mandatoryRaceIdsForTrainee.has(race.id);
 
               return (
                 <div
@@ -618,9 +689,14 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                           grade
                         )}`}
                       >
-                        {getRaceGradeLabel(grade)}
+                        {getRaceGradeLabel(grade, race.country)}
                       </span>
                       <span className="text-sm font-bold text-[var(--x-text)]">{race.name}</span>
+                      {isMandatoryGoalRace && (
+                        <span className="rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                          Mandatory Goal
+                        </span>
+                      )}
                       {(race.country || 'Japan') !== 'Japan' && (
                         <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
                           <Globe className="w-2.5 h-2.5" />

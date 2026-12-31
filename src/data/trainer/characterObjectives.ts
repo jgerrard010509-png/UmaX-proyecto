@@ -11,6 +11,7 @@
  */
 
 import { UMAMUSUME_CHARACTERS } from '../characters.js';
+import { getAnyRaceById } from './internationalRaces.js';
 import { isRecruitableUma } from './traineeProfiles.js';
 import type { TraineeObjective } from '../../types/social.js';
 
@@ -56,8 +57,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'admire-vega': {
     career: [
-      { id: 'av-c1', category: 'career', title: 'Seize the Tokyo Yushun (Derby)', description: 'Deliver a blistering late charge down Fuchu’s 2400m straight for the promise she carries.', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'av-c2', category: 'career', title: 'Clash with the 1999 Classic Rivals', description: 'Face TM Opera O and Narita Top Road across the Satsuki Sho and Kikuka Sho.', targetRaceId: 'kikuka-sho', progressTarget: 1 },
+      { id: 'av-c1', category: 'career', title: 'Seize the Tokyo Yushun (Derby)', description: 'Deliver a blistering late charge down Fuchu’s 2400m straight for the promise she carries.', targetRaceId: 'tokyo-yushun', progressTarget: 1, isMandatory: true },
+      { id: 'av-c2', category: 'career', title: 'Clash with the 1999 Classic Rivals', description: 'Face TM Opera O and Narita Top Road across the Satsuki Sho and Kikuka Sho.', targetRaceId: 'kikuka-sho', targetRaceIds: ['satsuki-sho', 'kikuka-sho'], progressTarget: 2, isMandatory: true },
       { id: 'av-c3', category: 'career', title: 'Starlight End-Closer Mastery', description: 'Build decisive closing power across 2000m–2400m turf stages.', progressTarget: 2 },
     ],
     personal: [
@@ -164,9 +165,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'almond-eye': {
     career: [
-      { id: 'ae-c1', category: 'career', title: 'Sweep the Fillies’ Triple Tiara', description: 'Dominate the Oka Sho, Yushun Himba, and Shuka Sho with relentless nine-crown hunger.', targetRaceId: 'shuka-sho', progressTarget: 1 },
-      { id: 'ae-c2', category: 'career', title: 'Conquer the Japan Cup', description: 'Run a blazing 2400m championship standard on Tokyo’s international turf.', targetRaceId: 'japan-cup', progressTarget: 1 },
-      { id: 'ae-c3', category: 'career', title: 'Illuminate the Dubai Turf', description: 'Capture Meydan’s 1800m Dubai Turf under the desert floodlights.', targetRaceId: 'dubai-turf', progressTarget: 1 },
+      { id: 'ae-c1', category: 'career', title: 'Sweep the Fillies’ Triple Tiara', description: 'Dominate the Oka Sho, Yushun Himba, and Shuka Sho with relentless nine-crown hunger.', targetRaceId: 'shuka-sho', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'ae-c2', category: 'career', title: 'Conquer the Japan Cup', description: 'Run a blazing 2400m championship standard on Tokyo’s international turf.', targetRaceId: 'japan-cup', progressTarget: 1, isMandatory: true },
+      { id: 'ae-c3', category: 'career', title: 'Illuminate the Dubai Turf', description: 'Capture Meydan’s 1800m Dubai Turf under the desert floodlights.', targetRaceId: 'dubai-turf', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'ae-p1', category: 'personal', title: 'Spot-the-Difference Breaks', description: 'Keep playful focus between fierce G1 preparations with lighthearted challenges.', progressTarget: 2 },
@@ -506,9 +507,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'daiwa-scarlet': {
     career: [
-      { id: 'ds-c1', category: 'career', title: 'Pursue the Triple Tiara', description: 'Target the Oka Sho, Yushun Himba (Oaks), and Shuka Sho as the unmistakable #1.', targetRaceId: 'shuka-sho', progressTarget: 1 },
-      { id: 'ds-c2', category: 'career', title: 'Establish Herself as #1 Over Vodka', description: 'Stay atop her fiercely competitive rivalry with Vodka across classic distances.', rivalCharId: 'vodka', targetRaceId: 'tenno-sho-autumn', progressTarget: 1 },
-      { id: 'ds-c3', category: 'career', title: 'Arima Kinen Crown', description: 'Lead wire-to-wire across Nakayama’s 2500m grand finale to silence every doubt.', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'ds-c1', category: 'career', title: 'Pursue the Triple Tiara', description: 'Target the Oka Sho, Yushun Himba (Oaks), and Shuka Sho as the unmistakable #1.', targetRaceId: 'shuka-sho', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'ds-c2', category: 'career', title: 'Establish Herself as #1 Over Vodka', description: 'Stay atop her fiercely competitive rivalry with Vodka across classic distances.', rivalCharId: 'vodka', targetRaceId: 'tenno-sho-autumn', progressTarget: 1, isMandatory: true },
+      { id: 'ds-c3', category: 'career', title: 'Arima Kinen Crown', description: 'Lead wire-to-wire across Nakayama’s 2500m grand finale to silence every doubt.', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'ds-p1', category: 'personal', title: 'Balance Pride & Cooperation', description: 'Learn to trust her Trainer with honest fatigue reports instead of hiding strain.', progressTarget: 2 },
@@ -560,9 +561,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'daring-tact': {
     career: [
-      { id: 'dt-c1', category: 'career', title: 'Undefeated Triple Tiara Dream', description: 'Target Oka Sho, Yushun Himba, and Shuka Sho with fearless natural grace.', targetRaceId: 'yushun-himba', progressTarget: 1 },
-      { id: 'dt-c2', category: 'career', title: 'Complete the Shuka Sho Crown', description: 'Surge past every challenger down Kyoto’s 2000m autumn curve.', targetRaceId: 'shuka-sho', progressTarget: 1 },
-      { id: 'dt-c3', category: 'career', title: 'Stand Tall Against Champions', description: 'Test her resolve on Japan Cup-level 2400m turf.', targetRaceId: 'japan-cup', progressTarget: 1 },
+      { id: 'dt-c1', category: 'career', title: 'Undefeated Triple Tiara Dream', description: 'Target Oka Sho, Yushun Himba, and Shuka Sho with fearless natural grace.', targetRaceId: 'yushun-himba', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'dt-c2', category: 'career', title: 'Complete the Shuka Sho Crown', description: 'Surge past every challenger down Kyoto’s 2000m autumn curve.', targetRaceId: 'shuka-sho', progressTarget: 1, isMandatory: true },
+      { id: 'dt-c3', category: 'career', title: 'Stand Tall Against Champions', description: 'Test her resolve on Japan Cup-level 2400m turf.', targetRaceId: 'japan-cup', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'dt-p1', category: 'personal', title: 'Sketchbooks in the Quiet Meadow', description: 'Capture animals and plants on paper far from social media notifications.', progressTarget: 2 },
@@ -812,8 +813,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'fusaichi-pandora': {
     career: [
-      { id: 'fp-c1', category: 'career', title: 'Queen Elizabeth II Cup Glory', description: 'Bloom fiercely across Kyoto’s 2200m autumn championship.', targetRaceId: 'queen-elizabeth-ii-cup', progressTarget: 1 },
-      { id: 'fp-c2', category: 'career', title: 'Chasing the 2006 Tiara Field', description: 'Test her late surge in the Shuka Sho and Yushun Himba.', targetRaceId: 'shuka-sho', progressTarget: 1 },
+      { id: 'fp-c1', category: 'career', title: 'Queen Elizabeth II Cup Glory', description: 'Bloom fiercely across Kyoto’s 2200m autumn championship.', targetRaceId: 'queen-elizabeth-ii-cup', progressTarget: 1, isMandatory: true },
+      { id: 'fp-c2', category: 'career', title: 'Chasing the 2006 Tiara Field', description: 'Test her late surge in the Shuka Sho and Yushun Himba.', targetRaceId: 'shuka-sho', targetRaceIds: ['yushun-himba', 'shuka-sho'], progressTarget: 2, isMandatory: true },
       { id: 'fp-c3', category: 'career', title: 'Marshmallow Heart, Iron Kick', description: 'Win 3 turf races combining soft poise with sharp acceleration.', progressTarget: 3 },
     ],
     personal: [
@@ -830,9 +831,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'gentildonna': {
     career: [
-      { id: 'gd-c1', category: 'career', title: 'Command the Triple Tiara', description: 'Dominate the Oka Sho, Yushun Himba, and Shuka Sho with unyielding strength.', targetRaceId: 'shuka-sho', progressTarget: 1 },
-      { id: 'gd-c2', category: 'career', title: 'Conquer the Japan Cup', description: 'Assert absolute supremacy across Tokyo’s 2400m championship turf.', targetRaceId: 'japan-cup', progressTarget: 1 },
-      { id: 'gd-c3', category: 'career', title: 'Dubai Sheema Classic Glory', description: 'Travel to Meydan in the UAE and claim the 2410m Dubai Sheema Classic.', targetRaceId: 'dubai-sheema-classic', progressTarget: 1 },
+      { id: 'gd-c1', category: 'career', title: 'Command the Triple Tiara', description: 'Dominate the Oka Sho, Yushun Himba, and Shuka Sho with unyielding strength.', targetRaceId: 'shuka-sho', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'gd-c2', category: 'career', title: 'Conquer the Japan Cup', description: 'Assert absolute supremacy across Tokyo’s 2400m championship turf.', targetRaceId: 'japan-cup', progressTarget: 1, isMandatory: true },
+      { id: 'gd-c3', category: 'career', title: 'Dubai Sheema Classic Glory', description: 'Travel to Meydan in the UAE and claim the 2410m Dubai Sheema Classic.', targetRaceId: 'dubai-sheema-classic', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'gd-p1', category: 'personal', title: 'Grace Beyond Power', description: 'Discover rare moments of genuine ease where she does not need steel armor.', progressTarget: 2 },
@@ -866,9 +867,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'gold-ship': {
     career: [
-      { id: 'gs-c1', category: 'career', title: 'Stayer’s Grand Stage', description: 'Unleash her iconic late surge in Kikuka Sho and Tenno Sho (Spring).', targetRaceId: 'kikuka-sho', progressTarget: 1 },
-      { id: 'gs-c2', category: 'career', title: 'Takarazuka Kinen Showstopper', description: 'Shock Hanshin’s 2200m summer crowd on her own unpredictable terms.', targetRaceId: 'takarazuka-kinen', progressTarget: 1 },
-      { id: 'gs-c3', category: 'career', title: 'Arima Kinen Finale', description: 'Deliver an unforgettable winter victory that keeps fans guessing till the wire.', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'gs-c1', category: 'career', title: 'Stayer’s Grand Stage', description: 'Unleash her iconic late surge in Kikuka Sho and Tenno Sho (Spring).', targetRaceId: 'kikuka-sho', targetRaceIds: ['kikuka-sho', 'tenno-sho-spring'], progressTarget: 2, isMandatory: true },
+      { id: 'gs-c2', category: 'career', title: 'Takarazuka Kinen Showstopper', description: 'Shock Hanshin’s 2200m summer crowd on her own unpredictable terms.', targetRaceId: 'takarazuka-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'gs-c3', category: 'career', title: 'Arima Kinen Finale', description: 'Deliver an unforgettable winter victory that keeps fans guessing till the wire.', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'gs-p1', category: 'personal', title: 'Keep Practice Unpredictably Fun', description: 'Mix varied recreation outings so boredom never derails her focus.', progressTarget: 2 },
@@ -884,9 +885,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'gran-alegria': {
     career: [
-      { id: 'ga-c1', category: 'career', title: 'Dominate the Mile Double', description: 'Blast away the field in both Yasuda Kinen and Mile Championship.', targetRaceId: 'mile-championship', progressTarget: 1 },
-      { id: 'ga-c2', category: 'career', title: 'Sprinters Stakes Lightning', description: 'Drop to 1200m and mow down the pack down Nakayama’s final straight.', targetRaceId: 'sprinters-stakes', progressTarget: 1 },
-      { id: 'ga-c3', category: 'career', title: 'Victoria Mile Radiance', description: 'Shine effortlessly across Tokyo’s 1600m spring championship.', targetRaceId: 'victoria-mile', progressTarget: 1 },
+      { id: 'ga-c1', category: 'career', title: 'Dominate the Mile Double', description: 'Blast away the field in both Yasuda Kinen and Mile Championship.', targetRaceId: 'mile-championship', targetRaceIds: ['yasuda-kinen', 'mile-championship'], progressTarget: 2, isMandatory: true },
+      { id: 'ga-c2', category: 'career', title: 'Sprinters Stakes Lightning', description: 'Drop to 1200m and mow down the pack down Nakayama’s final straight.', targetRaceId: 'sprinters-stakes', progressTarget: 1, isMandatory: true },
+      { id: 'ga-c3', category: 'career', title: 'Victoria Mile Radiance', description: 'Shine effortlessly across Tokyo’s 1600m spring championship.', targetRaceId: 'victoria-mile', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'ga-p1', category: 'personal', title: 'Soft-Serve Swirls & Team Energy', description: 'Keep post-practice morale bright with sporty games and cheerful chatter.', progressTarget: 2 },
@@ -1172,9 +1173,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'kitasan-black': {
     career: [
-      { id: 'kb-c1', category: 'career', title: 'Kick Off the Festival: Kikuka Sho', description: 'Claim Kyoto’s 3000m classic crown to launch her legendary G1 run.', targetRaceId: 'kikuka-sho', progressTarget: 1 },
-      { id: 'kb-c2', category: 'career', title: 'Tenno Sho Double Crown', description: 'Dominate both staying endurance (Spring 3200m) and championship speed (Autumn 2000m).', targetRaceId: 'tenno-sho-spring', progressTarget: 1 },
-      { id: 'kb-c3', category: 'career', title: 'Arima Kinen Grand Finale', description: 'Close out Nakayama’s 2500m winter festival with thunderous cheers!', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'kb-c1', category: 'career', title: 'Kick Off the Festival: Kikuka Sho', description: 'Claim Kyoto’s 3000m classic crown to launch her legendary G1 run.', targetRaceId: 'kikuka-sho', progressTarget: 1, isMandatory: true },
+      { id: 'kb-c2', category: 'career', title: 'Tenno Sho Double Crown', description: 'Dominate both staying endurance (Spring 3200m) and championship speed (Autumn 2000m).', targetRaceId: 'tenno-sho-spring', targetRaceIds: ['tenno-sho-spring', 'tenno-sho-autumn'], progressTarget: 2, isMandatory: true },
+      { id: 'kb-c3', category: 'career', title: 'Arima Kinen Grand Finale', description: 'Close out Nakayama’s 2500m winter festival with thunderous cheers!', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'kb-p1', category: 'personal', title: 'Neighborhood Errands & Rest Days', description: 'Balance helping every friend on campus with resting her own hard-working legs.', progressTarget: 2 },
@@ -1298,8 +1299,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'marvelous-sunday': {
     career: [
-      { id: 'ms-c1', category: 'career', title: 'Takarazuka Kinen Marvelous Day', description: 'Deliver a dazzling midsummer 2200m win radiating pure optimism!', targetRaceId: 'takarazuka-kinen', progressTarget: 1 },
-      { id: 'ms-c2', category: 'career', title: 'Challenge the Autumn Classics', description: 'Square off across Tenno Sho (Autumn) and Arima Kinen with sparkling energy.', targetRaceId: 'tenno-sho-autumn', progressTarget: 1 },
+      { id: 'ms-c1', category: 'career', title: 'Takarazuka Kinen Marvelous Day', description: 'Deliver a dazzling midsummer 2200m win radiating pure optimism!', targetRaceId: 'takarazuka-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'ms-c2', category: 'career', title: 'Challenge the Autumn Classics', description: 'Square off across Tenno Sho (Autumn) and Arima Kinen with sparkling energy.', targetRaceId: 'tenno-sho-autumn', targetRaceIds: ['tenno-sho-autumn', 'arima-kinen'], progressTarget: 2, isMandatory: true },
       { id: 'ms-c3', category: 'career', title: 'Spread Three Marvelous Victories', description: 'Lift the entire stadium’s spirit through joyful winning consistency.', progressTarget: 3 },
     ],
     personal: [
@@ -1478,8 +1479,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'mejiro-ramonu': {
     career: [
-      { id: 'mrm-c1', category: 'career', title: 'The Original Triple Tiara', description: 'Command Oka Sho, Yushun Himba, and Shuka Sho with transcendent beauty.', targetRaceId: 'shuka-sho', progressTarget: 1 },
-      { id: 'mrm-c2', category: 'career', title: 'Yushun Himba Sovereignty', description: 'Float effortlessly past the field across Tokyo’s 2400m classic.', targetRaceId: 'yushun-himba', progressTarget: 1 },
+      { id: 'mrm-c1', category: 'career', title: 'The Original Triple Tiara', description: 'Command Oka Sho, Yushun Himba, and Shuka Sho with transcendent beauty.', targetRaceId: 'shuka-sho', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'mrm-c2', category: 'career', title: 'Yushun Himba Sovereignty', description: 'Float effortlessly past the field across Tokyo’s 2400m classic.', targetRaceId: 'yushun-himba', progressTarget: 1, isMandatory: true },
       { id: 'mrm-c3', category: 'career', title: 'Unconditional Love for Turf', description: 'Claim 3 pristine victories where racing becomes pure art.', progressTarget: 3 },
     ],
     personal: [
@@ -1496,8 +1497,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'mejiro-ryan': {
     career: [
-      { id: 'mr-c1', category: 'career', title: 'Takarazuka Kinen Muscle Triumph', description: 'Overpower Hanshin’s 2200m grand prix with honest sweat and heart!', targetRaceId: 'takarazuka-kinen', progressTarget: 1 },
-      { id: 'mr-c2', category: 'career', title: 'Duel the 1990 Classic Rivals', description: 'Go stride-for-stride across Tokyo Yushun and Arima Kinen.', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'mr-c1', category: 'career', title: 'Takarazuka Kinen Muscle Triumph', description: 'Overpower Hanshin’s 2200m grand prix with honest sweat and heart!', targetRaceId: 'takarazuka-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'mr-c2', category: 'career', title: 'Duel the 1990 Classic Rivals', description: 'Go stride-for-stride across Tokyo Yushun and Arima Kinen.', targetRaceId: 'arima-kinen', targetRaceIds: ['tokyo-yushun', 'arima-kinen'], progressTarget: 2, isMandatory: true },
       { id: 'mr-c3', category: 'career', title: 'Honest Workout Streak', description: 'Build steady strength earning 3 well-deserved graded wins.', progressTarget: 3 },
     ],
     personal: [
@@ -1514,9 +1515,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'mihono-bourbon': {
     career: [
-      { id: 'mb-c1', category: 'career', title: 'Pursue the Classic Triple Crown', description: 'Target Satsuki Sho, Tokyo Yushun (Derby), and Kikuka Sho with relentless precision.', targetRaceId: 'satsuki-sho', progressTarget: 1 },
-      { id: 'mb-c2', category: 'career', title: 'Tokyo Yushun (Derby) Front Execution', description: 'Hold flawless split discipline all the way down Fuchu’s 2400m straight.', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'mb-c3', category: 'career', title: 'Conquer the Kikuka Sho 3000m', description: 'Develop Stamina and pacing discipline to challenge Kyoto’s ultimate classic.', targetRaceId: 'kikuka-sho', progressTarget: 1 },
+      { id: 'mb-c1', category: 'career', title: 'Pursue the Classic Triple Crown', description: 'Target Satsuki Sho, Tokyo Yushun (Derby), and Kikuka Sho with relentless precision.', targetRaceId: 'satsuki-sho', targetRaceIds: ['satsuki-sho', 'tokyo-yushun', 'kikuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'mb-c2', category: 'career', title: 'Tokyo Yushun (Derby) Front Execution', description: 'Hold flawless split discipline all the way down Fuchu’s 2400m straight.', targetRaceId: 'tokyo-yushun', progressTarget: 1, isMandatory: true },
+      { id: 'mb-c3', category: 'career', title: 'Conquer the Kikuka Sho 3000m', description: 'Develop Stamina and pacing discipline to challenge Kyoto’s ultimate classic.', targetRaceId: 'kikuka-sho', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'mb-p1', category: 'personal', title: 'Identity Beyond Directives', description: 'Explore hobbies, laughter, and personal wishes outside strict training schedules.', progressTarget: 2 },
@@ -1532,8 +1533,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'mr-cb': {
     career: [
-      { id: 'mcb-c1', category: 'career', title: 'Free-Spirited Triple Crown', description: 'Chase Satsuki Sho, Tokyo Yushun, and Kikuka Sho running strictly on joy!', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'mcb-c2', category: 'career', title: 'Tenno Sho (Autumn) Surge', description: 'Sweep past every stunned favorite on Tokyo’s 2000m championship straight.', targetRaceId: 'tenno-sho-autumn', progressTarget: 1 },
+      { id: 'mcb-c1', category: 'career', title: 'Free-Spirited Triple Crown', description: 'Chase Satsuki Sho, Tokyo Yushun, and Kikuka Sho running strictly on joy!', targetRaceId: 'tokyo-yushun', targetRaceIds: ['satsuki-sho', 'tokyo-yushun', 'kikuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'mcb-c2', category: 'career', title: 'Tenno Sho (Autumn) Surge', description: 'Sweep past every stunned favorite on Tokyo’s 2000m championship straight.', targetRaceId: 'tenno-sho-autumn', progressTarget: 1, isMandatory: true },
       { id: 'mcb-c3', category: 'career', title: 'Run Unbound by Rules', description: 'Deliver 3 exhilarating End-Closer victories on pure instinct.', progressTarget: 3 },
     ],
     personal: [
@@ -1550,8 +1551,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'nakayama-festa': {
     career: [
-      { id: 'nf-c1', category: 'career', title: 'Takarazuka Kinen High-Stakes Win', description: 'Shock the odds in Hanshin’s 2200m summer grand prix without flinching!', targetRaceId: 'takarazuka-kinen', progressTarget: 1 },
-      { id: 'nf-c2', category: 'career', title: 'Gamble on the European Stage', description: 'Build nerve and stamina worthy of an unforgettable overseas showdown.', progressTarget: 2 },
+      { id: 'nf-c1', category: 'career', title: 'Takarazuka Kinen High-Stakes Win', description: 'Shock the odds in Hanshin’s 2200m summer grand prix without flinching!', targetRaceId: 'takarazuka-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'nf-c2', category: 'career', title: 'Gamble on the European Stage', description: 'Take on ParisLongchamp’s autumn turf across Prix Foy and the Prix de l’Arc de Triomphe.', targetRaceId: 'prix-arc-de-triomphe', targetRaceIds: ['prix-foy', 'prix-arc-de-triomphe'], progressTarget: 2, isMandatory: true },
       { id: 'nf-c3', category: 'career', title: 'All-In Championship Streak', description: 'Claim 3 thrilling victories where guts beat raw favorites.', progressTarget: 3 },
     ],
     personal: [
@@ -1568,9 +1569,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'narita-brian': {
     career: [
-      { id: 'nb-c1', category: 'career', title: 'Classic Triple Crown Rampage', description: 'Devour Satsuki Sho, Tokyo Yushun, and Kikuka Sho with lone-wolf ferocity.', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'nb-c2', category: 'career', title: 'Arima Kinen Dominance', description: 'Tear past every challenger across Nakayama’s 2500m winter test.', targetRaceId: 'arima-kinen', progressTarget: 1 },
-      { id: 'nb-c3', category: 'career', title: 'Hanshin Daishoten Duel', description: 'Answer every ounce of grit over Kyoto/Hanshin’s grueling 3000m duel.', targetRaceId: 'hanshin-daishoten', progressTarget: 1 },
+      { id: 'nb-c1', category: 'career', title: 'Classic Triple Crown Rampage', description: 'Devour Satsuki Sho, Tokyo Yushun, and Kikuka Sho with lone-wolf ferocity.', targetRaceId: 'tokyo-yushun', targetRaceIds: ['satsuki-sho', 'tokyo-yushun', 'kikuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'nb-c2', category: 'career', title: 'Arima Kinen Dominance', description: 'Tear past every challenger across Nakayama’s 2500m winter test.', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'nb-c3', category: 'career', title: 'Hanshin Daishoten Duel', description: 'Answer every ounce of grit over Kyoto/Hanshin’s grueling 3000m duel.', targetRaceId: 'hanshin-daishoten', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'nb-p1', category: 'personal', title: 'Silent Respect With Biwa', description: 'Accept quiet care from her sister and Trainer without snarling away rest.', progressTarget: 2 },
@@ -1730,9 +1731,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'orfevre': {
     career: [
-      { id: 'orf-c1', category: 'career', title: 'Claim the Classic Triple Crown', description: 'Reign across Satsuki Sho, Tokyo Yushun (Derby), and Kikuka Sho.', targetRaceId: 'kikuka-sho', progressTarget: 1 },
-      { id: 'orf-c2', category: 'career', title: 'Arima Kinen Coronation', description: 'Command Nakayama’s grand winter finale with tyrant-like authority.', targetRaceId: 'arima-kinen', progressTarget: 1 },
-      { id: 'orf-c3', category: 'career', title: 'Prix de l’Arc de Triomphe', description: 'Lead a bold European campaign to ParisLongchamp’s supreme 2400m G1.', targetRaceId: 'prix-arc-de-triomphe', progressTarget: 1 },
+      { id: 'orf-c1', category: 'career', title: 'Claim the Classic Triple Crown', description: 'Reign across Satsuki Sho, Tokyo Yushun (Derby), and Kikuka Sho.', targetRaceId: 'kikuka-sho', targetRaceIds: ['satsuki-sho', 'tokyo-yushun', 'kikuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'orf-c2', category: 'career', title: 'Arima Kinen Coronation', description: 'Command Nakayama’s grand winter finale with tyrant-like authority.', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'orf-c3', category: 'career', title: 'Prix de l’Arc de Triomphe', description: 'Lead a bold European campaign to ParisLongchamp’s supreme 2400m G1.', targetRaceId: 'prix-arc-de-triomphe', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'orf-p1', category: 'personal', title: 'Tame the Golden Flame', description: 'Channel volatile brilliance into disciplined international focus.', progressTarget: 2 },
@@ -1748,8 +1749,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'phalaenopsis': {
     career: [
-      { id: 'phl-c1', category: 'career', title: 'Queen Elizabeth II Cup Triumph', description: 'Bloom fiercely across Kyoto’s 2200m autumn championship.', targetRaceId: 'queen-elizabeth-ii-cup', progressTarget: 1 },
-      { id: 'phl-c2', category: 'career', title: 'Challenge the Classic Tiara Route', description: 'Prove fierce battlefield elegance across Shuka Sho and Rose Stakes.', targetRaceId: 'shuka-sho', progressTarget: 1 },
+      { id: 'phl-c1', category: 'career', title: 'Queen Elizabeth II Cup Triumph', description: 'Bloom fiercely across Kyoto’s 2200m autumn championship.', targetRaceId: 'queen-elizabeth-ii-cup', progressTarget: 1, isMandatory: true },
+      { id: 'phl-c2', category: 'career', title: 'Challenge the Classic Tiara Route', description: 'Prove fierce battlefield elegance across Shuka Sho and Rose Stakes.', targetRaceId: 'shuka-sho', targetRaceIds: ['rose-stakes', 'shuka-sho'], progressTarget: 2, isMandatory: true },
       { id: 'phl-c3', category: 'career', title: 'Mow Down Every Doubt', description: 'Earn 3 gritty graded turf victories refusing to yield an inch.', progressTarget: 3 },
     ],
     personal: [
@@ -1838,8 +1839,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'royce-and-royce': {
     career: [
-      { id: 'rr-c1', category: 'career', title: 'Challenge the Classic Route', description: 'Chase Satsuki Sho and Tokyo Yushun with bold tactical ambition.', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'rr-c2', category: 'career', title: 'St. Lite Kinen Statement', description: 'Prove unique perspective wins races across Nakayama’s 2200m trial.', targetRaceId: 'st-lite-kinen', progressTarget: 1 },
+      { id: 'rr-c1', category: 'career', title: 'Challenge the Classic Route', description: 'Chase Satsuki Sho and Tokyo Yushun with bold tactical ambition.', targetRaceId: 'tokyo-yushun', targetRaceIds: ['satsuki-sho', 'tokyo-yushun'], progressTarget: 2, isMandatory: true },
+      { id: 'rr-c2', category: 'career', title: 'St. Lite Kinen Statement', description: 'Prove unique perspective wins races across Nakayama’s 2200m trial.', targetRaceId: 'st-lite-kinen', progressTarget: 1, isMandatory: true },
       { id: 'rr-c3', category: 'career', title: 'Claim Her Own Legend', description: 'Log 3 crisp graded wins earning headlines on her own terms.', progressTarget: 3 },
     ],
     personal: [
@@ -2126,9 +2127,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'special-week': {
     career: [
-      { id: 'spw-c1', category: 'career', title: 'Claim the Tokyo Yushun (Derby)', description: 'Fulfill her promise to both mothers down Fuchu’s 2400m classic straight!', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'spw-c2', category: 'career', title: 'Tenno Sho Double Glory', description: 'Dominate both Spring (3200m) and Autumn (2000m) championships.', targetRaceId: 'tenno-sho-autumn', progressTarget: 1 },
-      { id: 'spw-c3', category: 'career', title: 'Japan Cup #1 in Japan', description: 'Defeat the world’s finest challengers for her dream banner!', targetRaceId: 'japan-cup', progressTarget: 1 },
+      { id: 'spw-c1', category: 'career', title: 'Claim the Tokyo Yushun (Derby)', description: 'Fulfill her promise to both mothers down Fuchu’s 2400m classic straight!', targetRaceId: 'tokyo-yushun', progressTarget: 1, isMandatory: true },
+      { id: 'spw-c2', category: 'career', title: 'Tenno Sho Double Glory', description: 'Dominate both Spring (3200m) and Autumn (2000m) championships.', targetRaceId: 'tenno-sho-autumn', targetRaceIds: ['tenno-sho-spring', 'tenno-sho-autumn'], progressTarget: 2, isMandatory: true },
+      { id: 'spw-c3', category: 'career', title: 'Japan Cup #1 in Japan', description: 'Defeat the world’s finest challengers for her dream banner!', targetRaceId: 'japan-cup', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'spw-p1', category: 'personal', title: 'Letters Home & Shared Meals', description: 'Keep her big country heart warm beside Suzuka and the Golden Generation.', progressTarget: 2 },
@@ -2162,8 +2163,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'still-in-love': {
     career: [
-      { id: 'sil-c1', category: 'career', title: 'Claim the Fillies’ Triple Tiara', description: 'Sweep Oka Sho, Yushun Himba, and Shuka Sho balancing grace and fierce hunger.', targetRaceId: 'shuka-sho', progressTarget: 1 },
-      { id: 'sil-c2', category: 'career', title: 'Oka Sho Opening Spark', description: 'Seize Hanshin’s 1600m classic opener right on the razor’s edge.', targetRaceId: 'oka-sho', progressTarget: 1 },
+      { id: 'sil-c1', category: 'career', title: 'Claim the Fillies’ Triple Tiara', description: 'Sweep Oka Sho, Yushun Himba, and Shuka Sho balancing grace and fierce hunger.', targetRaceId: 'shuka-sho', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'sil-c2', category: 'career', title: 'Oka Sho Opening Spark', description: 'Seize Hanshin’s 1600m classic opener right on the razor’s edge.', targetRaceId: 'oka-sho', progressTarget: 1, isMandatory: true },
       { id: 'sil-c3', category: 'career', title: 'Conquer the 2003 Classic Duel', description: 'Face Admire Groove and Neo Universe while keeping heart and mind anchored.', rivalCharId: 'admire-groove', progressTarget: 2 },
     ],
     personal: [
@@ -2180,8 +2181,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'super-creek': {
     career: [
-      { id: 'sc-ck-c1', category: 'career', title: 'Claim the Kikuka Sho Crown', description: 'Surprise everyone with serene staying power over Kyoto’s 3000m classic!', targetRaceId: 'kikuka-sho', progressTarget: 1 },
-      { id: 'sc-ck-c2', category: 'career', title: 'Tenno Sho Double Mastery', description: 'Conquer both Spring (3200m) and Autumn (2000m) championships gracefully.', targetRaceId: 'tenno-sho-spring', progressTarget: 1 },
+      { id: 'sc-ck-c1', category: 'career', title: 'Claim the Kikuka Sho Crown', description: 'Surprise everyone with serene staying power over Kyoto’s 3000m classic!', targetRaceId: 'kikuka-sho', progressTarget: 1, isMandatory: true },
+      { id: 'sc-ck-c2', category: 'career', title: 'Tenno Sho Double Mastery', description: 'Conquer both Spring (3200m) and Autumn (2000m) championships gracefully.', targetRaceId: 'tenno-sho-spring', targetRaceIds: ['tenno-sho-spring', 'tenno-sho-autumn'], progressTarget: 2, isMandatory: true },
       { id: 'sc-ck-c3', category: 'career', title: 'Stand With the Heisei Big Three', description: 'Go toe-to-toe against Oguri Cap and Inari One across 2500m–3200m.', rivalCharId: 'oguri-cap', progressTarget: 2 },
     ],
     personal: [
@@ -2234,9 +2235,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'symboli-rudolf': {
     career: [
-      { id: 'sr-c1', category: 'career', title: 'Undefeated Triple Crown', description: 'Rule Satsuki Sho, Tokyo Yushun, and Kikuka Sho with absolute poise.', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'sr-c2', category: 'career', title: 'Japan Cup Imperial Decree', description: 'Assert Japanese sovereignty over Tokyo’s 2400m international showdown.', targetRaceId: 'japan-cup', progressTarget: 1 },
-      { id: 'sr-c3', category: 'career', title: 'Arima Kinen & Seven Crowns', description: 'Crown Nakayama’s 2500m grand finale fulfilling the Emperor’s legend.', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'sr-c1', category: 'career', title: 'Undefeated Triple Crown', description: 'Rule Satsuki Sho, Tokyo Yushun, and Kikuka Sho with absolute poise.', targetRaceId: 'tokyo-yushun', targetRaceIds: ['satsuki-sho', 'tokyo-yushun', 'kikuka-sho'], progressTarget: 3, isMandatory: true },
+      { id: 'sr-c2', category: 'career', title: 'Japan Cup Imperial Decree', description: 'Assert Japanese sovereignty over Tokyo’s 2400m international showdown.', targetRaceId: 'japan-cup', progressTarget: 1, isMandatory: true },
+      { id: 'sr-c3', category: 'career', title: 'Arima Kinen & Seven Crowns', description: 'Crown Nakayama’s 2500m grand finale fulfilling the Emperor’s legend.', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'sr-p1', category: 'personal', title: 'Deadpan Puns After Council Hours', description: 'Share relaxed off-duty smiles without carrying the whole academy alone.', progressTarget: 2 },
@@ -2252,9 +2253,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'taiki-shuttle': {
     career: [
-      { id: 'ts-c1', category: 'career', title: 'Command the Mile Stage', description: 'Establish dominant Mile speed across Yasuda Kinen and Mile Championship.', targetRaceId: 'yasuda-kinen', progressTarget: 1 },
-      { id: 'ts-c2', category: 'career', title: 'Mile Championship Glory', description: 'Blast away every challenger down Kyoto’s 1600m championship straight!', targetRaceId: 'mile-championship', progressTarget: 1 },
-      { id: 'ts-c3', category: 'career', title: 'Prix Jacques le Marois', description: 'Blast down Deauville’s historic 1600m straight mile in France.', targetRaceId: 'prix-jacques-le-marois', progressTarget: 1 },
+      { id: 'ts-c1', category: 'career', title: 'Command the Mile Stage', description: 'Establish dominant Mile speed across Yasuda Kinen and Mile Championship.', targetRaceId: 'yasuda-kinen', targetRaceIds: ['yasuda-kinen', 'mile-championship'], progressTarget: 2, isMandatory: true },
+      { id: 'ts-c2', category: 'career', title: 'Mile Championship Glory', description: 'Blast away every challenger down Kyoto’s 1600m championship straight!', targetRaceId: 'mile-championship', progressTarget: 1, isMandatory: true },
+      { id: 'ts-c3', category: 'career', title: 'Prix Jacques le Marois', description: 'Blast down Deauville’s historic 1600m straight mile in France.', targetRaceId: 'prix-jacques-le-marois', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'ts-p1', category: 'personal', title: 'Bring Sunshine to Normandy', description: 'Keep the whole camp smiling through international travel prep.', progressTarget: 2 },
@@ -2270,9 +2271,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'tamamo-cross': {
     career: [
-      { id: 'tc-c1', category: 'career', title: 'Tenno Sho Spring-Autumn Sweep', description: 'Flash like Naniwa lightning across both 3200m and 2000m championships!', targetRaceId: 'tenno-sho-spring', progressTarget: 1 },
-      { id: 'tc-c2', category: 'career', title: 'Takarazuka Kinen Charge', description: 'Outkick every towering rival across Hanshin’s 2200m summer grand prix.', targetRaceId: 'takarazuka-kinen', progressTarget: 1 },
-      { id: 'tc-c3', category: 'career', title: 'Heisei Gray Showdown vs. Oguri', description: 'Settle the score nose-to-nose against Oguri Cap in the Tenno Sho (Autumn)!', rivalCharId: 'oguri-cap', targetRaceId: 'tenno-sho-autumn', progressTarget: 1 },
+      { id: 'tc-c1', category: 'career', title: 'Tenno Sho Spring-Autumn Sweep', description: 'Flash like Naniwa lightning across both 3200m and 2000m championships!', targetRaceId: 'tenno-sho-spring', targetRaceIds: ['tenno-sho-spring', 'tenno-sho-autumn'], progressTarget: 2, isMandatory: true },
+      { id: 'tc-c2', category: 'career', title: 'Takarazuka Kinen Charge', description: 'Outkick every towering rival across Hanshin’s 2200m summer grand prix.', targetRaceId: 'takarazuka-kinen', progressTarget: 1, isMandatory: true },
+      { id: 'tc-c3', category: 'career', title: 'Heisei Gray Showdown vs. Oguri', description: 'Settle the score nose-to-nose against Oguri Cap in the Tenno Sho (Autumn)!', rivalCharId: 'oguri-cap', targetRaceId: 'tenno-sho-autumn', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'tc-p1', category: 'personal', title: 'Warm Naniwa Dinners & Big Pride', description: 'Keep hunger-fueled hustle grounded with hearty affordable meals and family pride.', progressTarget: 2 },
@@ -2342,9 +2343,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'tm-opera-o': {
     career: [
-      { id: 'tmo-c1', category: 'career', title: 'Claim the Satsuki Sho Overturn', description: 'Steal center stage on Nakayama’s 2000m classic curtain opener!', targetRaceId: 'satsuki-sho', progressTarget: 1 },
-      { id: 'tmo-c2', category: 'career', title: 'Tenno Sho Spring-Autumn Reign', description: 'Perform her grand opera across both 3200m and 2000m championships!', targetRaceId: 'tenno-sho-spring', progressTarget: 1 },
-      { id: 'tmo-c3', category: 'career', title: 'Arima Kinen Century Finale', description: 'Close out Nakayama’s 2500m winter stage as the Centurial Overlord!', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'tmo-c1', category: 'career', title: 'Claim the Satsuki Sho Overturn', description: 'Steal center stage on Nakayama’s 2000m classic curtain opener!', targetRaceId: 'satsuki-sho', progressTarget: 1, isMandatory: true },
+      { id: 'tmo-c2', category: 'career', title: 'Tenno Sho Spring-Autumn Reign', description: 'Perform her grand opera across both 3200m and 2000m championships!', targetRaceId: 'tenno-sho-spring', targetRaceIds: ['tenno-sho-spring', 'tenno-sho-autumn'], progressTarget: 2, isMandatory: true },
+      { id: 'tmo-c3', category: 'career', title: 'Arima Kinen Century Finale', description: 'Close out Nakayama’s 2500m winter stage as the Centurial Overlord!', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'tmo-p1', category: 'personal', title: 'Bow Gracefully Behind the Curtain', description: 'Share sincere quiet moments beneath the grand speeches and operatic laughs.', progressTarget: 2 },
@@ -2360,9 +2361,9 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'tokai-teio': {
     career: [
-      { id: 'tt-c1', category: 'career', title: 'Satsuki Sho & Tokyo Yushun Double', description: 'Follow Symboli Rudolf’s footsteps across 2000m and 2400m with the Teio Step!', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
-      { id: 'tt-c2', category: 'career', title: 'Japan Cup Bright Horizon', description: 'Prove effortless brilliance on Tokyo’s 2400m international stage.', targetRaceId: 'japan-cup', progressTarget: 1 },
-      { id: 'tt-c3', category: 'career', title: 'Arima Kinen Miracle Comeback', description: 'Return smiling past every setback to claim Nakayama’s 2500m winter crown!', targetRaceId: 'arima-kinen', progressTarget: 1 },
+      { id: 'tt-c1', category: 'career', title: 'Satsuki Sho & Tokyo Yushun Double', description: 'Follow Symboli Rudolf’s footsteps across 2000m and 2400m with the Teio Step!', targetRaceId: 'tokyo-yushun', targetRaceIds: ['satsuki-sho', 'tokyo-yushun'], progressTarget: 2, isMandatory: true },
+      { id: 'tt-c2', category: 'career', title: 'Japan Cup Bright Horizon', description: 'Prove effortless brilliance on Tokyo’s 2400m international stage.', targetRaceId: 'japan-cup', progressTarget: 1, isMandatory: true },
+      { id: 'tt-c3', category: 'career', title: 'Arima Kinen Miracle Comeback', description: 'Return smiling past every setback to claim Nakayama’s 2500m winter crown!', targetRaceId: 'arima-kinen', progressTarget: 1, isMandatory: true },
     ],
     personal: [
       { id: 'tt-p1', category: 'personal', title: 'Bouncing High Without Skipping Rest', description: 'Keep playful honey-drink energy smartly balanced with careful leg checks.', progressTarget: 2 },
@@ -2414,8 +2415,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'tsurumaru-tsuyoshi': {
     career: [
-      { id: 'ttz-c1', category: 'career', title: 'Kyoto Daishoten Breakthrough', description: 'Shock the Golden Era over Kyoto’s 2400m autumn stage!', targetRaceId: 'kyoto-daishoten', progressTarget: 1 },
-      { id: 'ttz-c2', category: 'career', title: 'Chase the Triple Crown Dream', description: 'Give 110% across classic turf fixtures without breaking her gentle body.', targetRaceId: 'tokyo-yushun', progressTarget: 1 },
+      { id: 'ttz-c1', category: 'career', title: 'Kyoto Daishoten Breakthrough', description: 'Shock the Golden Era over Kyoto’s 2400m autumn stage!', targetRaceId: 'kyoto-daishoten', progressTarget: 1, isMandatory: true },
+      { id: 'ttz-c2', category: 'career', title: 'Chase the Triple Crown Dream', description: 'Give 110% across classic turf fixtures without breaking her gentle body.', targetRaceId: 'tokyo-yushun', targetRaceIds: ['satsuki-sho', 'tokyo-yushun', 'kikuka-sho'], progressTarget: 3, isMandatory: true },
       { id: 'ttz-c3', category: 'career', title: 'Three Healthy Heartfelt Wins', description: 'Prove fierce spirit paired with careful pacing reaches the winner’s circle.', progressTarget: 3 },
     ],
     personal: [
@@ -2450,8 +2451,8 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'verxina': {
     career: [
-      { id: 'vx-c1', category: 'career', title: 'Victoria Mile Queen’s Double', description: 'Stand crowned atop Tokyo’s 1600m championship proving her royal claim!', targetRaceId: 'victoria-mile', progressTarget: 1 },
-      { id: 'vx-c2', category: 'career', title: 'Answer the Triple Tiara Shadow', description: 'Challenge Gentildonna fearlessly across the classic 2000m–2400m stages.', rivalCharId: 'gentildonna', targetRaceId: 'shuka-sho', progressTarget: 1 },
+      { id: 'vx-c1', category: 'career', title: 'Victoria Mile Queen’s Double', description: 'Stand crowned atop Tokyo’s 1600m championship proving her royal claim!', targetRaceId: 'victoria-mile', progressTarget: 1, isMandatory: true },
+      { id: 'vx-c2', category: 'career', title: 'Answer the Triple Tiara Shadow', description: 'Challenge Gentildonna fearlessly across the classic 2000m–2400m stages.', rivalCharId: 'gentildonna', targetRaceId: 'shuka-sho', targetRaceIds: ['oka-sho', 'yushun-himba', 'shuka-sho'], progressTarget: 3, isMandatory: true },
       { id: 'vx-c3', category: 'career', title: 'Three Regal Triumphs', description: 'Lead her sisters proudly through high-stakes turf championships.', progressTarget: 3 },
     ],
     personal: [
@@ -2694,9 +2695,51 @@ export function buildInitialObjectivesForTrainee(charId: string): TraineeObjecti
   const bundle = CHARACTER_OBJECTIVES_BY_ID[charId];
   if (!bundle) return [];
   return [
-    ...bundle.career.map((o) => ({ ...o, revealed: true, completed: false, progressCurrent: 0 })),
+    ...bundle.career.map((o) => ({
+      ...o,
+      revealed: true,
+      completed: false,
+      progressCurrent: 0,
+      completedRaceIds: o.targetRaceIds ? [] : o.completedRaceIds,
+      isMandatory: o.isMandatory ?? Boolean(o.targetRaceId || o.targetRaceIds?.length),
+    })),
     ...bundle.personal.map((o) => ({ ...o, revealed: true, completed: false, progressCurrent: 0 })),
     ...bundle.hidden.map((o) => ({ ...o, revealed: false, completed: false, progressCurrent: 0 })),
     ...bundle.legacy.map((o) => ({ ...o, revealed: true, completed: false, progressCurrent: 0 })),
   ];
+}
+
+export function validateCareerObjectivesAgainstCalendar(): {
+  valid: boolean;
+  totalCharacters: number;
+  brokenReferences: Array<{ charId: string; objectiveId: string; raceId: string }>;
+} {
+  const brokenReferences: Array<{ charId: string; objectiveId: string; raceId: string }> = [];
+  for (const bundle of CHARACTER_OBJECTIVES_LIST) {
+    for (const obj of bundle.career) {
+      if (obj.targetRaceId && !getAnyRaceById(obj.targetRaceId)) {
+        brokenReferences.push({
+          charId: bundle.charId,
+          objectiveId: obj.id,
+          raceId: obj.targetRaceId,
+        });
+      }
+      if (Array.isArray(obj.targetRaceIds)) {
+        for (const rId of obj.targetRaceIds) {
+          if (!getAnyRaceById(rId)) {
+            brokenReferences.push({
+              charId: bundle.charId,
+              objectiveId: obj.id,
+              raceId: rId,
+            });
+          }
+        }
+      }
+    }
+  }
+  return {
+    valid: brokenReferences.length === 0,
+    totalCharacters: CHARACTER_OBJECTIVES_LIST.length,
+    brokenReferences,
+  };
 }

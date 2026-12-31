@@ -11,7 +11,8 @@
  *       and each character's own `relation.memories`.
  */
 
-import { getRaceById } from '../data/racesLorebook.js';
+import { getRaceGradeLabel } from '../data/racesLorebook.js';
+import { getAnyRaceById } from '../data/trainer/internationalRaces.js';
 import type { RaceParticipationRecord, RaceParticipationStatus } from '../types/social.js';
 
 export type { RaceParticipationRecord, RaceParticipationStatus };
@@ -21,9 +22,10 @@ export type { RaceParticipationRecord, RaceParticipationStatus };
  * outcome exists for a character in the current universe.
  */
 export function buildRaceOutcomeMemory(record: RaceParticipationRecord, simDateLabel?: string): string {
-  const race = getRaceById(record.raceId);
+  const race = getAnyRaceById(record.raceId);
   const raceName = race?.name || record.raceId;
-  const purse = race?.purseYen && race.purseYen.startsWith('¥') ? ` (1st prize ${race.purseYen})` : '';
+  const purseStr = race?.purseDisplay || (race?.purseYen?.startsWith('¥') ? race.purseYen : '');
+  const purse = purseStr ? ` (1st prize ${purseStr})` : '';
   const datePart = simDateLabel ? ` on ${simDateLabel}` : '';
 
   switch (record.status) {
@@ -56,12 +58,14 @@ export function summarizeRecordedRaceResults(
 
   for (const [raceId, list] of Object.entries(records)) {
     if (!Array.isArray(list) || list.length === 0) continue;
-    const race = getRaceById(raceId);
-    const label = race ? `${race.name} (${race.grade})` : raceId;
+    const race = getAnyRaceById(raceId);
+    const gradeLabel = race ? getRaceGradeLabel(race.grade, race.country) : '';
+    const label = race ? `${race.name} (${gradeLabel})` : raceId;
     const participants = list.map((r) => {
       const name = charNameLookup(r.charId);
       const pos = r.finishPosition ? `#${r.finishPosition}` : r.status;
-      const prize = r.status === 'won' && race?.purseYen?.startsWith('¥') ? ` [earned ${race.purseYen}]` : '';
+      const purseStr = race?.purseDisplay || (race?.purseYen?.startsWith('¥') ? race.purseYen : '');
+      const prize = r.status === 'won' && purseStr ? ` [earned ${purseStr}]` : '';
       return `${name}: ${pos}${prize}`;
     });
     entries.push(`${label} — ${participants.join(', ')}`);
@@ -131,7 +135,7 @@ export function buildPostRaceReactionPromptContext(
   records: Record<string, RaceParticipationRecord[]> | undefined,
   charNameLookup: (charId: string) => string
 ): string | null {
-  const race = getRaceById(raceId);
+  const race = getAnyRaceById(raceId);
   const participants = getRaceParticipants(records, raceId);
   if (!race || participants.length === 0) return null;
 
@@ -146,11 +150,12 @@ export function buildPostRaceReactionPromptContext(
 
   const winner = participants.find((r) => r.status === 'won');
   const others = participants.filter((r) => r !== winner);
-  const purse = race.purseYen?.startsWith('¥') ? race.purseYen : 'standard URA purse';
+  const purse = race.purseDisplay || (race.purseYen?.startsWith('¥') ? race.purseYen : 'standard URA purse');
+  const gradeLabel = getRaceGradeLabel(race.grade, race.country);
 
   const lines = [
     `[CONFIRMED UMAX SIMULATION RACE RESULT — SEPARATE FROM REAL-WORLD HISTORY]`,
-    `Race: ${race.name} (${race.grade}) · ${race.racetrack} ${race.surface} ${race.distance} · First-place purse: ${purse}`,
+    `Race: ${race.name} (${gradeLabel}) · ${race.country || 'Japan'} · ${race.racetrack} ${race.surface} ${race.distance} · First-place purse: ${purse}`,
     winner
       ? `Confirmed winner: ${charNameLookup(winner.charId)}${winner.finishPosition ? ` (#${winner.finishPosition})` : ''}`
       : `Confirmed winner: Not recorded (do NOT invent one!)`,
