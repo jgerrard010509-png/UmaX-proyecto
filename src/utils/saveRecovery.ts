@@ -5,6 +5,8 @@ import type {
   CharacterTitleProgress,
   DirectMessage,
   GroupChat,
+  PostItem,
+  SocialFeedLifecycleState,
   UniverseSummary,
   WorldState,
 } from '../types/social';
@@ -142,6 +144,88 @@ export function mergeChronologicalItems<T extends { id: string; createdAt?: stri
       return a.order - b.order;
     })
     .map((e) => e.item);
+}
+
+export function mergeFeedPostsNonDestructively(
+  basePosts: PostItem[] = [],
+  extraPosts: PostItem[] = [],
+  maxPosts = 400
+): PostItem[] {
+  const byId = new Map<string, PostItem>();
+  const seenEventKeys = new Set<string>();
+  const accept = (p: PostItem | undefined, preferIncoming: boolean) => {
+    if (!p || typeof p.id !== 'string') return;
+    if (p.eventKey) {
+      const existingByKey = Array.from(byId.values()).find((x) => x.eventKey === p.eventKey);
+      if (existingByKey && existingByKey.id !== p.id) {
+        if (!preferIncoming) return;
+        byId.delete(existingByKey.id);
+      }
+      seenEventKeys.add(p.eventKey);
+    }
+    const prev = byId.get(p.id);
+    if (!prev) {
+      byId.set(p.id, p);
+      return;
+    }
+    const replies = mergeChronologicalItems(prev.replies || [], p.replies || []);
+    byId.set(p.id, {
+      ...(preferIncoming ? { ...prev, ...p } : { ...p, ...prev }),
+      replies,
+      likes: Math.max(prev.likes ?? 0, p.likes ?? 0),
+      reposts: Math.max(prev.reposts ?? 0, p.reposts ?? 0),
+      likedByUser: preferIncoming ? p.likedByUser : Boolean(prev.likedByUser || p.likedByUser),
+      repostedByUser: preferIncoming ? p.repostedByUser : Boolean(prev.repostedByUser || p.repostedByUser),
+      bookmarkedByUser: preferIncoming
+        ? p.bookmarkedByUser
+        : Boolean(prev.bookmarkedByUser || p.bookmarkedByUser),
+    });
+  };
+  for (const p of basePosts) accept(p, false);
+  for (const p of extraPosts) accept(p, true);
+
+  const sorted = Array.from(byId.values()).sort((a, b) => {
+    const dayDiff = (b.dayPosted ?? 1) - (a.dayPosted ?? 1);
+    if (dayDiff !== 0) return dayDiff;
+    return Date.parse(b.createdAt || '') - Date.parse(a.createdAt || '');
+  });
+  if (sorted.length <= maxPosts) return sorted;
+
+  const isImportant = (p: PostItem) =>
+    p.authorId === 'user' ||
+    Boolean(p.bookmarkedByUser) ||
+    p.feedCategory === 'race-result' ||
+    p.feedCategory === 'purse' ||
+    p.feedCategory === 'event';
+  const keepRecentCount = Math.min(sorted.length, Math.max(120, Math.floor(maxPosts * 0.6)));
+  const recentSlice = sorted.slice(0, keepRecentCount);
+  const olderSlice = sorted.slice(keepRecentCount);
+  const importantOlder = olderSlice.filter(isImportant);
+  const routineOlder = olderSlice.filter((p) => !isImportant(p));
+  const remainingSlots = Math.max(0, maxPosts - recentSlice.length);
+  const keptOlder = [
+    ...importantOlder.slice(0, remainingSlots),
+    ...routineOlder.slice(0, Math.max(0, remainingSlots - Math.min(importantOlder.length, remainingSlots))),
+  ].sort((a, b) => {
+    const dayDiff = (b.dayPosted ?? 1) - (a.dayPosted ?? 1);
+    if (dayDiff !== 0) return dayDiff;
+    return Date.parse(b.createdAt || '') - Date.parse(a.createdAt || '');
+  });
+  return [...recentSlice, ...keptOlder];
+}
+
+export function mergeFeedLifecycleStates(
+  a?: SocialFeedLifecycleState,
+  b?: SocialFeedLifecycleState
+): SocialFeedLifecycleState | undefined {
+  if (!a && !b) return undefined;
+  const keys = Array.from(
+    new Set([...(a?.processedEventKeys || []), ...(b?.processedEventKeys || [])])
+  ).slice(-600);
+  return {
+    lastSyncedDay: Math.max(a?.lastSyncedDay ?? 1, b?.lastSyncedDay ?? 1),
+    processedEventKeys: keys,
+  };
 }
 
 function maxTitleProgress(
@@ -525,10 +609,18 @@ export function reconcileConflictWorldState(
   }
 
   const mergedActs = mergeActivitiesList(serverState.activities || [], localState.activities || []);
+  const mergedPosts = mergeFeedPostsNonDestructively(serverState.posts || [], localState.posts || []);
+  const mergedLifecycle = mergeFeedLifecycleStates(
+    serverState.feedLifecycle,
+    localState.feedLifecycle
+  );
 
   return {
     ...serverState,
     ...localState,
+    dayNumber: Math.max(serverState.dayNumber || 1, localState.dayNumber || 1),
+    posts: mergedPosts,
+    ...(mergedLifecycle ? { feedLifecycle: mergedLifecycle } : {}),
     world: {
       ...(localState.world || serverState.world),
       name: serverState.world?.name || localState.world?.name || 'UmaX',

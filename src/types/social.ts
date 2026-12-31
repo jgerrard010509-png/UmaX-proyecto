@@ -102,6 +102,9 @@ export interface PostItem {
   imageSourceUrl?: string;
   quotedPost?: QuotedPostRef;
   dayPosted?: number;
+  feedCategory?: 'daily' | 'race-preview' | 'race-result' | 'purse' | 'media' | 'event' | 'user';
+  raceId?: string;
+  eventKey?: string;
 }
 
 export type ActivityVibe = 'chill' | 'training' | 'fun' | 'spicy' | 'deep' | 'rivalry';
@@ -507,7 +510,13 @@ export interface WorldState {
   whoToFollowOrder?: string[]; // Per-universe shuffled recommendation order across all 175 Umas
   personaTemplateId?: string; // Informational origin ID only — universe persona stays an independent snapshot
   raceRecords?: Record<string, RaceParticipationRecord[]>; // Universe-isolated recorded race entries & outcomes
+  feedLifecycle?: SocialFeedLifecycleState; // Idempotent timeline progression & race-coverage ledger
   trainer?: TrainerState; // Optional — only activated when persona explicitly selects 'Tracen Trainer'
+}
+
+export interface SocialFeedLifecycleState {
+  lastSyncedDay: number;
+  processedEventKeys: string[];
 }
 
 export type AptitudeRank = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';

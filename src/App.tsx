@@ -258,6 +258,12 @@ import {
   mergeUnsavedDraftIntoState as mergeSavedDraftIntoWorldState,
   saveUnsavedDraftToStorage,
 } from './utils/saveRecovery';
+import {
+  generatePostRaceSocialWave,
+  mergeAndRetainFeedPosts,
+  partitionFeedPostsForDisplay,
+  syncFeedForDayTransition,
+} from './utils/dynamicSocialFeed';
 import { ActivitiesView } from './components/ActivitiesView';
 import { ActivityLogModal } from './components/ActivityLogModal';
 import { AuthModal } from './components/AuthModal';
@@ -356,13 +362,14 @@ async function resizePostImageToDataUrl(file: File, maxDim = 960): Promise<strin
 }
 
 function sanitizeLoadedPosts(posts: PostItem[]): PostItem[] {
-  return posts.map((p) => {
+  const cleaned = posts.map((p) => {
     if (p.imageUrl && p.imageUrl.toLowerCase().includes('gametora')) {
       const { imageUrl: _url, imageCredit: _credit, imageSourceUrl: _src, ...rest } = p;
       return rest;
     }
     return p;
   });
+  return mergeAndRetainFeedPosts(cleaned, []);
 }
 
 function loadSavedState(): WorldState {
@@ -448,6 +455,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('feed');
   const [feedFilter, setFeedFilter] = useState<'for-you' | 'following'>('for-you');
+  const [showArchivedPosts, setShowArchivedPosts] = useState(false);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
@@ -722,6 +730,7 @@ export default function App() {
     setShowActivityLogModal(false);
     setShowCreateStory(false);
     setActiveStoryId(null);
+    setShowArchivedPosts(false);
   };
 
   // Close Skip popup when switching universes, changing tabs, opening post details, or opening universe modal
@@ -1614,6 +1623,15 @@ export default function App() {
       });
   }, [state.posts, state.relations, feedFilter, tagFilter, searchQuery]);
 
+  const partitionedFeed = useMemo(
+    () =>
+      partitionFeedPostsForDisplay(visiblePosts, state.dayNumber, {
+        includeArchived:
+          showArchivedPosts || Boolean(searchQuery.trim()) || Boolean(tagFilter),
+      }),
+    [visiblePosts, state.dayNumber, showArchivedPosts, searchQuery, tagFilter]
+  );
+
   // Helper to apply decimal relation updates cleanly (ignores NPC fan accounts)
   const applyRelationUpdates = (
     prevRelations: WorldState['relations'],
@@ -1933,7 +1951,9 @@ export default function App() {
             ...prev.dms,
             [params.charId]: [...(prev.dms[params.charId] || []), ...addedMsgs],
           },
-          posts: publicApologyPost ? [publicApologyPost, ...prev.posts].slice(0, 80) : prev.posts,
+          posts: publicApologyPost
+            ? mergeAndRetainFeedPosts([publicApologyPost], prev.posts)
+            : prev.posts,
           notifications: nextNotifs.slice(0, 50),
           activityLog: prependActivityLog(prev.activityLog, {
             kind: 'dm',
@@ -2346,18 +2366,31 @@ export default function App() {
       quotedPost: quoteSnapshot,
     };
 
-    // Optimistically place the user's post at the top of the feed
-    setState((prev) => ({
-      ...prev,
-      posts: [newPost, ...prev.posts],
-      dayNumber: nextClock.dayNumber,
-      timeOfDayHour: nextClock.timeOfDayHour,
-      postsTowardNextDay: nextClock.postsTowardNextDay,
-      umaFollowerCounts: shouldAdvanceDay
-        ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
-        : prev.umaFollowerCounts,
-      totalActions: prev.totalActions + 1,
-    }));
+    // Optimistically place the user's post at the top of the feed (and sync timeline if day crossed)
+    setState((prev) => {
+      const feedSync = shouldAdvanceDay
+        ? syncFeedForDayTransition(prev, {
+            fromDay: prev.dayNumber,
+            toDay: nextClock.dayNumber,
+          })
+        : null;
+      return {
+        ...prev,
+        posts: mergeAndRetainFeedPosts(
+          [newPost, ...(feedSync?.addedPosts || [])],
+          prev.posts
+        ),
+        trends: feedSync ? feedSync.trends : prev.trends,
+        feedLifecycle: feedSync ? feedSync.feedLifecycle : prev.feedLifecycle,
+        dayNumber: nextClock.dayNumber,
+        timeOfDayHour: nextClock.timeOfDayHour,
+        postsTowardNextDay: nextClock.postsTowardNextDay,
+        umaFollowerCounts: shouldAdvanceDay
+          ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
+          : prev.umaFollowerCounts,
+        totalActions: prev.totalActions + 1,
+      };
+    });
     if (shouldAdvanceDay) {
       showToast(
         formatSimulationClock(
@@ -2628,10 +2661,10 @@ export default function App() {
           .filter((id) => Boolean(CHARACTER_BY_ID[id]));
         return {
           ...prev,
-          posts: [
-            ...createdPosts.map((p) => ({ ...p, dayPosted: prev.dayNumber })),
-            ...prev.posts,
-          ].slice(0, 80),
+          posts: mergeAndRetainFeedPosts(
+            createdPosts.map((p) => ({ ...p, dayPosted: prev.dayNumber })),
+            prev.posts
+          ),
           trends: nextTrends,
           umaFollowerCounts: bumpUmaFollowerCounts(prev.umaFollowerCounts, {
             daysPassed: crossedDay ? 1 : 0,
@@ -3132,10 +3165,10 @@ export default function App() {
         return {
         ...prev,
         world: { ...prev.world, activeEvent: params.title },
-        posts: [
-          ...eventPosts.map((p) => ({ ...p, dayPosted: nextEventDay })),
-          ...prev.posts,
-        ].slice(0, 80),
+        posts: mergeAndRetainFeedPosts(
+          eventPosts.map((p) => ({ ...p, dayPosted: nextEventDay, feedCategory: 'event' as const })),
+          prev.posts
+        ),
         events: [newEventItem, ...prev.events].slice(0, 20),
         relations: applied.relations,
         trends: [
@@ -3285,7 +3318,9 @@ export default function App() {
           ...prev,
           world: { ...prev.world, activeEvent: params.title },
           events: [newEvent, ...prev.events].slice(0, 20),
-          posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
+          posts: timelinePost
+            ? mergeAndRetainFeedPosts([{ ...timelinePost, feedCategory: 'event' as const }], prev.posts)
+            : prev.posts,
           persona:
             fDelta !== 0
               ? applyPersonaStats(prev.persona, {
@@ -3444,7 +3479,9 @@ export default function App() {
                 }
               : e
           ),
-          posts: timelinePost ? [timelinePost, ...prev.posts].slice(0, 80) : prev.posts,
+          posts: timelinePost
+            ? mergeAndRetainFeedPosts([{ ...timelinePost, feedCategory: 'event' as const }], prev.posts)
+            : prev.posts,
           persona:
             fDelta !== 0 || hDelta !== 0 || aDelta !== 0
               ? applyPersonaStats(prev.persona, {
@@ -4439,7 +4476,9 @@ export default function App() {
                   [character.id]: [...(prev.dms[character.id] || []), ...concludeBlockMsgs],
                 }
               : prev.dms,
-          posts: captionPost ? [captionPost, ...prev.posts].slice(0, 80) : prev.posts,
+          posts: captionPost
+            ? mergeAndRetainFeedPosts([captionPost], prev.posts)
+            : prev.posts,
           persona:
             hDelta !== 0 || aDelta !== 0
               ? applyPersonaStats(prev.persona, {
@@ -4806,20 +4845,27 @@ export default function App() {
       const valid = getValidSkipPeriodOptions(currentDay, currentHour, epoch);
       const target = valid.find((opt) => opt.mode === mode);
       if (!target) return;
-      setState((prev) => ({
-        ...prev,
-        dayNumber: target.targetDayNumber,
-        timeOfDayHour: target.targetHour,
-        postsTowardNextDay: target.crossedDay ? 0 : prev.postsTowardNextDay ?? 0,
-        umaFollowerCounts: target.crossedDay
-          ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
-          : prev.umaFollowerCounts,
-      }));
+      setState((prev) => {
+        const feedSync = syncFeedForDayTransition(prev, {
+          fromDay: prev.dayNumber,
+          toDay: target.targetDayNumber,
+          periodLabel: PERIOD_LABELS[target.targetPeriod],
+        });
+        return {
+          ...prev,
+          dayNumber: target.targetDayNumber,
+          timeOfDayHour: target.targetHour,
+          postsTowardNextDay: target.crossedDay ? 0 : prev.postsTowardNextDay ?? 0,
+          umaFollowerCounts: target.crossedDay
+            ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
+            : prev.umaFollowerCounts,
+          posts: feedSync.posts,
+          trends: feedSync.trends,
+          feedLifecycle: feedSync.feedLifecycle,
+        };
+      });
       showToast(formatSimulationClock(target.targetDayNumber, target.targetHour, epoch));
       checkScheduledPlanReminders(target.targetDayNumber, target.targetHour);
-      await handleGenerateFeedWave(
-        `Fresh campus moments during ${PERIOD_LABELS[target.targetPeriod]} on ${dayNumberToSimDate(target.targetDayNumber, epoch).formattedFull}`
-      );
       if (Math.random() < (target.crossedDay ? 0.45 : 0.25)) {
         void handleTriggerProactiveDm(
           target.crossedDay
@@ -4832,20 +4878,27 @@ export default function App() {
 
     if (mode === '6h') {
       const next = advanceClock(currentDay, currentHour, 6);
-      setState((prev) => ({
-        ...prev,
-        dayNumber: next.dayNumber,
-        timeOfDayHour: next.timeOfDayHour,
-        postsTowardNextDay: next.crossedDay ? 0 : prev.postsTowardNextDay ?? 0,
-        umaFollowerCounts: next.crossedDay
-          ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
-          : prev.umaFollowerCounts,
-      }));
+      setState((prev) => {
+        const feedSync = syncFeedForDayTransition(prev, {
+          fromDay: prev.dayNumber,
+          toDay: next.dayNumber,
+          periodLabel: getTimeOfDayLabel(next.timeOfDayHour),
+        });
+        return {
+          ...prev,
+          dayNumber: next.dayNumber,
+          timeOfDayHour: next.timeOfDayHour,
+          postsTowardNextDay: next.crossedDay ? 0 : prev.postsTowardNextDay ?? 0,
+          umaFollowerCounts: next.crossedDay
+            ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
+            : prev.umaFollowerCounts,
+          posts: feedSync.posts,
+          trends: feedSync.trends,
+          feedLifecycle: feedSync.feedLifecycle,
+        };
+      });
       showToast(formatSimulationClock(next.dayNumber, next.timeOfDayHour, epoch));
       checkScheduledPlanReminders(next.dayNumber, next.timeOfDayHour);
-      await handleGenerateFeedWave(
-        `Fresh campus moments during ${getTimeOfDayLabel(next.timeOfDayHour)} on ${dayNumberToSimDate(next.dayNumber, epoch).formattedFull}`
-      );
       if (Math.random() < 0.25) {
         void handleTriggerProactiveDm('several hours passed and she wants to check in on you');
       }
@@ -4853,20 +4906,26 @@ export default function App() {
     }
 
     const nextDay = currentDay + 1;
-    setState((prev) => ({
-      ...prev,
-      dayNumber: nextDay,
-      timeOfDayHour: 9,
-      postsTowardNextDay: 0,
-      umaFollowerCounts: bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 }),
-    }));
+    setState((prev) => {
+      const feedSync = syncFeedForDayTransition(prev, {
+        fromDay: prev.dayNumber,
+        toDay: nextDay,
+      });
+      return {
+        ...prev,
+        dayNumber: nextDay,
+        timeOfDayHour: 9,
+        postsTowardNextDay: 0,
+        umaFollowerCounts: bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 }),
+        posts: feedSync.posts,
+        trends: feedSync.trends,
+        feedLifecycle: feedSync.feedLifecycle,
+      };
+    });
     checkScheduledPlanReminders(nextDay, 9);
 
     if (mode === 'day') {
       showToast(formatSimulationClock(nextDay, 9, epoch));
-      await handleGenerateFeedWave(
-        `Brand new day (${dayNumberToSimDate(nextDay, epoch).formattedFull}) at Tracen Academy`
-      );
       if (Math.random() < 0.5) {
         void handleTriggerProactiveDm('morning check-in on a brand new day at Tracen');
       }
@@ -7339,11 +7398,19 @@ export default function App() {
         text: restLine,
         detail: summary,
       });
+      const feedSync = syncFeedForDayTransition(prev, {
+        fromDay: prev.dayNumber,
+        toDay: nextDay,
+      });
       return {
         ...prev,
         dayNumber: nextDay,
         timeOfDayHour: 8,
         postsTowardNextDay: 0,
+        umaFollowerCounts: bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 }),
+        posts: feedSync.posts,
+        trends: feedSync.trends,
+        feedLifecycle: feedSync.feedLifecycle,
         trainer: nextTrainer,
       };
     });
@@ -8273,11 +8340,22 @@ export default function App() {
         period: currentPeriod,
         simDateKey,
       });
+      const raceFeedSync = generatePostRaceSocialWave(prev, {
+        trainee: combinedObjResult.trainee,
+        race,
+        outcome,
+        newlyCompletedObjectives: combinedObjResult.newlyCompleted,
+        dayNumber: prev.dayNumber,
+        nowIso: outcome.recordedAt,
+      });
       return {
         ...prev,
         trainer: nextTrainer,
         raceRecords: nextRaceRecords,
         relations: nextRelationsAfterRace,
+        posts: raceFeedSync.posts,
+        trends: raceFeedSync.trends,
+        feedLifecycle: raceFeedSync.feedLifecycle,
         activityLog: prependActivityLog(prev.activityLog, {
           kind: 'event',
           title: `${race.name} (${formattedGrade})`,
@@ -9545,7 +9623,7 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  {visiblePosts.map((post) => (
+                  {partitionedFeed.activePosts.map((post) => (
                     <PostCard
                       key={post.id}
                       post={post}
@@ -9572,6 +9650,21 @@ export default function App() {
                       isExpandingReplies={expandingPostId === post.id}
                     />
                   ))}
+
+                  {/* Historical Archive Toggle (preserves earlier days without cluttering active timeline) */}
+                  {(partitionedFeed.archivedPosts.length > 0 || showArchivedPosts) && (
+                    <div className="px-4 py-3.5 text-center border-b border-[#EFF3F4] dark:border-[#2F3336] bg-[#F7F9F9]/70 dark:bg-[#16181C]/60">
+                      <button
+                        type="button"
+                        onClick={() => setShowArchivedPosts((v) => !v)}
+                        className="text-[13px] font-semibold text-[#536471] dark:text-[#8B98A5] hover:text-[#1D9BF0] transition-colors"
+                      >
+                        {showArchivedPosts
+                          ? 'Hide older archived days'
+                          : `Show ${partitionedFeed.archivedPosts.length} archived post${partitionedFeed.archivedPosts.length === 1 ? '' : 's'} from earlier days`}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Load More CTA */}
                   <div className="py-5 text-center border-b border-[#EFF3F4] dark:border-[#2F3336]">

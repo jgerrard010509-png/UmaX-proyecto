@@ -2007,6 +2007,57 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
       );
     }
   }
+  // Merge feed posts non-destructively (preserving historical retention & deduplicating idempotent events)
+  const postById = new Map<string, WorldState['posts'][number]>();
+  const postByEventKey = new Map<string, string>();
+  const acceptPost = (p: WorldState['posts'][number] | undefined, preferIncoming: boolean) => {
+    if (!p || typeof p.id !== 'string') return;
+    if (p.eventKey) {
+      const existingIdForKey = postByEventKey.get(p.eventKey);
+      if (existingIdForKey && existingIdForKey !== p.id) {
+        if (!preferIncoming) return;
+        postById.delete(existingIdForKey);
+      }
+      postByEventKey.set(p.eventKey, p.id);
+    }
+    const prev = postById.get(p.id);
+    if (!prev) {
+      postById.set(p.id, structuredClone(p));
+      return;
+    }
+    const mergedReplies = mergeMessagesChronologically(prev.replies || [], p.replies || []);
+    postById.set(p.id, {
+      ...(preferIncoming ? { ...prev, ...p } : { ...p, ...prev }),
+      replies: mergedReplies,
+      likes: Math.max(prev.likes ?? 0, p.likes ?? 0),
+      reposts: Math.max(prev.reposts ?? 0, p.reposts ?? 0),
+    });
+  };
+  for (const p of Array.isArray(existing.posts) ? existing.posts : []) acceptPost(p, false);
+  for (const p of Array.isArray(incoming.posts) ? incoming.posts : []) acceptPost(p, true);
+  merged.posts = Array.from(postById.values())
+    .sort((a, b) => {
+      const dayDiff = (b.dayPosted ?? 1) - (a.dayPosted ?? 1);
+      if (dayDiff !== 0) return dayDiff;
+      return Date.parse(b.createdAt || '') - Date.parse(a.createdAt || '');
+    })
+    .slice(0, 400);
+
+  if (existing.feedLifecycle || incoming.feedLifecycle) {
+    merged.feedLifecycle = {
+      lastSyncedDay: Math.max(
+        existing.feedLifecycle?.lastSyncedDay ?? 1,
+        incoming.feedLifecycle?.lastSyncedDay ?? 1
+      ),
+      processedEventKeys: Array.from(
+        new Set([
+          ...(existing.feedLifecycle?.processedEventKeys || []),
+          ...(incoming.feedLifecycle?.processedEventKeys || []),
+        ])
+      ).slice(-600),
+    };
+  }
+
   merged.relations = mergedRelations;
   stripLegacySexualInterest(merged);
 
