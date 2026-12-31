@@ -439,7 +439,7 @@ export const EXPLICIT_OBJECTIVES_BY_ID: Record<string, ExplicitObjectivesEntry> 
   },
   'casino-drive': {
     career: [
-      { id: "cd-c1", category: 'career', title: "Win the Peter Pan / US Dirt Prep", description: "Echo his brilliant 2008 US 3yo graded dirt breakout (Peter Pan Stakes G2) on North American soil.", targetRaceId: "wood-memorial", progressTarget: 1, isMandatory: true },
+      { id: "cd-c1", category: 'career', title: "Win the Peter Pan / US Dirt Prep", description: "Echo his brilliant 2008 US 3yo graded dirt breakout (Peter Pan Stakes G2) on North American soil.", targetRaceId: "peter-pan-stakes", progressTarget: 1, isMandatory: true },
       { id: "cd-c2", category: 'career', title: "Challenge the Belmont Stakes", description: "Reach the 2414m US classic that injury scratched him from in 2008.", targetRaceId: "belmont-stakes", progressTarget: 1, isMandatory: true },
       { id: "cd-c3", category: 'career', title: "Challenge the Breeders’ Cup Classic", description: "Test top-level US dirt class (contested 2008).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: false },
       { id: "cd-c4", category: 'career', title: "Challenge the February Stakes", description: "Stand tall against Japan’s premier 1600m dirt stars (2nd in 2009).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },

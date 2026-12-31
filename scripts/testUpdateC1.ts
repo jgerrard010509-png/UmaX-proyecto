@@ -43,10 +43,10 @@ async function test(name: string, fn: () => void | Promise<void>) {
 
 console.log('\n=== Update C.1: Career Objectives & International Calendar Enrichment ===\n');
 
-await test('1. Global race calendar counts (129 JRA + 306 Intl = 435), zero duplicates, valid dates', () => {
+await test('1. Global race calendar counts (129 JRA + 307 Intl = 436), zero duplicates, valid dates', () => {
   assert.equal(JRA_RACE_CALENDAR.length, 129);
-  assert.equal(INTERNATIONAL_RACE_CALENDAR.length, 306);
-  assert.equal(ALL_RACES_CALENDAR.length, 435);
+  assert.equal(INTERNATIONAL_RACE_CALENDAR.length, 307);
+  assert.equal(ALL_RACES_CALENDAR.length, 436);
 
   const ids = new Set<string>();
   const maxDaysByMonth = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -78,7 +78,9 @@ await test('2. All 11 overseas countries have G1, G2, and G3 coverage plus Austr
   }
 
   const us = INTERNATIONAL_RACE_CALENDAR.filter((r) => r.country === 'United States');
-  assert.equal(us.length, 46);
+  assert.equal(us.length, 47);
+  assert.ok(getAnyRaceById('wood-memorial'), 'wood-memorial must remain independently available');
+  assert.ok(getAnyRaceById('peter-pan-stakes'), 'peter-pan-stakes must exist');
   const usMonths = new Set(us.map((r) => r.month));
   for (let m = 1; m <= 12; m++) {
     assert.ok(usMonths.has(m), `US calendar missing month ${m}`);
@@ -201,6 +203,12 @@ await test('5. Historical accuracy spot checks across overseas champions & grade
   const wmC8 = CHARACTER_OBJECTIVES_BY_ID['win-marilyn'].career.find((g) => g.id === 'wm-c8');
   assert.ok(wmC8?.title.includes('Four-G1/G2'));
   assert.equal(wmC8?.progressTarget, 4);
+
+  const cdC1 = CHARACTER_OBJECTIVES_BY_ID['casino-drive'].career.find((g) => g.id === 'cd-c1');
+  assert.equal(cdC1?.targetRaceId, 'peter-pan-stakes');
+  assert.equal(cdC1?.isMandatory, true);
+  assert.ok(getAnyRaceById('peter-pan-stakes')?.gradeSystem === 'US-Graded');
+  assert.ok(getAnyRaceById('wood-memorial')?.gradeSystem === 'US-Graded');
 });
 
 await test('6. Overseas trip +30d extension, premature-return protection, and HK non-England dialogue check', () => {

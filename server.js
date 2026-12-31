@@ -14978,6 +14978,26 @@ var INTERNATIONAL_RACE_CALENDAR = [
     sourceRef: "TOBA / Equibase"
   },
   {
+    id: "peter-pan-stakes",
+    name: "Peter Pan Stakes",
+    grade: "G2",
+    gradeSystem: "US-Graded",
+    month: 5,
+    day: 9,
+    datePrecision: "approximate",
+    racetrack: "Belmont Park",
+    surface: "Dirt",
+    distance: "1800m",
+    purseYen: "Overseas Purse (USD)",
+    purseDisplay: "Belmont Stakes Prep Grade 2",
+    loreContext: "Premier nine-furlong three-year-old dirt trial leading toward the Belmont Stakes, famously won in dominant fashion by Casino Drive in 2008.",
+    scheduleNotes: "Mid-May Saturday at Belmont Park.",
+    country: "United States",
+    region: "international",
+    prestigeTier: "major",
+    sourceRef: "TOBA / Equibase"
+  },
+  {
     id: "blue-grass-stakes",
     name: "Blue Grass Stakes",
     grade: "G1",
@@ -23740,7 +23760,7 @@ var EXPLICIT_OBJECTIVES_BY_ID = {
   },
   "casino-drive": {
     career: [
-      { id: "cd-c1", category: "career", title: "Win the Peter Pan / US Dirt Prep", description: "Echo his brilliant 2008 US 3yo graded dirt breakout (Peter Pan Stakes G2) on North American soil.", targetRaceId: "wood-memorial", progressTarget: 1, isMandatory: true },
+      { id: "cd-c1", category: "career", title: "Win the Peter Pan / US Dirt Prep", description: "Echo his brilliant 2008 US 3yo graded dirt breakout (Peter Pan Stakes G2) on North American soil.", targetRaceId: "peter-pan-stakes", progressTarget: 1, isMandatory: true },
       { id: "cd-c2", category: "career", title: "Challenge the Belmont Stakes", description: "Reach the 2414m US classic that injury scratched him from in 2008.", targetRaceId: "belmont-stakes", progressTarget: 1, isMandatory: true },
       { id: "cd-c3", category: "career", title: "Challenge the Breeders\u2019 Cup Classic", description: "Test top-level US dirt class (contested 2008).", targetRaceId: "breeders-cup-classic", progressTarget: 1, isMandatory: false },
       { id: "cd-c4", category: "career", title: "Challenge the February Stakes", description: "Stand tall against Japan\u2019s premier 1600m dirt stars (2nd in 2009).", targetRaceId: "february-stakes", progressTarget: 1, isMandatory: true },
