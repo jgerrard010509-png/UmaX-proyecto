@@ -46,6 +46,7 @@ import { RaceDayPanel } from './RaceDayPanel';
 import { CareerLogPanel } from './CareerLogPanel';
 import { ItemConfirmModal } from './ItemConfirmModal';
 import { RaceHistoryModal } from './RaceHistoryModal';
+import { ChibiCharacterSprite } from './ChibiCharacterSprite';
 
 export type TrainerSubTab =
   | 'trainees'
@@ -500,35 +501,51 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                   key={tr.charId}
                   className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-bold text-[var(--x-text)]">
-                          {c?.name || tr.charId}
-                        </span>
-                        {tr.overseasTrip?.active && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
-                            <Globe className="w-2.5 h-2.5" />
-                            {tr.overseasTrip.country}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <ChibiCharacterSprite
+                        charId={tr.charId}
+                        variant="stage"
+                        size="sm"
+                        expression={
+                          isTraineeRetired(tr) || tr.activeConditions.length > 0
+                            ? 'sad'
+                            : tr.mood === 'Great'
+                              ? 'happy'
+                              : tr.energy <= 24
+                                ? 'tired'
+                                : 'idle'
+                        }
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-base font-bold text-[var(--x-text)] truncate">
+                            {c?.name || tr.charId}
                           </span>
-                        )}
-                        {isTraineeRetired(tr) && (
-                          <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                            {tr.careerStatus === 'retired-injury' ? 'Med Retired' : 'Retired'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[var(--x-muted)] tabular-nums">
-                        Mood: {MOOD_LABELS[tr.mood]} · Energy: {tr.energy}/100 · {tr.totalWins}W/
-                        {tr.totalRaces}R
-                        {tr.g1Wins ? ` · ${tr.g1Wins} G1` : ''}
-                        {tr.internationalWins ? ` · ${tr.internationalWins} Intl` : ''}
+                          {tr.overseasTrip?.active && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                              <Globe className="w-2.5 h-2.5" />
+                              {tr.overseasTrip.country}
+                            </span>
+                          )}
+                          {isTraineeRetired(tr) && (
+                            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                              {tr.careerStatus === 'retired-injury' ? 'Med Retired' : 'Retired'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[var(--x-muted)] tabular-nums">
+                          Mood: {MOOD_LABELS[tr.mood]} · Energy: {tr.energy}/100 · {tr.totalWins}W/
+                          {tr.totalRaces}R
+                          {tr.g1Wins ? ` · ${tr.g1Wins} G1` : ''}
+                          {tr.internationalWins ? ` · ${tr.internationalWins} Intl` : ''}
+                        </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onOpenDm(tr.charId)}
-                      className="rounded-full border border-[var(--x-border)] p-1.5 text-[var(--x-muted)] hover:text-[var(--x-text)]"
+                      className="rounded-full border border-[var(--x-border)] p-1.5 text-[var(--x-muted)] hover:text-[var(--x-text)] shrink-0"
                       title={`DM ${c?.name}`}
                     >
                       <MessageCircle className="w-4 h-4" />
@@ -660,20 +677,30 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                         : 'border-[var(--x-border)] bg-[var(--x-bg)]/40'
                     }`}
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getRarityBadgeClass(item.rarity)}`}>
-                              {RARITY_LABELS[item.rarity] || item.rarity}
-                            </span>
-                            {isOwnPlushie && (
-                              <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                                Own Plushie ★
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {item.charId && (
+                            <ChibiCharacterSprite
+                              charId={item.charId}
+                              variant={item.id.startsWith('giant-plushie-') ? 'giant-plushie' : 'plushie'}
+                              size="sm"
+                              expression="happy"
+                            />
+                          )}
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getRarityBadgeClass(item.rarity)}`}>
+                                {RARITY_LABELS[item.rarity] || item.rarity}
                               </span>
-                            )}
+                              {isOwnPlushie && (
+                                <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                  Own Plushie ★
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs font-bold text-[var(--x-text)]">{item.name}</div>
                           </div>
-                          <div className="text-xs font-bold text-[var(--x-text)]">{item.name}</div>
                         </div>
                         <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--x-text)] shrink-0 tabular-nums">
                           ×{item.quantity}

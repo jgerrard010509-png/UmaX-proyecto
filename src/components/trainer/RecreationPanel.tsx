@@ -16,6 +16,7 @@ import type {
   TrainerState,
 } from '../../types/social';
 import { MOOD_LABELS } from '../../utils/trainerEngine';
+import { ChibiCharacterSprite } from './ChibiCharacterSprite';
 
 interface RecreationPanelProps {
   trainer: TrainerState;
@@ -129,27 +130,41 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
                 : 'border-[var(--x-border)] bg-[var(--x-surface)]'
           }`}
         >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-sm font-black uppercase tracking-wide text-amber-600 dark:text-amber-300">
-                <Star className="w-4 h-4" />
-                <span>
-                  {lastCraneSession.tier === 'big-win'
-                    ? 'BIG WIN!'
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <ChibiCharacterSprite
+                charId={trainee.charId}
+                variant="stage"
+                size="md"
+                expression={
+                  lastCraneSession.tier === 'big-win'
+                    ? 'happy'
                     : lastCraneSession.tier === 'small-success'
-                      ? 'Crane Game Haul!'
-                      : 'Empty Claw'}
-                </span>
+                      ? 'talking'
+                      : 'sad'
+                }
+              />
+              <div className="min-w-0 flex-1">
+                <div className="inline-flex items-center gap-1.5 text-sm font-black uppercase tracking-wide text-amber-600 dark:text-amber-300">
+                  <Star className="w-4 h-4" />
+                  <span>
+                    {lastCraneSession.tier === 'big-win'
+                      ? 'BIG WIN!'
+                      : lastCraneSession.tier === 'small-success'
+                        ? 'Crane Game Haul!'
+                        : 'Empty Claw'}
+                  </span>
+                </div>
+                <p className="text-xs italic text-[var(--x-text)] mt-1">
+                  “{lastCraneSession.reactionText}”
+                </p>
               </div>
-              <p className="text-xs italic text-[var(--x-text)] mt-1">
-                “{lastCraneSession.reactionText}”
-              </p>
             </div>
             {onDismissCraneSession && (
               <button
                 type="button"
                 onClick={onDismissCraneSession}
-                className="text-[11px] font-bold text-[var(--x-muted)] hover:text-[var(--x-text)]"
+                className="text-[11px] font-bold text-[var(--x-muted)] hover:text-[var(--x-text)] shrink-0"
               >
                 Close
               </button>
@@ -161,7 +176,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
               <div className="text-[10px] font-bold uppercase text-[var(--x-muted)]">
                 Ordinary Cuties
               </div>
-              <div className="text-lg font-black text-[var(--x-text)]">
+              <div className="text-lg font-black text-[var(--x-text)] tabular-nums">
                 {lastCraneSession.ordinaryCount}
               </div>
             </div>
@@ -169,7 +184,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
               <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
                 Giant Cuties
               </div>
-              <div className="text-lg font-black text-amber-700 dark:text-amber-300">
+              <div className="text-lg font-black text-amber-700 dark:text-amber-300 tabular-nums">
                 {lastCraneSession.giantCount}
               </div>
             </div>
@@ -177,17 +192,17 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
               <div className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">
                 Total Prizes
               </div>
-              <div className="text-lg font-black text-sky-700 dark:text-sky-300">
+              <div className="text-lg font-black text-sky-700 dark:text-sky-300 tabular-nums">
                 {lastCraneSession.totalPrizes}
               </div>
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {lastCraneSession.rounds.map((r) => (
               <div
                 key={r.round}
-                className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/60 px-3 py-2 text-xs space-y-1"
+                className="rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/60 px-3 py-2 text-xs space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-[var(--x-text)]">
@@ -205,15 +220,30 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
                   <span className="text-[10px] text-[var(--x-muted)]">{r.description}</span>
                 </div>
                 {r.caught.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {r.caught.map((p, idx) => (
-                      <span
+                      <div
                         key={`${p.id}-${idx}`}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${getRarityBadgeClass(p.rarity)}`}
+                        className="flex items-center gap-2 rounded-xl border border-[var(--x-border)] bg-[var(--x-surface)] p-1.5"
                       >
-                        {p.name}
-                        {p.isOwnPlushie ? ' ★' : ''}
-                      </span>
+                        {p.charId && (
+                          <ChibiCharacterSprite
+                            charId={p.charId}
+                            variant={p.size === 'giant' ? 'giant-plushie' : 'plushie'}
+                            size="xs"
+                            expression="happy"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-bold text-[var(--x-text)] truncate">
+                            {p.name}
+                            {p.isOwnPlushie ? ' ★' : ''}
+                          </div>
+                          <div className="text-[10px] text-[var(--x-muted)]">
+                            {RARITY_LABELS[p.rarity]} · {p.size === 'giant' ? 'Giant' : 'Ordinary'}
+                          </div>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -352,7 +382,7 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
 
       {/* Plushie Collection Tracker */}
       {(collectionList.length > 0 || trainer.inventory.lotteryRewards.length > 0) && (
-        <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-2.5">
+        <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--x-muted)]">
               Plushie Collection Tracker & Raffle Keepsakes
@@ -361,27 +391,48 @@ export const RecreationPanel: React.FC<RecreationPanelProps> = ({
               Gift plushies inside Inventory tab
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {collectionList.map((entry) => (
-              <span
-                key={entry.id}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getRarityBadgeClass(entry.rarity)}`}
-              >
-                {entry.name} ×{entry.count}
-                {entry.giftedCount ? ` (${entry.giftedCount} gifted)` : ''}
-              </span>
-            ))}
-            {trainer.inventory.lotteryRewards.slice(0, 6).map((r, idx) => (
-              <span
-                key={`${r.id}-${idx}`}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                  r.rarity ? getRarityBadgeClass(r.rarity) : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]'
-                }`}
-              >
-                {r.rarity ? `${RARITY_LABELS[r.rarity]} · ` : ''}{r.name}
-              </span>
-            ))}
-          </div>
+          {collectionList.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {collectionList.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center gap-2.5 rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-2"
+                >
+                  {entry.charId && (
+                    <ChibiCharacterSprite
+                      charId={entry.charId}
+                      variant={entry.size === 'giant' ? 'giant-plushie' : 'plushie'}
+                      size="sm"
+                      expression="happy"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-[var(--x-text)] truncate">
+                      {entry.name}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--x-muted)] tabular-nums">
+                      {RARITY_LABELS[entry.rarity]} · Owned ×{entry.count}
+                      {entry.giftedCount ? ` · ${entry.giftedCount} gifted` : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {trainer.inventory.lotteryRewards.length > 0 && (
+            <div className="flex flex-wrap gap-2 text-[11px] text-[var(--x-muted)]">
+              {trainer.inventory.lotteryRewards.slice(0, 6).map((r, idx) => (
+                <span
+                  key={`${r.id}-${idx}`}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                    r.rarity ? getRarityBadgeClass(r.rarity) : 'border-[var(--x-border)] bg-[var(--x-bg)] text-[var(--x-muted)]'
+                  }`}
+                >
+                  {r.rarity ? `${RARITY_LABELS[r.rarity]} · ` : ''}{r.name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

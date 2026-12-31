@@ -3,6 +3,7 @@ import { X, Gift, Sparkles } from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
 import { getRarityBadgeClass, RARITY_LABELS } from '../../data/trainer/recreationData';
 import type { TrainerInventoryItem } from '../../types/social';
+import { ChibiCharacterSprite } from './ChibiCharacterSprite';
 
 interface ItemConfirmModalProps {
   item: TrainerInventoryItem | null;
@@ -47,26 +48,36 @@ export const ItemConfirmModal: React.FC<ItemConfirmModalProps> = ({
     >
       <div className="w-full max-w-md rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--x-border)]">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${getRarityBadgeClass(item.rarity)}`}
-              >
-                {RARITY_LABELS[item.rarity] || item.rarity}
-              </span>
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--x-muted)]">
-                {item.category.replace(/-/g, ' ')}
-              </span>
+          <div className="flex items-center gap-3 min-w-0">
+            {item.charId && (
+              <ChibiCharacterSprite
+                charId={item.charId}
+                variant={item.id.startsWith('giant-plushie-') ? 'giant-plushie' : 'plushie'}
+                size="sm"
+                expression="happy"
+              />
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${getRarityBadgeClass(item.rarity)}`}
+                >
+                  {RARITY_LABELS[item.rarity] || item.rarity}
+                </span>
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--x-muted)]">
+                  {item.category.replace(/-/g, ' ')}
+                </span>
+              </div>
+              <h3 id="item-confirm-title" className="text-base font-bold text-[var(--x-text)] truncate">
+                {item.name}
+              </h3>
             </div>
-            <h3 id="item-confirm-title" className="text-base font-bold text-[var(--x-text)] truncate">
-              {item.name}
-            </h3>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close confirmation"
-            className="p-1.5 rounded-full hover:bg-[var(--x-bg)] text-[var(--x-muted)]"
+            className="p-1.5 rounded-full hover:bg-[var(--x-bg)] text-[var(--x-muted)] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

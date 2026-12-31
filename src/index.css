@@ -46,9 +46,104 @@
   animation: postReveal 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Individualized Chibi / Plushie Compositor Animations */
+@keyframes chibiSereneSway {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -3px, 0) rotate(-1.2deg); }
+}
+
+@keyframes chibiEnergeticHop {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
+  35% { transform: translate3d(0, -6px, 0) scaleY(1.02); }
+  55% { transform: translate3d(0, 0, 0) scaleY(0.97); }
+  75% { transform: translate3d(0, -3px, 0) scaleY(1.01); }
+}
+
+@keyframes chibiRegalPoise {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -2px, 0) scale(1.012); }
+}
+
+@keyframes chibiShyFlutter {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(-1.5px, -2px, 0) rotate(-1.5deg); }
+  75% { transform: translate3d(1.5px, -1px, 0) rotate(1.2deg); }
+}
+
+@keyframes chibiChaoticBob {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  20% { transform: translate3d(-2px, -5px, 0) rotate(-2.5deg); }
+  50% { transform: translate3d(2px, -2px, 0) rotate(2.5deg); }
+  80% { transform: translate3d(0, -4px, 0) rotate(-1deg); }
+}
+
+@keyframes chibiSleepyNod {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  45% { transform: translate3d(0, 2px, 0) rotate(2deg); }
+  70% { transform: translate3d(0, 3px, 0) rotate(2.5deg); }
+}
+
+@keyframes chibiFierceFocus {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -2.5px, 0) scale(1.018); }
+}
+
+@keyframes chibiGracefulGlide {
+  0%, 100% { transform: translate3d(-1.5px, 0, 0); }
+  50% { transform: translate3d(1.5px, -3px, 0); }
+}
+
+@keyframes chibiTalkBounce {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  30% { transform: translate3d(0, -4px, 0) scale(1.02, 0.99); }
+  65% { transform: translate3d(0, 1px, 0) scale(0.99, 1.01); }
+}
+
+@keyframes chibiSurprisedJump {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  30% { transform: translate3d(0, -8px, 0) scale(1.04); }
+  65% { transform: translate3d(0, 1px, 0) scale(0.97); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes chibiBlinkPulse {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.975); }
+}
+
+.chibi-motion-serene-sway { animation: chibiSereneSway var(--chibi-tempo, 3400ms) ease-in-out infinite; }
+.chibi-motion-energetic-hop { animation: chibiEnergeticHop var(--chibi-tempo, 2200ms) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.chibi-motion-regal-poise { animation: chibiRegalPoise var(--chibi-tempo, 3600ms) ease-in-out infinite; }
+.chibi-motion-shy-flutter { animation: chibiShyFlutter var(--chibi-tempo, 3100ms) ease-in-out infinite; }
+.chibi-motion-chaotic-bob { animation: chibiChaoticBob var(--chibi-tempo, 2400ms) ease-in-out infinite; }
+.chibi-motion-sleepy-nod { animation: chibiSleepyNod var(--chibi-tempo, 4000ms) ease-in-out infinite; }
+.chibi-motion-fierce-focus { animation: chibiFierceFocus var(--chibi-tempo, 2800ms) ease-in-out infinite; }
+.chibi-motion-graceful-glide { animation: chibiGracefulGlide var(--chibi-tempo, 3300ms) ease-in-out infinite; }
+
+.chibi-expr-talking { animation: chibiTalkBounce 420ms ease-in-out infinite; }
+.chibi-expr-happy { animation: chibiEnergeticHop 1100ms cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.chibi-expr-surprised { animation: chibiSurprisedJump 520ms cubic-bezier(0.16, 1, 0.3, 1) 1; }
+.chibi-expr-tired { animation: chibiSleepyNod 4200ms ease-in-out infinite; filter: saturate(0.88) brightness(0.96); }
+.chibi-expr-sad { animation: chibiSleepyNod 4500ms ease-in-out infinite; filter: saturate(0.76) brightness(0.94); }
+.chibi-blink-layer { animation: chibiBlinkPulse 4600ms ease-in-out infinite; transform-origin: center 45%; }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-post-reveal {
-    animation: none;
+  .animate-post-reveal,
+  .chibi-motion-serene-sway,
+  .chibi-motion-energetic-hop,
+  .chibi-motion-regal-poise,
+  .chibi-motion-shy-flutter,
+  .chibi-motion-chaotic-bob,
+  .chibi-motion-sleepy-nod,
+  .chibi-motion-fierce-focus,
+  .chibi-motion-graceful-glide,
+  .chibi-expr-talking,
+  .chibi-expr-happy,
+  .chibi-expr-surprised,
+  .chibi-expr-tired,
+  .chibi-expr-sad,
+  .chibi-blink-layer {
+    animation: none !important;
   }
 }
 

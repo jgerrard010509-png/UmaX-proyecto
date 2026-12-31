@@ -79,12 +79,17 @@ export const RESEARCH_DOCUMENTATION: ResearchSourceNote[] = [
   },
   {
     area: 'Visual Chibi/Plushie Presentation',
-    sources: ['User-supplied Manhattan Cafe & Rulership chibi style references (text/hand overlays excluded)'],
+    sources: [
+      'GameTora Official In-Game SD Chibi Sheets (media.gametora.com/umamusume/characters/chibi/sheet/)',
+      'User-supplied Manhattan Cafe, Rulership, and Rice Shower Crane Game plushie style references (meme overlays excluded)',
+    ],
     verifiedFacts: [
-      'Compact SD proportions with expressive eyes and subtle talking mouth animation fit desktop & mobile Training Hub without heavy 3D overhead.',
+      '136/146 recruitable Umamusume bind verified official 2-column SD chibi sprite sheets with canonical hair, ears, tail, accessories, and outfits.',
+      '6/146 upcoming trainees without official GameTora SD sheets use bespoke custom-generated 2-head-tall SD chibi illustrations.',
+      'Personality-tailored compositor animations and expression states (idle, neutral, talking, happy, surprised, tired, serious, sad) run cleanly on desktop and mobile.',
     ],
     unverifiedOrPending: [
-      'Custom redraw sprites for all 146 individual characters are not redistributed from external fan art for licensing safety; registry safely binds existing character portraits & stylized chibi frames.',
+      '4/146 upcoming trainees (Casino Drive, Logotype, Marche Lorraine, Sakura Chitose O) remain explicitly flagged as pending chibi assets and cleanly display official character crest icons until their SD chibi assets are added.',
     ],
   },
 ];

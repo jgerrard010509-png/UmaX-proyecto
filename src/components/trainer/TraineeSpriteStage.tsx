@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getCharacterById } from '../../data/characters';
 import {
   getCharacterSpriteAsset,
+  type ChibiMotionArchetype,
   type SpriteExpression,
 } from '../../data/trainer/characterAssets';
 import {
@@ -12,7 +13,8 @@ import {
 } from '../../data/trainer/trainingDialogue';
 import { isTraineeRetired } from '../../utils/trainerEngine';
 import type { TraineeRecord } from '../../types/social';
-import { Sparkles, MessageCircle, HeartPulse } from 'lucide-react';
+import { ChibiCharacterSprite } from './ChibiCharacterSprite';
+import { Sparkles, MessageCircle, HeartPulse, Layers } from 'lucide-react';
 
 interface TraineeSpriteStageProps {
   trainee: TraineeRecord;
@@ -31,12 +33,34 @@ const BAND_LABEL: Record<EnergyBand, string> = {
 
 const EXPRESSION_BADGE: Record<SpriteExpression, string> = {
   idle: 'Ready',
+  neutral: 'Neutral',
   talking: 'Speaking',
-  happy: 'Delighted',
-  tired: 'Fatigued',
+  happy: 'Happy',
+  surprised: 'Surprised',
+  tired: 'Tired',
   serious: 'Focused',
   sad: 'Downcast',
 };
+
+const ARCHETYPE_LABEL: Record<ChibiMotionArchetype, string> = {
+  'serene-sway': 'Serene Sway',
+  'energetic-hop': 'Energetic Hop',
+  'regal-poise': 'Regal Poise',
+  'shy-flutter': 'Gentle Flutter',
+  'chaotic-bob': 'Lively Bounce',
+  'sleepy-nod': 'Unhurried Nod',
+  'fierce-focus': 'Focused Stance',
+  'graceful-glide': 'Graceful Glide',
+};
+
+const EXPRESSION_MODES: Array<{ id: 'auto' | SpriteExpression; label: string }> = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'happy', label: 'Happy' },
+  { id: 'neutral', label: 'Neutral' },
+  { id: 'surprised', label: 'Surprised' },
+  { id: 'tired', label: 'Tired' },
+  { id: 'sad', label: 'Sad' },
+];
 
 export const TraineeSpriteStage: React.FC<TraineeSpriteStageProps> = ({
   trainee,
@@ -46,16 +70,18 @@ export const TraineeSpriteStage: React.FC<TraineeSpriteStageProps> = ({
 }) => {
   const char = getCharacterById(trainee.charId);
   const asset = getCharacterSpriteAsset(trainee.charId);
-  const [imgFailed, setImgFailed] = useState(false);
   const [tapCount, setTapCount] = useState(0);
   const [ambientLine, setAmbientLine] = useState<string | null>(null);
   const [isTalking, setIsTalking] = useState(false);
   const [tapBounce, setTapBounce] = useState(false);
+  const [previewExpression, setPreviewExpression] = useState<'auto' | SpriteExpression>('auto');
+  const [outfitRow, setOutfitRow] = useState(0);
 
   useEffect(() => {
-    setImgFailed(false);
     setAmbientLine(null);
     setTapCount(0);
+    setPreviewExpression('auto');
+    setOutfitRow(0);
   }, [trainee.charId]);
 
   useEffect(() => {
@@ -81,6 +107,7 @@ export const TraineeSpriteStage: React.FC<TraineeSpriteStageProps> = ({
   const activeLine = transientLine || ambientLine || defaultDialogue.text;
 
   const derivedExpression: SpriteExpression = (() => {
+    if (previewExpression !== 'auto') return previewExpression;
     if (expressionOverride) return expressionOverride;
     if (isTalking) return 'talking';
     if (trainee.careerStatus === 'retired-injury' || hasBlockingInjury) return 'sad';
@@ -96,81 +123,56 @@ export const TraineeSpriteStage: React.FC<TraineeSpriteStageProps> = ({
     setTapCount(nextCount);
     setAmbientLine(pickAmbientTapLine(trainee.charId, nextCount));
     setTapBounce(true);
-    window.setTimeout(() => setTapBounce(false), 320);
+    window.setTimeout(() => setTapBounce(false), 260);
   };
 
-  const accent = asset?.accentColor || char?.primaryColor || '#0f766e';
-  const portraitSrc = !imgFailed ? asset?.fallbackPortraitUrl : undefined;
-
-  const expressionAnimation =
-    derivedExpression === 'happy'
-      ? 'animate-bounce'
-      : derivedExpression === 'tired'
-        ? 'opacity-90'
-        : '';
+  const sheetRows = asset?.chibiSheetRows || 1;
+  const archetypeLabel = ARCHETYPE_LABEL[asset?.motionArchetype || 'serene-sway'];
 
   return (
     <div className="rounded-xl border border-[var(--x-border)] bg-[var(--x-surface)] p-3.5 sm:p-4 flex flex-col sm:flex-row items-center gap-4">
-      <button
-        type="button"
-        onClick={handleAmbientTap}
-        aria-label={`Tap ${char?.name || trainee.charId} for ambient line`}
-        className={`relative shrink-0 w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-2 flex items-center justify-center overflow-hidden transition-transform duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 ${
-          tapBounce ? 'scale-95' : 'hover:scale-[1.03]'
-        }`}
-        style={{
-          borderColor: accent,
-          background: `radial-gradient(circle at 50% 25%, ${accent}26, transparent 72%)`,
-        }}
-      >
-        {/* Subtle stylized ear silhouette accents framing the SD/chibi badge */}
-        <span
-          aria-hidden="true"
-          className="absolute top-0.5 left-4 w-3.5 h-5 rounded-t-full -rotate-12 opacity-80"
-          style={{ backgroundColor: accent }}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute top-0.5 right-4 w-3.5 h-5 rounded-t-full rotate-12 opacity-80"
-          style={{ backgroundColor: accent }}
-        />
-
-        {portraitSrc ? (
-          <img
-            src={portraitSrc}
-            alt={char?.name || trainee.charId}
-            onError={() => setImgFailed(true)}
-            className={`relative z-10 w-[4.75rem] h-[4.75rem] sm:w-[5.5rem] sm:h-[5.5rem] rounded-2xl object-cover shadow-sm transition-all ${
-              derivedExpression === 'sad' ? 'saturate-75' : ''
-            } ${derivedExpression === 'tired' ? 'brightness-95' : ''}`}
+      <div className="flex flex-col items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={handleAmbientTap}
+          aria-label={`Tap ${char?.name || trainee.charId} chibi sprite for ambient reaction`}
+          className={`relative rounded-2xl transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+            tapBounce ? 'scale-95' : 'hover:scale-[1.03]'
+          }`}
+        >
+          <ChibiCharacterSprite
+            charId={trainee.charId}
+            expression={derivedExpression}
+            variant="stage"
+            size="xl"
+            outfitRow={outfitRow}
           />
-        ) : (
-          <div
-            className={`relative z-10 w-[4.75rem] h-[4.75rem] sm:w-[5.5rem] sm:h-[5.5rem] rounded-2xl flex items-center justify-center text-white font-bold text-2xl shadow-sm ${expressionAnimation}`}
-            style={{ backgroundColor: accent }}
+        </button>
+
+        {sheetRows > 1 && (
+          <button
+            type="button"
+            onClick={() => setOutfitRow((r) => (r + 1) % sheetRows)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--x-muted)] hover:text-[var(--x-text)] whitespace-nowrap"
           >
-            {asset?.monogram || (char?.name || 'UM').slice(0, 2).toUpperCase()}
-          </div>
+            <Layers className="w-3 h-3" />
+            <span>Outfit {outfitRow + 1}/{sheetRows}</span>
+          </button>
         )}
+      </div>
 
-        {/* Lightweight mouth/expression indicator dot during talking */}
-        {derivedExpression === 'talking' && (
-          <span
-            aria-hidden="true"
-            className="absolute bottom-2 right-2 z-20 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900 animate-pulse"
-          />
-        )}
-      </button>
-
-      <div className="flex-1 min-w-0 w-full">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-          <div className="flex items-center gap-2 min-w-0">
+      <div className="flex-1 min-w-0 w-full space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-xs text-[var(--x-muted)]">
             <h4 className="font-bold text-sm text-[var(--x-text)] truncate">
               {char?.name || trainee.charId}
             </h4>
-            <span className="text-[11px] font-medium text-[var(--x-muted)] whitespace-nowrap">
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">
               {retired ? 'Post-Career' : BAND_LABEL[energyBand]}
             </span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">{archetypeLabel}</span>
           </div>
           <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--x-muted)]">
             {hasBlockingInjury && (
@@ -186,18 +188,45 @@ export const TraineeSpriteStage: React.FC<TraineeSpriteStageProps> = ({
           <p>{activeLine}</p>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--x-muted)]">
-          <button
-            type="button"
-            onClick={handleAmbientTap}
-            className="inline-flex items-center gap-1 font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
-          >
-            <MessageCircle className="w-3.5 h-3.5" /> Tap for ambient chat
-          </button>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Sparkles className="w-3 h-3" /> Ambient only · does not change Bond or DMs
-          </span>
+        {/* Interactive expression selector + ambient chat trigger */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1 bg-[var(--x-bg)] border border-[var(--x-border)] rounded-lg p-0.5">
+            {EXPRESSION_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setPreviewExpression(m.id)}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap ${
+                  previewExpression === m.id
+                    ? 'bg-[var(--x-accent)] text-white'
+                    : 'text-[var(--x-muted)] hover:text-[var(--x-text)]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--x-muted)]">
+            <button
+              type="button"
+              onClick={handleAmbientTap}
+              className="inline-flex items-center gap-1 font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5" /> Tap for ambient chat
+            </button>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <Sparkles className="w-3 h-3" /> Ambient only · no Bond or DM change
+            </span>
+          </div>
         </div>
+
+        {asset?.earTraitSummary && (
+          <p className="text-[11px] text-[var(--x-muted)] leading-snug">
+            Ears: {asset.earTraitSummary}
+            {asset.tailTraitSummary ? ` · Tail: ${asset.tailTraitSummary}` : ''}
+          </p>
+        )}
       </div>
     </div>
   );
