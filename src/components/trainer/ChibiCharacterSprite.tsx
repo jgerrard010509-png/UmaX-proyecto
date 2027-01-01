@@ -74,7 +74,7 @@ export const ChibiCharacterSprite: React.FC<ChibiCharacterSpriteProps> = ({
   useEffect(() => {
     setPrimaryImgError(false);
     setFallbackImgError(false);
-  }, [charId, asset?.chibiSheetUrl, asset?.customChibiUrl]);
+  }, [charId, asset?.chibiSheetUrl]);
 
   const accent = asset?.accentColor || char?.primaryColor || '#334155';
   const secondary = asset?.secondaryColor || char?.secondaryColor || '#94a3b8';
@@ -131,30 +131,6 @@ export const ChibiCharacterSprite: React.FC<ChibiCharacterSpriteProps> = ({
                 height: `${safeRows * 100}%`,
                 transform: `translate3d(${colShiftPct}%, ${rowShiftPct}%, 0)`,
                 objectFit: 'contain',
-              }}
-            />
-          </div>
-        </div>
-      );
-    }
-
-    if (asset?.assetStatus === 'created' && asset.customChibiUrl && !primaryImgError) {
-      const scale = isPlushie ? 1.14 : 1.03;
-      const flip = usesHappyPoseColumn(expression) ? 'scaleX(-1)' : '';
-      return (
-        <div
-          className={`w-full h-full overflow-hidden flex items-center justify-center ${motionClass}`}
-          style={{ ['--chibi-tempo' as string]: `${asset.motionTempoMs}ms` }}
-        >
-          <div className={`w-full h-full flex items-center justify-center ${exprClass}`}>
-            <img
-              src={asset.customChibiUrl}
-              alt={`${displayName} custom chibi illustration`}
-              loading="lazy"
-              onError={() => setPrimaryImgError(true)}
-              className="w-[92%] h-[92%] object-contain mix-blend-multiply select-none pointer-events-none"
-              style={{
-                transform: `${flip} scale(${scale})`,
               }}
             />
           </div>

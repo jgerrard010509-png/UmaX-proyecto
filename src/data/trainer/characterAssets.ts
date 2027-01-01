@@ -7,17 +7,15 @@
  *   - Replaces all generic floating-ear CSS frame fallbacks cleanly.
  *
  * Asset Provenance & Honesty Tracking:
- *   - `obtained` (136/146): Official in-game SD chibi sprite sheets (`512px` wide,
+ *   - `obtained` (136/147): Official in-game SD chibi sprite sheets (`512px` wide,
  *     2-column pose grid: left = calm/idle/serious/tired/sad, right = happy/talking/surprised;
  *     1–3 costume rows per character) sourced from GameTora's official character sheets.
- *   - `created`  (6/146): Custom-generated 2-head-tall SD chibi illustrations matching
- *     canonical colors, ears, accessories, and silhouettes for upcoming trainees without
- *     an official GameTora SD sheet yet (`blast-onepiece`, `efforia`, `forever-young`,
- *     `samson-big`, `titleholder`, `win-marilyn`).
- *   - `pending`  (4/146): `casino-drive`, `logotype`, `marche-lorraine`, `sakura-chitose-o`.
+ *   - `pending`  (11/147): `blast-onepiece`, `casino-drive`, `efforia`, `forever-young`,
+ *     `logotype`, `marche-lorraine`, `maurice`, `sakura-chitose-o`, `samson-big`,
+ *     `titleholder`, `win-marilyn`.
  *     Explicitly flagged `assetStatus: 'pending'` — rendered cleanly with their official
- *     crest headshot (`chr_icon_XXXX.png`) and an honest pending label rather than a fake
- *     generic chibi placeholder.
+ *     crest headshot (`chr_icon_XXXX.png`) and an honest `Chibi pending` fallback rather
+ *     than mismatched or generic placeholders.
  */
 
 import { UMAMUSUME_CHARACTERS } from '../characters.js';
@@ -230,63 +228,33 @@ const OFFICIAL_GAMETORA_CHIBI_SHEETS: Record<string, OfficialSheetMeta> = {
   'zenno-rob-roy': { filename: '1047-b5a10ca985e8.png', rows: 2 },
 };
 
-const CUSTOM_GENERATED_CHIBI_ASSETS: Record<
+const PENDING_VISUAL_NOTES: Record<
   string,
-  { url: string; visualSignature: string; earNote: string; tailNote: string }
+  { visualSignature: string; earNote: string; tailNote: string }
 > = {
   'blast-onepiece': {
-    url: '/src/assets/images/chibi_blast_onepiece_1798675919055.jpg',
     visualSignature:
       'Fluffy chestnut-brown hair with long braid, striped hair clips, bright green ear bows, Tracen sailor uniform.',
     earNote: 'Perks upright with cheerful bright green plush bows whenever greeting humans.',
     tailNote: 'Wags eagerly like a joyful puppy on spotting familiar teammates.',
   },
+  'casino-drive': {
+    visualSignature:
+      'Asymmetric caramel bob with crisp white fringe streak, dark red inner ear cuffs & geometric gold pendant.',
+    earNote: 'Black ring & beaded cuff adorn her right ear while calculating odds.',
+    tailNote: 'Held calm and unhurried during high-stakes briefings.',
+  },
   efforia: {
-    url: '/src/assets/images/chibi_efforia_1798675920581.jpg',
     visualSignature:
       'Warm brown hair with mint inner streaks, golden laurel pins, striped mint bow, teal-and-crimson racing coat.',
     earNote: 'Holds proud vertical posture accented by crisp teal inner markings.',
     tailNote: 'Sweeps steadily with disciplined cadence.',
   },
   'forever-young': {
-    url: '/src/assets/images/chibi_forever_young_1798675922365.jpg',
     visualSignature:
       'Tousled chestnut-red hair with white & crimson streaks, tinted pink aviators, burgundy fedora with horseshoe pin.',
     earNote: 'Left ear peeks crisply beneath a tilted burgundy fedora.',
     tailNote: 'Swishes briskly with fearless global swagger.',
-  },
-  'samson-big': {
-    url: '/src/assets/images/chibi_samson_big_1798675923238.jpg',
-    visualSignature:
-      'Choppy brown hair under a turquoise knit pom-pom beanie with striped pink ear warmers & gold medal pin.',
-    earNote: 'Cozy pink-and-white striped ear warmers bounce with every small hop.',
-    tailNote: 'Flutters fast with relentless underdog spirit.',
-  },
-  titleholder: {
-    url: '/src/assets/images/chibi_titleholder_1798675922881.jpg',
-    visualSignature:
-      'Dark charcoal bob with bold white streak & twin silver pins, black ear ring, black-gold-emerald vest.',
-    earNote: 'Alert upright ears framed by a white-striped black accessory band.',
-    tailNote: 'Taut, poised line matching strict martial conditioning.',
-  },
-  'win-marilyn': {
-    url: '/src/assets/images/chibi_win_marilyn_1798675922528.jpg',
-    visualSignature:
-      'Wavy honey-blonde hair, navy ears with gingham mesh fascinator & blue flower, cyan teardrop earring.',
-    earNote: 'Poised navy ears paired with a crisp gingham mesh fascinator.',
-    tailNote: 'Bounces lightly with bright competitive fire.',
-  },
-};
-
-const PENDING_VISUAL_NOTES: Record<
-  string,
-  { visualSignature: string; earNote: string; tailNote: string }
-> = {
-  'casino-drive': {
-    visualSignature:
-      'Asymmetric caramel bob with crisp white fringe streak, dark red inner ear cuffs & geometric gold pendant.',
-    earNote: 'Black ring & beaded cuff adorn her right ear while calculating odds.',
-    tailNote: 'Held calm and unhurried during high-stakes briefings.',
   },
   logotype: {
     visualSignature:
@@ -311,6 +279,24 @@ const PENDING_VISUAL_NOTES: Record<
       'Wavy plum-brown hair with braided low tails, white fringe streak, and delicate pink sakura-blossom ear comb.',
     earNote: 'Soft plum ears crowned with pale pink sakura petals.',
     tailNote: 'Moves serenely like drifting tea steam.',
+  },
+  'samson-big': {
+    visualSignature:
+      'Choppy brown hair under a turquoise knit pom-pom beanie with striped pink ear warmers & gold medal pin.',
+    earNote: 'Cozy pink-and-white striped ear warmers bounce with every small hop.',
+    tailNote: 'Flutters fast with relentless underdog spirit.',
+  },
+  titleholder: {
+    visualSignature:
+      'Dark charcoal bob with bold white streak & twin silver pins, black ear ring, black-gold-emerald vest.',
+    earNote: 'Alert upright ears framed by a white-striped black accessory band.',
+    tailNote: 'Taut, poised line matching strict martial conditioning.',
+  },
+  'win-marilyn': {
+    visualSignature:
+      'Wavy honey-blonde hair, navy ears with gingham mesh fascinator & blue flower, cyan teardrop earring.',
+    earNote: 'Poised navy ears paired with a crisp gingham mesh fascinator.',
+    tailNote: 'Bounces lightly with bright competitive fire.',
   },
 };
 
@@ -461,17 +447,14 @@ export const CHARACTER_SPRITE_ASSETS_LIST: CharacterSpriteAssetEntry[] = UMAMUSU
     const primaryColor = c.primaryColor || meta?.colorMain || '#334155';
     const secondaryColor = c.secondaryColor || meta?.colorSub || '#94a3b8';
     const officialSheet = OFFICIAL_GAMETORA_CHIBI_SHEETS[c.id];
-    const customGen = CUSTOM_GENERATED_CHIBI_ASSETS[c.id];
     const pendingNote = PENDING_VISUAL_NOTES[c.id];
     const motionArchetype = classifyMotionArchetype(c);
     const earTraitSummary =
       meta?.lore?.ears ||
-      customGen?.earNote ||
       pendingNote?.earNote ||
       'Expressive Tracen Umamusume ears reacting gently to mood and focus.';
     const tailTraitSummary =
       meta?.lore?.tail ||
-      customGen?.tailNote ||
       pendingNote?.tailNote ||
       'Signature tail motion matching her racing cadence.';
 
@@ -480,7 +463,6 @@ export const CHARACTER_SPRITE_ASSETS_LIST: CharacterSpriteAssetEntry[] = UMAMUSU
     let presentationStyle: SpritePresentationStyle = 'crest-pending';
     let chibiSheetUrl: string | undefined;
     let chibiSheetRows: number | undefined;
-    let customChibiUrl: string | undefined;
     let pendingReason: string | undefined;
 
     if (officialSheet) {
@@ -489,11 +471,6 @@ export const CHARACTER_SPRITE_ASSETS_LIST: CharacterSpriteAssetEntry[] = UMAMUSU
       presentationStyle = 'sd-chibi';
       chibiSheetUrl = `https://media.gametora.com/umamusume/characters/chibi/sheet/${officialSheet.filename}`;
       chibiSheetRows = officialSheet.rows;
-    } else if (customGen) {
-      assetStatus = 'created';
-      assetSource = 'custom-generated-sd-chibi';
-      presentationStyle = 'custom-sd-chibi';
-      customChibiUrl = customGen.url;
     } else {
       assetStatus = 'pending';
       assetSource = 'official-icon-pending-chibi';
@@ -518,11 +495,10 @@ export const CHARACTER_SPRITE_ASSETS_LIST: CharacterSpriteAssetEntry[] = UMAMUSU
       secondaryColor,
       earTint: primaryColor,
       monogram: makeMonogram(c.name),
-      hasCustomChibiRef: Boolean(CUSTOM_STYLE_REFERENCES[c.id] || customGen),
+      hasCustomChibiRef: Boolean(CUSTOM_STYLE_REFERENCES[c.id]),
       styleReferenceNote: CUSTOM_STYLE_REFERENCES[c.id],
       chibiSheetUrl,
       chibiSheetRows,
-      customChibiUrl,
       iconUrl,
       fallbackPortraitUrl: getCharacterPortraitUrl(c.id, 'uniform') || iconUrl || undefined,
       pendingReason,
@@ -532,8 +508,7 @@ export const CHARACTER_SPRITE_ASSETS_LIST: CharacterSpriteAssetEntry[] = UMAMUSU
       tailMotionStyle: classifyTailMotion(meta?.lore?.tail, motionArchetype),
       earTraitSummary,
       tailTraitSummary,
-      visualSignature:
-        customGen?.visualSignature || pendingNote?.visualSignature || buildVisualSignature(c),
+      visualSignature: pendingNote?.visualSignature || buildVisualSignature(c),
       supportedExpressions: [
         'idle',
         'neutral',

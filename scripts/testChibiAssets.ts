@@ -62,28 +62,41 @@ const summary = getChibiAssetCoverageSummary();
 assert.equal(summary.total, 147);
 assert.equal(summary.researched, 147);
 assert.equal(summary.obtained, 136);
-assert.equal(summary.created, 6);
-assert.equal(summary.pending, 5);
+assert.equal(summary.created, 0);
+assert.equal(summary.pending, 11);
 assert.equal(summary.obtained + summary.created + summary.pending, 147);
+assert.deepEqual(summary.pendingIds.slice().sort(), [
+  'blast-onepiece',
+  'casino-drive',
+  'efforia',
+  'forever-young',
+  'logotype',
+  'marche-lorraine',
+  'maurice',
+  'sakura-chitose-o',
+  'samson-big',
+  'titleholder',
+  'win-marilyn',
+]);
 console.log(
   `  PASS [2]: Asset breakdown verified — obtained=${summary.obtained}, created=${summary.created}, pending=${summary.pending}`
 );
 
-// 3. Generated local files exist on disk cleanly
-for (const entry of CHARACTER_SPRITE_ASSETS_LIST.filter((e) => e.assetStatus === 'created')) {
-  assert.ok(entry.customChibiUrl, `Missing customChibiUrl for ${entry.charId}`);
-  const diskPath = path.resolve(process.cwd(), entry.customChibiUrl.replace(/^\//, ''));
-  assert.ok(fs.existsSync(diskPath), `Missing generated chibi image on disk: ${diskPath}`);
-  assert.ok(fs.statSync(diskPath).size > 10_000, `Generated file too small: ${diskPath}`);
+// 3. Removed AI-generated chibi files must not exist on disk or remain referenced
+const imagesDir = path.resolve(process.cwd(), 'src/assets/images');
+const remainingFiles = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir) : [];
+assert.equal(remainingFiles.length, 0, `Expected src/assets/images to be empty, found: ${remainingFiles.join(', ')}`);
+for (const entry of CHARACTER_SPRITE_ASSETS_LIST) {
+  assert.equal(entry.customChibiUrl, undefined, `Stale customChibiUrl found on ${entry.charId}`);
 }
-console.log('  PASS [3]: All 6 custom-generated SD chibi illustrations verified on disk');
+console.log('  PASS [3]: All 6 removed AI-generated chibi images confirmed deleted with zero broken references');
 
 // 4. Plushie catalog links cleanly to chibi asset registry
 assert.equal(CHARACTER_PLUSHIE_CATALOG.length, 294);
 for (const p of CHARACTER_PLUSHIE_CATALOG) {
   assert.ok(CHARACTER_SPRITE_ASSET_BY_ID[p.charId], `Plushie ${p.id} missing chibi asset entry`);
 }
-console.log('  PASS [4]: All 292 plushies resolve cleanly to ChibiCharacterSprite assets');
+console.log('  PASS [4]: All 294 plushies resolve cleanly to ChibiCharacterSprite assets');
 
 // 5. Generic floating-ear CSS frame eradicated from TraineeSpriteStage
 const stageCode = fs.readFileSync(
@@ -99,7 +112,7 @@ const audit = runCharacterCoverageAudit();
 assert.equal(audit.allRecruitableFullyIntegrated, true, 'runCharacterCoverageAudit must remain green');
 console.log('  PASS [6]: runCharacterCoverageAudit() passed 100%');
 
-// 7. Live HTTP 200 verification for all 136 official SD sheets + 4 pending crest icons
+// 7. Live HTTP 200 verification for all 136 official SD sheets + 11 pending crest icons
 let okSheets = 0;
 const obtained = CHARACTER_SPRITE_ASSETS_LIST.filter((e) => e.assetStatus === 'obtained');
 for (let i = 0; i < obtained.length; i += 24) {
@@ -113,12 +126,14 @@ for (let i = 0; i < obtained.length; i += 24) {
     })
   );
 }
-for (const p of CHARACTER_SPRITE_ASSETS_LIST.filter((e) => e.assetStatus === 'pending')) {
-  assert.ok(p.iconUrl);
+const pendingEntries = CHARACTER_SPRITE_ASSETS_LIST.filter((e) => e.assetStatus === 'pending');
+assert.equal(pendingEntries.length, 11);
+for (const p of pendingEntries) {
+  assert.ok(p.iconUrl, `Missing iconUrl for pending character ${p.charId}`);
   const r = await fetch(p.iconUrl, { method: 'HEAD' });
   assert.equal(r.status, 200, `Expected 200 for pending crest icon ${p.charId}, got ${r.status}`);
 }
-console.log(`  PASS [7]: Live HTTP 200 verified for all ${okSheets}/136 official SD sheets & 4/4 pending crest icons`);
+console.log(`  PASS [7]: Live HTTP 200 verified for all ${okSheets}/136 official SD sheets & ${pendingEntries.length}/11 pending crest icons`);
 
 // Print complete A-Z status report lines for verification
 console.log('\n=== A–Z Status Breakdown ===');
