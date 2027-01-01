@@ -229,6 +229,8 @@ import {
   getDailyActionState,
   getRaceEligibility,
   getUpcomingMatchingRaces,
+  hasTazunaOnboardingDm,
+  hasTazunaOnboardingNotification,
   isTraineeRetired,
   learnTraineeSkill,
   lockPaddockCall,
@@ -6828,15 +6830,17 @@ export default function App() {
     if (!state.personaConfigured || !isTracenTrainer) return;
     if (showPersonaModal) return;
     if (state.starterCharId && sendingDmCharId === state.starterCharId) return;
-    const check = ensureTazunaOnboardingInState(state);
-    if (!check.changed) return;
+    const needsDm = !hasTazunaOnboardingDm(state.dms);
+    const needsNotif = !hasTazunaOnboardingNotification(state.notifications);
+    const needsFlag = !state.trainer?.onboardingSentAt;
+    if (!needsDm && !needsNotif && !needsFlag) return;
     setState((prev) => {
       if (!isTracenTrainerRole(prev.persona.role)) return prev;
       const result = ensureTazunaOnboardingInState(prev);
       return result.changed ? result.state : prev;
     });
     immediateSaveNeededRef.current = true;
-    if (check.deliveredDm) {
+    if (needsDm) {
       showToast('New message from Tazuna Hayakawa');
     }
   }, [

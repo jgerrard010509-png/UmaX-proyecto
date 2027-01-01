@@ -1,0 +1,401 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Camera,
+  FastForward,
+  Pause,
+  Play,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import type { RaceDayOutcome } from '../../types/social';
+import {
+  buildRaceBroadcastPlan,
+  formatRaceClock,
+  sampleRaceFrame,
+  type RaceCameraAngle,
+} from '../../utils/raceSimulationTimeline';
+import {
+  playFinishBellCue,
+  playGatesOpenCue,
+  playSkillActivationCue,
+} from './race/RaceAudio';
+import { RaceCourseMinimap } from './race/RaceCourseMinimap';
+import { RaceResultsBoard } from './race/RaceResultsBoard';
+import { RaceTrackStage } from './race/RaceTrackStage';
+
+interface RaceBroadcastModalProps {
+  outcome: RaceDayOutcome | null;
+  onClose: () => void;
+}
+
+const CAMERA_OPTIONS: Array<{ id: RaceCameraAngle | 'auto'; label: string }> = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'side', label: 'Side' },
+  { id: 'front', label: 'Front' },
+  { id: 'corner', label: 'Corner' },
+  { id: 'wide', label: 'Wide' },
+  { id: 'finish', label: 'Finish' },
+];
+
+const SPEED_OPTIONS: Array<1 | 2 | 4> = [1, 2, 4];
+
+/**
+ * Full-screen responsive Umamusume Race Broadcast Modal.
+ * Visually animates the EXACT authoritative `RaceDayOutcome` computed by
+ * `simulateRaceDay` — never re-rolls placements or alters rewards.
+ */
+export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
+  outcome,
+  onClose,
+}) => {
+  const plan = useMemo(() => (outcome ? buildRaceBroadcastPlan(outcome) : null), [outcome]);
+
+  const [normalizedTime, setNormalizedTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [speed, setSpeed] = useState<1 | 2 | 4>(1);
+  const [cameraMode, setCameraMode] = useState<RaceCameraAngle | 'auto'>('auto');
+  const [showResults, setShowResults] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  const lastTickRef = useRef<number | null>(null);
+  const firedCuesRef = useRef<Set<string>>(new Set());
+
+  // Reset cleanly whenever a new race outcome opens
+  useEffect(() => {
+    if (!outcome) return;
+    setNormalizedTime(0);
+    setIsPlaying(true);
+    setShowResults(false);
+    setCameraMode('auto');
+    lastTickRef.current = null;
+    firedCuesRef.current = new Set();
+  }, [outcome]);
+
+  // Responsive viewport & prefers-reduced-motion checks
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const updateSize = () => setIsCompactViewport(window.innerWidth < 640);
+    updateSize();
+    window.addEventListener('resize', updateSize);
+
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onMq = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener?.('change', onMq);
+
+    return () => {
+      window.removeEventListener('resize', updateSize);
+      mq.removeEventListener?.('change', onMq);
+    };
+  }, []);
+
+  // Main requestAnimationFrame loop scaled to exact distance-based x1 duration
+  useEffect(() => {
+    if (!plan || !isPlaying || showResults) {
+      lastTickRef.current = null;
+      return;
+    }
+
+    let rafId = 0;
+    const step = (now: number) => {
+      if (lastTickRef.current === null) {
+        lastTickRef.current = now;
+      }
+      const dtSec = Math.min(0.1, (now - lastTickRef.current) / 1000);
+      lastTickRef.current = now;
+
+      setNormalizedTime((prev) => {
+        const next = Math.min(1, prev + (dtSec * speed) / plan.durationSeconds);
+
+        if (!muted) {
+          if (prev < 0.048 && next >= 0.048 && !firedCuesRef.current.has('gates')) {
+            firedCuesRef.current.add('gates');
+            playGatesOpenCue();
+          }
+          for (const cue of plan.skillCues) {
+            if (prev < cue.startTime && next >= cue.startTime && !firedCuesRef.current.has(cue.id)) {
+              firedCuesRef.current.add(cue.id);
+              playSkillActivationCue(cue.isEvolved);
+            }
+          }
+          if (prev < plan.finishLineTime && next >= plan.finishLineTime && !firedCuesRef.current.has('finish')) {
+            firedCuesRef.current.add('finish');
+            playFinishBellCue(plan.outcome.status === 'won');
+          }
+        }
+
+        if (next >= 1) {
+          setIsPlaying(false);
+          setTimeout(() => setShowResults(true), reducedMotion ? 150 : 650);
+        }
+        return next;
+      });
+
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [plan, isPlaying, speed, showResults, muted, reducedMotion]);
+
+  // Keyboard shortcuts: Space (Play/Pause), S (Skip), Escape (Skip or Close)
+  useEffect(() => {
+    if (!plan) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showResults) onClose();
+        else {
+          setNormalizedTime(1);
+          setIsPlaying(false);
+          setShowResults(true);
+        }
+      } else if (e.key === ' ' && !showResults) {
+        e.preventDefault();
+        setIsPlaying((v) => !v);
+      } else if ((e.key === 's' || e.key === 'S') && !showResults) {
+        setNormalizedTime(1);
+        setIsPlaying(false);
+        setShowResults(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [plan, showResults, onClose]);
+
+  if (!outcome || !plan) return null;
+
+  const frame = sampleRaceFrame(plan, normalizedTime, cameraMode);
+  const playerFrame = frame.runners.find((r) => r.isPlayer) || frame.runners[0];
+
+  const handleSkipRace = () => {
+    setNormalizedTime(1);
+    setIsPlaying(false);
+    setShowResults(true);
+  };
+
+  const handleReplay = () => {
+    firedCuesRef.current = new Set();
+    lastTickRef.current = null;
+    setNormalizedTime(0);
+    setShowResults(false);
+    setIsPlaying(true);
+    setCameraMode('auto');
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${plan.raceName} Race Broadcast`}
+      className="fixed inset-0 z-[100] bg-slate-950/92 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+    >
+      <div className="w-full max-w-6xl rounded-2xl border border-white/15 bg-[#0B1220] text-white shadow-2xl overflow-hidden flex flex-col max-h-[96dvh]">
+        {/* Top Broadcast Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2.5 border-b border-white/10 bg-slate-950/75 shrink-0">
+          <div className="min-w-0 flex items-center gap-2 text-xs sm:text-sm">
+            <span className="font-black text-amber-300 shrink-0">{plan.gradeLabel}</span>
+            <span className="font-black truncate max-w-[200px] sm:max-w-[340px]">
+              {plan.raceName}
+            </span>
+            <span className="hidden md:inline text-white/60 text-xs whitespace-nowrap">
+              {plan.track.racetrack} · {plan.track.surface} {plan.track.distanceLabel} ·{' '}
+              {plan.track.weather}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {!showResults && (
+              <button
+                type="button"
+                onClick={handleSkipRace}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 px-3.5 py-2 text-xs font-black transition whitespace-nowrap min-h-[38px]"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                <span>Skip Race</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close race broadcast"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 text-white/85 transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Scrollable Content */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-5 space-y-3">
+          {showResults ? (
+            <RaceResultsBoard
+              plan={plan}
+              onReplay={handleReplay}
+              onClose={onClose}
+            />
+          ) : (
+            <>
+              {/* Live Stage + Overlay Telemetry */}
+              <div className="relative">
+                <RaceTrackStage
+                  plan={plan}
+                  frame={frame}
+                  isCompactViewport={isCompactViewport}
+                  reducedMotion={reducedMotion}
+                />
+
+                {/* Top-Left Distance Remaining & Clock */}
+                <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-40 rounded-xl bg-slate-950/75 backdrop-blur-sm border border-white/15 px-2.5 py-1.5 text-white pointer-events-none">
+                  <div className="text-[10px] font-semibold text-white/70 leading-none">
+                    {frame.phaseLabel} · {frame.cameraLabel}
+                  </div>
+                  <div className="text-sm sm:text-base font-black tabular-nums leading-tight">
+                    {frame.distanceRemainingMeters}m left
+                    <span className="ml-2 text-xs font-semibold text-white/70">
+                      {formatRaceClock(frame.elapsedSeconds)} / {formatRaceClock(frame.durationSeconds)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Top-Right Compact Live Course Minimap */}
+                <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-40 pointer-events-none">
+                  <RaceCourseMinimap plan={plan} frame={frame} />
+                </div>
+
+                {/* Bottom-Left Trainee Live Position Chip */}
+                {playerFrame && (
+                  <div className="absolute bottom-3 left-2.5 sm:left-3 z-40 rounded-xl bg-slate-950/80 backdrop-blur-sm border border-amber-400/50 px-2.5 py-1.5 text-xs pointer-events-none tabular-nums">
+                    <span className="text-amber-300 font-black mr-1.5">
+                      #{playerFrame.liveRank}/{plan.participants.length}
+                    </span>
+                    <span className="font-bold text-white">{playerFrame.name}</span>
+                    {playerFrame.isOvertaking && (
+                      <span className="ml-1.5 text-[10px] font-bold text-emerald-300">Moving up</span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Commentary Line */}
+              <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs sm:text-sm text-white/90 font-medium">
+                {frame.commentaryText}
+              </div>
+
+              {/* Live Top 4 Leaderboard Strip */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 tabular-nums">
+                {frame.runners.slice(0, 4).map((r) => (
+                  <div
+                    key={r.runnerId}
+                    className={`rounded-xl border px-2.5 py-1.5 flex items-center gap-2 text-xs ${
+                      r.isPlayer
+                        ? 'border-amber-400/60 bg-amber-400/15 text-amber-50 font-bold'
+                        : 'border-white/10 bg-white/5 text-white/85'
+                    }`}
+                  >
+                    <span className="font-black text-white/90 w-5 shrink-0">#{r.liveRank}</span>
+                    <span
+                      className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-black text-white shrink-0"
+                      style={{ backgroundColor: r.assets.primaryColor }}
+                    >
+                      {r.gateNumber}
+                    </span>
+                    <span className="truncate">{r.name}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Playback Progress Bar */}
+              <div className="space-y-1">
+                <input
+                  type="range"
+                  aria-label="Race timeline progress"
+                  min={0}
+                  max={1000}
+                  value={Math.round(normalizedTime * 1000)}
+                  onChange={(e) => {
+                    const nextT = Number(e.target.value) / 1000;
+                    lastTickRef.current = null;
+                    setNormalizedTime(nextT);
+                  }}
+                  className="w-full accent-amber-400 cursor-pointer h-2"
+                />
+                <div className="flex items-center justify-between text-[10.5px] text-white/60 tabular-nums">
+                  <span>Start Gate</span>
+                  <span>
+                    {plan.track.distanceCategory} ({plan.track.distanceLabel}) · Target x1 duration {formatRaceClock(plan.durationSeconds)}
+                  </span>
+                  <span>Finish Line</span>
+                </div>
+              </div>
+
+              {/* Bottom Controls Row (Play/Pause, Speed, Camera Selector, Mute, Skip) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-bold text-white transition min-h-[40px]"
+                  >
+                    {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                  </button>
+
+                  {/* Speed Segmented Control */}
+                  <div className="inline-flex items-center rounded-xl bg-white/5 border border-white/10 p-0.5">
+                    <FastForward className="w-3.5 h-3.5 text-white/60 ml-2 mr-1 hidden sm:inline" />
+                    {SPEED_OPTIONS.map((sp) => (
+                      <button
+                        key={sp}
+                        type="button"
+                        onClick={() => setSpeed(sp)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition tabular-nums min-h-[34px] ${
+                          speed === sp
+                            ? 'bg-amber-400 text-amber-950'
+                            : 'text-white/75 hover:text-white'
+                        }`}
+                      >
+                        x{sp}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    aria-label={muted ? 'Unmute race audio' : 'Mute race audio'}
+                    className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
+                  >
+                    {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {/* Camera Angle Selector */}
+                <div className="flex flex-wrap items-center gap-1 rounded-xl bg-white/5 border border-white/10 p-1">
+                  <Camera className="w-3.5 h-3.5 text-white/60 ml-1 mr-0.5 hidden sm:inline" />
+                  {CAMERA_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCameraMode(opt.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap min-h-[32px] ${
+                        cameraMode === opt.id
+                          ? 'bg-sky-500 text-white'
+                          : 'text-white/70 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

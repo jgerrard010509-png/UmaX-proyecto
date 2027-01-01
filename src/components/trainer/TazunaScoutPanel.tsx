@@ -445,14 +445,21 @@ export const TazunaScoutPanel: React.FC<TazunaScoutPanelProps> = ({
                 <p className="font-bold text-[var(--x-text)]">
                   Career Goals ({selectedObjectives.career.length})
                 </p>
-                <ul className="space-y-0.5 text-[11px] text-[var(--x-muted)]">
+                <ul className="space-y-1 text-[11px] text-[var(--x-muted)]">
                   {selectedObjectives.career.map((o) => (
-                    <li key={o.id} className="flex items-start justify-between gap-2">
-                      <span>• {o.title}</span>
-                      {o.isMandatory && (
-                        <span className="shrink-0 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                          Mandatory
-                        </span>
+                    <li key={o.id} className="space-y-0.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <span>• {o.title}</span>
+                        {o.isMandatory && (
+                          <span className="shrink-0 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                            Mandatory
+                          </span>
+                        )}
+                      </div>
+                      {o.historicalNote && (
+                        <p className="text-[10px] text-amber-700/90 dark:text-amber-300/90 pl-2.5 leading-snug">
+                          {o.historicalNote}
+                        </p>
                       )}
                     </li>
                   ))}

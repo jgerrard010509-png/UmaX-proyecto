@@ -217,7 +217,7 @@ await test('3. Global female pronoun consistency across all 146 character object
     (sum, b) => sum + b.career.length + b.personal.length + b.hidden.length + b.legacy.length,
     0
   );
-  assert.equal(totalCount, 1981);
+  assert.equal(totalCount, 1983);
 });
 
 await test('4. Mandatory overseas invitations auto-generate, bypass 4-invite cap, and link objective IDs', () => {

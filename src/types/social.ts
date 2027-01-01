@@ -677,6 +677,7 @@ export interface TraineeObjective {
   isMandatory?: boolean; // Update C: marks career-critical objective races that lock day-skipping on race day
   rivalCharId?: string;
   conditionSummary?: string;
+  historicalNote?: string;
   revealed: boolean;
   completed: boolean;
   completedDay?: number;

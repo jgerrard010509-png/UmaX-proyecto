@@ -25,6 +25,7 @@ function makeEventId(prefix: string): string {
 interface EventTemplate {
   id: string;
   kind: DynamicCareerEvent['kind'];
+  charIds?: string[];
   isSecret?: boolean;
   condition?: (trainer: TrainerState, trainee: TraineeRecord) => boolean;
   build: (charName: string, rivalName: string, dayNumber: number) => Omit<DynamicCareerEvent, 'id' | 'charId' | 'dayNumber' | 'createdAt'>;
@@ -290,6 +291,77 @@ const CAREER_EVENT_TEMPLATES: EventTemplate[] = [
       ],
     }),
   },
+  // --- CHARACTER-EXCLUSIVE HISTORICAL INCIDENT EVENTS ---
+  {
+    id: 'gold-ship-gate-incident',
+    kind: 'struggle',
+    charIds: ['gold-ship'],
+    build: () => ({
+      templateId: 'gold-ship-gate-incident',
+      kind: 'struggle',
+      title: 'Gate Jitters Before the Big Crowd',
+      description: `Inspired by her infamous 2015 Takarazuka Kinen gate incident, Gold Ship eyes the starting stall sideways and bounces on her heels while the packed stand roars.`,
+      dialogue: `"Tch, this metal box feels cramped today, Trainer! Watch — should I play it cool inside the stall or launch a crazy catch-up blitz from dead last?!"`,
+      choices: [
+        {
+          id: 'steady-gate-focus',
+          label: 'Run calm gate-stall breathing drills',
+          hint: '+10 Wit, +6 Guts, +16 SP, +1.2 Bond',
+          statDelta: { wit: 10, guts: 6 },
+          skillPointsDelta: 16,
+          bondDelta: 1.2,
+          interactionType: 'training_guidance',
+          outcomeText: `Steady rhythm kept all four hooves planted in the gate — even Gold Ship cracked a proud grin afterward!`,
+        },
+        {
+          id: 'chaotic-recovery-charge',
+          label: 'Drill explosive catch-up acceleration',
+          hint: '+10 Power, +6 Speed, -8 Energy, +18 SP, +1.0 Bond',
+          statDelta: { power: 10, speed: 6 },
+          energyDelta: -8,
+          skillPointsDelta: 18,
+          bondDelta: 1.0,
+          interactionType: 'training_guidance',
+          outcomeText: `Even if a start ever goes sideways, Gold Ship proved she has the closing surge to tear past half the field!`,
+        },
+      ],
+    }),
+  },
+  {
+    id: 'orfevre-daishoten-rally',
+    kind: 'rival',
+    charIds: ['orfevre'],
+    build: () => ({
+      templateId: 'orfevre-daishoten-rally',
+      kind: 'rival',
+      title: 'Taming the Turn Around Hanshin’s Bend',
+      description: `Inspired by the unforgettable 2012 Hanshin Daishoten, Orfevre’s fierce energy threatens to pull wide off the bend unless channeled cleanly.`,
+      dialogue: `"Hmph… if the track bends beneath my stride, I decide where to run. Still—how do you command this turn, Trainer?"`,
+      choices: [
+        {
+          id: 'rein-inner-discipline',
+          label: 'Lock in balanced corner control along the rail',
+          hint: '+12 Wit, +6 Stamina, +16 SP, +1.1 Bond',
+          statDelta: { wit: 12, stamina: 6 },
+          skillPointsDelta: 16,
+          bondDelta: 1.1,
+          interactionType: 'training_guidance',
+          outcomeText: `Orfevre snapped cleanly through the bend with sovereign precision — terrifying power under velvet control.`,
+        },
+        {
+          id: 'monstrous-late-charge',
+          label: 'Unleash her ferocious recovery burst down the stretch',
+          hint: '+10 Power, +8 Guts, -10 Energy, +18 SP, +1.2 Bond',
+          statDelta: { power: 10, guts: 8 },
+          energyDelta: -10,
+          skillPointsDelta: 18,
+          bondDelta: 1.2,
+          interactionType: 'training_guidance',
+          outcomeText: `Even after drifting wide in simulation, Orfevre’s staggering late rally left trackside observers breathless!`,
+        },
+      ],
+    }),
+  },
 ];
 
 export function pickDynamicCareerEvent(params: {
@@ -358,8 +430,13 @@ export function pickDynamicCareerEvent(params: {
   };
 
   // Check secret events first (never repeated once earned)
+  const matchesCharacter = (t: EventTemplate) => !t.charIds || t.charIds.includes(trainee.charId);
   const readySecrets = CAREER_EVENT_TEMPLATES.filter(
-    (t) => t.isSecret && isAvailable(t.id, true) && (!t.condition || t.condition(trainer, trainee))
+    (t) =>
+      matchesCharacter(t) &&
+      t.isSecret &&
+      isAvailable(t.id, true) &&
+      (!t.condition || t.condition(trainer, trainee))
   );
   if (readySecrets.length > 0 && rng() < 0.7) {
     const picked = readySecrets[0];
@@ -378,10 +455,18 @@ export function pickDynamicCareerEvent(params: {
 
   // Pick eligible non-secret event respecting per-character cooldowns
   const pool = CAREER_EVENT_TEMPLATES.filter(
-    (t) => !t.isSecret && isAvailable(t.id, false) && (!t.condition || t.condition(trainer, trainee))
+    (t) =>
+      matchesCharacter(t) &&
+      !t.isSecret &&
+      isAvailable(t.id, false) &&
+      (!t.condition || t.condition(trainer, trainee))
   );
   if (pool.length === 0) return null;
-  const picked = pool[Math.floor(rng() * pool.length)];
+  const charSpecificPool = pool.filter((t) => Array.isArray(t.charIds) && t.charIds.includes(trainee.charId));
+  const picked =
+    charSpecificPool.length > 0 && rng() < 0.45
+      ? charSpecificPool[Math.floor(rng() * charSpecificPool.length)]
+      : pool[Math.floor(rng() * pool.length)];
   return {
     id: makeEventId('ev-dyn'),
     charId: trainee.charId,

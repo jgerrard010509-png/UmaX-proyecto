@@ -12,6 +12,7 @@ import {
   Mail,
   Plane,
   PlaneLanding,
+  Play,
   Trophy,
 } from 'lucide-react';
 import { getCharacterById } from '../../data/characters';
@@ -65,6 +66,7 @@ interface RaceDayPanelProps {
   onDeclineInvitation?: (charId: string, invitationId: string) => void;
   onExtendOverseasTrip?: (charId: string, extraDays?: number) => void;
   onReturnToJapan?: (charId: string) => void;
+  onWatchReplay?: (outcome: RaceDayOutcome) => void;
 }
 
 const ENCOURAGEMENTS: Array<{
@@ -93,6 +95,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
   onDeclineInvitation,
   onExtendOverseasTrip,
   onReturnToJapan,
+  onWatchReplay,
 }) => {
   const char = getCharacterById(trainee.charId);
   const currentCountry = trainee.overseasTrip?.active
@@ -377,9 +380,21 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
                 </span>
               )}
             </div>
-            <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[var(--x-text)]">
-              {lastOutcome.status}
-            </span>
+            <div className="flex items-center gap-2">
+              {onWatchReplay && (
+                <button
+                  type="button"
+                  onClick={() => onWatchReplay(lastOutcome)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-500/50 bg-amber-400/20 hover:bg-amber-400/30 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-200 transition whitespace-nowrap"
+                >
+                  <Play className="w-3 h-3" />
+                  <span>Watch Replay</span>
+                </button>
+              )}
+              <span className="rounded-full border border-[var(--x-border)] bg-[var(--x-bg)] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[var(--x-text)]">
+                {lastOutcome.status}
+              </span>
+            </div>
           </div>
 
           {lastOutcome.conditions && (

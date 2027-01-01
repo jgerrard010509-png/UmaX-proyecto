@@ -15,6 +15,8 @@ import { createInitialWorldState } from '../src/data/initialWorld.js';
 import type { WorldState } from '../src/types/social.js';
 import {
   TAZUNA_CHAR_ID,
+  TAZUNA_WELCOME_TEMPLATE_COUNT,
+  buildTazunaOnboardingMessage,
   ensureTazunaOnboardingInState,
   evaluateRecruitmentAttempt,
   hasTazunaOnboardingDm,
@@ -142,9 +144,73 @@ test('Scenarios 1–4: Fresh Trainer receives Tazuna DM + notification strictly 
   assert.ok(res.state.notifications.some((n) => n.actorId === 'cheval-grand' && n.type === 'dm'));
   assert.ok(res.state.notifications.some((n) => n.actorId === TAZUNA_CHAR_ID && n.type === 'dm'));
 
-  // Dynamic recommendations present inside Tazuna's onboarding briefing
-  assert.match(tazunaMsg.text, /Right now, .+ stand out as strong matches/i);
+  // Dynamic recommendations & required briefing elements present regardless of chosen template
+  assert.match(tazunaMsg.text, /Gerrard/);
+  assert.match(tazunaMsg.text, /Eclipse first, the rest nowhere\./i);
+  assert.match(tazunaMsg.text, /Training Hub/i);
   assert.match(tazunaMsg.text, /Rep 0/i);
+  assert.match(tazunaMsg.text, /Gentildonna/i);
+  assert.ok(tazunaMsg.text.length > 180, 'Tazuna onboarding DM must include full guidance & recommendations');
+});
+
+test('Tazuna welcome variety: 7 distinct templates keep dynamic values & never repeat consecutively', () => {
+  assert.ok(TAZUNA_WELCOME_TEMPLATE_COUNT >= 5 && TAZUNA_WELCOME_TEMPLATE_COUNT <= 8);
+
+  // All templates render unique openings & copy with dynamic Trainer name, Rep, recommendations & motto
+  const renderedAll: string[] = [];
+  for (let i = 0; i < TAZUNA_WELCOME_TEMPLATE_COUNT; i++) {
+    const lowRepMsg = buildTazunaOnboardingMessage('Gerrard', {
+      reputation: 0,
+      seed: 100 + i,
+      templateIndex: i,
+    });
+    assert.match(lowRepMsg, /Gerrard/);
+    assert.match(lowRepMsg, /Eclipse first, the rest nowhere\./i);
+    assert.match(lowRepMsg, /Training Hub/i);
+    assert.match(lowRepMsg, /Rep 0/);
+    assert.match(lowRepMsg, /Gentildonna/);
+    renderedAll.push(lowRepMsg);
+
+    const highRepMsg = buildTazunaOnboardingMessage('Trainer Sasha', {
+      reputation: 38,
+      recruitedIds: ['hishi-miracle', 'agnes-digital'],
+      seed: 200 + i,
+      templateIndex: i,
+    });
+    assert.match(highRepMsg, /Trainer Sasha/);
+    assert.match(highRepMsg, /Rep 38/);
+    assert.match(highRepMsg, /Eclipse first, the rest nowhere\./i);
+    assert.ok(!highRepMsg.includes('Hishi Miracle'));
+  }
+  assert.equal(new Set(renderedAll).size, TAZUNA_WELCOME_TEMPLATE_COUNT);
+
+  // Consecutive welcomes across fresh universes must vary and never repeat back-to-back
+  const recentMessages: string[] = [];
+  const openingSnippets: string[] = [];
+  for (let run = 0; run < 14; run++) {
+    const freshWorld = makeBaseTrainerState({
+      world: {
+        id: `world-variety-${run}`,
+        name: `Variety ${run}`,
+        premise: 'Tracen Academy',
+        tone: 'Authentic',
+        createdAt: new Date(Date.parse('2026-12-27T12:00:00.000Z') + run * 5000).toISOString(),
+      },
+    });
+    const delivered = ensureTazunaOnboardingInState(freshWorld, Date.parse('2026-12-27T12:00:00.000Z') + run * 5000);
+    const msg = delivered.state.dms[TAZUNA_CHAR_ID][0].text;
+    assert.equal(hasTazunaOnboardingDm(delivered.state.dms), true);
+    if (run > 0) {
+      assert.notEqual(
+        msg.slice(0, 48),
+        recentMessages[run - 1].slice(0, 48),
+        `Consecutive welcome repeated template on run ${run}`
+      );
+    }
+    recentMessages.push(msg);
+    openingSnippets.push(msg.slice(0, 40));
+  }
+  assert.ok(new Set(openingSnippets).size >= 4, `Expected varied welcome openings, got ${new Set(openingSnippets).size}`);
 });
 
 // Scenario 9: Idempotency
@@ -317,7 +383,8 @@ async function runAsyncAndScoutTests() {
       );
     }
 
-    // Cache reset / cold reload simulation
+    // Cache reset / cold reload simulation: selected welcome message must persist identically
+    const originalWelcomeText = onboarded.state.dms[TAZUNA_CHAR_ID][0].text;
     db.resetDbCacheForTesting();
     const reloaded = db.updateUniverseForAccount(reg.account, created.id, {
       name: 'Universe Sync Test',
@@ -326,6 +393,14 @@ async function runAsyncAndScoutTests() {
     if (reloaded.ok) {
       assert.equal(hasTazunaOnboardingDm(reloaded.universe.state.dms), true);
       assert.equal(hasTazunaOnboardingNotification(reloaded.universe.state.notifications), true);
+      assert.equal(
+        reloaded.universe.state.dms[TAZUNA_CHAR_ID][0].text,
+        originalWelcomeText,
+        'Persisted Tazuna welcome message must not change across server restarts/reloads'
+      );
+      const afterReloadCheck = ensureTazunaOnboardingInState(reloaded.universe.state);
+      assert.equal(afterReloadCheck.changed, false);
+      assert.equal(afterReloadCheck.state.dms[TAZUNA_CHAR_ID][0].text, originalWelcomeText);
     }
     passed++;
     console.log(

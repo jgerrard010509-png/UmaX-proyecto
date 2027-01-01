@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -51,6 +51,7 @@ import { RaceDayPanel } from './RaceDayPanel';
 import { CareerLogPanel } from './CareerLogPanel';
 import { ItemConfirmModal } from './ItemConfirmModal';
 import { RaceHistoryModal } from './RaceHistoryModal';
+import { RaceBroadcastModal } from './RaceBroadcastModal';
 import { ChibiCharacterSprite } from './ChibiCharacterSprite';
 
 export type TrainerSubTab =
@@ -199,7 +200,20 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   const [showMobileLog, setShowMobileLog] = useState(false);
   const [pendingConfirmItem, setPendingConfirmItem] = useState<TrainerInventoryItem | null>(null);
   const [historyModalCharId, setHistoryModalCharId] = useState<string | null>(null);
+  const [broadcastOutcome, setBroadcastOutcome] = useState<RaceDayOutcome | null>(null);
   const [checkingEvent, setCheckingEvent] = useState(false);
+
+  const initialOutcomeKey = lastOutcome ? `${lastOutcome.raceId}:${lastOutcome.recordedAt}` : null;
+  const lastSeenOutcomeKeyRef = useRef<string | null>(initialOutcomeKey);
+
+  useEffect(() => {
+    if (!lastOutcome) return;
+    const key = `${lastOutcome.raceId}:${lastOutcome.recordedAt}`;
+    if (lastSeenOutcomeKeyRef.current !== key) {
+      lastSeenOutcomeKeyRef.current = key;
+      setBroadcastOutcome(lastOutcome);
+    }
+  }, [lastOutcome]);
 
   const traineeList = useMemo(
     () =>
@@ -882,6 +896,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           onDeclineInvitation={onDeclineInvitation}
           onExtendOverseasTrip={onExtendOverseasTrip}
           onReturnToJapan={onReturnToJapan}
+          onWatchReplay={(outcome) => setBroadcastOutcome(outcome)}
         />
       )}
         </div>
@@ -911,6 +926,12 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
       <RaceHistoryModal
         trainee={historyModalCharId ? trainer.trainees[historyModalCharId] || null : null}
         onClose={() => setHistoryModalCharId(null)}
+      />
+
+      {/* Cinematic Umamusume Race Broadcast Modal */}
+      <RaceBroadcastModal
+        outcome={broadcastOutcome}
+        onClose={() => setBroadcastOutcome(null)}
       />
     </div>
   );

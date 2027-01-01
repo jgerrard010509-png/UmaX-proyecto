@@ -509,6 +509,144 @@ async function runTests() {
   }
   console.log('✓ Test 6 & 8b passed: Non-winner truth accuracy, unverified purse safety & character voice distinction');
 
+  // ── Test 8c: Same-archetype victory uniqueness, media variety & context-aware trainee daily posts ──
+  const rudolfWorld = makeTestWorld('Rudolf Win', 'symboli-rudolf');
+  const rudolfTrainee = createTraineeRecord('symboli-rudolf', 62, 'direct-pitch');
+  const mcqueenWorld = makeTestWorld('McQueen Win', 'mejiro-mcqueen');
+  const mcqueenTrainee = createTraineeRecord('mejiro-mcqueen', 62, 'direct-pitch');
+
+  const rudolfWinOutcome: RaceDayOutcome = {
+    ...placedOutcome,
+    charId: 'symboli-rudolf',
+    finishPosition: 1,
+    status: 'won',
+    occurrenceKey: 'arima-kinen::2027-rudolf',
+    fullFieldOrder: [
+      { name: 'Symboli Rudolf', charId: 'symboli-rudolf', isMob: false, runningStyle: 'Pace', estimatedScore: 255, finishPosition: 1 },
+      { name: 'Mejiro McQueen', charId: 'mejiro-mcqueen', isMob: false, runningStyle: 'Pace', estimatedScore: 245, finishPosition: 2 },
+    ],
+  };
+  const mcqueenWinOutcome: RaceDayOutcome = {
+    ...rudolfWinOutcome,
+    charId: 'mejiro-mcqueen',
+    occurrenceKey: 'arima-kinen::2027-mcqueen',
+    fullFieldOrder: [
+      { name: 'Mejiro McQueen', charId: 'mejiro-mcqueen', isMob: false, runningStyle: 'Pace', estimatedScore: 255, finishPosition: 1 },
+      { name: 'Symboli Rudolf', charId: 'symboli-rudolf', isMob: false, runningStyle: 'Pace', estimatedScore: 245, finishPosition: 2 },
+    ],
+  };
+
+  const rudolfSocial = generatePostRaceSocialWave(rudolfWorld, {
+    trainee: rudolfTrainee,
+    race: arimaRace,
+    outcome: rudolfWinOutcome,
+    dayNumber: 62,
+  });
+  const mcqueenSocial = generatePostRaceSocialWave(mcqueenWorld, {
+    trainee: mcqueenTrainee,
+    race: arimaRace,
+    outcome: mcqueenWinOutcome,
+    dayNumber: 62,
+  });
+  const rudolfVictory = rudolfSocial.addedPosts.find((p) => p.authorId === 'symboli-rudolf');
+  const mcqueenVictory = mcqueenSocial.addedPosts.find((p) => p.authorId === 'mejiro-mcqueen');
+  const rudolfMedia = rudolfSocial.addedPosts.find((p) => p.authorId === 'npc');
+  const mcqueenMedia = mcqueenSocial.addedPosts.find((p) => p.authorId === 'npc');
+  assert.ok(rudolfVictory && mcqueenVictory && rudolfMedia && mcqueenMedia);
+  assert.notEqual(
+    rudolfVictory.content,
+    mcqueenVictory.content,
+    'Characters sharing the same archetype must still publish unique victory messages'
+  );
+  assert.notEqual(
+    rudolfMedia.content,
+    mcqueenMedia.content,
+    'Sports media congratulations must vary across winners/races rather than repeating one canned line'
+  );
+
+  // Context-aware trainee daily posts & circle reactions without consecutive prefix repetition
+  let mauriceWorld = makeTestWorld('Maurice Daily', 'maurice');
+  const mauriceTr = mauriceWorld.trainer!.trainees['maurice'];
+  mauriceTr.scheduledRaceId = 'tenno-sho-autumn';
+  mauriceTr.g1Wins = 1;
+  mauriceTr.learnedSkillIds = ['skill-corner-adept'];
+  mauriceTr.history = [
+    {
+      id: 'hist-spd-1',
+      dayNumber: 1,
+      period: 'morning',
+      kind: 'training',
+      title: 'Speed Trackwork',
+      summary: 'Crisp final furlong burst',
+      stat: 'speed',
+      energyDelta: -18,
+      createdAt: new Date('2027-01-01T10:00:00.000Z').toISOString(),
+    },
+  ];
+  // Clear pre-existing posts so maurice daily posts generate cleanly across consecutive days
+  mauriceWorld.posts = [];
+  for (let d = 2; d <= 14; d++) {
+    if (d === 6) {
+      mauriceTr.history.push({
+        id: 'hist-shrine-1',
+        dayNumber: 6,
+        period: 'afternoon',
+        kind: 'shrine',
+        title: 'Temple Shrine Outing',
+        summary: 'Quiet afternoon stroll',
+        energyDelta: 15,
+        createdAt: new Date('2027-01-06T12:00:00.000Z').toISOString(),
+      });
+    }
+    const sync = syncFeedForDayTransition(mauriceWorld, {
+      fromDay: mauriceWorld.dayNumber,
+      toDay: d,
+    });
+    mauriceWorld = {
+      ...mauriceWorld,
+      dayNumber: d,
+      posts: sync.posts,
+      trends: sync.trends,
+      feedLifecycle: sync.feedLifecycle,
+    };
+  }
+  const mauriceDailyPosts = mauriceWorld.posts.filter(
+    (p) => p.authorId === 'maurice' && p.feedCategory === 'daily'
+  );
+  assert.ok(mauriceDailyPosts.length >= 2, `Expected multiple daily posts from active trainee, got ${mauriceDailyPosts.length}`);
+  const mauricePrefixes = mauriceDailyPosts.map((p) => p.content.slice(0, 26).toLowerCase());
+  assert.ok(
+    new Set(mauricePrefixes).size >= Math.min(mauriceDailyPosts.length, 10),
+    `Expected broad trainee post variety, got ${new Set(mauricePrefixes).size} unique openings across ${mauriceDailyPosts.length} posts`
+  );
+  for (let i = 1; i < mauricePrefixes.length; i++) {
+    assert.notEqual(
+      mauricePrefixes[i],
+      mauricePrefixes[i - 1],
+      'Consecutive trainee daily posts must never repeat the same opening phrase'
+    );
+  }
+  assert.ok(
+    mauriceDailyPosts.some(
+      (p) => /Tenno Sho|Speed|breather|Make Debut|trophy|whiteboard/i.test(p.content)
+    ),
+    'Trainee posts should reflect recent activities, race history, achievements, or upcoming targets'
+  );
+  const mauriceCircle = new Set([
+    ...(CHARACTER_BY_ID['maurice']?.closeFriends || []),
+    ...getRoommateIdsForCharacter('maurice'),
+    ...getDocumentedRivalsForCharacter('maurice'),
+  ]);
+  const circleRepliers = mauriceDailyPosts
+    .flatMap((p) => p.replies)
+    .filter((r) => r.authorId !== 'npc' && r.authorId !== 'user');
+  assert.ok(circleRepliers.length >= 1, 'Close friends, roommates, or rivals should react to trainee daily posts');
+  assert.ok(
+    circleRepliers.every((r) => mauriceCircle.has(r.authorId)),
+    'Trainee daily post character reactions must come from authentic friends/roommates/rivals'
+  );
+  console.log('✓ Test 8c passed: Unique same-archetype victory voices, media variety & context-aware trainee posts');
+
   // ── Test 9 & 10: Real Server Restart Persistence & Multi-Universe Isolation (Isolated Temp UMAX_DATA_DIR) ──
   const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'umax-feed-test-'));
   let server1: ChildHandle | null = null;

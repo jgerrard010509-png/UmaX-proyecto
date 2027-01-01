@@ -1287,10 +1287,9 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
   const thirdsFromHistory = raceHistory.filter((r) => r.finishPosition === 3).length;
   const othersFromHistory = raceHistory.filter((r) => r.finishPosition > 3).length;
 
-  const canonicalCareerById = new Map(
-    (CHARACTER_OBJECTIVES_BY_ID[tr.charId]?.career || []).map((o) => [o.id, o])
-  );
-  const hydratedObjectives =
+  const canonicalCareerList = CHARACTER_OBJECTIVES_BY_ID[tr.charId]?.career || [];
+  const canonicalCareerById = new Map(canonicalCareerList.map((o) => [o.id, o]));
+  const baseObjectives =
     Array.isArray(tr.objectives) && tr.objectives.length > 0
       ? tr.objectives.map((obj) => {
           if (obj.category !== 'career') return obj;
@@ -1329,9 +1328,25 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
             completedRaceIds,
             progressTarget,
             isMandatory,
+            historicalNote: obj.historicalNote ?? canonical?.historicalNote,
           };
         })
       : buildInitialObjectivesForTrainee(tr.charId);
+  const existingCareerIds = new Set(baseObjectives.map((o) => o.id));
+  const missingHistoricalCareer =
+    Array.isArray(tr.objectives) && tr.objectives.length >= 5
+      ? canonicalCareerList
+          .filter((o) => Boolean(o.historicalNote) && !existingCareerIds.has(o.id))
+          .map((o) => ({
+            ...o,
+            revealed: true,
+            completed: false,
+            progressCurrent: 0,
+            completedRaceIds: o.targetRaceIds ? [] : o.completedRaceIds,
+            isMandatory: o.isMandatory ?? Boolean(o.targetRaceId || o.targetRaceIds?.length),
+          }))
+      : [];
+  const hydratedObjectives = [...baseObjectives, ...missingHistoricalCareer];
 
   return {
     ...tr,
@@ -1479,48 +1494,198 @@ export function createTraineeRecord(
   });
 }
 
+const TAZUNA_WELCOME_STORAGE_KEY = 'umax:tazuna-welcome-template-idx';
+let lastTazunaWelcomeTemplateIndex: number | null = null;
+
+export const TAZUNA_WELCOME_TEMPLATE_COUNT = 7;
+
+function readLastTazunaWelcomeTemplateIndex(): number | null {
+  if (lastTazunaWelcomeTemplateIndex !== null) return lastTazunaWelcomeTemplateIndex;
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    const raw = ls?.getItem(TAZUNA_WELCOME_STORAGE_KEY);
+    if (raw !== null && raw !== undefined && raw !== '') {
+      const parsed = Number(raw);
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed < TAZUNA_WELCOME_TEMPLATE_COUNT) {
+        lastTazunaWelcomeTemplateIndex = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage access errors in non-browser/private contexts
+  }
+  return null;
+}
+
+function writeLastTazunaWelcomeTemplateIndex(index: number): void {
+  lastTazunaWelcomeTemplateIndex = index;
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    ls?.setItem(TAZUNA_WELCOME_STORAGE_KEY, String(index));
+  } catch {
+    // Ignore storage access errors in non-browser/private contexts
+  }
+}
+
+function pickNextTazunaWelcomeTemplateIndex(
+  explicitIndex?: number,
+  deterministicSeed?: number,
+  avoidConsecutive: boolean = true
+): number {
+  if (typeof explicitIndex === 'number' && Number.isFinite(explicitIndex)) {
+    const normalized =
+      ((Math.floor(explicitIndex) % TAZUNA_WELCOME_TEMPLATE_COUNT) + TAZUNA_WELCOME_TEMPLATE_COUNT) %
+      TAZUNA_WELCOME_TEMPLATE_COUNT;
+    writeLastTazunaWelcomeTemplateIndex(normalized);
+    return normalized;
+  }
+
+  const prev = avoidConsecutive ? readLastTazunaWelcomeTemplateIndex() : null;
+  const candidates: number[] = [];
+  for (let i = 0; i < TAZUNA_WELCOME_TEMPLATE_COUNT; i++) {
+    if (i !== prev) candidates.push(i);
+  }
+  const pool = candidates.length > 0 ? candidates : [0];
+
+  let chosen: number;
+  if (typeof deterministicSeed === 'number' && Number.isFinite(deterministicSeed)) {
+    chosen = pool[Math.abs(Math.floor(deterministicSeed)) % pool.length];
+  } else {
+    chosen = pool[Math.floor(Math.random() * pool.length)];
+  }
+  writeLastTazunaWelcomeTemplateIndex(chosen);
+  return chosen;
+}
+
+function hashSeedString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
 export function buildTazunaOnboardingMessage(
   trainerName: string,
   options?: {
     recruitedIds?: Iterable<string>;
     reputation?: number;
     seed?: number;
+    templateIndex?: number;
+    avoidConsecutive?: boolean;
   }
 ): string {
+  const effectiveSeed =
+    typeof options?.seed === 'number' && Number.isFinite(options.seed)
+      ? Math.floor(options.seed)
+      : Math.floor(Date.now() % 1_000_000) + Math.floor(Math.random() * 100_000);
+
   const dynamicPicks = getDynamicTazunaRecommendations({
     recruitedIds: options?.recruitedIds,
     reputation: options?.reputation ?? 0,
-    seed: options?.seed ?? Math.floor(Date.now() / 60_000),
+    seed: effectiveSeed,
     count: 4,
   });
   const recNames = dynamicPicks.map((p) => p.name).join(', ');
   const rep = Math.round(options?.reputation ?? 0);
-  const standingLine =
-    rep < 20
-      ? `Since you are starting fresh with your new license (Rep ${rep}), building trust with approachable contenders first is the smartest route — formidable stars like Gentildonna expect serious standing and conviction before saying yes.`
-      : `With your current standing (Rep ${rep}), you can consider ambitious prospects alongside dependable partners.`;
-  return (
-    `Congratulations on receiving your official Tracen Academy Trainer license, ${trainerName}! ` +
-    `Welcome to the team. Remember our academy motto: "Eclipse first, the rest nowhere." ` +
-    `Whenever you're ready, open the Training Hub to review potential trainees, request an introduction, ` +
-    `or ask me about any specific Umamusume's aptitudes and temperament. ${
-      recNames ? `Right now, ${recNames} stand out as strong matches to check in with first. ` : ''
-    }${standingLine} Please don't hesitate to message me anytime!`
+
+  const templateIdx = pickNextTazunaWelcomeTemplateIndex(
+    options?.templateIndex,
+    options?.seed,
+    options?.avoidConsecutive !== false
   );
+
+  const lowRepLines = [
+    `Since you are starting fresh with your new license (Rep ${rep}), building trust with approachable contenders first is the smartest route — formidable stars like Gentildonna expect serious standing and conviction before saying yes.`,
+    `At the start of your tenure (Rep ${rep}), pairing up with grounded, approachable runners will build your rhythm nicely — elite names like Gentildonna only listen once your reputation speaks for itself.`,
+    `Because your record is newly minted (Rep ${rep}), earning trust with receptive contenders is the wisest first stride — commanding champions such as Gentildonna wait for proven standing before committing.`,
+    `With a fresh Trainer badge (Rep ${rep}), focusing on open-hearted prospects first will set you up well — towering contenders like Gentildonna demand real conviction and standing before nodding yes.`,
+    `Starting out at Rep ${rep}, steady rapport with approachable Umamusume goes much further than chasing prestige early — figures like Gentildonna expect a well-tested reputation before signing.`,
+    `Right now at Rep ${rep}, taking time with welcoming contenders gives you the best foundation — powerhouse runners like Gentildonna only answer Trainers whose standing is already beyond doubt.`,
+    `While your dossier begins at Rep ${rep}, cultivating reliable early partnerships is the surest path forward — uncompromising legends like Gentildonna hold out for proven grit and standing.`,
+  ];
+
+  const highRepLines = [
+    `With your current standing (Rep ${rep}), you can consider ambitious prospects alongside dependable partners.`,
+    `Given your established standing (Rep ${rep}), both rising talents and more selective contenders are well within reach.`,
+    `Your reputation (Rep ${rep}) already carries weight around Tracen, so feel free to approach demanding prospects alongside steady favorites.`,
+    `With Rep ${rep} behind your name, you have plenty of room to balance ambitious scouting pitches with dependable teammates.`,
+    `At Rep ${rep}, doors open much more easily — don't shy away from pairing high-aiming contenders with reliable anchors.`,
+    `Seeing you at Rep ${rep}, you can confidently weigh prestigious prospects as well as warm, steady partners.`,
+    `Backed by Rep ${rep}, you are in a fine position to court both ambitious stars and faithful track companions.`,
+  ];
+
+  const recLines = recNames
+    ? [
+        `Right now, ${recNames} stand out as strong matches to check in with first. `,
+        `On today's scouting sheet, ${recNames} look especially promising for an early conversation. `,
+        `From the current roster, ${recNames} are terrific candidates to meet with first. `,
+        `If you'd like immediate leads, ${recNames} stand out as natural fits to approach first. `,
+        `A few names catching my eye for your roster right now are ${recNames}. `,
+        `Early scouting notes point toward ${recNames} as great Umamusume to reach out to first. `,
+        `For your opening round of meetings, ${recNames} would be wonderful prospects to check in with first. `,
+      ]
+    : new Array(TAZUNA_WELCOME_TEMPLATE_COUNT).fill('');
+
+  const standingLine = (rep < 20 ? lowRepLines : highRepLines)[templateIdx];
+  const recLine = recLines[templateIdx];
+
+  const templates = [
+    `Congratulations on receiving your official Tracen Academy Trainer license, ${trainerName}! ` +
+      `Welcome to the team. Remember our academy motto: "Eclipse first, the rest nowhere." ` +
+      `Whenever you're ready, open the Training Hub to review potential trainees, request an introduction, ` +
+      `or ask me about any specific Umamusume's aptitudes and temperament. ${recLine}${standingLine} Please don't hesitate to message me anytime!`,
+
+    `Good day, Trainer ${trainerName} — your Tracen Academy credentials have officially cleared, and your desk is all set! ` +
+      `As we always keep close to heart here: "Eclipse first, the rest nowhere." ` +
+      `Head over to the Training Hub whenever you'd like to inspect prospective trainees' aptitudes, talk through their temperaments with me, ` +
+      `or ask me to arrange an introduction. ${recLine}${standingLine} I'll be right here at the secretary's desk if you need a hand!`,
+
+    `Welcome to Tracen Academy, ${trainerName}! Seeing a brand-new Trainer walk onto these grounds always brings fresh energy to the morning breeze. ` +
+      `Our guiding creed remains timeless: "Eclipse first, the rest nowhere." ` +
+      `When you open the Training Hub, you can scout potential partners, check each Umamusume's aptitudes and temperament with me, ` +
+      `or request a formal introduction. ${recLine}${standingLine} Wishing you an unforgettable start — message me anytime!`,
+
+    `Everything on your Trainer registration is signed, stamped, and ready to go, ${trainerName}! ` +
+      `Allow me to formally welcome you to Tracen Academy, where every stride honors our motto: "Eclipse first, the rest nowhere." ` +
+      `Your Training Hub is ready so you can review candidate profiles, ask me about any runner's temperament or preferred distance, ` +
+      `or request an introduction before making your pitch. ${recLine}${standingLine} My door — and inbox — are always open!`,
+
+    `A very warm welcome to Tracen Academy, ${trainerName}! Between you and me, even seasoned staff still get goosebumps watching a new partnership take shape on the turf. ` +
+      `Hold fast to our motto: "Eclipse first, the rest nowhere." ` +
+      `Whenever you step into the Training Hub, feel free to study prospective trainees' aptitudes, lean on me for temperament insights, ` +
+      `or ask me to introduce you first. ${recLine}${standingLine} Drop me a message anytime you'd like a second opinion!`,
+
+    `Congratulations and welcome aboard, ${trainerName}! Tracen Academy's gates are officially open to you as a licensed Trainer. ` +
+      `Keep our proud academy motto beside you on every decision: "Eclipse first, the rest nowhere." ` +
+      `Open the Training Hub once you're settled to browse prospective trainees, request an introduction, ` +
+      `or check with me on anyone's aptitudes and personality. ${recLine}${standingLine} Let's make your opening season one to remember!`,
+
+    `Welcome home to Tracen Academy, Trainer ${trainerName}! I've just finished organizing your onboarding packet and scouting notes. ` +
+      `Remember what carries every runner across the line here: "Eclipse first, the rest nowhere." ` +
+      `Step into the Training Hub whenever you're ready to review prospective trainees, inquire about a runner's aptitudes and temperament, ` +
+      `or ask for my introduction. ${recLine}${standingLine} Please message me anytime you need guidance — no question is too small!`,
+  ];
+
+  return templates[templateIdx];
 }
 
 export const TAZUNA_CHAR_ID = 'tazuna-hayakawa';
 
+function isTazunaOnboardingDmMessage(m: WorldState['dms'][string][number] | undefined): boolean {
+  return Boolean(
+    m &&
+      m.senderId === TAZUNA_CHAR_ID &&
+      (m.id.startsWith('dm-tazuna-onboard') ||
+        /official tracen academy trainer license|eclipse first, the rest nowhere/i.test(m.text || ''))
+  );
+}
+
 export function hasTazunaOnboardingDm(dms: WorldState['dms'] | undefined): boolean {
   const thread = dms?.[TAZUNA_CHAR_ID];
   if (!Array.isArray(thread) || thread.length === 0) return false;
-  return thread.some(
-    (m) =>
-      m &&
-      m.senderId === TAZUNA_CHAR_ID &&
-      (m.id.startsWith('dm-tazuna-onboard') ||
-        /official tracen academy trainer license/i.test(m.text || ''))
-  );
+  return thread.some((m) => isTazunaOnboardingDmMessage(m));
 }
 
 export function hasTazunaOnboardingNotification(
@@ -1560,13 +1725,7 @@ export function ensureTazunaOnboardingInState(
   const existingThread = Array.isArray(prev.dms?.[TAZUNA_CHAR_ID])
     ? prev.dms[TAZUNA_CHAR_ID]
     : [];
-  const existingOnboardMsg = existingThread.find(
-    (m) =>
-      m &&
-      m.senderId === TAZUNA_CHAR_ID &&
-      (m.id.startsWith('dm-tazuna-onboard') ||
-        /official tracen academy trainer license/i.test(m.text || ''))
-  );
+  const existingOnboardMsg = existingThread.find((m) => isTazunaOnboardingDmMessage(m));
   const hasDm = Boolean(existingOnboardMsg);
   const hasNotif = hasTazunaOnboardingNotification(prev.notifications);
   const hasFlag = Boolean(prev.trainer?.onboardingSentAt);
@@ -1596,10 +1755,19 @@ export function ensureTazunaOnboardingInState(
   let nextDms = prev.dms || {};
   let deliveredDm = false;
   if (!hasDm) {
+    const worldEntropy = hashSeedString(
+      `${prev.world?.id || ''}:${prev.world?.createdAt || ''}:${prev.starterCharId || ''}:${prev.persona?.handle || ''}`
+    );
+    const dynamicSeed =
+      (worldEntropy % 100_000) +
+      (Math.floor(nowMs) % 10_000) +
+      Math.floor(Math.random() * 100_000) +
+      (prev.dayNumber || 1);
     const introText = buildTazunaOnboardingMessage(prev.persona.displayName || 'Trainer', {
       recruitedIds: Object.keys(nextTrainer.trainees),
       reputation: nextTrainer.reputation,
-      seed: (prev.dayNumber || 1) + 17,
+      seed: dynamicSeed,
+      avoidConsecutive: true,
     });
     nextDms = {
       ...nextDms,
@@ -2259,7 +2427,38 @@ export function evaluateTraineeObjectives(
     const next = { ...obj };
     if (!next.completed) {
       if (obj.category === 'career') {
-        if (obj.targetRaceIds && obj.targetRaceIds.length > 0) {
+        if (obj.id === 'gs-c10') {
+          const ranTakarazuka = raceHistory.some(
+            (r) => resolveCanonicalRaceId(r.raceId) === 'takarazuka-kinen'
+          );
+          const nonFirstCount =
+            (base.secondPlaces || 0) + (base.thirdPlaces || 0) + (base.otherPlacements || 0);
+          const bouncedBackAfterSetback =
+            (nonFirstCount >= 1 && base.totalWins >= 1) ||
+            (ranTakarazuka && base.totalWins >= 2);
+          const steadyDominance =
+            base.totalWins >= 4 && (base.mood === 'Great' || base.mood === 'Good');
+          const cleared = bouncedBackAfterSetback || steadyDominance;
+          next.progressCurrent = cleared ? 1 : 0;
+          if (cleared) {
+            next.completed = true;
+            next.completedDay = dayNumber;
+            newlyCompleted.push(next);
+          }
+        } else if (obj.id === 'orf-c11') {
+          const daishotenRuns = raceHistory.filter(
+            (r) => resolveCanonicalRaceId(r.raceId) === 'hanshin-daishoten'
+          );
+          const ralliedTopTwo = daishotenRuns.some(
+            (r) => r.status === 'won' || r.finishPosition <= 2
+          );
+          next.progressCurrent = ralliedTopTwo ? 1 : 0;
+          if (ralliedTopTwo) {
+            next.completed = true;
+            next.completedDay = dayNumber;
+            newlyCompleted.push(next);
+          }
+        } else if (obj.targetRaceIds && obj.targetRaceIds.length > 0) {
           const targets = obj.targetRaceIds.map(resolveCanonicalRaceId);
           const wonIds = targets.filter((tId) =>
             raceHistory.some((r) => resolveCanonicalRaceId(r.raceId) === tId && r.status === 'won')
@@ -3165,7 +3364,15 @@ export function visitShrine(
   };
 }
 
-function pickPlushieForRound(traineeCharId: string, size: 'ordinary' | 'giant', rng: () => number): {
+function pickPlushieForRound(
+  traineeCharId: string,
+  size: 'ordinary' | 'giant',
+  rng: () => number,
+  options?: {
+    recentCharIds?: string[];
+    sessionCharCounts?: Record<string, number>;
+  }
+): {
   id: string;
   name: string;
   size: 'ordinary' | 'giant';
@@ -3174,37 +3381,68 @@ function pickPlushieForRound(traineeCharId: string, size: 'ordinary' | 'giant', 
   isOwnPlushie?: boolean;
 } {
   const char = getCharacterById(traineeCharId);
-  const ownChance = size === 'giant' ? 0.22 : 0.2;
-  if (char && rng() < ownChance) {
-    const entry = size === 'giant' ? GIANT_PLUSHIE_BY_CHAR_ID[char.id] : ORDINARY_PLUSHIE_BY_CHAR_ID[char.id];
-    if (entry) {
-      return {
-        id: entry.id,
-        name: entry.name,
-        size: entry.size,
-        rarity: entry.rarity,
-        charId: entry.charId,
-        isOwnPlushie: true,
-      };
-    }
-  }
-  const friendPool = (char?.closeFriends || []).filter((id) => Boolean(ORDINARY_PLUSHIE_BY_CHAR_ID[id]));
-  if (friendPool.length > 0 && rng() < 0.35) {
-    const fid = friendPool[Math.floor(rng() * friendPool.length)];
-    const entry = size === 'giant' ? GIANT_PLUSHIE_BY_CHAR_ID[fid] : ORDINARY_PLUSHIE_BY_CHAR_ID[fid];
-    if (entry) {
-      return {
-        id: entry.id,
-        name: entry.name,
-        size: entry.size,
-        rarity: entry.rarity,
-        charId: entry.charId,
-        isOwnPlushie: false,
-      };
-    }
-  }
   const pool = size === 'giant' ? GIANT_CHARACTER_PLUSHIES : ORDINARY_CHARACTER_PLUSHIES;
-  const pick = pickWeighted(pool, rng);
+  const friendSet = new Set(char?.closeFriends || []);
+  const recentCharIds = options?.recentCharIds || [];
+  const sessionCharCounts = options?.sessionCharCounts || {};
+
+  // Build smoothed cross-session recency penalties (most recent 12 catches) so the
+  // full 147-character roster stays genuinely varied without forced rotations.
+  const recentRankMap = new Map<string, number>();
+  for (let i = 0; i < recentCharIds.length; i++) {
+    const cid = recentCharIds[i];
+    if (cid && !recentRankMap.has(cid)) {
+      recentRankMap.set(cid, i);
+    }
+  }
+
+  let nonTraineeWeightTotal = 0;
+  const baseWeighted = pool.map((entry) => {
+    const sessionCount = sessionCharCounts[entry.charId] || 0;
+    const recentRank = recentRankMap.get(entry.charId);
+    if (entry.charId === traineeCharId) {
+      return { entry, baseWeight: 0, sessionCount, recentRank };
+    }
+    let w = Math.max(1, entry.weight);
+    // Subtle affinity bump for close friends without letting 1-4 friends monopolize grabs
+    if (friendSet.has(entry.charId)) {
+      w *= 1.85;
+    }
+    // Soft probabilistic dampening for within-session duplicates
+    if (sessionCount > 0) {
+      w *= Math.pow(0.16, sessionCount);
+    }
+    // Soft cross-session recency dampening so the same plushies don't repeat endlessly
+    if (typeof recentRank === 'number') {
+      if (recentRank < 3) w *= 0.25;
+      else if (recentRank < 8) w *= 0.48;
+      else if (recentRank < 12) w *= 0.72;
+    }
+    nonTraineeWeightTotal += w;
+    return { entry, baseWeight: w, sessionCount, recentRank };
+  });
+
+  // Give the current trainee a meaningful elevated chance (~13.5% ordinary / ~15% giant baseline)
+  // while keeping the entire cast strongly relevant and softening repeat trainee drops cleanly.
+  const targetTraineeShare = size === 'giant' ? 0.15 : 0.135;
+  const weightedPool = baseWeighted.map(({ entry, baseWeight, sessionCount, recentRank }) => {
+    if (entry.charId !== traineeCharId) {
+      return { ...entry, weight: Math.max(0.05, baseWeight) };
+    }
+    let ownWeight =
+      nonTraineeWeightTotal > 0
+        ? (nonTraineeWeightTotal * targetTraineeShare) / (1 - targetTraineeShare)
+        : Math.max(1, entry.weight * 8);
+    if (sessionCount > 0) {
+      ownWeight *= Math.pow(0.3, sessionCount);
+    }
+    if (typeof recentRank === 'number' && recentRank < 3) {
+      ownWeight *= 0.6;
+    }
+    return { ...entry, weight: Math.max(0.5, ownWeight) };
+  });
+
+  const pick = pickWeighted(weightedPool, rng);
   return {
     id: pick.id,
     name: pick.name,
@@ -3235,6 +3473,14 @@ export function playCraneGameSession(
 } {
   const rounds: CraneGameRoundResult[] = [];
   const allCaught: CraneGameRoundResult['caught'] = [];
+  const recentCharIds = (trainer.inventory?.plushies || [])
+    .slice(0, 12)
+    .map((p) => p.charId)
+    .filter((id): id is string => Boolean(id));
+  const sessionCharCounts: Record<string, number> = {};
+  const recordSessionPick = (picked: { charId: string }) => {
+    sessionCharCounts[picked.charId] = (sessionCharCounts[picked.charId] || 0) + 1;
+  };
   let ordinaryCount = 0;
   let giantCount = 0;
 
@@ -3248,8 +3494,21 @@ export function playCraneGameSession(
         description: `Round ${r}: The claw swayed wide and dropped empty-handed.`,
       });
     } else if (roll < 0.40) {
-      const giant = pickPlushieForRound(trainee.charId, 'giant', rng);
-      const bonusSmall = rng() < 0.45 ? [pickPlushieForRound(trainee.charId, 'ordinary', rng)] : [];
+      const giant = pickPlushieForRound(trainee.charId, 'giant', rng, {
+        recentCharIds,
+        sessionCharCounts,
+      });
+      recordSessionPick(giant);
+      const bonusSmall =
+        rng() < 0.45
+          ? [
+              pickPlushieForRound(trainee.charId, 'ordinary', rng, {
+                recentCharIds,
+                sessionCharCounts,
+              }),
+            ]
+          : [];
+      for (const b of bonusSmall) recordSessionPick(b);
       const caught = [giant, ...bonusSmall];
       giantCount += 1;
       ordinaryCount += bonusSmall.length;
@@ -3267,7 +3526,12 @@ export function playCraneGameSession(
       const chainCount = 2 + Math.floor(rng() * 4); // 2 to 5 connected plushies!
       const caught: CraneGameRoundResult['caught'] = [];
       for (let i = 0; i < chainCount; i++) {
-        caught.push(pickPlushieForRound(trainee.charId, 'ordinary', rng));
+        const nextPick = pickPlushieForRound(trainee.charId, 'ordinary', rng, {
+          recentCharIds,
+          sessionCharCounts,
+        });
+        recordSessionPick(nextPick);
+        caught.push(nextPick);
       }
       ordinaryCount += caught.length;
       allCaught.push(...caught);
@@ -3278,7 +3542,11 @@ export function playCraneGameSession(
         description: `Round ${r}: Connected Chain! Pulled ${caught.length} Ordinary Cuties in a single grab!`,
       });
     } else {
-      const single = pickPlushieForRound(trainee.charId, 'ordinary', rng);
+      const single = pickPlushieForRound(trainee.charId, 'ordinary', rng, {
+        recentCharIds,
+        sessionCharCounts,
+      });
+      recordSessionPick(single);
       ordinaryCount += 1;
       allCaught.push(single);
       rounds.push({

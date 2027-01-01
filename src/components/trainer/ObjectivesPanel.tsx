@@ -102,6 +102,13 @@ export const ObjectivesPanel: React.FC<ObjectivesPanelProps> = ({ trainee }) => 
                         : obj.description}
                     </p>
 
+                    {!isHiddenLocked && obj.historicalNote && (
+                      <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-2.5 py-1.5 text-[10.5px] text-[var(--x-muted)] leading-relaxed">
+                        <span className="font-bold text-amber-700 dark:text-amber-300">Historical Context: </span>
+                        {obj.historicalNote}
+                      </div>
+                    )}
+
                     {!isHiddenLocked &&
                       (obj.targetRaceIds?.length || obj.targetRaceId) && (() => {
                         const raceIds = obj.targetRaceIds?.length
