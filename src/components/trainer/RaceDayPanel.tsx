@@ -38,6 +38,7 @@ import {
   getRacePreparationWarnings,
   getSavedPaddockCall,
   getScheduledDebutRaceForTrainee,
+  getTraineeInjuryStatus,
   getUpcomingMatchingRaces,
   hasCompletedDebut,
 } from '../../utils/trainerEngine';
@@ -182,6 +183,7 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
 
   const activeTrip = trainee.overseasTrip?.active ? trainee.overseasTrip : null;
   const debutCompleted = hasCompletedDebut(trainee);
+  const injuryStatus = getTraineeInjuryStatus(trainee);
   const scheduledDebut = useMemo(
     () => (debutCompleted ? undefined : getScheduledDebutRaceForTrainee(trainee, epochDateKey)),
     [debutCompleted, trainee, epochDateKey]
@@ -217,6 +219,23 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
           </button>
         )}
       </div>
+
+      {/* Medical Hold Notice (Racing Locked While Injured) */}
+      {injuryStatus.blocksRacing && (
+        <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3.5 space-y-1">
+          <div className="flex items-center gap-2 text-xs font-black text-rose-700 dark:text-rose-200">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
+            <span>
+              Medical Hold — Racing Locked ({injuryStatus.diagnosis || 'Active Injury'})
+            </span>
+          </div>
+          <p className="text-[11px] text-[var(--x-text)] leading-relaxed">
+            {injuryStatus.isRetiredByInjury
+              ? 'This trainee has stepped away from competitive racing due to a non-fatal medical injury. Her career records and academy interactions remain open.'
+              : `${char?.name || trainee.charId} is cleared to focus on recovery (~${injuryStatus.recoveryDaysRemaining}d remaining). Visit the Infirmary or take Rest Days — scheduled mandatory races will not lock calendar progression while she heals.`}
+          </p>
+        </div>
+      )}
 
       {/* Mandatory Debut Prerequisite Notice */}
       {!debutCompleted && (
@@ -467,6 +486,16 @@ export const RaceDayPanel: React.FC<RaceDayPanelProps> = ({
               <p className="text-[11px] opacity-90">
                 {lastOutcome.negativeConditionAcquired.effectSummary} Recover via Infirmary, Special Recreation (Shrine / Crane Big Win / Lottery), or 50 SP removal in Skills.
               </p>
+            </div>
+          )}
+
+          {lastOutcome.injurySustained && (
+            <div className="rounded-xl border border-rose-500/45 bg-rose-500/10 px-3 py-2 text-xs text-rose-800 dark:text-rose-200 space-y-0.5">
+              <div className="font-bold">
+                Post-Race Medical Assessment: {lastOutcome.injurySustained.diagnosis} ({lastOutcome.injurySustained.severity.replace(/-/g, ' ')})
+              </div>
+              <p className="text-[11px] opacity-95">{lastOutcome.injurySustained.explanation}</p>
+              <p className="text-[11px] opacity-85">{lastOutcome.injurySustained.recommendedTreatment}</p>
             </div>
           )}
 

@@ -89,6 +89,7 @@ interface TrainerHubViewProps {
   onRest: (charId: string) => void;
   onAdvanceDay?: () => void;
   onInfirmary: (charId: string) => void;
+  onReassessInjury?: (charId: string) => void;
   onLearnSkill: (charId: string, skillId: string) => void;
   onEvolveSkill?: (charId: string, evolvedSkillId: string) => void;
   onRemoveNegativeSkill?: (charId: string, conditionId: string) => void;
@@ -172,6 +173,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   onRest,
   onAdvanceDay,
   onInfirmary,
+  onReassessInjury,
   onLearnSkill,
   onEvolveSkill,
   onRemoveNegativeSkill,
@@ -249,6 +251,12 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
     () => getMandatoryCareerRacesDueToday(trainer, dayNumber, epochDateKey),
     [trainer, dayNumber, epochDateKey]
   );
+  const blockingMandatoryToday = useMemo(
+    () => mandatoryDueToday.filter((d) => d.eligibility.code !== 'injured'),
+    [mandatoryDueToday]
+  );
+  const allMandatoryInjuredHold =
+    mandatoryDueToday.length > 0 && blockingMandatoryToday.length === 0;
 
   const handleCheckEvent = async () => {
     if (!activeTrainee || !onTriggerCareerEvent) return;
@@ -300,19 +308,25 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
                 type="button"
                 onClick={onAdvanceDay}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white ${
-                  mandatoryDueToday.length > 0
+                  blockingMandatoryToday.length > 0
                     ? 'bg-amber-600 hover:bg-amber-500'
                     : 'bg-emerald-600 hover:bg-emerald-500'
                 }`}
                 title={
-                  mandatoryDueToday.length > 0
-                    ? `Blocked: Mandatory career race scheduled today (${mandatoryDueToday[0].charName}: ${mandatoryDueToday[0].race.name})`
-                    : 'End today, recover Energy, reset daily caps, and advance calendar'
+                  blockingMandatoryToday.length > 0
+                    ? `Blocked: Mandatory career race scheduled today (${blockingMandatoryToday[0].charName}: ${blockingMandatoryToday[0].race.name})`
+                    : allMandatoryInjuredHold
+                      ? 'Medical Hold: advance day safely to continue recovery'
+                      : 'End today, recover Energy, reset daily caps, and advance calendar'
                 }
               >
                 <BatteryCharging className="w-3.5 h-3.5" />
                 <span>
-                  {mandatoryDueToday.length > 0 ? 'Next Day (Race Due!)' : 'Next Day'}
+                  {blockingMandatoryToday.length > 0
+                    ? 'Next Day (Race Due!)'
+                    : allMandatoryInjuredHold
+                      ? 'Next Day (Medical Rest)'
+                      : 'Next Day'}
                 </span>
               </button>
             )}
@@ -345,21 +359,29 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
 
       {/* Mandatory Career Race Day Lock Banner */}
       {mandatoryDueToday.length > 0 && (
-        <div className="rounded-2xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs ${
+          allMandatoryInjuredHold
+            ? 'border-rose-500/45 bg-rose-500/10'
+            : 'border-amber-500/50 bg-amber-500/10'
+        }`}>
           <div className="flex items-start gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${allMandatoryInjuredHold ? 'text-rose-500' : 'text-amber-500'}`} />
             <div className="space-y-0.5">
-              <div className="font-black text-amber-800 dark:text-amber-200">
-                Mandatory Career Race Day — Day Advance Locked
+              <div className={`font-black ${allMandatoryInjuredHold ? 'text-rose-800 dark:text-rose-200' : 'text-amber-800 dark:text-amber-200'}`}>
+                {allMandatoryInjuredHold
+                  ? 'Mandatory Career Race Deferred (Medical Hold)'
+                  : 'Mandatory Career Race Day — Day Advance Locked'}
               </div>
               <div className="text-[11px] text-[var(--x-text)]">
-                <strong>{mandatoryDueToday[0].charName}</strong> must compete in{' '}
+                <strong>{mandatoryDueToday[0].charName}</strong> had{' '}
                 <strong>{mandatoryDueToday[0].race.name}</strong> (
                 {getRaceGradeLabel(mandatoryDueToday[0].race.grade, mandatoryDueToday[0].race.country)} ·{' '}
                 {mandatoryDueToday[0].race.country || 'Japan'})
-                {mandatoryDueToday[0].blockedReason
-                  ? ` — Blocker: ${mandatoryDueToday[0].blockedReason}`
-                  : ' today before resting, training, or advancing the calendar.'}
+                {allMandatoryInjuredHold
+                  ? ' scheduled today, but racing is locked for recovery — Next Day / Infirmary / Wit remain available.'
+                  : mandatoryDueToday[0].blockedReason
+                    ? ` — Blocker: ${mandatoryDueToday[0].blockedReason}`
+                    : ' today before resting, training, or advancing the calendar.'}
               </div>
             </div>
           </div>
@@ -369,7 +391,11 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
               setSelectedTraineeId(mandatoryDueToday[0].charId);
               setSubTab('raceday');
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 shrink-0"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white shrink-0 ${
+              allMandatoryInjuredHold
+                ? 'bg-rose-600 hover:bg-rose-500'
+                : 'bg-amber-600 hover:bg-amber-500'
+            }`}
           >
             <Flag className="w-3.5 h-3.5" />
             <span>Go to Race Day</span>
@@ -853,11 +879,12 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           dimensions={activeRelation?.advancedDimensions as Partial<Record<RelationshipDimensionKey, number>> | undefined}
           dayNumber={dayNumber}
           dailyActions={dailyActions}
-          mandatoryDueToday={mandatoryDueToday}
+          mandatoryDueToday={blockingMandatoryToday}
           mode={subTab}
           onTrain={onTrain}
           onRest={onRest}
           onInfirmary={onInfirmary}
+          onReassessInjury={onReassessInjury}
           onLearnSkill={onLearnSkill}
           onEvolveSkill={onEvolveSkill}
           onRemoveNegativeSkill={onRemoveNegativeSkill}

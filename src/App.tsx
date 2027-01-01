@@ -238,6 +238,7 @@ import {
   performRestDay,
   performTrainingSession,
   playCraneGameSession,
+  reassessTraineeMedicalCondition,
   recordTrainerAction,
   removeNegativeSkillWithSp,
   resolveCareerEventChoice,
@@ -4853,6 +4854,14 @@ export default function App() {
           toDay: target.targetDayNumber,
           periodLabel: PERIOD_LABELS[target.targetPeriod],
         });
+        const nextTrainer =
+          target.crossedDay && prev.trainer
+            ? advanceTrainerDay(prev.trainer, target.targetDayNumber, {
+                currentDay: prev.dayNumber,
+                epochDateKey: epoch,
+                forceSkipMandatory: true,
+              })
+            : prev.trainer;
         return {
           ...prev,
           dayNumber: target.targetDayNumber,
@@ -4864,6 +4873,7 @@ export default function App() {
           posts: feedSync.posts,
           trends: feedSync.trends,
           feedLifecycle: feedSync.feedLifecycle,
+          trainer: nextTrainer,
         };
       });
       showToast(formatSimulationClock(target.targetDayNumber, target.targetHour, epoch));
@@ -4886,6 +4896,14 @@ export default function App() {
           toDay: next.dayNumber,
           periodLabel: getTimeOfDayLabel(next.timeOfDayHour),
         });
+        const nextTrainer =
+          next.crossedDay && prev.trainer
+            ? advanceTrainerDay(prev.trainer, next.dayNumber, {
+                currentDay: prev.dayNumber,
+                epochDateKey: epoch,
+                forceSkipMandatory: true,
+              })
+            : prev.trainer;
         return {
           ...prev,
           dayNumber: next.dayNumber,
@@ -4897,6 +4915,7 @@ export default function App() {
           posts: feedSync.posts,
           trends: feedSync.trends,
           feedLifecycle: feedSync.feedLifecycle,
+          trainer: nextTrainer,
         };
       });
       showToast(formatSimulationClock(next.dayNumber, next.timeOfDayHour, epoch));
@@ -4913,6 +4932,13 @@ export default function App() {
         fromDay: prev.dayNumber,
         toDay: nextDay,
       });
+      const nextTrainer = prev.trainer
+        ? advanceTrainerDay(prev.trainer, nextDay, {
+            currentDay: prev.dayNumber,
+            epochDateKey: epoch,
+            forceSkipMandatory: true,
+          })
+        : prev.trainer;
       return {
         ...prev,
         dayNumber: nextDay,
@@ -4922,6 +4948,7 @@ export default function App() {
         posts: feedSync.posts,
         trends: feedSync.trends,
         feedLifecycle: feedSync.feedLifecycle,
+        trainer: nextTrainer,
       };
     });
     checkScheduledPlanReminders(nextDay, 9);
@@ -7284,7 +7311,7 @@ export default function App() {
     const tr = currentTrainer.trainees[charId];
     if (!tr) return;
     const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
-    const gate = canPerformTrainerAction(currentTrainer, 'training', state.dayNumber, tr, epoch);
+    const gate = canPerformTrainerAction(currentTrainer, 'training', state.dayNumber, tr, epoch, stat);
     if (!gate.ok) {
       setTrainerStatusBanner(gate.reason || 'Daily training limit reached.');
       showToast(gate.code === 'mandatory-race-due' ? 'Mandatory race due today!' : (gate.reason || 'Daily training limit reached.'));
@@ -7362,7 +7389,7 @@ export default function App() {
     const currentTrainer = ensureTrainerState(state);
     const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
     const guard = canAdvanceTrainerDay(currentTrainer, state.dayNumber, epoch);
-    if (!guard.allowed) {
+    if (!guard.allowed && !guard.medicalHoldCanDefer) {
       const msg = guard.reason || 'Cannot advance day while a mandatory career race is scheduled today.';
       setTrainerStatusBanner(msg);
       showToast('Mandatory race due today!');
@@ -7377,8 +7404,8 @@ export default function App() {
     setState((prev) => {
       let nextTrainer = ensureTrainerState(prev);
       const innerGuard = canAdvanceTrainerDay(nextTrainer, prev.dayNumber, epoch);
-      if (!innerGuard.allowed) return prev;
-      if (targetTr && targetCharId) {
+      if (!innerGuard.allowed && !innerGuard.medicalHoldCanDefer) return prev;
+      if (targetTr && targetCharId && !isTraineeRetired(targetTr)) {
         const res = performRestDay(targetTr, prev.dayNumber, currentPeriod);
         restEnergyDelta = res.energyDelta;
         summary = `${res.summary} Advanced to Day ${nextDay} (daily slots reset).`;
@@ -7388,7 +7415,11 @@ export default function App() {
       nextTrainer = advanceTrainerDay(nextTrainer, nextDay, {
         currentDay: prev.dayNumber,
         epochDateKey: epoch,
+        forceSkipMandatory: Boolean(innerGuard.medicalHoldCanDefer),
       });
+      if (innerGuard.medicalHoldCanDefer) {
+        summary = `${summary} (Medical Hold: scheduled race deferred safely to protect recovery.)`;
+      }
       const restLine = targetCharId
         ? buildCharacterEventDmFallback(targetCharId, 'rest', {})
         : 'Fresh morning at Tracen Academy — all daily slots are open again.';
@@ -7428,6 +7459,31 @@ export default function App() {
 
   const handleTrainerRest = (charId: string) => {
     handleAdvanceTrainerDay(charId);
+  };
+
+  const handleReassessTraineeInjury = (charId: string) => {
+    const currentTrainer = ensureTrainerState(state);
+    const tr = currentTrainer.trainees[charId];
+    if (!tr) return;
+    const res = reassessTraineeMedicalCondition(tr, state.dayNumber);
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState(prev);
+      nextTrainer.trainees[charId] = res.trainee;
+      if (res.assessment) {
+        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+          dayNumber: prev.dayNumber,
+          period: currentPeriod,
+          speaker: 'system',
+          charId,
+          category: 'infirmary',
+          title: `Medical Reassessment: ${res.assessment.diagnosis}`,
+          text: res.note,
+        });
+      }
+      return { ...prev, trainer: nextTrainer };
+    });
+    setTrainerStatusBanner(res.note);
+    showToast('Medical condition reassessed');
   };
 
   const handleTrainerInfirmary = (charId: string) => {
@@ -8272,11 +8328,35 @@ export default function App() {
           outcome.negativeConditionAcquired
             ? `Acquired Negative Skill: ${outcome.negativeConditionAcquired.name}`
             : undefined,
+          outcome.injurySustained
+            ? `Post-Race Medical Assessment: ${outcome.injurySustained.diagnosis} (${outcome.injurySustained.severity})`
+            : undefined,
         ]
           .filter(Boolean)
           .join(' · '),
         dedupeKey: `race:${params.charId}:${prev.dayNumber}:${outcome.occurrenceKey || race.id}`,
       });
+      if (outcome.injurySustained) {
+        const injLine = buildCharacterEventDmFallback(
+          params.charId,
+          outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
+          {}
+        );
+        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+          dayNumber: prev.dayNumber,
+          simDateKey,
+          period: currentPeriod,
+          speaker: 'trainee',
+          charId: params.charId,
+          category: outcome.injurySustained.isCareerEnding ? 'retirement' : 'injury',
+          title: outcome.injurySustained.isCareerEnding
+            ? `Career-Ending Injury (Safe Retirement): ${outcome.injurySustained.diagnosis}`
+            : `Medical Hold: ${outcome.injurySustained.diagnosis}`,
+          text: injLine,
+          detail: `${outcome.injurySustained.explanation} ${outcome.injurySustained.recommendedTreatment}`,
+          dedupeKey: `race-inj:${params.charId}:${prev.dayNumber}:${outcome.injurySustained.id}`,
+        });
+      }
 
       const prevRaceRecList = Array.isArray(prev.raceRecords?.[race.id])
         ? prev.raceRecords[race.id]
@@ -8374,10 +8454,30 @@ export default function App() {
         }),
       };
     });
-    setTrainerStatusBanner(`${race.name} (${formattedGrade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`);
-    showToast(`${race.name}: #${outcome.finishPosition}!`);
-    // Only send DM on race victories to keep routine race feedback in-menu
-    if (outcome.status === 'won') {
+    setTrainerStatusBanner(
+      outcome.injurySustained
+        ? `${race.name} (${formattedGrade}): #${outcome.finishPosition}/${outcome.fieldSize} · Medical Assessment: ${outcome.injurySustained.diagnosis}`
+        : `${race.name} (${formattedGrade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`
+    );
+    showToast(
+      outcome.injurySustained
+        ? `${race.name}: #${outcome.finishPosition} · Medical Hold`
+        : `${race.name}: #${outcome.finishPosition}!`
+    );
+    // Only send DM on race victories or major medical holds
+    if (outcome.injurySustained && (outcome.injurySustained.isCareerEnding || outcome.injurySustained.severity === 'severe-injury')) {
+      const injDm = buildCharacterEventDmFallback(
+        params.charId,
+        outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
+        {}
+      );
+      dispatchTrainerEventDm({
+        charId: params.charId,
+        eventKind: outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
+        eventSummary: outcome.injurySustained.explanation,
+        immediateFallback: injDm,
+      });
+    } else if (outcome.status === 'won') {
       dispatchTrainerEventDm({
         charId: params.charId,
         eventKind: 'race-win',
@@ -9726,6 +9826,7 @@ export default function App() {
               onRest={handleTrainerRest}
               onAdvanceDay={() => handleAdvanceTrainerDay()}
               onInfirmary={handleTrainerInfirmary}
+              onReassessInjury={handleReassessTraineeInjury}
               onLearnSkill={handleTrainerLearnSkill}
               onEvolveSkill={handleTrainerEvolveSkill}
               onRemoveNegativeSkill={handleTrainerRemoveNegativeSkill}

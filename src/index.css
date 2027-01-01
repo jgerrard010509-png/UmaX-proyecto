@@ -8,6 +8,26 @@
 }
 
 @layer base {
+  :root {
+    --x-bg: #FFFFFF;
+    --x-surface: #F7F9F9;
+    --x-border: #EFF3F4;
+    --x-text: #0F1419;
+    --x-muted: #536471;
+    --x-hover: #E7E7E8;
+    --x-accent: #1D9BF0;
+  }
+
+  .dark {
+    --x-bg: #000000;
+    --x-surface: #16181C;
+    --x-border: #2F3336;
+    --x-text: #E7E9EA;
+    --x-muted: #8B98A5;
+    --x-hover: #1D1F23;
+    --x-accent: #1D9BF0;
+  }
+
   html {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

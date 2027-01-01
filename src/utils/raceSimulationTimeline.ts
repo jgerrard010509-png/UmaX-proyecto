@@ -117,6 +117,30 @@ export interface ScheduledCameraCut {
   reason?: string;
 }
 
+export type RaceTrackSection = 'homestretch' | 'turn-1' | 'backstretch' | 'final-turn';
+
+export interface TrackWorldPoint {
+  x: number; // Normalized stadium X (center = 0)
+  y: number; // Normalized stadium Y (center = 0, bottom homestretch = +Y)
+  tx: number; // Unit forward tangent X
+  ty: number; // Unit forward tangent Y
+  nx: number; // Unit outward radial normal X (inner rail -> outer rail)
+  ny: number; // Unit outward radial normal Y
+  tangentAngleDeg: number;
+  curvature: number; // 0 on straights, signed by handedness on turns
+  section: RaceTrackSection;
+  loopFraction: number; // 0..1 around closed circuit where 0 is Finish Line on homestretch
+}
+
+export interface TrackGeometryMetrics {
+  halfStraight: number; // Half length of straightaways in normalized stadium units
+  turnRadius: number; // Centerline turn radius in normalized stadium units
+  trackWidth: number; // Width from inner rail (lane 0) to outer rail (lane 1)
+  totalPerimeter: number;
+  totalLaps: number; // Total circuit fraction covered from progress=0..1 (finish always lands at loopFraction=0)
+  handedness: 'left' | 'right';
+}
+
 export interface RaceTrackProfile {
   racetrack: string;
   country: string;
@@ -131,7 +155,7 @@ export interface RaceTrackProfile {
   trackCondition: RaceConditions['trackCondition'];
   paceTempo: RaceConditions['paceTempo'];
   /**
-   * Relative visual oval geometry metrics (used by the course minimap & camera curve feel)
+   * Relative visual oval geometry metrics (shared by stage, cameras, and minimap)
    */
   cornerTightness: number; // 0.35 (sweeping Tokyo) .. 0.85 (tight Nakayama/Hanshin inner)
   isInternational: boolean;
@@ -182,6 +206,7 @@ export interface SampledRunnerFrame {
   finalPosition: number;
   marginLabel: string;
   assets: RaceRunnerAssets;
+  worldPoint: TrackWorldPoint;
 }
 
 export interface SampledRaceFrame {
@@ -200,11 +225,13 @@ export interface SampledRaceFrame {
   activeBanner: { title: string; subtitle?: string; kind: 'start' | 'skill' | 'rushed' | 'guts' | 'fade' | 'spurt' | 'finish' } | null;
   commentaryText: string;
   leaderProgress: number;
+  cameraFocusProgress: number; // Physical track focus progress of the active camera
+  trackSection: RaceTrackSection;
+  cornerBendStrength: number; // -1 (left bank) .. 0 (straight) .. +1 (right bank)
   runners: SampledRunnerFrame[]; // Sorted by liveRank ascending
   runnersByDepth: SampledRunnerFrame[]; // Sorted by lane ascending (back-to-front visual stacking)
   isFinished: boolean;
   isPhotoFinish: boolean;
-  cornerBendStrength: number; // -1 (left bank) .. 0 (straight) .. +1 (right bank)
 }
 
 const MOB_SILKS_PALETTES: Array<[string, string]> = [
@@ -373,6 +400,230 @@ function getCornerTightnessForTrack(racetrack: string): number {
     return 0.8;
   }
   return 0.6;
+}
+
+export function getTotalLapsForDistance(distanceMeters: number): number {
+  if (distanceMeters <= 1200) return 0.66;
+  if (distanceMeters <= 1400) return 0.78;
+  if (distanceMeters <= 1800) return 0.90;
+  if (distanceMeters <= 2400) return 1.06;
+  return 1.48;
+}
+
+/**
+ * Shared parametric stadium oval geometry consumed consistently by the 2.5D stage,
+ * broadcast cameras, and live course minimap.
+ *
+ * Coordinate convention (normalized units centered at (0,0)):
+ *   - Bottom homestretch sits at y = +turnRadius; Finish Line is strictly at x = 0, y = +turnRadius (loopFraction = 0).
+ *   - Left-handed (CCW): moves +x along homestretch -> Turn 1 (right arc) -> Backstretch (-x) -> Final Turn (left arc) -> Finish.
+ *   - Right-handed (CW): mirrors X so runners move -x along homestretch -> Turn 1 (left arc) -> Backstretch (+x) -> Final Turn (right arc) -> Finish.
+ */
+export function getTrackGeometryMetrics(track: Pick<RaceTrackProfile, 'distanceMeters' | 'cornerTightness' | 'handedness'>): TrackGeometryMetrics {
+  const turnRadius = clamp(25 - track.cornerTightness * 4.5, 20, 26);
+  const halfStraight = clamp(34 + (1 - track.cornerTightness) * 14, 34, 46);
+  const trackWidth = 10.5;
+  const totalPerimeter = 4 * halfStraight + 2 * Math.PI * turnRadius;
+  const totalLaps = getTotalLapsForDistance(track.distanceMeters);
+  return {
+    halfStraight,
+    turnRadius,
+    trackWidth,
+    totalPerimeter,
+    totalLaps,
+    handedness: track.handedness,
+  };
+}
+
+export function getTrackPointAndTangent(
+  track: Pick<RaceTrackProfile, 'distanceMeters' | 'cornerTightness' | 'handedness'>,
+  progress: number,
+  lane = 0.5
+): TrackWorldPoint {
+  const m = getTrackGeometryMetrics(track);
+  const { halfStraight, turnRadius, trackWidth, totalPerimeter, totalLaps } = m;
+  const rawLoop = (progress - 1.0) * totalLaps;
+  const loopFraction = ((rawLoop % 1) + 1) % 1;
+  const s = loopFraction * totalPerimeter;
+
+  const seg1End = halfStraight; // 2nd half of homestretch
+  const arcLen = Math.PI * turnRadius;
+  const seg2End = seg1End + arcLen; // turn-1 (right semicircle in CCW)
+  const seg3End = seg2End + 2 * halfStraight; // backstretch
+  const seg4End = seg3End + arcLen; // final-turn (left semicircle in CCW)
+
+  let cx = 0;
+  let cy = turnRadius;
+  let tx = 1;
+  let ty = 0;
+  let nx = 0;
+  let ny = 1;
+  let curvature = 0;
+  let section: RaceTrackSection = 'homestretch';
+
+  if (s < seg1End) {
+    cx = s;
+    cy = turnRadius;
+    tx = 1;
+    ty = 0;
+    nx = 0;
+    ny = 1;
+    curvature = 0;
+    section = 'homestretch';
+  } else if (s < seg2End) {
+    const u = (s - seg1End) / arcLen;
+    const phi = Math.PI * 0.5 - u * Math.PI;
+    cx = halfStraight + turnRadius * Math.cos(phi);
+    cy = turnRadius * Math.sin(phi);
+    tx = Math.sin(phi);
+    ty = -Math.cos(phi);
+    nx = Math.cos(phi);
+    ny = Math.sin(phi);
+    curvature = -track.cornerTightness;
+    section = 'turn-1';
+  } else if (s < seg3End) {
+    const u = s - seg2End;
+    cx = halfStraight - u;
+    cy = -turnRadius;
+    tx = -1;
+    ty = 0;
+    nx = 0;
+    ny = -1;
+    curvature = 0;
+    section = 'backstretch';
+  } else if (s < seg4End) {
+    const u = (s - seg3End) / arcLen;
+    const phi = -Math.PI * 0.5 - u * Math.PI;
+    cx = -halfStraight + turnRadius * Math.cos(phi);
+    cy = turnRadius * Math.sin(phi);
+    tx = Math.sin(phi);
+    ty = -Math.cos(phi);
+    nx = Math.cos(phi);
+    ny = Math.sin(phi);
+    curvature = -track.cornerTightness;
+    section = 'final-turn';
+  } else {
+    const u = s - seg4End;
+    cx = -halfStraight + u;
+    cy = turnRadius;
+    tx = 1;
+    ty = 0;
+    nx = 0;
+    ny = 1;
+    curvature = 0;
+    section = 'homestretch';
+  }
+
+  // Mirror X for clockwise (right-handed) racetracks
+  if (track.handedness === 'right') {
+    cx = -cx;
+    tx = -tx;
+    nx = -nx;
+    curvature = -curvature;
+  }
+
+  const lateralOffset = (clamp(lane, -0.25, 1.25) - 0.5) * trackWidth;
+  const x = cx + nx * lateralOffset;
+  const y = cy + ny * lateralOffset;
+  const tangentAngleDeg = (Math.atan2(ty, tx) * 180) / Math.PI;
+
+  return {
+    x,
+    y,
+    tx,
+    ty,
+    nx,
+    ny,
+    tangentAngleDeg,
+    curvature,
+    section,
+    loopFraction,
+  };
+}
+
+/**
+ * Generates closed stadium polygon points for a constant lane (0 = inner rail, 0.5 = centerline, 1 = outer rail).
+ */
+export function getStadiumOutlinePoints(
+  track: Pick<RaceTrackProfile, 'distanceMeters' | 'cornerTightness' | 'handedness'>,
+  lane = 0.5,
+  steps = 72
+): Array<{ x: number; y: number }> {
+  const m = getTrackGeometryMetrics(track);
+  const pts: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < steps; i++) {
+    const loopFrac = i / steps;
+    // Invert progress formula so loopFrac maps evenly across [0, 1)
+    const pseudoProgress = 1.0 + loopFrac / Math.max(0.1, m.totalLaps);
+    const pt = getTrackPointAndTangent(track, pseudoProgress, lane);
+    pts.push({ x: pt.x, y: pt.y });
+  }
+  return pts;
+}
+
+export function computeCameraFocusProgress(
+  cameraAngle: RaceCameraAngle,
+  leaderProgress: number,
+  focusRunnerProgress: number
+): number {
+  switch (cameraAngle) {
+    case 'gate':
+      return 0;
+    case 'finish':
+      return 1;
+    case 'closeup':
+      return clamp(focusRunnerProgress, 0, 1.06);
+    case 'front':
+      // Retreating broadcast vehicle positioned just ahead of the leader
+      return clamp(leaderProgress + 0.055, 0.05, 1.06);
+    case 'wide':
+      return clamp(leaderProgress - 0.045, 0, 1.02);
+    case 'corner':
+    case 'stretch':
+    case 'side':
+    default:
+      return clamp(leaderProgress - 0.015, 0, 1.04);
+  }
+}
+
+/**
+ * Determines whether the fixed physical Finish Line (progress = 1.0) lies inside
+ * the active camera's visible frustum, and returns its projected screen X% (or depth for front cam).
+ */
+export function isFinishLineInCameraFrame(
+  cameraAngle: RaceCameraAngle,
+  leaderProgress: number,
+  focusRunnerProgress = leaderProgress
+): { visible: boolean; screenXPct: number; depth?: number } {
+  if (cameraAngle === 'gate') {
+    return { visible: false, screenXPct: 999 };
+  }
+  if (cameraAngle === 'finish') {
+    return { visible: true, screenXPct: 76 };
+  }
+  if (cameraAngle === 'front') {
+    const delta = 1.0 - leaderProgress;
+    // Visible only once the leader approaches within the final 16% of the race and hasn't galloped far past
+    const visible = leaderProgress >= 0.84 && leaderProgress <= 1.035;
+    const depth = clamp(1 - (delta + 0.035) * 4.8, 0, 1);
+    return { visible, screenXPct: 50, depth };
+  }
+  if (cameraAngle === 'closeup') {
+    const screenXPct = 52 + (1.0 - focusRunnerProgress) * 580;
+    return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
+  }
+  if (cameraAngle === 'wide') {
+    const screenXPct = 84 + (1.0 - leaderProgress) * 440;
+    return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
+  }
+  if (cameraAngle === 'corner') {
+    const screenXPct = 78 + (1.0 - leaderProgress) * 460;
+    return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
+  }
+  const stretchSpread = cameraAngle === 'stretch' ? 490 : 455;
+  const leaderScreenX = cameraAngle === 'stretch' ? 78 : 75;
+  const screenXPct = leaderScreenX + (1.0 - leaderProgress) * stretchSpread;
+  return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
 }
 
 function resolveSkillMetadata(rawName: string): {
@@ -930,17 +1181,6 @@ export function sampleRaceFrame(
   const activeSkillCue =
     plan.skillCues.find((c) => t >= c.startTime && t <= c.endTime) || null;
 
-  // Determine subtle banking curvature on corner phases reflecting real track handedness!
-  const bendMag =
-    phase === 'corner'
-      ? 0.9
-      : phase === 'late-corner'
-        ? 0.65
-        : phase === 'middle'
-          ? 0.15
-          : 0;
-  const cornerBendStrength = bendMag * (plan.track.handedness === 'left' ? -1 : 1) * plan.track.cornerTightness;
-
   const dtLook = 0.01;
   const sampledRaw = plan.participants.map((p) => {
     const progress = computeRunnerProgressAtTime(plan, p, t);
@@ -1036,6 +1276,8 @@ export function sampleRaceFrame(
         ? item.plan.stridePhase
         : item.plan.stridePhase + elapsedSeconds * item.plan.strideFreqHz * Math.PI * 2 * (0.7 + item.speedNormalized * 0.3);
 
+    const worldPoint = getTrackPointAndTangent(plan.track, item.progress, item.lane);
+
     return {
       runnerId: item.plan.runnerId,
       gateNumber: item.plan.gateNumber,
@@ -1059,14 +1301,35 @@ export function sampleRaceFrame(
       finalPosition: item.plan.finishPosition,
       marginLabel: item.plan.marginLabel,
       assets: item.plan.assets,
+      worldPoint,
     };
   });
 
   const runnersByDepth = [...runners].sort((a, b) => a.lane - b.lane);
-  const leaderProgress = clamp(runners[0]?.progress ?? 0, 0, 1);
+  const leaderProgress = clamp(runners[0]?.progress ?? 0, 0, 1.07);
+  const focusRunnerId = activeCut.focusRunnerId || plan.playerRunnerId;
+  const focusRunnerProgress =
+    runners.find((r) => r.runnerId === focusRunnerId)?.progress ?? leaderProgress;
+  const cameraFocusProgress = computeCameraFocusProgress(
+    cameraAngle,
+    leaderProgress,
+    focusRunnerProgress
+  );
+  const focusWorld = getTrackPointAndTangent(plan.track, cameraFocusProgress, 0.5);
+  const trackSection: RaceTrackSection = focusWorld.section;
+  // Blend actual parametric turn curvature with camera-angle corner presentation
+  const signedHand = plan.track.handedness === 'left' ? -1 : 1;
+  const rawCurvature = focusWorld.curvature;
+  const cornerBendStrength =
+    cameraAngle === 'corner'
+      ? Math.abs(rawCurvature) > 0.05
+        ? rawCurvature
+        : signedHand * plan.track.cornerTightness * 0.85
+      : rawCurvature;
+
   const distanceCoveredMeters = Math.min(
     plan.track.distanceMeters,
-    Math.round(leaderProgress * plan.track.distanceMeters)
+    Math.round(clamp(leaderProgress, 0, 1) * plan.track.distanceMeters)
   );
   const distanceRemainingMeters = Math.max(0, plan.track.distanceMeters - distanceCoveredMeters);
 
@@ -1115,11 +1378,13 @@ export function sampleRaceFrame(
     cameraAngle,
     cameraLabel,
     cameraProgress,
-    focusRunnerId: activeCut.focusRunnerId || plan.playerRunnerId,
+    focusRunnerId,
     activeSkillCue,
     activeBanner,
     commentaryText: commentary?.text || '',
     leaderProgress,
+    cameraFocusProgress,
+    trackSection,
     runners,
     runnersByDepth,
     isFinished: t >= 1,

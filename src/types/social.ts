@@ -651,6 +651,29 @@ export type InjurySeverity =
   | 'critical-injury'
   | 'career-ending';
 
+export interface RaceInjuryAssessment {
+  id: string;
+  conditionId: NegativeConditionId;
+  diagnosis: string;
+  severity: 'minor-injury' | 'moderate-injury' | 'severe-injury' | 'career-ending';
+  occurredDay: number;
+  raceId?: string;
+  raceName?: string;
+  explanation: string;
+  recommendedTreatment: string;
+  trainingGuidance: string;
+  estimatedRecoveryDays: number;
+  recoveryDaysRemaining: number;
+  recoveryProgressDays: number;
+  lastReassessedDay?: number;
+  reassessmentNote?: string;
+  inInfirmary?: boolean;
+  cleared?: boolean;
+  clearedDay?: number;
+  isCareerEnding: boolean;
+  recordedAt: string;
+}
+
 export type TraineeCareerStatus =
   | 'active'
   | 'injured-sidelined'
@@ -781,6 +804,10 @@ export interface TraineeRecord {
   overseasTrip?: OverseasTripState | null;
   internationalInvitations?: InternationalInvitation[];
   claimedObjectiveIds?: string[];
+  // Race Injuries & Medical Recovery (optional & backward-compatible)
+  activeInjuryAssessment?: RaceInjuryAssessment | null;
+  raceInjuryHistory?: RaceInjuryAssessment[];
+  lastInjuryRaceDay?: number;
 }
 
 export interface RaceHistoryRecord {
@@ -820,6 +847,7 @@ export interface RaceHistoryRecord {
   scoreBreakdown?: Array<{ label: string; value: number }>;
   milestoneTag?: string;
   negativeConditionAcquired?: TraineeActiveCondition;
+  injurySustained?: RaceInjuryAssessment;
   encounteredRivalIds?: string[];
   completedObjectiveTitles?: string[];
   recordedAt: string;
@@ -1196,6 +1224,8 @@ export interface RaceDayOutcome {
   milestoneTag?: string;
   purseDisplay?: string;
   negativeConditionAcquired?: TraineeActiveCondition;
+  injurySustained?: RaceInjuryAssessment;
+  completedObjectiveTitles?: string[];
   encounteredRivalIds?: string[];
 }
 

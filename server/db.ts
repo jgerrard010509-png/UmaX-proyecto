@@ -1721,6 +1721,35 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
       const mergedOverseasTrip =
         iTr.overseasTrip !== undefined ? iTr.overseasTrip : bTr.overseasTrip ?? null;
 
+      // Union raceInjuryHistory by id (prefer cleared or more recent reassessment)
+      const injHistMap = new Map<string, NonNullable<typeof bTr.raceInjuryHistory>[number]>();
+      for (const inj of bTr.raceInjuryHistory || []) {
+        if (inj?.id) injHistMap.set(inj.id, inj);
+      }
+      for (const inj of iTr.raceInjuryHistory || []) {
+        if (!inj?.id) continue;
+        const prevInj = injHistMap.get(inj.id);
+        if (!prevInj || inj.cleared || (inj.recoveryProgressDays || 0) >= (prevInj.recoveryProgressDays || 0)) {
+          injHistMap.set(inj.id, inj);
+        }
+      }
+      const mergedInjuryHistory = Array.from(injHistMap.values())
+        .sort((a, b) => Date.parse(b.recordedAt || '') - Date.parse(a.recordedAt || ''))
+        .slice(0, 40);
+      const rawMergedActiveAssessment =
+        iTr.activeInjuryAssessment !== undefined
+          ? iTr.activeInjuryAssessment
+          : bTr.activeInjuryAssessment ?? null;
+      const mergedActiveAssessment =
+        rawMergedActiveAssessment &&
+        injHistMap.get(rawMergedActiveAssessment.id)?.cleared
+          ? null
+          : rawMergedActiveAssessment;
+      const mergedLastInjuryDay =
+        typeof iTr.lastInjuryRaceDay === 'number' || typeof bTr.lastInjuryRaceDay === 'number'
+          ? Math.max(bTr.lastInjuryRaceDay ?? 0, iTr.lastInjuryRaceDay ?? 0)
+          : undefined;
+
       mergedTrainees[tid] = {
         ...bTr,
         ...iTr,
@@ -1762,6 +1791,9 @@ function mergeUniverseStateNonDestructively(existing: WorldState, incoming: Worl
         currentLocationCountry: mergedOverseasTrip?.active
           ? mergedOverseasTrip.country
           : iTr.currentLocationCountry || bTr.currentLocationCountry || 'Japan',
+        activeInjuryAssessment: mergedActiveAssessment,
+        raceInjuryHistory: mergedInjuryHistory,
+        lastInjuryRaceDay: mergedLastInjuryDay,
       };
     }
 

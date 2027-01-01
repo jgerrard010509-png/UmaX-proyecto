@@ -94,6 +94,7 @@ import type {
   RaceConditions,
   RaceDayOutcome,
   RaceHistoryRecord,
+  RaceInjuryAssessment,
   RomanticRouteProgress,
   SavedPaddockCall,
   ScenarioId,
@@ -609,10 +610,15 @@ export function canVisitInfirmary(trainee: TraineeRecord | undefined): { ok: boo
   if (isTraineeRetired(trainee)) {
     return { ok: false, reason: 'This trainee has completed her active racing career.' };
   }
+  const hasActiveAssessment = Boolean(
+    trainee.activeInjuryAssessment &&
+      !trainee.activeInjuryAssessment.cleared &&
+      !trainee.activeInjuryAssessment.isCareerEnding
+  );
   const medicalConditions = (trainee.activeConditions || []).filter(
     (c) => (c.isMedicalCondition !== false || isNegativeRaceCondition(c)) && !c.isCareerEnding
   );
-  if (medicalConditions.length === 0) {
+  if (!hasActiveAssessment && medicalConditions.length === 0) {
     return {
       ok: false,
       reason: 'No active injury or negative condition — normal fatigue is recovered with a Rest Day or Outing.',
@@ -700,16 +706,18 @@ export function canPerformTrainerAction(
   action: TrainerActionKind,
   dayNumber: number,
   trainee?: TraineeRecord,
-  epochDateKey?: string
+  epochDateKey?: string,
+  stat?: TrainingStatKey
 ): { ok: boolean; code: TrainerActionBlockCode; reason?: string; daily: DailyActionState } {
   const daily = getDailyActionState(trainer, dayNumber);
   if (epochDateKey && (action === 'training' || action === 'rest')) {
     const dueRaces = getMandatoryCareerRacesDueToday(trainer, dayNumber, epochDateKey);
-    if (dueRaces.length > 0) {
+    const blockingDueRaces = dueRaces.filter((d) => d.eligibility.code !== 'injured');
+    if (blockingDueRaces.length > 0) {
       return {
         ok: false,
         code: 'mandatory-race-due',
-        reason: formatMandatoryRaceBlockMessage(dueRaces),
+        reason: formatMandatoryRaceBlockMessage(blockingDueRaces),
         daily,
       };
     }
@@ -750,11 +758,14 @@ export function canPerformTrainerAction(
         daily,
       };
     }
-    if (trainee && trainee.activeConditions.some((c) => c.blocksRacing)) {
+    if (trainee && getTraineeInjuryStatus(trainee).blocksRacing) {
+      const inj = getTraineeInjuryStatus(trainee);
       return {
         ok: false,
         code: 'injured',
-        reason: 'Medical hold: treat her injury in the Infirmary before entering a race.',
+        reason: inj.diagnosis
+          ? `Medical hold (${inj.diagnosis}): recovery required before entering a race.`
+          : 'Medical hold: treat her injury in the Infirmary before entering a race.',
         daily,
       };
     }
@@ -769,7 +780,17 @@ export function canPerformTrainerAction(
     return { ok: true, code: 'ok', daily };
   }
   if (action === 'training' && trainee) {
-    if (trainee.activeConditions.some((c) => c.blocksTraining)) {
+    if (stat) {
+      const injuryRule = canTrainStatWhileInjured(trainee, stat);
+      if (!injuryRule.ok) {
+        return {
+          ok: false,
+          code: 'injured',
+          reason: injuryRule.reason || 'Medical hold: active injury restricts this drill until recovery progresses.',
+          daily,
+        };
+      }
+    } else if (trainee.activeConditions.some((c) => c.blocksTraining) && !trainee.activeInjuryAssessment) {
       return {
         ok: false,
         code: 'injured',
@@ -777,11 +798,11 @@ export function canPerformTrainerAction(
         daily,
       };
     }
-    if (trainee.energy <= 0) {
+    if (trainee.energy <= 0 && stat !== 'wit') {
       return {
         ok: false,
         code: 'energy-depleted',
-        reason: 'Energy is depleted (0%). Take a Rest Day or Outing before normal training.',
+        reason: 'Energy is depleted (0%). Take a Rest Day, Outing, or light Wit study before physical training.',
         daily,
       };
     }
@@ -1021,22 +1042,24 @@ export function canAdvanceTrainerDay(
   trainer: TrainerState,
   currentDay: number,
   epochDateKey?: string
-): { allowed: boolean; reason?: string; dueRaces: MandatoryRaceDueInfo[] } {
+): { allowed: boolean; reason?: string; dueRaces: MandatoryRaceDueInfo[]; medicalHoldCanDefer?: boolean } {
   const dueRaces = getMandatoryCareerRacesDueToday(trainer, currentDay, epochDateKey);
   if (dueRaces.length === 0) {
-    return { allowed: true, dueRaces: [] };
+    return { allowed: true, dueRaces: [], medicalHoldCanDefer: false };
   }
+  const medicalHoldCanDefer = dueRaces.every((d) => d.eligibility.code === 'injured');
   return {
     allowed: false,
     reason: formatMandatoryRaceBlockMessage(dueRaces),
     dueRaces,
+    medicalHoldCanDefer,
   };
 }
 
 /**
- * Advances every trainee's temporary buffs/debuffs (e.g. Shrine Omikuji) and
- * resets daily action slots when a Rest Day moves the calendar to nextDay.
- * Ongoing untreated injuries are strictly preserved across day changes.
+ * Advances every trainee's temporary buffs/debuffs (e.g. Shrine Omikuji),
+ * ticks down medical recovery across calendar days, and resets daily action slots
+ * when advancing to nextDay. Ongoing untreated legacy injuries persist until cleared.
  */
 export function advanceTrainerDay(
   trainer: TrainerState,
@@ -1046,7 +1069,7 @@ export function advanceTrainerDay(
   if (options?.epochDateKey && !options.forceSkipMandatory) {
     const checkDay = options.currentDay ?? Math.max(1, nextDay - 1);
     const guard = canAdvanceTrainerDay(trainer, checkDay, options.epochDateKey);
-    if (!guard.allowed) {
+    if (!guard.allowed && !guard.medicalHoldCanDefer) {
       throw new Error(guard.reason || 'Cannot advance day while a mandatory career race is due today.');
     }
   }
@@ -1058,18 +1081,82 @@ export function advanceTrainerDay(
     const nextTempEffects = (tr.tempEffects || [])
       .map((eff) => ({ ...eff, daysRemaining: eff.daysRemaining - 1 }))
       .filter((eff) => eff.daysRemaining > 0);
+
+    let nextAssessment: RaceInjuryAssessment | null | undefined = tr.activeInjuryAssessment || null;
+    let nextInjuryHistory = Array.isArray(tr.raceInjuryHistory) ? [...tr.raceInjuryHistory] : [];
+    let injuryClearedToday: RaceInjuryAssessment | null = null;
+
+    if (nextAssessment && !nextAssessment.cleared && !nextAssessment.isCareerEnding) {
+      const step = nextAssessment.inInfirmary ? 2 : 1;
+      const remainingDays = Math.max(0, nextAssessment.recoveryDaysRemaining - step);
+      const nextProgress = Math.min(
+        nextAssessment.estimatedRecoveryDays,
+        nextAssessment.recoveryProgressDays + step
+      );
+      if (remainingDays <= 0) {
+        const clearedRecord: RaceInjuryAssessment = {
+          ...nextAssessment,
+          recoveryDaysRemaining: 0,
+          recoveryProgressDays: nextAssessment.estimatedRecoveryDays,
+          cleared: true,
+          clearedDay: nextDay,
+          reassessmentNote: `Medical hold cleared on Day ${nextDay} following full recovery.`,
+        };
+        injuryClearedToday = clearedRecord;
+        nextAssessment = null;
+        nextInjuryHistory = nextInjuryHistory.map((item) =>
+          item.id === clearedRecord.id ? clearedRecord : item
+        );
+      } else {
+        nextAssessment = {
+          ...nextAssessment,
+          recoveryDaysRemaining: remainingDays,
+          recoveryProgressDays: nextProgress,
+        };
+        nextInjuryHistory = nextInjuryHistory.map((item) =>
+          item.id === nextAssessment!.id ? nextAssessment! : item
+        );
+      }
+    }
+
     const nextConditions = (tr.activeConditions || [])
-      .map((c) =>
-        c.inInfirmary && !c.isCareerEnding
-          ? { ...c, recoveryDaysRemaining: Math.max(0, c.recoveryDaysRemaining - 1) }
-          : c
-      )
-      .filter((c) => !(c.inInfirmary && !c.isCareerEnding && c.recoveryDaysRemaining <= 0));
+      .map((c) => {
+        if (c.isCareerEnding) return c;
+        if (injuryClearedToday && c.name === injuryClearedToday.diagnosis) {
+          return { ...c, recoveryDaysRemaining: 0 };
+        }
+        if (nextAssessment && c.name === nextAssessment.diagnosis) {
+          return { ...c, recoveryDaysRemaining: nextAssessment.recoveryDaysRemaining };
+        }
+        if (c.inInfirmary) {
+          return { ...c, recoveryDaysRemaining: Math.max(0, c.recoveryDaysRemaining - 1) };
+        }
+        return c;
+      })
+      .filter((c) => {
+        if (injuryClearedToday && c.name === injuryClearedToday.diagnosis) return false;
+        if (c.inInfirmary && !c.isCareerEnding && c.recoveryDaysRemaining <= 0) return false;
+        return true;
+      });
 
     // Tick active overseas trip acclimation & guard against premature forced return
     let nextTrip: OverseasTripState | null | undefined = tr.overseasTrip;
     let nextLocation = tr.currentLocationCountry || 'Japan';
     let nextHistory = tr.history;
+    if (injuryClearedToday) {
+      nextHistory = appendHistory(
+        { ...tr, history: nextHistory },
+        {
+          id: makeId('tr-recov'),
+          dayNumber: nextDay,
+          period: 'morning',
+          kind: 'infirmary',
+          title: `Recovered from Injury: ${injuryClearedToday.diagnosis}`,
+          summary: `${injuryClearedToday.diagnosis} has fully healed and medical clearance for racing is restored.`,
+          createdAt: new Date().toISOString(),
+        }
+      );
+    }
     if (nextTrip && nextTrip.active) {
       const nextAcclimation = Math.min(100, (nextTrip.acclimationLevel || 0) + 25);
       if (nextDay >= nextTrip.returnDay) {
@@ -1118,15 +1205,18 @@ export function advanceTrainerDay(
           });
           nextTrip = null;
           nextLocation = 'Japan';
-          nextHistory = appendHistory(tr, {
-            id: makeId('tr-ret-jp'),
-            dayNumber: nextDay,
-            period: 'morning',
-            kind: 'travel',
-            title: `Returned from ${tripCountry}`,
-            summary: `Completed the overseas campaign in ${tripCountry} and returned safely to Tracen Academy. "${returnLine}"`,
-            createdAt: new Date().toISOString(),
-          });
+          nextHistory = appendHistory(
+            { ...tr, history: nextHistory },
+            {
+              id: makeId('tr-ret-jp'),
+              dayNumber: nextDay,
+              period: 'morning',
+              kind: 'travel',
+              title: `Returned from ${tripCountry}`,
+              summary: `Completed the overseas campaign in ${tripCountry} and returned safely to Tracen Academy. "${returnLine}"`,
+              createdAt: new Date().toISOString(),
+            }
+          );
         }
       } else {
         nextTrip = {
@@ -1140,10 +1230,13 @@ export function advanceTrainerDay(
       ...tr,
       tempEffects: nextTempEffects,
       activeConditions: nextConditions,
+      activeInjuryAssessment: nextAssessment,
+      raceInjuryHistory: nextInjuryHistory,
       careerStatus:
         isTraineeRetired(tr)
           ? tr.careerStatus
-          : nextConditions.some((c) => c.blocksTraining || c.blocksRacing)
+          : nextConditions.some((c) => c.blocksTraining || c.blocksRacing) ||
+              Boolean(nextAssessment && !nextAssessment.cleared)
             ? 'injured-sidelined'
             : 'active',
       overseasTrip: nextTrip,
@@ -1376,6 +1469,9 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
     internationalInvitations: Array.isArray(tr.internationalInvitations)
       ? tr.internationalInvitations
       : [],
+    activeInjuryAssessment: tr.activeInjuryAssessment ?? null,
+    raceInjuryHistory: Array.isArray(tr.raceInjuryHistory) ? tr.raceInjuryHistory : [],
+    lastInjuryRaceDay: typeof tr.lastInjuryRaceDay === 'number' ? tr.lastInjuryRaceDay : undefined,
   };
 }
 
@@ -2150,11 +2246,383 @@ export function evaluateRecruitmentAttempt(
   };
 }
 
+export interface TraineeInjuryStatus {
+  hasInjury: boolean;
+  isRetiredByInjury: boolean;
+  severity: RaceInjuryAssessment['severity'] | null;
+  diagnosis?: string;
+  blocksRacing: boolean;
+  blocksPhysicalTraining: boolean;
+  recoveryDaysRemaining: number;
+  estimatedRecoveryDays: number;
+  assessment: RaceInjuryAssessment | null;
+}
+
+export function getTraineeInjuryStatus(trainee: TraineeRecord | undefined): TraineeInjuryStatus {
+  if (!trainee) {
+    return {
+      hasInjury: false,
+      isRetiredByInjury: false,
+      severity: null,
+      blocksRacing: false,
+      blocksPhysicalTraining: false,
+      recoveryDaysRemaining: 0,
+      estimatedRecoveryDays: 0,
+      assessment: null,
+    };
+  }
+  const assessment =
+    trainee.activeInjuryAssessment && !trainee.activeInjuryAssessment.cleared
+      ? trainee.activeInjuryAssessment
+      : null;
+  const legacyInjuryCond = (trainee.activeConditions || []).find(
+    (c) => c.isCareerEnding || c.blocksRacing || c.blocksTraining || c.id === 'minor-strain'
+  );
+  const isRetiredByInjury =
+    trainee.careerStatus === 'retired-injury' ||
+    Boolean(assessment?.isCareerEnding) ||
+    Boolean(legacyInjuryCond?.isCareerEnding);
+
+  if (assessment) {
+    return {
+      hasInjury: true,
+      isRetiredByInjury,
+      severity: assessment.severity,
+      diagnosis: assessment.diagnosis,
+      blocksRacing: true,
+      blocksPhysicalTraining:
+        assessment.severity === 'severe-injury' || assessment.severity === 'career-ending',
+      recoveryDaysRemaining: assessment.recoveryDaysRemaining,
+      estimatedRecoveryDays: assessment.estimatedRecoveryDays,
+      assessment,
+    };
+  }
+
+  if (legacyInjuryCond) {
+    const sev: RaceInjuryAssessment['severity'] = legacyInjuryCond.isCareerEnding
+      ? 'career-ending'
+      : legacyInjuryCond.injurySeverity === 'severe-injury'
+        ? 'severe-injury'
+        : legacyInjuryCond.injurySeverity === 'moderate-injury'
+          ? 'moderate-injury'
+          : 'minor-injury';
+    return {
+      hasInjury: true,
+      isRetiredByInjury,
+      severity: sev,
+      diagnosis: legacyInjuryCond.name,
+      blocksRacing: Boolean(legacyInjuryCond.blocksRacing || isRetiredByInjury),
+      blocksPhysicalTraining: Boolean(legacyInjuryCond.blocksTraining || sev === 'severe-injury' || isRetiredByInjury),
+      recoveryDaysRemaining: Math.max(0, legacyInjuryCond.recoveryDaysRemaining || 0),
+      estimatedRecoveryDays: Math.max(1, legacyInjuryCond.recoveryDaysRemaining || 2),
+      assessment: null,
+    };
+  }
+
+  return {
+    hasInjury: false,
+    isRetiredByInjury,
+    severity: null,
+    blocksRacing: false,
+    blocksPhysicalTraining: false,
+    recoveryDaysRemaining: 0,
+    estimatedRecoveryDays: 0,
+    assessment: null,
+  };
+}
+
+export function canTrainStatWhileInjured(
+  trainee: TraineeRecord,
+  stat: TrainingStatKey
+): {
+  ok: boolean;
+  extraEnergyCost: number;
+  failurePenalty: number;
+  warning?: string;
+  reason?: string;
+} {
+  if (isTraineeRetired(trainee)) {
+    return {
+      ok: false,
+      extraEnergyCost: 0,
+      failurePenalty: 0,
+      reason: 'This Umamusume has retired or completed her active racing career.',
+    };
+  }
+  const inj = getTraineeInjuryStatus(trainee);
+  if (!inj.hasInjury) {
+    return { ok: true, extraEnergyCost: 0, failurePenalty: 0 };
+  }
+  if (stat === 'wit') {
+    return {
+      ok: true,
+      extraEnergyCost: 0,
+      failurePenalty: 0,
+      warning: 'Safe during recovery: Wit study focuses on tactics and race film without physical strain.',
+    };
+  }
+  if (inj.blocksPhysicalTraining || inj.severity === 'severe-injury') {
+    return {
+      ok: false,
+      extraEnergyCost: 0,
+      failurePenalty: 0,
+      reason: `Medical Hold (${inj.diagnosis || 'Severe Injury'}): physical track drills are paused for safety. Wit study, Infirmary visits, and Rest Days remain open.`,
+    };
+  }
+  if (inj.severity === 'moderate-injury') {
+    return {
+      ok: true,
+      extraEnergyCost: 14,
+      failurePenalty: 15,
+      warning: `Moderate Injury Caution (${inj.diagnosis || 'Injury'}): +14 extra Energy cost & +15% failure risk. Wit study is safer.`,
+    };
+  }
+  return {
+    ok: true,
+    extraEnergyCost: 8,
+    failurePenalty: 8,
+    warning: `Minor Injury Caution (${inj.diagnosis || 'Minor Strain'}): +8 extra Energy cost & +8% failure risk. Wit study is gentler.`,
+  };
+}
+
+export function evaluatePostRaceInjury(params: {
+  trainee: TraineeRecord;
+  race: RaceEvent;
+  conditions: RaceConditions;
+  distMeters: number;
+  staminaSufficient: boolean;
+  rushedPenalty: boolean;
+  dayNumber: number;
+  rng: () => number;
+  nowIso: string;
+}): RaceInjuryAssessment | null {
+  const {
+    trainee,
+    race,
+    conditions,
+    distMeters,
+    staminaSufficient,
+    rushedPenalty,
+    dayNumber,
+    rng,
+    nowIso,
+  } = params;
+
+  if (race.grade === 'Debut') return null;
+  if (isTraineeRetired(trainee)) return null;
+  if (getTraineeInjuryStatus(trainee).hasInjury) return null;
+  if (typeof trainee.lastInjuryRaceDay === 'number' && dayNumber - trainee.lastInjuryRaceDay < 6) {
+    return null;
+  }
+
+  let chance = 0.004;
+  if (trainee.energy < 40) chance += (40 - trainee.energy) * 0.0022;
+  if (conditions.trackCondition === 'Heavy') chance += 0.028;
+  else if (conditions.trackCondition === 'Soft') chance += 0.012;
+  if (!staminaSufficient) chance += 0.024;
+  if (rushedPenalty) chance += 0.015;
+  if (distMeters >= 2400) chance += 0.008;
+  if ((trainee.consecutiveTrainings || 0) >= 3) chance += 0.01;
+  chance = clamp(chance, 0, 0.18);
+
+  if (rng() >= chance) {
+    return null;
+  }
+
+  const severityRoll = rng();
+  const isCareerEnding =
+    trainee.energy <= 15 &&
+    !staminaSufficient &&
+    (trainee.consecutiveTrainings || 0) >= 3 &&
+    severityRoll < 0.025;
+
+  const severity: RaceInjuryAssessment['severity'] = isCareerEnding
+    ? 'career-ending'
+    : severityRoll < 0.62
+      ? 'minor-injury'
+      : severityRoll < 0.9
+        ? 'moderate-injury'
+        : 'severe-injury';
+
+  const char = getCharacterById(trainee.charId);
+  const charName = char?.name || trainee.charId;
+  const factors: string[] = [];
+  if (trainee.energy < 40) factors.push(`low starting energy (${trainee.energy}/100)`);
+  if (conditions.trackCondition === 'Heavy' || conditions.trackCondition === 'Soft') {
+    factors.push(`${conditions.trackCondition.toLowerCase()} ${race.surface.toLowerCase()} footing`);
+  }
+  if (!staminaSufficient) factors.push('late-race stamina exhaustion');
+  if (rushedPenalty) factors.push('early-race tension (Rushed)');
+  if (distMeters >= 2400) factors.push(`long-distance load (${race.distance})`);
+  const factorSummary = factors.length > 0 ? factors.join(', ') : 'intense race-pace strain';
+
+  if (severity === 'career-ending') {
+    return {
+      id: makeId('inj'),
+      conditionId: 'minor-strain',
+      diagnosis: 'Structural Suspensory Ligament Injury',
+      severity: 'career-ending',
+      occurredDay: dayNumber,
+      raceId: race.id,
+      raceName: race.name,
+      explanation: `Post-race veterinary examination after ${race.name} detected a serious non-fatal structural strain linked to ${factorSummary}. ${charName} is safe, but doctors advised permanent retirement from competitive racing.`,
+      recommendedTreatment:
+        'Immediate transition to supportive long-term recovery, light walking, and post-racing academy life.',
+      trainingGuidance:
+        'Competitive track training and race entries are permanently retired to protect long-term well-being. Social DMs, story chapters, and career records remain active.',
+      estimatedRecoveryDays: 0,
+      recoveryDaysRemaining: 0,
+      recoveryProgressDays: 0,
+      isCareerEnding: true,
+      recordedAt: nowIso,
+    };
+  }
+
+  if (severity === 'severe-injury') {
+    const est = 5 + (distMeters >= 2400 ? 2 : 1);
+    return {
+      id: makeId('inj'),
+      conditionId: 'minor-strain',
+      diagnosis: 'Deep Flexor Tendon Strain',
+      severity: 'severe-injury',
+      occurredDay: dayNumber,
+      raceId: race.id,
+      raceName: race.name,
+      explanation: `Sustained inflammation along the lower tendon following ${race.name} (${factorSummary}). Racing is locked until medical clearance.`,
+      recommendedTreatment:
+        'Multiple Tracen Infirmary hydrotherapy sessions (2–3 visits) paired with consecutive Rest Days.',
+      trainingGuidance:
+        'Physical track drills (Speed, Stamina, Power, Guts) are placed on medical hold. Wit tactical study remains safe.',
+      estimatedRecoveryDays: est,
+      recoveryDaysRemaining: est,
+      recoveryProgressDays: 0,
+      isCareerEnding: false,
+      recordedAt: nowIso,
+    };
+  }
+
+  if (severity === 'moderate-injury') {
+    const est = 3 + (conditions.trackCondition === 'Heavy' ? 2 : 1);
+    return {
+      id: makeId('inj'),
+      conditionId: 'minor-strain',
+      diagnosis: 'Shin Splint Tenderness & Muscular Soreness',
+      severity: 'moderate-injury',
+      occurredDay: dayNumber,
+      raceId: race.id,
+      raceName: race.name,
+      explanation: `Experienced pronounced lower-leg tenderness after ${race.name} due to ${factorSummary}. Racing is locked until cleared.`,
+      recommendedTreatment:
+        'Two Tracen Infirmary checkups or sustained Rest Days with gentle icing and recovery care.',
+      trainingGuidance:
+        'Physical drills remain permitted with extra energy cost and higher failure risk (+14 Energy, +15% fail risk). Wit classroom study is strongly recommended.',
+      estimatedRecoveryDays: est,
+      recoveryDaysRemaining: est,
+      recoveryProgressDays: 0,
+      isCareerEnding: false,
+      recordedAt: nowIso,
+    };
+  }
+
+  return {
+    id: makeId('inj'),
+    conditionId: 'minor-strain',
+    diagnosis: 'Mild Fetlock Bruising',
+    severity: 'minor-injury',
+    occurredDay: dayNumber,
+    raceId: race.id,
+    raceName: race.name,
+    explanation: `Picked up minor bruising during ${race.name} (${factorSummary}). Racing is temporarily paused for preventive recovery.`,
+    recommendedTreatment:
+      'One Tracen Infirmary treatment or 2–3 Rest Days will clear the medical hold.',
+    trainingGuidance:
+      'Light conditioning is possible with mild extra effort (+8 Energy, +8% fail risk); Wit study carries zero injury penalty.',
+    estimatedRecoveryDays: 3,
+    recoveryDaysRemaining: 3,
+    recoveryProgressDays: 0,
+    isCareerEnding: false,
+    recordedAt: nowIso,
+  };
+}
+
+export function reassessTraineeMedicalCondition(
+  trainee: TraineeRecord,
+  dayNumber: number,
+  nowIso = new Date().toISOString()
+): {
+  trainee: TraineeRecord;
+  assessment: RaceInjuryAssessment | null;
+  note: string;
+} {
+  const tr = initializeTraineeExtras(trainee);
+  const current = tr.activeInjuryAssessment;
+  if (!current || current.cleared) {
+    return {
+      trainee: tr,
+      assessment: null,
+      note: 'No active race injury on record — cleared for full training and racing.',
+    };
+  }
+  const charName = getCharacterById(tr.charId)?.name || tr.charId;
+  if (current.isCareerEnding) {
+    const note = `Reassessment (Day ${dayNumber}): ${charName} is resting comfortably in non-competitive life. Competitive racing remains permanently retired for her safety.`;
+    const updated: RaceInjuryAssessment = {
+      ...current,
+      lastReassessedDay: dayNumber,
+      reassessmentNote: note,
+    };
+    return {
+      trainee: {
+        ...tr,
+        activeInjuryAssessment: updated,
+        raceInjuryHistory: (tr.raceInjuryHistory || []).map((item) =>
+          item.id === updated.id ? updated : item
+        ),
+      },
+      assessment: updated,
+      note,
+    };
+  }
+
+  const remaining = Math.max(0, current.recoveryDaysRemaining);
+  const note =
+    remaining <= 1
+      ? `Reassessment (Day ${dayNumber}): ${current.diagnosis} is nearly healed (~${remaining}d remaining). One Infirmary visit or Rest Day should restore clearance.`
+      : `Reassessment (Day ${dayNumber}): ${current.diagnosis} recovery ${current.recoveryProgressDays}/${current.estimatedRecoveryDays} days complete (${remaining}d remaining). Keep focusing on Infirmary care, Rest Days, or Wit study.`;
+
+  const updated: RaceInjuryAssessment = {
+    ...current,
+    lastReassessedDay: dayNumber,
+    reassessmentNote: note,
+  };
+  return {
+    trainee: {
+      ...tr,
+      activeInjuryAssessment: updated,
+      raceInjuryHistory: (tr.raceInjuryHistory || []).map((item) =>
+        item.id === updated.id ? updated : item
+      ),
+      history: appendHistory(tr, {
+        id: makeId('tr-medcheck'),
+        dayNumber,
+        period: 'afternoon',
+        kind: 'infirmary',
+        title: `Medical Reassessment: ${current.diagnosis}`,
+        summary: note,
+        createdAt: nowIso,
+      }),
+    },
+    assessment: updated,
+    note,
+  };
+}
+
 export function calculateTrainingFailureRate(
   energy: number,
   activeConditions: TraineeActiveCondition[],
   stat: TrainingStatKey,
-  tempEffects: TrainerTempEffect[] = []
+  tempEffects: TrainerTempEffect[] = [],
+  activeInjuryAssessment: RaceInjuryAssessment | null = null
 ): number {
   const tempFailMod = tempEffects.reduce((sum, e) => sum + (e.failureRateMod || 0), 0);
   if (stat === 'wit') {
@@ -2166,7 +2634,14 @@ export function calculateTrainingFailureRate(
     rate = Math.round(((50 - energy) / 50) ** 1.45 * 78);
   }
   if (activeConditions.some((c) => c.id === 'practice-poor')) rate += 6;
-  if (activeConditions.some((c) => c.id === 'minor-strain')) rate += 12;
+  const hasActiveAssessment = Boolean(activeInjuryAssessment && !activeInjuryAssessment.cleared);
+  if (hasActiveAssessment && activeInjuryAssessment) {
+    if (activeInjuryAssessment.severity === 'severe-injury') rate += 25;
+    else if (activeInjuryAssessment.severity === 'moderate-injury') rate += 15;
+    else if (activeInjuryAssessment.severity === 'minor-injury') rate += 8;
+  } else if (activeConditions.some((c) => c.id === 'minor-strain')) {
+    rate += 12;
+  }
   rate += tempFailMod;
   return clamp(rate, 0, 95);
 }
@@ -2750,11 +3225,13 @@ export function performTrainingSession(
 ): TrainingSessionResult {
   const char = getCharacterById(trainee.charId);
   const profile = TRAINEE_PROFILE_BY_ID[trainee.charId];
+  const injuryTrainCheck = canTrainStatWhileInjured(trainee, stat);
   const failureRate = calculateTrainingFailureRate(
     trainee.energy,
     trainee.activeConditions,
     stat,
-    trainee.tempEffects || []
+    trainee.tempEffects || [],
+    trainee.activeInjuryAssessment ?? null
   );
 
   const hasNightOwl = trainee.activeConditions.some((c) => c.id === 'night-owl');
@@ -2771,6 +3248,9 @@ export function performTrainingSession(
   };
 
   let energyDelta = baseEnergyCost[stat];
+  if (injuryTrainCheck.extraEnergyCost > 0 && stat !== 'wit') {
+    energyDelta -= injuryTrainCheck.extraEnergyCost;
+  }
   if (hasNightOwl && trainee.consecutiveTrainings >= 1 && stat !== 'wit') {
     energyDelta -= 10;
   }
@@ -3116,7 +3596,7 @@ export function visitInfirmary(
     const cleared =
       isNegativeRaceCondition(cond) ||
       visitsDone >= visitsReq ||
-      (cond.severity !== 'serious' && rng() < 0.92);
+      (cond.severity !== 'serious' && !trainee.activeInjuryAssessment && rng() < 0.92);
     if (cleared) {
       curedNames.push(cond.name);
     } else {
@@ -3124,16 +3604,58 @@ export function visitInfirmary(
         ...cond,
         treatmentVisitsCompleted: visitsDone,
         treatmentVisitsRequired: visitsReq,
-        recoveryDaysRemaining: Math.max(0, cond.recoveryDaysRemaining - 1),
+        recoveryDaysRemaining: Math.max(1, cond.recoveryDaysRemaining - 2),
         inInfirmary: true,
       });
+    }
+  }
+
+  let nextAssessment = trainee.activeInjuryAssessment ?? null;
+  let nextInjuryHistory = Array.isArray(trainee.raceInjuryHistory) ? [...trainee.raceInjuryHistory] : [];
+  if (nextAssessment && !nextAssessment.cleared && !nextAssessment.isCareerEnding) {
+    const matchedRemaining = remaining.find((c) => c.name === nextAssessment!.diagnosis);
+    if (!matchedRemaining) {
+      const clearedAssessment: RaceInjuryAssessment = {
+        ...nextAssessment,
+        inInfirmary: true,
+        recoveryDaysRemaining: 0,
+        recoveryProgressDays: nextAssessment.estimatedRecoveryDays,
+        cleared: true,
+        clearedDay: dayNumber,
+        reassessmentNote: `Cleared at Tracen Infirmary on Day ${dayNumber}.`,
+      };
+      nextInjuryHistory = nextInjuryHistory.map((item) =>
+        item.id === clearedAssessment.id ? clearedAssessment : item
+      );
+      if (!curedNames.includes(nextAssessment.diagnosis)) {
+        curedNames.push(nextAssessment.diagnosis);
+      }
+      nextAssessment = null;
+    } else {
+      const acceleratedProgress = Math.min(
+        nextAssessment.estimatedRecoveryDays,
+        nextAssessment.recoveryProgressDays + 2
+      );
+      const updatedAssessment: RaceInjuryAssessment = {
+        ...nextAssessment,
+        inInfirmary: true,
+        recoveryProgressDays: acceleratedProgress,
+        recoveryDaysRemaining: Math.max(1, matchedRemaining.recoveryDaysRemaining),
+        reassessmentNote: `Infirmary treatment completed on Day ${dayNumber}; recovery accelerated.`,
+      };
+      nextInjuryHistory = nextInjuryHistory.map((item) =>
+        item.id === updatedAssessment.id ? updatedAssessment : item
+      );
+      nextAssessment = updatedAssessment;
     }
   }
 
   const nextEnergy = clamp(trainee.energy + 18, 0, trainee.maxEnergy);
   const nextMood = curedNames.length > 0 ? shiftMood(trainee.mood, 1, remaining) : trainee.mood;
   const energyDelta = nextEnergy - trainee.energy;
-  const stillBlocked = remaining.some((c) => c.blocksTraining || c.blocksRacing);
+  const stillBlocked =
+    remaining.some((c) => c.blocksTraining || c.blocksRacing) ||
+    Boolean(nextAssessment && !nextAssessment.cleared);
 
   const summary =
     curedNames.length > 0
@@ -3152,6 +3674,8 @@ export function visitInfirmary(
           ? 'injured-sidelined'
           : 'active',
       activeConditions: remaining,
+      activeInjuryAssessment: nextAssessment,
+      raceInjuryHistory: nextInjuryHistory,
       consecutiveTrainings: 0,
       lastInfirmaryDay: dayNumber,
       history: appendHistory(trainee, {
@@ -4455,12 +4979,15 @@ export function getRaceEligibility(params: {
       year: sim.year,
     };
   }
-  if (trainee.activeConditions.some((c) => c.blocksRacing)) {
+  const injStatus = getTraineeInjuryStatus(trainee);
+  if (injStatus.blocksRacing) {
     return {
       canEnter: false,
       code: 'injured',
       label: 'Medical Hold',
-      reason: 'Active injury blocks racing until cleared at the Infirmary.',
+      reason: injStatus.diagnosis
+        ? `Medical Hold (${injStatus.diagnosis}${injStatus.recoveryDaysRemaining > 0 ? `, ~${injStatus.recoveryDaysRemaining}d recovery remaining` : ''}). Racing is locked until cleared.`
+        : 'Active injury blocks racing until cleared at the Infirmary.',
       daysAway,
       signedDayOffset,
       occurrenceKey,
@@ -5267,6 +5794,52 @@ export function simulateRaceDay(params: {
     .slice(0, 4)
     .map((r) => r.name);
 
+  // Authoritative single-roll post-race injury check (NEVER rolled on replay/skip/refresh)
+  const injuryAssessment = evaluatePostRaceInjury({
+    trainee,
+    race,
+    conditions,
+    distMeters,
+    staminaSufficient,
+    rushedPenalty,
+    dayNumber,
+    rng,
+    nowIso,
+  });
+
+  if (injuryAssessment) {
+    const visitsReq =
+      injuryAssessment.severity === 'career-ending'
+        ? 0
+        : injuryAssessment.severity === 'severe-injury'
+          ? 2
+          : injuryAssessment.severity === 'moderate-injury'
+            ? 2
+            : 1;
+    nextConditions.push({
+      id: injuryAssessment.conditionId,
+      name: injuryAssessment.diagnosis,
+      effectSummary: injuryAssessment.recommendedTreatment,
+      detectedDay: dayNumber,
+      severity:
+        injuryAssessment.severity === 'minor-injury'
+          ? 'mild'
+          : injuryAssessment.severity === 'moderate-injury'
+            ? 'moderate'
+            : 'serious',
+      injurySeverity: injuryAssessment.severity,
+      isMedicalCondition: true,
+      isCareerEnding: injuryAssessment.isCareerEnding,
+      blocksTraining: injuryAssessment.isCareerEnding,
+      blocksRacing: true,
+      treatmentVisitsCompleted: 0,
+      treatmentVisitsRequired: visitsReq,
+      recoveryDaysRemaining: injuryAssessment.estimatedRecoveryDays,
+      narrativeNote: injuryAssessment.explanation,
+      source: 'gameplay',
+    });
+  }
+
   const historyRecord: RaceHistoryRecord = {
     id: makeId('rh'),
     occurrenceKey,
@@ -5304,6 +5877,7 @@ export function simulateRaceDay(params: {
     scoreBreakdown,
     milestoneTag,
     negativeConditionAcquired,
+    injurySustained: injuryAssessment || undefined,
     encounteredRivalIds,
     recordedAt: nowIso,
   };
@@ -5354,6 +5928,7 @@ export function simulateRaceDay(params: {
     milestoneTag,
     purseDisplay: race.purseDisplay || race.purseYen,
     negativeConditionAcquired,
+    injurySustained: injuryAssessment || undefined,
     encounteredRivalIds,
   };
 
@@ -5363,13 +5938,55 @@ export function simulateRaceDay(params: {
     : [];
   const nextKeys = prevKeys.includes(occurrenceKey) ? prevKeys : [...prevKeys, occurrenceKey];
 
-  const preObjectiveTrainee: TraineeRecord = {
+  let nextHistoryTimeline = appendHistory(trainee, {
+    id: makeId('tr-race'),
+    dayNumber,
+    period: 'afternoon',
+    kind: isInternational ? 'international' : 'race',
+    title: `${race.name} (${formattedGrade}) — #${finishPosition}`,
+    summary: `${raceCountry} · ${race.racetrack} (${race.surface} ${race.distance}) · Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}) · +${skillPointsGain} SP, +${bondDelta.toFixed(1)} Bond.${
+      triggeredSkills.length > 0 ? ` Skills: ${triggeredSkills.join(', ')}.` : ''
+    }${!staminaSufficient ? ' Low stamina fade late.' : ''}${rushedPenalty ? ' Rushed early.' : ''}${
+      negativeConditionAcquired ? ` Negative Skill Acquired: ${negativeConditionAcquired.name}.` : ''
+    }${injuryAssessment ? ` Medical Hold: ${injuryAssessment.diagnosis} (${injuryAssessment.severity}).` : ''}`,
+    statDelta: statGain,
+    energyDelta: nextEnergy - trainee.energy,
+    skillPointsDelta: skillPointsGain,
+    createdAt: nowIso,
+  });
+
+  if (injuryAssessment) {
+    nextHistoryTimeline = appendHistory(
+      { ...trainee, history: nextHistoryTimeline },
+      {
+        id: makeId('tr-inj'),
+        dayNumber,
+        period: 'afternoon',
+        kind: 'injury',
+        title: `Post-Race Medical Assessment: ${injuryAssessment.diagnosis}`,
+        summary: `${injuryAssessment.explanation} ${injuryAssessment.recommendedTreatment}`,
+        createdAt: nowIso,
+      }
+    );
+  }
+
+  let preObjectiveTrainee: TraineeRecord = {
     ...trainee,
     stats: nextStats,
     energy: nextEnergy,
     mood: nextMood,
     skillPoints: trainee.skillPoints + skillPointsGain,
+    careerStatus: injuryAssessment
+      ? injuryAssessment.isCareerEnding
+        ? 'retired-injury'
+        : 'injured-sidelined'
+      : trainee.careerStatus,
     activeConditions: nextConditions,
+    activeInjuryAssessment: injuryAssessment || trainee.activeInjuryAssessment || null,
+    raceInjuryHistory: injuryAssessment
+      ? [injuryAssessment, ...(trainee.raceInjuryHistory || [])].slice(0, 40)
+      : trainee.raceInjuryHistory,
+    lastInjuryRaceDay: injuryAssessment ? dayNumber : trainee.lastInjuryRaceDay,
     totalRaces: trainee.totalRaces + 1,
     totalWins: trainee.totalWins + (status === 'won' ? 1 : 0),
     g1Wins: (trainee.g1Wins || 0) + (status === 'won' && race.grade === 'G1' ? 1 : 0),
@@ -5382,23 +5999,24 @@ export function simulateRaceDay(params: {
     completedRaceOccurrenceKeys: nextKeys,
     lastRaceDay: dayNumber,
     scheduledRaceId: undefined,
-    history: appendHistory(trainee, {
-      id: makeId('tr-race'),
-      dayNumber,
-      period: 'afternoon',
-      kind: isInternational ? 'international' : 'race',
-      title: `${race.name} (${formattedGrade}) — #${finishPosition}`,
-      summary: `${raceCountry} · ${race.racetrack} (${race.surface} ${race.distance}) · Finished ${finishPosition}/${fieldSize} (${conditions.weather} / ${conditions.trackCondition} · ${suitability.overallLabel}) · +${skillPointsGain} SP, +${bondDelta.toFixed(1)} Bond.${
-        triggeredSkills.length > 0 ? ` Skills: ${triggeredSkills.join(', ')}.` : ''
-      }${!staminaSufficient ? ' Low stamina fade late.' : ''}${rushedPenalty ? ' Rushed early.' : ''}${
-        negativeConditionAcquired ? ` Negative Skill Acquired: ${negativeConditionAcquired.name}.` : ''
-      }`,
-      statDelta: statGain,
-      energyDelta: nextEnergy - trainee.energy,
-      skillPointsDelta: skillPointsGain,
-      createdAt: nowIso,
-    }),
+    history: nextHistoryTimeline,
   };
+
+  if (injuryAssessment?.isCareerEnding) {
+    const retiredRes = retireTrainee(
+      {
+        ...preObjectiveTrainee,
+        careerEndInjuryName: injuryAssessment.diagnosis,
+        careerEndInjurySummary: injuryAssessment.explanation,
+      },
+      'injury',
+      dayNumber,
+      'afternoon',
+      injuryAssessment.explanation,
+      nowIso
+    );
+    preObjectiveTrainee = retiredRes.trainee;
+  }
 
   const objectiveResult = evaluateTraineeObjectives(preObjectiveTrainee, dayNumber, {
     affinity: params.affinity,
@@ -5408,6 +6026,9 @@ export function simulateRaceDay(params: {
       ...objectiveResult.trainee.raceHistory[0],
       completedObjectiveTitles: objectiveResult.newlyCompleted.map((o) => o.title),
     };
+  }
+  if (objectiveResult.newlyCompleted.length > 0) {
+    outcome.completedObjectiveTitles = objectiveResult.newlyCompleted.map((o) => o.title);
   }
 
   return {

@@ -1,47 +1,50 @@
-import React from 'react';
-import type { RaceBroadcastPlan, SampledRaceFrame } from '../../../utils/raceSimulationTimeline';
+import React, { useMemo } from 'react';
+import {
+  getStadiumOutlinePoints,
+  getTrackGeometryMetrics,
+  getTrackPointAndTangent,
+  type RaceBroadcastPlan,
+  type SampledRaceFrame,
+} from '../../../utils/raceSimulationTimeline';
 
 interface RaceCourseMinimapProps {
   plan: RaceBroadcastPlan;
   frame: SampledRaceFrame;
 }
 
+function toPolygonPoints(pts: Array<{ x: number; y: number }>): string {
+  return pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+}
+
 /**
- * Compact live oval course minimap visualizing real handedness (clockwise vs
- * counter-clockwise), surface (turf green vs dirt sand), start/finish line,
- * final stretch, and live numbered runner positions.
+ * Compact live stadium course minimap consuming the shared parametric oval geometry
+ * used by the stage & camera system: displays real straightaways vs curved bends,
+ * exact handedness (clockwise vs counter-clockwise), start gate & finish line
+ * positions, and live runner coordinates.
  */
 export const RaceCourseMinimap: React.FC<RaceCourseMinimapProps> = ({ plan, frame }) => {
   const { track } = plan;
   const isTurf = track.surface === 'Turf';
   const isRight = track.handedness === 'right';
-  const w = 136;
-  const h = 76;
-  const cx = w / 2;
-  const cy = h / 2;
-  const rx = 50;
-  const ry = track.cornerTightness > 0.7 ? 24 : track.cornerTightness < 0.5 ? 19 : 22;
+  const metrics = useMemo(() => getTrackGeometryMetrics(track), [track]);
 
-  // Map normalized progress [0..1] onto the oval path matching track direction
-  // Finish line sits cleanly at bottom straight center (angle = PI/2)
-  const pointOnOval = (progress: number, laneOffset: number) => {
-    const laps = track.distanceMeters >= 2400 ? 1.5 : track.distanceMeters <= 1200 ? 0.65 : 1.0;
-    const totalAngle = laps * Math.PI * 2;
-    // Direction: right-handed = clockwise in screen space (+angle), left-handed = CCW (-angle)
-    const dir = isRight ? 1 : -1;
-    const finishAngle = Math.PI / 2;
-    const startAngle = finishAngle - dir * totalAngle;
-    const clampedP = Math.max(0, Math.min(1, progress));
-    const angle = startAngle + dir * totalAngle * clampedP;
-    const rScale = 1 + (laneOffset - 0.5) * 0.14;
+  const { innerPoly, centerPoly, outerPoly, startPt, finishPt } = useMemo(() => {
+    const inner = getStadiumOutlinePoints(track, 0, 72);
+    const center = getStadiumOutlinePoints(track, 0.5, 72);
+    const outer = getStadiumOutlinePoints(track, 1, 72);
+    const sPt = getTrackPointAndTangent(track, 0, 0.5);
+    const fPt = getTrackPointAndTangent(track, 1, 0.5);
     return {
-      x: cx + Math.cos(angle) * rx * rScale,
-      y: cy + Math.sin(angle) * ry * rScale,
+      innerPoly: toPolygonPoints(inner),
+      centerPoly: toPolygonPoints(center),
+      outerPoly: toPolygonPoints(outer),
+      startPt: sPt,
+      finishPt: fPt,
     };
-  };
+  }, [track]);
 
-  const finishPt = pointOnOval(1, 0.5);
-  const startPt = pointOnOval(0, 0.5);
+  const halfW = metrics.halfStraight + metrics.turnRadius + 10;
+  const halfH = metrics.turnRadius + 10;
 
   return (
     <div
@@ -52,78 +55,87 @@ export const RaceCourseMinimap: React.FC<RaceCourseMinimapProps> = ({ plan, fram
         <span className="truncate max-w-[82px]">{track.racetrack}</span>
         <span className="tabular-nums text-white/65">{isRight ? 'CW ↻' : 'CCW ↺'}</span>
       </div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-[120px] h-[64px] sm:w-[136px] sm:h-[72px] block">
-        {/* Outer dirt/turf ribbon */}
-        <ellipse
-          cx={cx}
-          cy={cy}
-          rx={rx}
-          ry={ry}
+      <svg
+        viewBox={`${-halfW} ${-halfH} ${halfW * 2} ${halfH * 2}`}
+        className="w-[126px] h-[64px] sm:w-[144px] sm:h-[72px] block"
+      >
+        {/* Infield */}
+        <polygon
+          points={innerPoly}
+          fill={isTurf ? 'rgba(20, 83, 45, 0.55)' : 'rgba(15, 23, 42, 0.55)'}
+        />
+        {/* Track surface ribbon */}
+        <polygon
+          points={centerPoly}
           fill="none"
           stroke={isTurf ? '#16A34A' : '#B4834D'}
-          strokeWidth="11"
+          strokeWidth={metrics.trackWidth}
+          strokeLinejoin="round"
         />
-        {/* Inner rail highlight */}
-        <ellipse
-          cx={cx}
-          cy={cy}
-          rx={rx - 5.5}
-          ry={ry - 5.5}
-          fill="rgba(15,23,42,0.45)"
-          stroke="rgba(255,255,255,0.45)"
-          strokeWidth="0.9"
-        />
-        {/* Outer rail */}
-        <ellipse
-          cx={cx}
-          cy={cy}
-          rx={rx + 5.5}
-          ry={ry + 5.5}
+        {/* Inner & outer rails */}
+        <polygon
+          points={innerPoly}
           fill="none"
-          stroke="rgba(255,255,255,0.45)"
+          stroke="rgba(255,255,255,0.5)"
           strokeWidth="0.9"
         />
-        {/* Start gate marker */}
+        <polygon
+          points={outerPoly}
+          fill="none"
+          stroke="rgba(255,255,255,0.5)"
+          strokeWidth="0.9"
+        />
+        {/* Homestretch direction arrow indicator */}
+        <path
+          d={isRight ? 'M 9 32 L -9 32 M -5 29.5 L -9 32 L -5 34.5' : 'M -9 32 L 9 32 M 5 29.5 L 9 32 L 5 34.5'}
+          fill="none"
+          stroke="rgba(255,255,255,0.55)"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          transform={`translate(0, ${metrics.turnRadius - 25})`}
+        />
+        {/* Start gate marker perpendicular to track tangent */}
         <line
-          x1={startPt.x}
-          y1={startPt.y - 5}
-          x2={startPt.x}
-          y2={startPt.y + 5}
+          x1={startPt.x - startPt.nx * (metrics.trackWidth * 0.6)}
+          y1={startPt.y - startPt.ny * (metrics.trackWidth * 0.6)}
+          x2={startPt.x + startPt.nx * (metrics.trackWidth * 0.6)}
+          y2={startPt.y + startPt.ny * (metrics.trackWidth * 0.6)}
           stroke="#38BDF8"
-          strokeWidth="2"
+          strokeWidth="2.2"
         />
-        {/* Finish line checkered marker */}
+        {/* Finish line checkered marker perpendicular to homestretch */}
         <line
-          x1={finishPt.x}
-          y1={finishPt.y - 6}
-          x2={finishPt.x}
-          y2={finishPt.y + 6}
+          x1={finishPt.x - finishPt.nx * (metrics.trackWidth * 0.65)}
+          y1={finishPt.y - finishPt.ny * (metrics.trackWidth * 0.65)}
+          x2={finishPt.x + finishPt.nx * (metrics.trackWidth * 0.65)}
+          y2={finishPt.y + finishPt.ny * (metrics.trackWidth * 0.65)}
           stroke="#FFFFFF"
-          strokeWidth="2.5"
+          strokeWidth="2.8"
         />
         <line
-          x1={finishPt.x}
-          y1={finishPt.y - 6}
-          x2={finishPt.x}
-          y2={finishPt.y + 6}
-          stroke="#111827"
-          strokeWidth="2.5"
+          x1={finishPt.x - finishPt.nx * (metrics.trackWidth * 0.65)}
+          y1={finishPt.y - finishPt.ny * (metrics.trackWidth * 0.65)}
+          x2={finishPt.x + finishPt.nx * (metrics.trackWidth * 0.65)}
+          y2={finishPt.y + finishPt.ny * (metrics.trackWidth * 0.65)}
+          stroke="#0F172A"
+          strokeWidth="2.8"
           strokeDasharray="2 2"
         />
         {/* Live runner markers (player rendered last on top) */}
         {[...frame.runners]
           .sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer))
           .map((r) => {
-            const pt = pointOnOval(r.progress, r.lane);
+            const pt = r.worldPoint || getTrackPointAndTangent(track, r.progress, r.lane);
             return (
               <circle
                 key={r.runnerId}
                 cx={pt.x}
                 cy={pt.y}
-                r={r.isPlayer ? 4 : 2.3}
+                r={r.isPlayer ? 4.4 : 2.5}
                 fill={r.isPlayer ? '#FACC15' : r.assets.primaryColor}
                 stroke={r.isPlayer ? '#111827' : '#FFFFFF'}
-                strokeWidth={r.isPlayer ? 1.2 : 0.6}
+                strokeWidth={r.isPlayer ? 1.3 : 0.7}
               />
             );
           })}
@@ -131,3 +143,4 @@ export const RaceCourseMinimap: React.FC<RaceCourseMinimapProps> = ({ plan, fram
     </div>
   );
 };
+

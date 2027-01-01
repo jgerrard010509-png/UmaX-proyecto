@@ -31,8 +31,10 @@ import {
   SCENARIO_LABELS,
   STAT_LABELS,
   calculateTrainingFailureRate,
+  canTrainStatWhileInjured,
   canVisitInfirmary,
   getTraineeEffectiveStats,
+  getTraineeInjuryStatus,
   getTraineeNegativeSkills,
   getTraineeStatModifiers,
   isNegativeRaceCondition,
@@ -54,6 +56,7 @@ interface TraineeManagementPanelProps {
   onTrain: (charId: string, stat: TrainingStatKey) => void;
   onRest: (charId: string) => void;
   onInfirmary: (charId: string) => void;
+  onReassessInjury?: (charId: string) => void;
   onLearnSkill: (charId: string, skillId: string) => void;
   onEvolveSkill?: (charId: string, evolvedSkillId: string) => void;
   onRemoveNegativeSkill?: (charId: string, conditionId: string) => void;
@@ -85,6 +88,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   onTrain,
   onRest,
   onInfirmary,
+  onReassessInjury,
   onLearnSkill,
   onEvolveSkill,
   onRemoveNegativeSkill,
@@ -111,15 +115,15 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   const tempEffects = trainee.tempEffects || [];
   const evolvedIds = trainee.evolvedSkillIds || [];
   const retired = isTraineeRetired(trainee);
-  const hasBlockingInjury = trainee.activeConditions.some((c) => c.blocksTraining || c.blocksRacing);
+  const injuryStatus = getTraineeInjuryStatus(trainee);
+  const assessment = injuryStatus.assessment;
   const infirmaryEligibility = canVisitInfirmary(trainee);
-  const hasMandatoryDue = mandatoryDueToday.length > 0;
+  const blockingMandatory = mandatoryDueToday.filter((d) => d.eligibility.code !== 'injured');
+  const hasMandatoryDue = blockingMandatory.length > 0;
 
-  const trainingLocked = Boolean(
+  const baseTrainingLocked = Boolean(
     retired ||
-      hasBlockingInjury ||
       hasMandatoryDue ||
-      trainee.energy <= 0 ||
       (dailyActions &&
         (dailyActions.trainingCount >= dailyActions.maxTrainingsPerDay ||
           dailyActions.turnsUsed >= dailyActions.maxTurnsPerDay))
@@ -182,6 +186,97 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
           </div>
         </div>
 
+        {/* Academy Medical Assessment Panel (Active Race Injury) */}
+        {injuryStatus.hasInjury && (
+          <div
+            data-testid="medical-assessment-card"
+            className="rounded-xl border border-rose-500/45 bg-rose-500/10 p-3.5 space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-black text-rose-700 dark:text-rose-200">
+                <Stethoscope className="w-4 h-4 shrink-0" />
+                <span>
+                  Academy Medical Assessment — {injuryStatus.diagnosis || 'Active Injury'}
+                </span>
+              </div>
+              <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase text-rose-700 dark:text-rose-200">
+                {injuryStatus.severity?.replace(/-/g, ' ') || 'Medical Hold'}
+              </span>
+            </div>
+
+            {assessment ? (
+              <div className="space-y-1.5 text-[11.5px] text-[var(--x-text)] leading-relaxed">
+                <p>
+                  {assessment.explanation}
+                  {assessment.raceName ? ` (Race: ${assessment.raceName})` : ''}
+                </p>
+                <p className="text-[var(--x-muted)]">
+                  <strong className="text-[var(--x-text)]">Treatment:</strong>{' '}
+                  {assessment.recommendedTreatment}
+                </p>
+                <p className="text-[var(--x-muted)]">
+                  <strong className="text-[var(--x-text)]">Training Rule:</strong>{' '}
+                  {assessment.trainingGuidance}
+                </p>
+                {!assessment.isCareerEnding && assessment.estimatedRecoveryDays > 0 && (
+                  <div className="space-y-1 pt-0.5">
+                    <div className="flex items-center justify-between text-[10.5px] font-semibold tabular-nums text-[var(--x-muted)]">
+                      <span>
+                        Recovery Progress: {assessment.recoveryProgressDays}/{assessment.estimatedRecoveryDays}d
+                      </span>
+                      <span>{assessment.recoveryDaysRemaining}d remaining</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[var(--x-bg)] border border-rose-500/30 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 transition-all"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round((assessment.recoveryProgressDays / Math.max(1, assessment.estimatedRecoveryDays)) * 100)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {assessment.reassessmentNote && (
+                  <div className="rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-800 dark:text-sky-200">
+                    {assessment.reassessmentNote}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--x-text)]">
+                Racing is locked while recovering ({injuryStatus.recoveryDaysRemaining}d estimated). Visit the Infirmary or take Rest Days.
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-0.5">
+              {infirmaryEligibility.ok && (
+                <button
+                  type="button"
+                  disabled={infirmaryLocked}
+                  onClick={() => onInfirmary(trainee.charId)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-500 disabled:opacity-45"
+                >
+                  <Stethoscope className="w-3 h-3" />
+                  <span>Treat at Infirmary</span>
+                </button>
+              )}
+              {onReassessInjury && assessment && (
+                <button
+                  type="button"
+                  onClick={() => onReassessInjury(trainee.charId)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/45 bg-[var(--x-bg)] px-3 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-500/10"
+                >
+                  <Activity className="w-3 h-3" />
+                  <span>Reassess Condition</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Active Conditions Banner */}
         {hasConditions && (
           <div className="space-y-2">
@@ -195,7 +290,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                   <div key={`${c.id}-${c.name}`} className="text-xs text-[var(--x-text)] flex flex-wrap items-center justify-between gap-2">
                     <span>
                       <strong>{c.name}</strong> — {c.effectSummary}
-                      {c.isCareerEnding ? ' (Non-fatal retirement)' : c.blocksTraining ? ' (Training/Racing Hold)' : ''}
+                      {c.isCareerEnding ? ' (Non-fatal retirement)' : c.blocksRacing ? ' (Racing Hold)' : ''}
                     </span>
                     {c.treatmentVisitsRequired ? (
                       <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
@@ -473,40 +568,60 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {STATS.map((stat) => {
+              const statRule = canTrainStatWhileInjured(trainee, stat);
               const failRate = calculateTrainingFailureRate(
                 trainee.energy,
                 trainee.activeConditions,
                 stat,
-                tempEffects
+                tempEffects,
+                trainee.activeInjuryAssessment ?? null
+              );
+              const statDisabled = Boolean(
+                baseTrainingLocked ||
+                  !statRule.ok ||
+                  (trainee.energy <= 0 && stat !== 'wit')
               );
               const bonus = profile?.growthBonus[stat] || 0;
+              const baseCost =
+                stat === 'wit' ? 6 : stat === 'stamina' ? -23 : stat === 'guts' ? -25 : -24;
+              const effectiveEnergyCost =
+                stat === 'wit' ? baseCost : baseCost - statRule.extraEnergyCost;
               return (
                 <button
                   key={stat}
                   type="button"
-                  disabled={trainingLocked}
+                  disabled={statDisabled}
                   onClick={() => onTrain(trainee.charId, stat)}
-                  className="text-left rounded-xl border border-[var(--x-border)] bg-[var(--x-bg)]/50 p-3 hover:border-[var(--x-accent)] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={`text-left rounded-xl border p-3 transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                    injuryStatus.hasInjury && stat === 'wit' && statRule.ok
+                      ? 'border-emerald-500/50 bg-emerald-500/10 hover:border-emerald-400'
+                      : !statRule.ok
+                        ? 'border-rose-500/35 bg-rose-500/5'
+                        : 'border-[var(--x-border)] bg-[var(--x-bg)]/50 hover:border-[var(--x-accent)]'
+                  }`}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-1">
                     <span className="text-sm font-bold text-[var(--x-text)]">
                       Train {STAT_LABELS[stat]}
                     </span>
-                    {bonus > 0 && (
+                    {injuryStatus.hasInjury && stat === 'wit' && statRule.ok ? (
+                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                        Safe Study
+                      </span>
+                    ) : !statRule.ok ? (
+                      <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                        Medical Hold
+                      </span>
+                    ) : bonus > 0 ? (
                       <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                         +{bonus}%
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-[var(--x-muted)] mt-1 tabular-nums">
                     <span>
-                      {stat === 'wit'
-                        ? '+6 Energy'
-                        : stat === 'stamina'
-                          ? '-23 Energy'
-                          : stat === 'guts'
-                            ? '-25 Energy'
-                            : '-24 Energy'}
+                      {effectiveEnergyCost >= 0 ? `+${effectiveEnergyCost}` : effectiveEnergyCost} Energy
+                      {statRule.extraEnergyCost > 0 ? ` (inj +${statRule.extraEnergyCost})` : ''}
                     </span>
                     <span
                       className={
@@ -520,6 +635,11 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                       Fail {failRate}%
                     </span>
                   </div>
+                  {statRule.warning && (
+                    <div className="mt-1 text-[10px] text-amber-700 dark:text-amber-300 leading-snug">
+                      {stat === 'wit' ? 'Safe while recovering' : `+${statRule.failurePenalty}% injury fail risk`}
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -550,7 +670,9 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
               <div className="text-[11px] text-[var(--x-muted)] mt-1">
                 {hasMandatoryDue
                   ? 'Complete today’s mandatory objective race on Race Day first (click for details).'
-                  : 'Recover +28–58 Energy (capped at 100), reset 3 daily turns & advance day'}
+                  : injuryStatus.hasInjury
+                    ? 'Recover +28–58 Energy, advance injury healing by 1 day & reset daily turns'
+                    : 'Recover +28–58 Energy (capped at 100), reset 3 daily turns & advance day'}
               </div>
             </button>
           </div>

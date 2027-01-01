@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import type {
-  RaceBroadcastPlan,
-  SampledRaceFrame,
-  SampledRunnerFrame,
+import {
+  isFinishLineInCameraFrame,
+  type RaceBroadcastPlan,
+  type SampledRaceFrame,
+  type SampledRunnerFrame,
 } from '../../../utils/raceSimulationTimeline';
 import { RaceRunnerFigure } from './RaceRunnerFigure';
 
@@ -11,6 +12,10 @@ interface RaceTrackStageProps {
   frame: SampledRaceFrame;
   isCompactViewport: boolean;
   reducedMotion: boolean;
+  /** Post-finish winner's celebratory lap mode along the grandstand homestretch */
+  victoryLapMode?: boolean;
+  /** 0..1 progress along the victory lap */
+  victoryLapProgress?: number;
 }
 
 function getSkyPalette(weather: RaceBroadcastPlan['track']['weather'], isInternational: boolean) {
@@ -48,51 +53,102 @@ function getTrackSurfacePalette(
   return { base: '#2FA64F', stripe: '#279143', border: '#1D7234' };
 }
 
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
 /**
- * 2.5D Umamusume-style Broadcast Stage with 8 cinematic camera perspectives:
- *   gate, side, wide, corner, front, closeup, stretch, finish.
- * Reuses real course handedness, surface, weather, distance poles, and actual
- * triggered skill cut-ins featuring official GameTora racing artwork.
+ * 2.5D Umamusume-style Broadcast Stage synchronized to the shared parametric stadium geometry:
+ *   - True retreating head-on Front camera (track & rails rush forward, pack charges toward lens)
+ *   - True curved Corner camera reflecting left/right handedness without disorienting container tilt
+ *   - Strictly bounded physical Finish Line & JRA Starting Gate stalls anchored at progress 1.0 & 0.0
+ *   - Multi-tier grandstand + Jumbotron + prestige-scaled animated crowd
+ *   - Celebratory Victory Lap mode for post-race presentation
  */
 export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
   plan,
   frame,
   isCompactViewport,
   reducedMotion,
+  victoryLapMode = false,
+  victoryLapProgress = 0,
 }) => {
   const { track } = plan;
   const isTurf = track.surface === 'Turf';
   const surfacePal = getTrackSurfacePalette(track.surface, track.trackCondition);
   const skyBg = getSkyPalette(track.weather, track.isInternational);
-  const cam = frame.cameraAngle;
-  const isFrontView = cam === 'front';
-  const isGateView = cam === 'gate';
-  const isWideView = cam === 'wide';
-  const isCornerView = cam === 'corner';
-  const isCloseupView = cam === 'closeup';
-  const isFinishView = cam === 'finish';
-  const isStretchView = cam === 'stretch';
 
-  const scrollPx = frame.leaderProgress * track.distanceMeters * 1.45;
+  const cam = victoryLapMode ? 'side' : frame.cameraAngle;
+  const isFrontView = !victoryLapMode && cam === 'front';
+  const isGateView = !victoryLapMode && cam === 'gate';
+  const isWideView = !victoryLapMode && cam === 'wide';
+  const isCornerView = !victoryLapMode && cam === 'corner';
+  const isCloseupView = !victoryLapMode && cam === 'closeup';
+  const isFinishView = !victoryLapMode && cam === 'finish';
+  const isStretchView = !victoryLapMode && cam === 'stretch';
+
+  const scrollPx = victoryLapMode
+    ? victoryLapProgress * 1200
+    : frame.leaderProgress * track.distanceMeters * 1.45;
   const rightFacingScroll = -scrollPx;
 
-  // Deterministic grandstand crowd block silhouettes for authentic racing atmosphere
-  const crowdBlocks = useMemo(() => {
-    const blocks: Array<{ id: number; color: string; h: number }> = [];
-    const palette = ['#F8FAFC', '#E2E8F0', '#FCA5A5', '#93C5FD', '#FDE68A', '#A7F3D0', '#CBD5E1', '#F9A8D4'];
-    for (let i = 0; i < 48; i++) {
-      blocks.push({
-        id: i,
-        color: palette[(i * 7 + track.distanceMeters) % palette.length],
-        h: 6 + ((i * 5) % 8),
-      });
-    }
-    return blocks;
-  }, [track.distanceMeters]);
+  // Prestige scaling for stadium crowd density
+  const gradeUpper = (plan.grade || '').toUpperCase();
+  const isG1 = gradeUpper.includes('G1') || gradeUpper === 'GI';
+  const isGraded = isG1 || gradeUpper.includes('G2') || gradeUpper.includes('G3');
+  const spectatorCount = isG1 ? 64 : isGraded ? 44 : 26;
 
-  // Screen-space projection for each runner per camera perspective!
+  const spectators = useMemo(() => {
+    const palette = ['#F8FAFC', '#E2E8F0', '#FCA5A5', '#93C5FD', '#FDE68A', '#A7F3D0', '#FDBA74', '#F9A8D4'];
+    return Array.from({ length: spectatorCount }, (_, i) => ({
+      id: i,
+      color: palette[(i * 7 + track.distanceMeters) % palette.length],
+      heightPct: 42 + ((i * 11) % 34),
+      phase: (i * 0.65) % (Math.PI * 2),
+      hasPennant: isG1 ? i % 5 === 0 : isGraded ? i % 9 === 0 : false,
+    }));
+  }, [spectatorCount, track.distanceMeters, isG1, isGraded]);
+
+  // Subtle corner curve metrics synced to handedness & cornerBendStrength
+  const bendDir = track.handedness === 'left' ? -1 : 1; // -1 left bend, +1 right bend
+  const activeBend =
+    Math.abs(frame.cornerBendStrength) > 0.08
+      ? frame.cornerBendStrength
+      : isCornerView
+        ? bendDir * track.cornerTightness * 0.85
+        : 0;
+  // Cap container bank strictly <= 0.7deg so the UI never feels awkwardly tilted
+  const gentleBankDeg = isCornerView ? clamp(activeBend * 0.7, -0.7, 0.7) : 0;
+
+  const focusRunner =
+    frame.runners.find((x) => x.runnerId === frame.focusRunnerId) ||
+    frame.runners.find((x) => x.isPlayer) ||
+    frame.runners[0];
+  const focusProgress = focusRunner?.progress ?? frame.leaderProgress;
+
+  // Authoritative physical Finish Line visibility & screen coordinates
+  const finishInfo = victoryLapMode
+    ? { visible: false, screenXPct: 999 }
+    : isFinishLineInCameraFrame(cam, frame.leaderProgress, focusProgress);
+
+  // Physical Starting Gate (progress = 0) scrolling smoothly out behind pack on early break
+  const gateSpread = isWideView ? 440 : isStretchView ? 490 : isCornerView ? 460 : 455;
+  const gateAnchorX = isWideView ? 84 : isStretchView ? 78 : isCornerView ? 78 : 75;
+  const trackGateXPct =
+    !isGateView && !isFrontView && !isFinishView && !victoryLapMode
+      ? gateAnchorX - frame.leaderProgress * gateSpread
+      : -999;
+  const showSideTrackGate = trackGateXPct >= -14 && trackGateXPct <= 105;
+
+  // Victory lap winner(s): handle dead heat for 1st cleanly!
+  const victoryWinners = useMemo(() => {
+    if (!victoryLapMode) return [];
+    const winners = frame.runners.filter((r) => r.finalPosition === 1);
+    return winners.length > 0 ? winners : [frame.runners[0]].filter(Boolean);
+  }, [victoryLapMode, frame.runners]);
+
   const computeScreenPlacement = (r: SampledRunnerFrame) => {
-    const deltaFromLeader = frame.leaderProgress - r.progress; // 0 = leader, >0 = behind
+    const deltaFromLeader = frame.leaderProgress - r.progress;
     const isFocused = r.runnerId === frame.focusRunnerId;
 
     if (isGateView) {
@@ -101,33 +157,36 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
       const col = idx / Math.max(1, total - 1);
       const gateExit = Math.max(0, (frame.normalizedTime - 0.045) / 0.04);
       const xPct = 8 + col * 84;
-      const yPct = 56 + (idx % 2) * 10 - gateExit * 8;
+      const yPct = 58 + (idx % 2) * 10 - gateExit * 8;
       const size = (isCompactViewport ? 48 : 68) + (idx % 2) * 4;
       return { xPct, yPct, size, zIndex: 20 + (idx % 2) * 4, showLabel: r.isPlayer };
     }
 
     if (isFrontView) {
-      // Head-on dramatic perspective charging directly toward camera!
-      const xPct = 10 + r.lane * 80;
-      const depth = Math.max(0, Math.min(1, 1 - deltaFromLeader * 5.8));
-      const yPct = 42 + depth * 36;
-      const size = (isCompactViewport ? 40 : 54) + depth * (isCompactViewport ? 46 : 72);
+      // Head-on broadcast camera retreating ahead of the leader:
+      // runners approach down a converging lane corridor toward bottom of stage!
+      const distFromCam = frame.cameraFocusProgress - r.progress;
+      const depth = clamp(1 - distFromCam * 4.9, 0.06, 1.0);
+      // Perspective funnel narrows toward top horizon (40%..60%) and widens at foreground (8%..92%)
+      const laneSpread = 22 + depth * 64;
+      const bendShift = activeBend * (1 - depth) * 12;
+      const xPct = clamp(50 + (r.lane - 0.5) * laneSpread + bendShift, 6, 94);
+      const yPct = 24 + Math.pow(depth, 1.15) * 63;
+      const minSz = isCompactViewport ? 34 : 44;
+      const maxSz = isCompactViewport ? 94 : 128;
+      const size = minSz + Math.pow(depth, 1.2) * (maxSz - minSz);
       return {
         xPct,
         yPct,
         size,
-        zIndex: Math.round(depth * 100) + (r.isPlayer ? 2 : 0),
-        showLabel: r.isPlayer || r.liveRank === 1,
+        zIndex: Math.round(depth * 120) + (r.isPlayer ? 3 : 0),
+        showLabel: r.isPlayer || r.liveRank <= 2,
       };
     }
 
     if (isCloseupView) {
-      const focusRunner =
-        frame.runners.find((x) => x.runnerId === frame.focusRunnerId) ||
-        frame.runners.find((x) => x.isPlayer) ||
-        frame.runners[0];
-      const deltaFromFocus = r.progress - focusRunner.progress;
-      const xPct = Math.max(4, Math.min(96, 52 + deltaFromFocus * 580));
+      const deltaFromFocus = r.progress - focusProgress;
+      const xPct = clamp(52 + deltaFromFocus * 580, 4, 96);
       const yPct = 47 + r.lane * 33;
       const base = isCompactViewport ? 72 : 108;
       const size = isFocused ? base * 1.18 : base * (0.76 + r.lane * 0.24);
@@ -141,8 +200,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     }
 
     if (isWideView) {
-      // Panoramic pack view showing broad relative positions across all lanes
-      const xPct = Math.max(6, Math.min(92, 84 - deltaFromLeader * 440));
+      const xPct = clamp(84 - deltaFromLeader * 440, 6, 92);
       const yPct = 36 + r.lane * 46;
       const size = (isCompactViewport ? 42 : 58) + r.lane * (isCompactViewport ? 16 : 24);
       return {
@@ -155,9 +213,8 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     }
 
     if (isFinishView) {
-      // Finish line fixed camera with runners bursting across checkered winning post at x=76%
-      const finishLineDist = r.progress - 1.0; // negative before line, 0 ON line, positive gallop out
-      const xPct = Math.max(6, Math.min(95, 76 + finishLineDist * 420));
+      const finishLineDist = r.progress - 1.0;
+      const xPct = clamp(76 + finishLineDist * 420, 6, 95);
       const yPct = 40 + r.lane * 42;
       const size = (isCompactViewport ? 52 : 74) + r.lane * (isCompactViewport ? 20 : 28);
       return {
@@ -170,11 +227,11 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     }
 
     if (isCornerView) {
-      // Banking curved sweep reflecting actual track handedness
-      const bendDir = track.handedness === 'left' ? -1 : 1;
-      const curveOffset = Math.sin(r.lane * Math.PI) * 5 * bendDir;
-      const xPct = Math.max(7, Math.min(92, 78 - deltaFromLeader * 460 + curveOffset));
-      const yPct = 38 + r.lane * 42 + (deltaFromLeader * 18 * bendDir);
+      // Parametric arc follow along the curved track bed!
+      const xPct = clamp(78 - deltaFromLeader * 460, 6, 93);
+      const normX = (xPct - 50) / 50; // -1..+1 across stage
+      const arcDipPct = (1 - normX * normX) * 10 * Math.abs(activeBend) * (bendDir < 0 ? 1 : -0.75);
+      const yPct = clamp(38 + r.lane * 42 - arcDipPct, 24, 90);
       const size = (isCompactViewport ? 48 : 68) + r.lane * (isCompactViewport ? 24 : 36);
       return {
         xPct,
@@ -185,10 +242,10 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
       };
     }
 
-    // Side & Final Stretch Heroic Broadcast Pan
+    // Side & Final Stretch
     const stretchSpread = isStretchView ? 490 : 455;
     const leaderScreenX = isStretchView ? 78 : 75;
-    const xPct = Math.max(6, Math.min(92, leaderScreenX - deltaFromLeader * stretchSpread));
+    const xPct = clamp(leaderScreenX - deltaFromLeader * stretchSpread, 6, 92);
     const yPct = 39 + r.lane * 42;
     const size =
       (isCompactViewport ? (isStretchView ? 54 : 48) : isStretchView ? 76 : 66) +
@@ -202,11 +259,10 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     };
   };
 
-  // Weather streak overlays
   const rainDrops = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
   const snowFlakes = useMemo(() => Array.from({ length: 22 }, (_, i) => i), []);
+  const confettiItems = useMemo(() => Array.from({ length: 28 }, (_, i) => i), []);
 
-  // Furlong pole markers scrolling past along the inner rail
   const furlongMarkers = useMemo(() => {
     const step = track.distanceMeters >= 2400 ? 400 : 200;
     const list: number[] = [];
@@ -216,45 +272,32 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     return list;
   }, [track.distanceMeters]);
 
-  const cornerTiltDeg = isCornerView
-    ? (track.handedness === 'left' ? -3.2 : 3.2) * track.cornerTightness
-    : 0;
-
-  const activeSkill = frame.activeSkillCue;
+  const activeSkill = !victoryLapMode ? frame.activeSkillCue : null;
   const focusRunnerForSkill = activeSkill
     ? frame.runners.find((r) => r.runnerId === activeSkill.runnerId)
     : null;
 
-  const finishLineScreenX = (() => {
-    if (isFinishView) return 76;
-    if (isStretchView) {
-      const remRatio = Math.max(0, 1 - frame.leaderProgress);
-      return 78 + remRatio * 490;
-    }
-    return 150;
-  })();
-
-  const gateOpenProgress = Math.max(0, Math.min(1, (frame.normalizedTime - 0.045) / 0.03));
+  const gateOpenProgress = clamp((frame.normalizedTime - 0.045) / 0.03, 0, 1);
+  // Front camera ground stripe animation offset (rushes forward cleanly toward viewer)
+  const frontBandOffsetPct = ((frame.cameraFocusProgress * track.distanceMeters * 1.1) % 36);
 
   return (
     <div
       className="relative w-full h-[300px] sm:h-[380px] lg:h-[440px] overflow-hidden rounded-2xl border border-white/15 bg-slate-900 select-none"
-      style={{
-        background: skyBg,
-      }}
+      style={{ background: skyBg }}
     >
-      {/* Stadium World Layer with smooth banking tilt on corners */}
+      {/* Stadium World Layer */}
       <div
-        className="absolute inset-[-4%] transition-transform duration-500 ease-out will-change-transform"
+        className="absolute inset-[-2%] transition-transform duration-500 ease-out will-change-transform"
         style={{
-          transform: `rotate(${cornerTiltDeg.toFixed(2)}deg) scale(${isCloseupView ? 1.07 : 1.02})`,
+          transform: `rotate(${gentleBankDeg.toFixed(2)}deg) scale(${isCloseupView ? 1.07 : 1.01})`,
         }}
       >
-        {/* Sky Clouds / Sun Accent */}
+        {/* Sunny Sky Glow */}
         {track.weather === 'Sunny' && (
           <div
             aria-hidden="true"
-            className="absolute top-6 right-14 w-24 h-24 rounded-full pointer-events-none opacity-65"
+            className="absolute top-5 right-14 w-24 h-24 rounded-full pointer-events-none opacity-65"
             style={{
               background: 'radial-gradient(circle, rgba(254,249,195,0.95) 0%, rgba(254,249,195,0) 70%)',
             }}
@@ -264,7 +307,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
         {/* Distant Horizon Hills */}
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 top-[18%] h-[18%] opacity-45"
+          className="absolute inset-x-0 top-[16%] h-[18%] opacity-45"
           style={{
             background: isTurf
               ? 'linear-gradient(180deg, #166534 0%, #14532D 100%)'
@@ -273,34 +316,65 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
           }}
         />
 
-        {/* Grandstand Architecture & Roaring Crowd Parallax */}
-        <div className="absolute inset-x-0 top-[20%] h-[19%] overflow-hidden border-b border-white/30 bg-slate-800/90">
-          {/* Stadium Roof */}
-          <div className="absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-slate-100 to-slate-300 border-b-2 border-slate-500/60" />
-          {/* Grandstand Tiers Scrolling */}
-          <div
-            className="absolute top-[28%] bottom-0 flex items-end gap-[2px] will-change-transform"
-            style={{
-              width: '200%',
-              transform: isFrontView
-                ? 'translate3d(-25%, 0, 0)'
-                : `translate3d(${(rightFacingScroll * 0.25) % 400}px, 0, 0)`,
-            }}
-          >
-            {crowdBlocks.concat(crowdBlocks).map((b, i) => (
-              <div
-                key={`${b.id}-${i}`}
-                className="flex-1 rounded-t-xs opacity-75"
-                style={{
-                  backgroundColor: b.color,
-                  height: `${b.h + 45}%`,
-                }}
-              />
+        {/* Multi-Tier Grandstand + Jumbotron + Prestige-Scaled Spectators */}
+        <div className="absolute inset-x-0 top-[18%] h-[22%] overflow-hidden border-b border-white/30 bg-slate-900/92">
+          {/* Cantilevered Stadium Roof Truss */}
+          <div className="absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-slate-100 via-slate-200 to-slate-400 border-b-2 border-slate-600/70 flex items-center justify-around px-6">
+            {Array.from({ length: 10 }, (_, idx) => (
+              <div key={idx} className="w-[2px] h-full bg-slate-500/35" />
             ))}
           </div>
-          {/* Trackside Banner Strip */}
+
+          {/* Center Jumbotron Screen */}
+          <div className="hidden sm:flex absolute left-1/2 -translate-x-1/2 top-[12%] z-10 px-3 py-0.5 rounded bg-slate-950/95 border border-amber-400/60 shadow items-center gap-2 text-[9px] font-black tracking-wide text-amber-200 uppercase">
+            <span className="shrink-0">{plan.gradeLabel}</span>
+            <span className="text-white/40 shrink-0">·</span>
+            <span className="text-white truncate max-w-[220px] lg:max-w-[320px]">{plan.raceName}</span>
+          </div>
+
+          {/* Animated Spectator Tiers (density & wave scaled by race prestige) */}
           <div
-            className="absolute inset-x-0 bottom-0 h-[18%] flex items-center justify-around px-6 text-[9px] font-black tracking-widest uppercase text-white/90"
+            className="absolute top-[24%] bottom-[20%] flex items-end gap-[2px] px-1 will-change-transform"
+            style={{
+              width: isFrontView ? '108%' : '200%',
+              transform: isFrontView
+                ? 'translate3d(-4%, 0, 0)'
+                : `translate3d(${(rightFacingScroll * 0.22) % 360}px, 0, 0)`,
+            }}
+          >
+            {(isFrontView ? spectators : spectators.concat(spectators)).map((sp, i) => {
+              const cheerLift =
+                reducedMotion
+                  ? 0
+                  : Math.max(0, Math.sin(frame.elapsedSeconds * (isG1 || victoryLapMode ? 7.5 : 4.5) + sp.phase)) *
+                    (isG1 || victoryLapMode ? 5 : 2.5);
+              return (
+                <div key={`${sp.id}-${i}`} className="flex-1 flex flex-col items-center justify-end h-full">
+                  {sp.hasPennant && (
+                    <div
+                      className="w-1.5 h-2 rounded-xs mb-0.5"
+                      style={{
+                        backgroundColor: i % 2 === 0 ? '#FBBF24' : '#F43F5E',
+                        transform: `translateY(${-cheerLift}px)`,
+                      }}
+                    />
+                  )}
+                  <div
+                    className="w-[75%] max-w-[6px] rounded-t-full opacity-85"
+                    style={{
+                      backgroundColor: sp.color,
+                      height: `${sp.heightPct}%`,
+                      transform: `translateY(${-cheerLift * 0.6}px)`,
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Trackside Banner Board */}
+          <div
+            className="absolute inset-x-0 bottom-0 h-[20%] flex items-center justify-around px-6 text-[9px] font-black tracking-widest uppercase text-white/95"
             style={{
               background: isTurf
                 ? 'linear-gradient(90deg, #065F46, #047857, #065F46)'
@@ -314,20 +388,20 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
           </div>
         </div>
 
-        {/* Inner White Track Rail */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-[39%] h-[2.2%] bg-gradient-to-b from-white via-slate-100 to-slate-300 border-b border-black/25 shadow-xs z-10"
-        />
+        {/* Inner White Track Rail (curved arc in corner cam, horizon rail in front/side) */}
+        {!isFrontView && !isCornerView && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-[40%] h-[2.1%] bg-gradient-to-b from-white via-slate-100 to-slate-300 border-b border-black/25 shadow-xs z-10"
+          />
+        )}
 
-        {/* MAIN TRACK SURFACE (Turf Striped Grass / Sand Dirt) */}
+        {/* MAIN TRACK SURFACE */}
         <div
           className="absolute inset-x-0 top-[41%] bottom-0 overflow-hidden"
-          style={{
-            backgroundColor: surfacePal.base,
-          }}
+          style={{ backgroundColor: surfacePal.base }}
         >
-          {/* Animated mowing stripes / dirt raking bands */}
+          {/* Side / Wide / Stretch / Corner horizontal mowing stripes */}
           {!isFrontView ? (
             <div
               className="absolute inset-y-0 left-0 will-change-transform"
@@ -338,36 +412,113 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
               }}
             />
           ) : (
+            /* Head-On Front Camera: rushing perspective turf/dirt bands moving toward bottom viewer */
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 will-change-transform"
               style={{
-                background: `repeating-linear-gradient(180deg, ${surfacePal.stripe} 0%, ${surfacePal.base} 18%, ${surfacePal.stripe} 36%)`,
+                backgroundImage: `repeating-linear-gradient(180deg, ${surfacePal.stripe} 0px, ${surfacePal.stripe} 18px, ${surfacePal.base} 18px, ${surfacePal.base} 36px)`,
+                backgroundPositionY: `${frontBandOffsetPct.toFixed(1)}px`,
               }}
             />
           )}
 
-          {/* Subtle lane divider chalk guidelines */}
-          <div className="absolute inset-0 pointer-events-none opacity-25 flex flex-col justify-evenly">
-            {[0, 1, 2, 3, 4].map((l) => (
-              <div key={l} className="w-full border-t border-dashed border-white/70" />
-            ))}
-          </div>
+          {/* Curved Corner Track SVG Geometry (replaces jarring container tilt) */}
+          {isCornerView && (
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            >
+              {/* Curved infield edge & rail reflecting handedness */}
+              <path
+                d={
+                  bendDir < 0
+                    ? 'M 0 12 Q 50 -6 100 12 L 100 0 L 0 0 Z'
+                    : 'M 0 0 Q 50 14 100 0 L 100 0 L 0 0 Z'
+                }
+                fill={isTurf ? '#14532D' : '#334155'}
+                opacity="0.7"
+              />
+              {/* Curved Inner Rail */}
+              <path
+                d={bendDir < 0 ? 'M 0 12 Q 50 -6 100 12' : 'M 0 2 Q 50 14 100 2'}
+                fill="none"
+                stroke="#F8FAFC"
+                strokeWidth="2.4"
+              />
+              {/* Curved Lane Chalk Dividers */}
+              {[32, 54, 76].map((yPos) => (
+                <path
+                  key={yPos}
+                  d={
+                    bendDir < 0
+                      ? `M 0 ${yPos + 6} Q 50 ${yPos - 10} 100 ${yPos + 6}`
+                      : `M 0 ${yPos - 6} Q 50 ${yPos + 8} 100 ${yPos - 6}`
+                  }
+                  fill="none"
+                  stroke="rgba(255,255,255,0.28)"
+                  strokeWidth="0.6"
+                  strokeDasharray="3 3"
+                />
+              ))}
+            </svg>
+          )}
 
-          {/* Front-camera perspective lane flares */}
+          {/* Standard Straight Lane Chalk Guidelines */}
+          {!isFrontView && !isCornerView && (
+            <div className="absolute inset-0 pointer-events-none opacity-25 flex flex-col justify-evenly">
+              {[0, 1, 2, 3, 4].map((l) => (
+                <div key={l} className="w-full border-t border-dashed border-white/70" />
+              ))}
+            </div>
+          )}
+
+          {/* Head-On Front Camera Perspective Corridor Rails & Lanes */}
           {isFrontView && (
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full opacity-35 pointer-events-none">
-              <line x1="42" y1="0" x2="2" y2="100" stroke="#FFFFFF" strokeWidth="0.6" />
-              <line x1="46" y1="0" x2="25" y2="100" stroke="#FFFFFF" strokeWidth="0.4" strokeDasharray="3 3" />
-              <line x1="50" y1="0" x2="50" y2="100" stroke="#FFFFFF" strokeWidth="0.4" strokeDasharray="3 3" />
-              <line x1="54" y1="0" x2="75" y2="100" stroke="#FFFFFF" strokeWidth="0.4" strokeDasharray="3 3" />
-              <line x1="58" y1="0" x2="98" y2="100" stroke="#FFFFFF" strokeWidth="0.6" />
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            >
+              {/* Left/right outer turf shoulder shadows outside corridor */}
+              <polygon
+                points={`0,0 ${41 + activeBend * 6},0 4,100 0,100`}
+                fill="rgba(15,23,42,0.28)"
+              />
+              <polygon
+                points={`${59 + activeBend * 6},0 100,0 100,100 96,100`}
+                fill="rgba(15,23,42,0.28)"
+              />
+              {/* Perspective converging inner & outer white rails */}
+              <line
+                x1={41 + activeBend * 6}
+                y1="0"
+                x2="4"
+                y2="100"
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
+              />
+              <line
+                x1={59 + activeBend * 6}
+                y1="0"
+                x2="96"
+                y2="100"
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
+              />
+              {/* Interior lane markers */}
+              <line x1={45 + activeBend * 6} y1="0" x2="27" y2="100" stroke="rgba(255,255,255,0.38)" strokeWidth="0.5" strokeDasharray="3 3" />
+              <line x1={50 + activeBend * 6} y1="0" x2="50" y2="100" stroke="rgba(255,255,255,0.42)" strokeWidth="0.5" strokeDasharray="3 3" />
+              <line x1={55 + activeBend * 6} y1="0" x2="73" y2="100" stroke="rgba(255,255,255,0.38)" strokeWidth="0.5" strokeDasharray="3 3" />
             </svg>
           )}
 
           {/* Distance Furlong Marker Poles along upper rail */}
-          {!isFrontView && !isGateView && furlongMarkers.map((m) => {
+          {!isFrontView && !isGateView && !victoryLapMode && furlongMarkers.map((m) => {
             const p = m / track.distanceMeters;
-            const dx = (p - frame.leaderProgress) * 455 + 75;
+            const spread = isWideView ? 440 : isStretchView ? 490 : 455;
+            const anchor = isWideView ? 84 : isStretchView ? 78 : 75;
+            const dx = (p - frame.leaderProgress) * spread + anchor;
             if (dx < -10 || dx > 110) return null;
             const rem = track.distanceMeters - m;
             return (
@@ -384,13 +535,13 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
             );
           })}
 
-          {/* Checkered Finish Line & Winning Post */}
-          {finishLineScreenX >= -8 && finishLineScreenX <= 112 && !isFrontView && !isGateView && (
+          {/* Checkered Finish Line & Winning Post (STRICTLY bounded by camera frustum) */}
+          {finishInfo.visible && !isFrontView && (
             <div
+              data-testid="track-finish-line"
               className="absolute top-0 bottom-0 flex flex-col items-center pointer-events-none z-20"
-              style={{ left: `${finishLineScreenX}%`, transform: 'translateX(-50%)' }}
+              style={{ left: `${finishInfo.screenXPct.toFixed(2)}%`, transform: 'translateX(-50%)' }}
             >
-              {/* Checkered painted strip on track */}
               <div
                 className="w-5 sm:w-7 h-full opacity-95 border-x border-white/80"
                 style={{
@@ -399,24 +550,49 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
                   backgroundSize: '12px 12px',
                 }}
               />
-              {/* Finish Winning Post */}
-              <div className="absolute -top-10 px-2 py-0.5 rounded bg-amber-400 text-amber-950 border border-white text-[9.5px] font-black tracking-wide uppercase shadow">
+              {/* Mirrored Winning Goal Post (kept inside track viewport bounds) */}
+              <div className="absolute top-1.5 px-2 py-0.5 rounded bg-amber-400 text-amber-950 border border-white text-[9.5px] font-black tracking-wide uppercase shadow">
                 Goal
               </div>
-              {/* Breaking Red/White Ribbon on Finish */}
               {frame.leaderProgress >= 0.99 && (
-                <div className="absolute inset-x-[-28px] top-[36%] h-1.5 bg-gradient-to-r from-rose-500 via-white to-rose-500 opacity-70 rotate-[-8deg] blur-[0.5px]" />
+                <div className="absolute inset-x-[-28px] top-[36%] h-1.5 bg-gradient-to-r from-rose-500 via-white to-rose-500 opacity-75 rotate-[-8deg] blur-[0.5px]" />
               )}
             </div>
           )}
 
-          {/* Starting Gate Stalls during Launch */}
+          {/* Front-Camera Perspective Finish Line (visible ONLY when leader approaches final 16%) */}
+          {finishInfo.visible && isFrontView && typeof finishInfo.depth === 'number' && (
+            <div
+              data-testid="track-finish-line-front"
+              className="absolute left-1/2 -translate-x-1/2 pointer-events-none z-10 flex items-center"
+              style={{
+                top: `${(24 + finishInfo.depth * 63).toFixed(1)}%`,
+                width: `${(28 + finishInfo.depth * 64).toFixed(1)}%`,
+                height: `${Math.round(5 + finishInfo.depth * 7)}px`,
+              }}
+            >
+              <div className="w-2 h-8 -mt-6 bg-white border border-slate-700 rounded-t-xs shrink-0" />
+              <div
+                className="flex-1 h-full border-y border-white/90 opacity-95"
+                style={{
+                  backgroundImage: 'repeating-linear-gradient(90deg, #FFFFFF 0px, #FFFFFF 8px, #0F172A 8px, #0F172A 16px)',
+                }}
+              />
+              <div className="w-2 h-8 -mt-6 bg-amber-400 border border-white rounded-t-xs shrink-0" />
+            </div>
+          )}
+
+          {/* Starting Gate Stalls during Gate View (opening doors smoothly) */}
           {isGateView && (
-            <div className="absolute inset-x-[4%] top-[6%] bottom-[16%] flex items-stretch gap-1 pointer-events-none z-10">
+            <div
+              data-testid="starting-gate-frame"
+              className="absolute inset-x-[4%] top-[6%] bottom-[14%] flex items-stretch gap-1 pointer-events-none z-10"
+            >
+              <div className="absolute -top-3 inset-x-0 h-2.5 rounded-t bg-slate-200 border border-slate-500 shadow-xs" />
               {plan.participants.map((p) => (
                 <div
                   key={p.runnerId}
-                  className="flex-1 border-x-2 border-t-4 border-slate-200/90 bg-slate-900/45 rounded-t-md flex flex-col items-center pt-1 relative overflow-hidden"
+                  className="flex-1 border-x-2 border-t-4 border-slate-200/95 bg-slate-900/50 rounded-t-md flex flex-col items-center pt-1 relative overflow-hidden"
                 >
                   <span
                     className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black tabular-nums border ${
@@ -425,11 +601,16 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
                   >
                     {p.gateNumber}
                   </span>
-                  {/* Swinging gate bars */}
                   <div
-                    className="absolute inset-x-0 bottom-0 top-[30%] bg-slate-300/65 border-t border-slate-900/40 origin-left transition-transform duration-300"
+                    className="absolute inset-y-[26%] left-0 w-1/2 bg-slate-300/75 border-r border-slate-700/60 origin-left transition-transform duration-300"
                     style={{
-                      transform: `scaleX(${Math.max(0.06, 1 - gateOpenProgress * 0.94)})`,
+                      transform: `scaleX(${Math.max(0.05, 1 - gateOpenProgress * 0.95)})`,
+                    }}
+                  />
+                  <div
+                    className="absolute inset-y-[26%] right-0 w-1/2 bg-slate-300/75 border-l border-slate-700/60 origin-right transition-transform duration-300"
+                    style={{
+                      transform: `scaleX(${Math.max(0.05, 1 - gateOpenProgress * 0.95)})`,
                     }}
                   />
                 </div>
@@ -437,34 +618,91 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
             </div>
           )}
 
-          {/* RUNNERS LAYER — Strictly depth-sorted so foreground Umamusume overlap cleanly */}
-          <div className="absolute inset-0">
-            {frame.runnersByDepth.map((runner) => {
-              const pos = computeScreenPlacement(runner);
-              return (
-                <div
-                  key={runner.runnerId}
-                  className="absolute will-change-transform transition-[opacity] duration-150"
-                  style={{
-                    left: `${pos.xPct.toFixed(2)}%`,
-                    top: `${pos.yPct.toFixed(2)}%`,
-                    transform: 'translate3d(-50%, -88%, 0)',
-                    zIndex: pos.zIndex,
-                  }}
-                >
-                  <RaceRunnerFigure
-                    runner={runner}
-                    baseSizePx={pos.size}
-                    facing={isFrontView ? 'front' : 'side'}
-                    showLabel={pos.showLabel}
-                    compact={isCompactViewport && !runner.isPlayer && runner.liveRank > 1}
-                    reducedMotion={reducedMotion}
-                    surface={track.surface}
-                  />
-                </div>
-              );
-            })}
-          </div>
+          {/* Physical Starting Gate anchored at progress=0 scrolling behind breaking pack in Side/Wide */}
+          {showSideTrackGate && (
+            <div
+              data-testid="starting-gate-track-anchor"
+              className="absolute top-[4%] bottom-[12%] w-10 sm:w-14 pointer-events-none z-10 border-x-2 border-t-4 border-slate-200/95 bg-slate-800/35 rounded-t-md flex flex-col items-center"
+              style={{ left: `${trackGateXPct.toFixed(2)}%`, transform: 'translateX(-50%)' }}
+            >
+              <div className="w-full h-2 bg-slate-300/80 border-b border-slate-600/60" />
+              <span className="mt-1 px-1 rounded bg-slate-900/80 text-[7px] font-black text-white uppercase">
+                Gate
+              </span>
+            </div>
+          )}
+
+          {/* RUNNERS LAYER — Race mode vs Victory Lap mode */}
+          {!victoryLapMode ? (
+            <div className="absolute inset-0">
+              {frame.runnersByDepth.map((runner) => {
+                const pos = computeScreenPlacement(runner);
+                return (
+                  <div
+                    key={runner.runnerId}
+                    className="absolute will-change-transform transition-[opacity] duration-150"
+                    style={{
+                      left: `${pos.xPct.toFixed(2)}%`,
+                      top: `${pos.yPct.toFixed(2)}%`,
+                      transform: 'translate3d(-50%, -88%, 0)',
+                      zIndex: pos.zIndex,
+                    }}
+                  >
+                    <RaceRunnerFigure
+                      runner={runner}
+                      baseSizePx={pos.size}
+                      facing={isFrontView ? 'front' : 'side'}
+                      showLabel={pos.showLabel}
+                      compact={isCompactViewport && !runner.isPlayer && runner.liveRank > 1}
+                      reducedMotion={reducedMotion}
+                      surface={track.surface}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            /* Victory Lap Triumph Trot along the Roaring Homestretch */
+            <div className="absolute inset-0">
+              {victoryWinners.map((winner, wIdx) => {
+                const lapX = 24 + victoryLapProgress * 52 - wIdx * 10;
+                const lapY = 64 + wIdx * 8;
+                const size = isCompactViewport ? 84 : 112;
+                const lapFrame: SampledRunnerFrame = {
+                  ...winner,
+                  stridePhase: victoryLapProgress * 22 + wIdx,
+                  speedNormalized: 0.72,
+                  isAccelerating: false,
+                  isOvertaking: false,
+                  isRushed: false,
+                  isFading: false,
+                  crossedFinish: true,
+                };
+                return (
+                  <div
+                    key={winner.runnerId}
+                    className="absolute will-change-transform"
+                    style={{
+                      left: `${clamp(lapX, 16, 84)}%`,
+                      top: `${lapY}%`,
+                      transform: 'translate3d(-50%, -88%, 0)',
+                      zIndex: 30 + wIdx,
+                    }}
+                  >
+                    <RaceRunnerFigure
+                      runner={lapFrame}
+                      baseSizePx={size}
+                      facing="side"
+                      showLabel
+                      compact={false}
+                      reducedMotion={reducedMotion}
+                      surface={track.surface}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Outer Foreground Track Rail */}
           <div
@@ -474,8 +712,29 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
         </div>
       </div>
 
-      {/* Weather Effects Overlay (Rain / Snow) */}
-      {track.weather === 'Rainy' && !reducedMotion && (
+      {/* Victory Lap Confetti Celebration */}
+      {victoryLapMode && !reducedMotion && (
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
+          {confettiItems.map((i) => {
+            const colors = ['#FBBF24', '#F43F5E', '#38BDF8', '#34D399', '#A78BFA'];
+            return (
+              <div
+                key={i}
+                className="absolute w-2 h-1.5 rounded-xs opacity-85"
+                style={{
+                  backgroundColor: colors[i % colors.length],
+                  left: `${(i * 17 + victoryLapProgress * 45) % 100}%`,
+                  top: `${(i * 29 + victoryLapProgress * 140) % 100}%`,
+                  transform: `rotate(${(i * 45 + victoryLapProgress * 360) % 360}deg)`,
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {/* Weather Effects Overlay */}
+      {!victoryLapMode && track.weather === 'Rainy' && !reducedMotion && (
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-30 overflow-hidden opacity-45">
           {rainDrops.map((i) => (
             <div
@@ -490,7 +749,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
           ))}
         </div>
       )}
-      {track.weather === 'Snowy' && !reducedMotion && (
+      {!victoryLapMode && track.weather === 'Snowy' && !reducedMotion && (
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-30 overflow-hidden opacity-65">
           {snowFlakes.map((i) => (
             <div
@@ -506,7 +765,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
       )}
 
       {/* Subtle Speed Lines on Final Spurt / Skill Close-Up */}
-      {(isCloseupView || isStretchView || activeSkill) && !reducedMotion && (
+      {!victoryLapMode && (isCloseupView || isStretchView || activeSkill) && !reducedMotion && (
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none z-30 opacity-25"
@@ -518,7 +777,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
         />
       )}
 
-      {/* Official Skill Activation Cut-In Banner (ONLY for skills actually triggered!) */}
+      {/* Official Skill Activation Cut-In Banner */}
       {activeSkill && (
         <div className="absolute top-12 sm:top-14 left-3 sm:left-5 right-3 sm:right-auto max-w-md z-50 pointer-events-none animate-post-reveal">
           <div
@@ -562,8 +821,8 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
         </div>
       )}
 
-      {/* Non-Skill Broadcast Event Banner (Gates Open / Rushed / Guts Duel / Final Spurt / Finish) */}
-      {!activeSkill && frame.activeBanner && (
+      {/* Non-Skill Broadcast Event Banner */}
+      {!victoryLapMode && !activeSkill && frame.activeBanner && (
         <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <div
             className={`px-4 py-1.5 rounded-xl border text-center shadow-lg backdrop-blur-md text-white whitespace-nowrap ${
@@ -591,7 +850,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
       )}
 
       {/* Photo Finish Camera Flash Shimmer */}
-      {frame.isPhotoFinish && !reducedMotion && (
+      {!victoryLapMode && frame.isPhotoFinish && !reducedMotion && (
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-white pointer-events-none z-50 transition-opacity duration-200"
@@ -603,3 +862,4 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     </div>
   );
 };
+

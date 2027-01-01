@@ -34716,6 +34716,21 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
       }
       const mergedInvitations = Array.from(invMap.values()).slice(0, 24);
       const mergedOverseasTrip = iTr.overseasTrip !== void 0 ? iTr.overseasTrip : bTr.overseasTrip ?? null;
+      const injHistMap = /* @__PURE__ */ new Map();
+      for (const inj of bTr.raceInjuryHistory || []) {
+        if (inj?.id) injHistMap.set(inj.id, inj);
+      }
+      for (const inj of iTr.raceInjuryHistory || []) {
+        if (!inj?.id) continue;
+        const prevInj = injHistMap.get(inj.id);
+        if (!prevInj || inj.cleared || (inj.recoveryProgressDays || 0) >= (prevInj.recoveryProgressDays || 0)) {
+          injHistMap.set(inj.id, inj);
+        }
+      }
+      const mergedInjuryHistory = Array.from(injHistMap.values()).sort((a, b) => Date.parse(b.recordedAt || "") - Date.parse(a.recordedAt || "")).slice(0, 40);
+      const rawMergedActiveAssessment = iTr.activeInjuryAssessment !== void 0 ? iTr.activeInjuryAssessment : bTr.activeInjuryAssessment ?? null;
+      const mergedActiveAssessment = rawMergedActiveAssessment && injHistMap.get(rawMergedActiveAssessment.id)?.cleared ? null : rawMergedActiveAssessment;
+      const mergedLastInjuryDay = typeof iTr.lastInjuryRaceDay === "number" || typeof bTr.lastInjuryRaceDay === "number" ? Math.max(bTr.lastInjuryRaceDay ?? 0, iTr.lastInjuryRaceDay ?? 0) : void 0;
       mergedTrainees[tid] = {
         ...bTr,
         ...iTr,
@@ -34754,7 +34769,10 @@ function mergeUniverseStateNonDestructively(existing, incoming) {
         completedRaceOccurrenceKeys: mergedOccurrenceKeys,
         internationalInvitations: mergedInvitations,
         overseasTrip: mergedOverseasTrip,
-        currentLocationCountry: mergedOverseasTrip?.active ? mergedOverseasTrip.country : iTr.currentLocationCountry || bTr.currentLocationCountry || "Japan"
+        currentLocationCountry: mergedOverseasTrip?.active ? mergedOverseasTrip.country : iTr.currentLocationCountry || bTr.currentLocationCountry || "Japan",
+        activeInjuryAssessment: mergedActiveAssessment,
+        raceInjuryHistory: mergedInjuryHistory,
+        lastInjuryRaceDay: mergedLastInjuryDay
       };
     }
     const mergedScoutAttempts = {

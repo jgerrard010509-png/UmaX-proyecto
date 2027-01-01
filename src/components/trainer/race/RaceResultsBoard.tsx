@@ -172,6 +172,24 @@ export const RaceResultsBoard: React.FC<RaceResultsBoardProps> = ({
         </div>
       )}
 
+      {/* Post-Race Medical Assessment Notice (if triggered by authoritative race roll) */}
+      {outcome.injurySustained && (
+        <div
+          data-testid="results-injury-notice"
+          className="rounded-xl border border-rose-400/55 bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-100 space-y-1"
+        >
+          <div className="font-black text-rose-200">
+            Post-Race Medical Assessment: {outcome.injurySustained.diagnosis} ({outcome.injurySustained.severity.replace(/-/g, ' ')})
+          </div>
+          <p>{outcome.injurySustained.explanation}</p>
+          <p className="text-rose-200/85">
+            {outcome.injurySustained.recommendedTreatment}{' '}
+            {!outcome.injurySustained.isCareerEnding &&
+              `Estimated recovery: ${outcome.injurySustained.estimatedRecoveryDays} days.`}
+          </p>
+        </div>
+      )}
+
       {/* Official Finishing Order Table */}
       <div className="rounded-2xl border border-white/15 bg-slate-900/75 overflow-hidden">
         <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between gap-2">

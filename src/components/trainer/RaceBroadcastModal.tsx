@@ -24,6 +24,8 @@ import {
 import { RaceCourseMinimap } from './race/RaceCourseMinimap';
 import { RaceResultsBoard } from './race/RaceResultsBoard';
 import { RaceTrackStage } from './race/RaceTrackStage';
+import { VictoryCeremonyView } from './race/VictoryCeremonyView';
+import { buildVictoryCeremonyPlan } from '../../utils/victoryCeremony';
 
 interface RaceBroadcastModalProps {
   outcome: RaceDayOutcome | null;
@@ -41,22 +43,29 @@ const CAMERA_OPTIONS: Array<{ id: RaceCameraAngle | 'auto'; label: string }> = [
 
 const SPEED_OPTIONS: Array<1 | 2 | 4> = [1, 2, 4];
 
+type BroadcastStage = 'race' | 'victory-lap' | 'ceremony' | 'results';
+
 /**
  * Full-screen responsive Umamusume Race Broadcast Modal.
- * Visually animates the EXACT authoritative `RaceDayOutcome` computed by
- * `simulateRaceDay` — never re-rolls placements or alters rewards.
+ * Sequence: live race -> victory lap -> ceremony -> authoritative results.
+ * Never re-rolls placements or alters rewards; Skip Race jumps straight to results.
  */
 export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
   outcome,
   onClose,
 }) => {
   const plan = useMemo(() => (outcome ? buildRaceBroadcastPlan(outcome) : null), [outcome]);
+  const ceremonyPlan = useMemo(
+    () => (plan ? buildVictoryCeremonyPlan(plan) : null),
+    [plan]
+  );
 
   const [normalizedTime, setNormalizedTime] = useState(0);
+  const [victoryLapProgress, setVictoryLapProgress] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);
   const [cameraMode, setCameraMode] = useState<RaceCameraAngle | 'auto'>('auto');
-  const [showResults, setShowResults] = useState(false);
+  const [stage, setStage] = useState<BroadcastStage>('race');
   const [muted, setMuted] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -68,8 +77,9 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
   useEffect(() => {
     if (!outcome) return;
     setNormalizedTime(0);
+    setVictoryLapProgress(0);
     setIsPlaying(true);
-    setShowResults(false);
+    setStage('race');
     setCameraMode('auto');
     lastTickRef.current = null;
     firedCuesRef.current = new Set();
@@ -93,9 +103,9 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
     };
   }, []);
 
-  // Main requestAnimationFrame loop scaled to exact distance-based x1 duration
+  // Main requestAnimationFrame loop for live race playback
   useEffect(() => {
-    if (!plan || !isPlaying || showResults) {
+    if (!plan || !isPlaying || stage !== 'race') {
       lastTickRef.current = null;
       return;
     }
@@ -130,7 +140,8 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
 
         if (next >= 1) {
           setIsPlaying(false);
-          setTimeout(() => setShowResults(true), reducedMotion ? 150 : 650);
+          setVictoryLapProgress(0);
+          setTimeout(() => setStage('victory-lap'), reducedMotion ? 150 : 600);
         }
         return next;
       });
@@ -140,48 +151,79 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [plan, isPlaying, speed, showResults, muted, reducedMotion]);
+  }, [plan, isPlaying, speed, stage, muted, reducedMotion]);
 
-  // Keyboard shortcuts: Space (Play/Pause), S (Skip), Escape (Skip or Close)
+  // Victory Lap parade timer before opening the Victory Ceremony
+  useEffect(() => {
+    if (!plan || stage !== 'victory-lap') return;
+    if (reducedMotion) {
+      setVictoryLapProgress(0.65);
+      const t = setTimeout(() => setStage('ceremony'), 1200);
+      return () => clearTimeout(t);
+    }
+
+    let rafId = 0;
+    let startMs: number | null = null;
+    const durationMs = 4200;
+    const tick = (now: number) => {
+      if (startMs === null) startMs = now;
+      const p = Math.min(1, (now - startMs) / durationMs);
+      setVictoryLapProgress(p);
+      if (p >= 1) {
+        setStage('ceremony');
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [plan, stage, reducedMotion]);
+
+  // Keyboard shortcuts: Space (Play/Pause), S (Skip to Results), Escape (Skip or Close)
   useEffect(() => {
     if (!plan) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showResults) onClose();
+        if (stage === 'results') onClose();
         else {
           setNormalizedTime(1);
           setIsPlaying(false);
-          setShowResults(true);
+          setStage('results');
         }
-      } else if (e.key === ' ' && !showResults) {
+      } else if (e.key === ' ' && stage === 'race') {
         e.preventDefault();
         setIsPlaying((v) => !v);
-      } else if ((e.key === 's' || e.key === 'S') && !showResults) {
+      } else if ((e.key === 's' || e.key === 'S') && stage !== 'results') {
         setNormalizedTime(1);
         setIsPlaying(false);
-        setShowResults(true);
+        setStage('results');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [plan, showResults, onClose]);
+  }, [plan, stage, onClose]);
 
-  if (!outcome || !plan) return null;
+  if (!outcome || !plan || !ceremonyPlan) return null;
 
-  const frame = sampleRaceFrame(plan, normalizedTime, cameraMode);
+  const frame = sampleRaceFrame(
+    plan,
+    stage === 'victory-lap' ? 1 : normalizedTime,
+    stage === 'victory-lap' ? 'finish' : cameraMode
+  );
   const playerFrame = frame.runners.find((r) => r.isPlayer) || frame.runners[0];
 
   const handleSkipRace = () => {
     setNormalizedTime(1);
     setIsPlaying(false);
-    setShowResults(true);
+    setStage('results');
   };
 
   const handleReplay = () => {
     firedCuesRef.current = new Set();
     lastTickRef.current = null;
     setNormalizedTime(0);
-    setShowResults(false);
+    setVictoryLapProgress(0);
+    setStage('race');
     setIsPlaying(true);
     setCameraMode('auto');
   };
@@ -208,7 +250,7 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {!showResults && (
+            {stage !== 'results' && (
               <button
                 type="button"
                 onClick={handleSkipRace}
@@ -231,12 +273,63 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
 
         {/* Main Scrollable Content */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-5 space-y-3">
-          {showResults ? (
+          {stage === 'results' ? (
             <RaceResultsBoard
               plan={plan}
               onReplay={handleReplay}
               onClose={onClose}
             />
+          ) : stage === 'ceremony' ? (
+            <VictoryCeremonyView
+              ceremony={ceremonyPlan}
+              onReplay={handleReplay}
+              onContinueToResults={() => setStage('results')}
+            />
+          ) : stage === 'victory-lap' ? (
+            <div data-testid="victory-lap-stage" className="space-y-3">
+              <div className="relative">
+                <RaceTrackStage
+                  plan={plan}
+                  frame={frame}
+                  isCompactViewport={isCompactViewport}
+                  reducedMotion={reducedMotion}
+                  victoryLapMode
+                  victoryLapProgress={victoryLapProgress}
+                />
+
+                <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-40 rounded-xl bg-amber-950/85 backdrop-blur-sm border border-amber-400/60 px-3 py-1.5 text-white pointer-events-none">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    Victory Lap · Winner’s Salute
+                  </div>
+                  <div className="text-xs sm:text-sm font-black">
+                    {ceremonyPlan.winners.map((w) => w.name).join(' & ')}
+                    {ceremonyPlan.isDeadHeat ? ' (Dead Heat)' : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-amber-100 font-semibold">
+                  {ceremonyPlan.crowdChant}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStage('ceremony')}
+                    className="rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-1.5 text-xs font-black text-amber-950 transition"
+                  >
+                    Enter Winner’s Circle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSkipRace}
+                    className="rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold text-white transition"
+                  >
+                    Skip to Results
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : (
             <>
               {/* Live Stage + Overlay Telemetry */}
