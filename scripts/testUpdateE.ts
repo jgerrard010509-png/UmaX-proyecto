@@ -337,7 +337,8 @@ test('6. Maurice is fully registered everywhere as #147 recruitable / #176 total
   assert.equal(CHARACTER_PLUSHIE_CATALOG.length, 294);
   assert.ok(EXPLICIT_ROMANTIC_ROUTES['maurice']);
   assert.ok(CHARACTER_SPRITE_ASSET_BY_ID['maurice']);
-  assert.equal(CHARACTER_SPRITE_ASSET_BY_ID['maurice'].assetStatus, 'pending');
+  assert.equal(CHARACTER_SPRITE_ASSET_BY_ID['maurice'].assetStatus, 'obtained');
+  assert.ok(CHARACTER_SPRITE_ASSET_BY_ID['maurice'].chibiSheetUrl?.includes('1152-9b09360e6686.png'));
   assert.ok(CHARACTER_RELATIONSHIP_PROFILE_BY_ID['maurice']);
   assert.ok(SPEECH_QUIRKS_BY_ID['maurice']);
   assert.ok(SPECIAL_TITLES_LOREBOOK.some((t) => t.charId === 'maurice'));

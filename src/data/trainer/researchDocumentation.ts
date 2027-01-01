@@ -84,11 +84,11 @@ export const RESEARCH_DOCUMENTATION: ResearchSourceNote[] = [
       'User-supplied Manhattan Cafe, Rulership, and Rice Shower Crane Game plushie style references (meme overlays excluded)',
     ],
     verifiedFacts: [
-      '136/147 recruitable Umamusume bind verified official 2-column SD chibi sprite sheets with canonical hair, ears, tail, accessories, and outfits.',
+      '137/147 recruitable Umamusume bind verified official 2-column SD chibi sprite sheets with canonical hair, ears, tail, accessories, and outfits.',
       'Personality-tailored compositor animations and expression states (idle, neutral, talking, happy, surprised, tired, serious, sad) run cleanly on desktop and mobile.',
     ],
     unverifiedOrPending: [
-      '11/147 upcoming trainees (Blast Onepiece, Casino Drive, Efforia, Forever Young, Logotype, Marche Lorraine, Maurice, Sakura Chitose O, Samson Big, Titleholder, Win Marilyn) remain explicitly flagged as pending chibi assets and cleanly display official character crest icons with a Chibi pending label until official/matching SD chibi assets are added.',
+      '10/147 upcoming trainees (Blast Onepiece, Casino Drive, Efforia, Forever Young, Logotype, Marche Lorraine, Sakura Chitose O, Samson Big, Titleholder, Win Marilyn) remain explicitly flagged as pending chibi assets and cleanly display official character crest icons with a Chibi pending label until official/matching SD chibi assets are added.',
     ],
   },
 ];

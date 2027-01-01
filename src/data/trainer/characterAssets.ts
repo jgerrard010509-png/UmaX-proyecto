@@ -7,12 +7,12 @@
  *   - Replaces all generic floating-ear CSS frame fallbacks cleanly.
  *
  * Asset Provenance & Honesty Tracking:
- *   - `obtained` (136/147): Official in-game SD chibi sprite sheets (`512px` wide,
+ *   - `obtained` (137/147): Official in-game SD chibi sprite sheets (`512px` wide,
  *     2-column pose grid: left = calm/idle/serious/tired/sad, right = happy/talking/surprised;
  *     1–3 costume rows per character) sourced from GameTora's official character sheets.
- *   - `pending`  (11/147): `blast-onepiece`, `casino-drive`, `efforia`, `forever-young`,
- *     `logotype`, `marche-lorraine`, `maurice`, `sakura-chitose-o`, `samson-big`,
- *     `titleholder`, `win-marilyn`.
+ *   - `pending`  (10/147): `blast-onepiece`, `casino-drive`, `efforia`, `forever-young`,
+ *     `logotype`, `marche-lorraine`, `sakura-chitose-o`, `samson-big`, `titleholder`,
+ *     `win-marilyn`.
  *     Explicitly flagged `assetStatus: 'pending'` — rendered cleanly with their official
  *     crest headshot (`chr_icon_XXXX.png`) and an honest `Chibi pending` fallback rather
  *     than mismatched or generic placeholders.
@@ -157,6 +157,7 @@ const OFFICIAL_GAMETORA_CHIBI_SHEETS: Record<string, OfficialSheetMeta> = {
   'marvelous-sunday': { filename: '1055-18b9a0eba2f3.png', rows: 2 },
   'matikanefukukitaru': { filename: '1056-eaa461c8b41b.png', rows: 2 },
   'matikanetannhauser': { filename: '1062-c173667eaa4f.png', rows: 2 },
+  'maurice': { filename: '1152-9b09360e6686.png', rows: 1 },
   'mayano-top-gun': { filename: '1024-38e13fbb0532.png', rows: 3 },
   'meisho-doto': { filename: '1058-2dc5cd0d4227.png', rows: 2 },
   'mejiro-ardan': { filename: '1071-37b91ca7bbb2.png', rows: 2 },
@@ -267,12 +268,6 @@ const PENDING_VISUAL_NOTES: Record<
       'Fluffy dark-brown curls under a crimson tartan beret with green/white mismatched ears & brass pins.',
     earNote: 'Distinctive emerald-green & cream pinned mismatched ears frame her tartan cap.',
     tailNote: 'Sways shyly behind her easel beside puppet Maru-chan.',
-  },
-  'maurice': {
-    visualSignature:
-      'Warm rose-crimson (#B0495A) & pale gold (#F5E2A4) palette; relaxed gentle gaze, occasionally braided tail, unpretentious Miho Dorm styling.',
-    earNote: 'Circles and massages her ears softly right after moments of intense race-day concentration.',
-    tailNote: 'Occasionally wears a neat braid on calm mornings before track work.',
   },
   'sakura-chitose-o': {
     visualSignature:
