@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import {
+  getCameraProjectionParams,
   isFinishLineInCameraFrame,
   type RaceBroadcastPlan,
   type SampledRaceFrame,
@@ -351,12 +352,13 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     ? { visible: false, screenXPct: 999 }
     : isFinishLineInCameraFrame(cam, frame.leaderProgress, focusProgress);
 
+  // Authoritative projection constants shared with isFinishLineInCameraFrame()
+  const activeProj = getCameraProjectionParams(cam);
+
   // Physical Starting Gate (progress = 0) scrolling smoothly out behind pack on early break
-  const gateSpread = isWideView ? 440 : isStretchView ? 490 : isCornerView ? 460 : 455;
-  const gateAnchorX = isWideView ? 84 : isStretchView ? 78 : isCornerView ? 78 : 75;
   const trackGateXPct =
     !isGateView && !isFrontView && !isFinishView && !victoryLapMode
-      ? gateAnchorX - frame.leaderProgress * gateSpread
+      ? activeProj.anchor - frame.leaderProgress * activeProj.spread
       : -999;
   const showSideTrackGate = trackGateXPct >= -14 && trackGateXPct <= 105;
 
@@ -443,8 +445,8 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
 
     if (isCloseupView) {
       const deltaFromFocus = r.progress - focusProgress;
-      const xPct = clamp(52 + deltaFromFocus * 580, 4, 96);
-      const yPct = applyRealCurveOffset(xPct, 46 + r.lane * 36);
+      const xPct = clamp(activeProj.anchor + deltaFromFocus * activeProj.spread, 5, 95);
+      const yPct = applyRealCurveOffset(xPct, 44 + r.lane * 40);
       const base = (isCompactViewport ? 72 : 108) * fullScale;
       const size = isFocused ? base * 1.18 : base * (0.76 + r.lane * 0.24);
       return {
@@ -457,8 +459,8 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     }
 
     if (isWideView) {
-      const xPct = clamp(84 - deltaFromLeader * 440, 6, 92);
-      const yPct = applyRealCurveOffset(xPct, 36 + r.lane * 46);
+      const xPct = clamp(activeProj.anchor - deltaFromLeader * activeProj.spread, 6, 92);
+      const yPct = applyRealCurveOffset(xPct, 34 + r.lane * 50);
       const size = ((isCompactViewport ? 42 : 60) + r.lane * (isCompactViewport ? 16 : 26)) * fullScale;
       return {
         xPct,
@@ -471,9 +473,9 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
 
     if (isFinishView) {
       const finishLineDist = r.progress - 1.0;
-      const xPct = clamp(76 + finishLineDist * 420, 6, 95);
-      const yPct = 40 + r.lane * 42; // Homestretch finish is always straight!
-      const size = ((isCompactViewport ? 54 : 76) + r.lane * (isCompactViewport ? 22 : 30)) * fullScale;
+      const xPct = clamp(activeProj.anchor + finishLineDist * activeProj.spread, 6, 95);
+      const yPct = 35 + r.lane * 50; // Homestretch finish is always straight!
+      const size = ((isCompactViewport ? 54 : 74) + r.lane * (isCompactViewport ? 20 : 28)) * fullScale;
       return {
         xPct,
         yPct,
@@ -484,13 +486,11 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
     }
 
     // Side, Corner, and Stretch — all use IDENTICAL real curve geometry when on a bend!
-    const spread = isStretchView ? 490 : isCornerView ? 460 : 455;
-    const anchor = isStretchView ? 78 : isCornerView ? 78 : 75;
-    const xPct = clamp(anchor - deltaFromLeader * spread, 6, 93);
-    const yPct = applyRealCurveOffset(xPct, 38 + r.lane * 44);
+    const xPct = clamp(activeProj.anchor - deltaFromLeader * activeProj.spread, 6, 93);
+    const yPct = applyRealCurveOffset(xPct, 34 + r.lane * 50);
     const size =
-      ((isCompactViewport ? (isStretchView ? 54 : 48) : isStretchView ? 78 : 68) +
-        r.lane * (isCompactViewport ? 22 : 36)) *
+      ((isCompactViewport ? (isStretchView ? 52 : 46) : isStretchView ? 74 : 64) +
+        r.lane * (isCompactViewport ? 20 : 32)) *
       fullScale;
     return {
       xPct,
@@ -500,6 +500,100 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
       showLabel: r.isPlayer || r.liveRank <= 2,
     };
   };
+
+  // Deterministic screen-space anti-overlap separation pass so chibis stay distinct & legible
+  // even in tight packs and finish-line crossings while preserving authoritative finish order.
+  const resolvedPlacements = (() => {
+    const map = new Map<string, ReturnType<typeof computeScreenPlacement>>();
+    if (victoryLapMode) return map;
+
+    const list = frame.runnersByDepth.map((runner) => ({
+      runner,
+      pos: computeScreenPlacement(runner),
+    }));
+
+    if (!isGateView && list.length > 1) {
+      const sorted = [...list].sort(
+        (a, b) => a.runner.liveRank - b.runner.liveRank || a.runner.gateNumber - b.runner.gateNumber
+      );
+
+      if (isFrontView) {
+        // Front cam preserves Y depth strictly for rank; separate horizontally only when overlapping
+        const minX = isCompactViewport ? 8.0 : 9.0;
+        const minY = isCompactViewport ? 7.0 : 8.5;
+        for (let iter = 0; iter < 3; iter++) {
+          for (let i = 0; i < sorted.length; i++) {
+            for (let j = i + 1; j < sorted.length; j++) {
+              const a = sorted[i].pos;
+              const b = sorted[j].pos;
+              const dx = b.xPct - a.xPct;
+              const dy = b.yPct - a.yPct;
+              if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+                const push = (minX - Math.abs(dx)) * 0.45;
+                const dir = dx === 0 ? (sorted[j].runner.gateNumber % 2 === 0 ? 1 : -1) : Math.sign(dx);
+                b.xPct = clamp(b.xPct + dir * push, 7, 93);
+              }
+            }
+          }
+        }
+      } else {
+        // Non-front cameras separate primarily along Y (lanes) so X progress vs Finish Line stays honest!
+        const minX = isCompactViewport ? 6.8 : 7.8;
+        const minY = isCompactViewport ? 8.2 : 9.8;
+        const minYBound = isInRealCurve ? 26 : 31;
+        const maxYBound = 91;
+        const keepLineSide = isFinishView && finishInfo.visible;
+        const lineX = finishInfo.screenXPct;
+
+        for (let iter = 0; iter < 4; iter++) {
+          for (let i = 0; i < sorted.length; i++) {
+            for (let j = i + 1; j < sorted.length; j++) {
+              const ra = sorted[i].runner;
+              const rb = sorted[j].runner;
+              const a = sorted[i].pos;
+              const b = sorted[j].pos;
+              const dx = a.xPct - b.xPct;
+              const dy = a.yPct - b.yPct;
+              if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+                const overlapY = minY - Math.abs(dy);
+                const dirY = dy === 0 ? (rb.gateNumber % 2 === 0 ? 1 : -1) : Math.sign(-dy);
+                const prevAY = a.yPct;
+                const prevBY = b.yPct;
+                a.yPct = clamp(a.yPct - dirY * overlapY * 0.48, minYBound, maxYBound);
+                b.yPct = clamp(b.yPct + dirY * overlapY * 0.52, minYBound, maxYBound);
+
+                // If both runners hit a rail bound and still sit on top of each other, apply a tiny X nudge
+                if (Math.abs(a.yPct - b.yPct) < minY * 0.55 && Math.abs(a.yPct - prevAY) + Math.abs(b.yPct - prevBY) < 0.8) {
+                  const nudge = Math.min(0.85, (minX - Math.abs(dx)) * 0.2);
+                  const newBX = clamp(b.xPct - nudge, 6, 93);
+                  if (keepLineSide && rb.crossedFinish && newBX < lineX + 0.6) {
+                    // Never push a finished runner back behind the checkered finish line
+                  } else {
+                    b.xPct = newBX;
+                  }
+                  const newAX = clamp(a.xPct + nudge * 0.5, 6, 93);
+                  if (keepLineSide && !ra.crossedFinish && newAX >= lineX - 0.6) {
+                    // Never push an unfinished runner visually across the finish line early
+                  } else {
+                    a.xPct = newAX;
+                  }
+                }
+              }
+            }
+          }
+        }
+        // Keep depth ordering synced cleanly with final Y position
+        for (const item of sorted) {
+          item.pos.zIndex = Math.round(item.pos.yPct * 1.4) + (item.runner.isPlayer ? 6 : 0);
+        }
+      }
+    }
+
+    for (const item of list) {
+      map.set(item.runner.runnerId, item.pos);
+    }
+    return map;
+  })();
 
   const rainDrops = useMemo(() => Array.from({ length: 28 }, (_, i) => i), []);
   const snowFlakes = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
@@ -910,9 +1004,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
           {/* JRA-Style Distance Furlong Marker Poles (tall blue-and-white vertical posts!) */}
           {!isFrontView && !isGateView && !victoryLapMode && furlongMarkers.map((m) => {
             const p = m / track.distanceMeters;
-            const spread = isWideView ? 440 : isStretchView ? 490 : isCornerView ? 460 : 455;
-            const anchor = isWideView ? 84 : isStretchView ? 78 : isCornerView ? 78 : 75;
-            const dx = (p - frame.leaderProgress) * spread + anchor;
+            const dx = (p - frame.leaderProgress) * activeProj.spread + activeProj.anchor;
             if (dx < -10 || dx > 110) return null;
             const rem = track.distanceMeters - m;
             const furlongNum = Math.round(rem / 200);
@@ -1054,7 +1146,7 @@ export const RaceTrackStage: React.FC<RaceTrackStageProps> = ({
           {!victoryLapMode ? (
             <div className="absolute inset-0">
               {frame.runnersByDepth.map((runner) => {
-                const pos = computeScreenPlacement(runner);
+                const pos = resolvedPlacements.get(runner.runnerId) || computeScreenPlacement(runner);
                 return (
                   <div
                     key={runner.runnerId}

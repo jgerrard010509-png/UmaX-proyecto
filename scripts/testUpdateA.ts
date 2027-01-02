@@ -93,11 +93,11 @@ await test('2. Rebalanced energy economy (no auto-100 reset, outings tightened, 
   const rec = performRecreation(wit.trainee, 'arcade', 1, 'night');
   assert.ok(rec.trainee.energy < 100);
 
-  // Rest caps at 100 and recovers 28/44/58 depending on roll
+  // Rest caps at 100 and recovers 30/50/70 depending on roll
   const lowTr = { ...tr, energy: 10 };
   const restMid = performRestDay(lowTr, 1, 'night', () => 0.5);
-  assert.equal(restMid.energyDelta, 44);
-  assert.equal(restMid.trainee.energy, 54);
+  assert.equal(restMid.energyDelta, 50);
+  assert.equal(restMid.trainee.energy, 60);
 
   const highTr = { ...tr, energy: 90 };
   const restCap = performRestDay(highTr, 1, 'night', () => 0.95);

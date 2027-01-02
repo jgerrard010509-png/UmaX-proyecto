@@ -261,6 +261,24 @@ try {
   // =========================================================================
   // PART 11: Auto-Texts Cooldowns, Suppression, & Context Continuity
   // =========================================================================
+  test('New universes default Auto-texts to OFF until explicitly enabled by user', () => {
+    const fresh = createInitialWorldState();
+    assert.equal(fresh.autoDmsEnabled, false);
+    assert.equal(
+      evaluateGlobalAutoTextGate({
+        autoDmsEnabled: Boolean(fresh.autoDmsEnabled),
+        isInFlight: false,
+        nowMs: Date.parse('2026-12-24T12:00:00.000Z'),
+      }).reason,
+      'disabled'
+    );
+
+    const omittedState = structuredClone(fresh);
+    delete omittedState.autoDmsEnabled;
+    const createdDefault = createUniverseForAccount(regularAcc, 'Quiet New Universe', omittedState);
+    assert.equal(createdDefault.state.autoDmsEnabled, false);
+  });
+
   test('Auto-Texts stay suppressed while actively chatting or during cooldown/inactivity windows', () => {
     const now = Date.parse('2026-12-24T12:00:00.000Z');
 

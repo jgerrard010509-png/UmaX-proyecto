@@ -253,6 +253,10 @@ import {
   type PitchStyle,
   type TrainerEventKind,
 } from './utils/trainerEngine';
+import {
+  makeRaceCommitKey,
+  type PendingRaceBroadcastSession,
+} from './utils/raceBroadcastCoordinator';
 import { formatNicknameSystemNotice, validateCustomNickname } from './utils/nicknames';
 import { applyCharacterReaction, toggleUserReaction } from './utils/messageReactions';
 import { applyUserBlockToggle, isContactBlocked } from './utils/blockingReconciliation';
@@ -455,7 +459,7 @@ function loadSavedState(): WorldState {
           ? parsed.umaFollowerCounts
           : {},
       autoDmsEnabled:
-        typeof parsed.autoDmsEnabled === 'boolean' ? parsed.autoDmsEnabled : true,
+        typeof parsed.autoDmsEnabled === 'boolean' ? parsed.autoDmsEnabled : false,
       relations: { ...base.relations, ...(parsed.relations || {}) },
     };
   } catch {
@@ -576,6 +580,9 @@ export default function App() {
   const [showActivityLogModal, setShowActivityLogModal] = useState(false);
   const [trainerStatusBanner, setTrainerStatusBanner] = useState<string | null>(null);
   const [trainerLastRaceOutcome, setTrainerLastRaceOutcome] = useState<RaceDayOutcome | null>(null);
+  const [pendingBroadcastOutcome, setPendingBroadcastOutcome] = useState<RaceDayOutcome | null>(null);
+  const pendingRaceSessionRef = useRef<PendingRaceBroadcastSession | null>(null);
+  const committedRaceKeysRef = useRef<Set<string>>(new Set());
   const [trainerLastCraneSession, setTrainerLastCraneSession] =
     useState<CraneGameSessionResult | null>(null);
   const [trainerInitialSubTab, setTrainerInitialSubTab] = useState<TrainerSubTab>('trainees');
@@ -733,6 +740,8 @@ export default function App() {
         rawState.umaFollowerCounts && typeof rawState.umaFollowerCounts === 'object'
           ? rawState.umaFollowerCounts
           : {},
+      autoDmsEnabled:
+        typeof rawState.autoDmsEnabled === 'boolean' ? rawState.autoDmsEnabled : false,
       relations: mergedRelations,
       simulationStartDate: /^\d{4}-\d{2}-\d{2}$/.test(String(rawState.simulationStartDate || ''))
         ? rawState.simulationStartDate
@@ -2355,9 +2364,14 @@ export default function App() {
     const attachedImage = attachedUrls[0] || undefined;
     const newPostId = createId('post');
 
-    // Every 2 user posts automatically advances 1 full day!
+    // Every 2 user posts automatically advances 1 full day (unless a mandatory career/debut race blocks advancing).
+    const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const currentTrainer = ensureTrainerState(state);
+    const postDayGuard = canAdvanceTrainerDay(currentTrainer, state.dayNumber, epoch);
+    const canAdvanceCalendar =
+      postDayGuard.allowed || Boolean(postDayGuard.medicalHoldCanDefer);
     const prevPostsToward = state.postsTowardNextDay ?? 0;
-    const shouldAdvanceDay = prevPostsToward + 1 >= 2;
+    const shouldAdvanceDay = prevPostsToward + 1 >= 2 && canAdvanceCalendar;
     const nextClock = shouldAdvanceDay
       ? {
           dayNumber: state.dayNumber + 1,
@@ -2366,8 +2380,12 @@ export default function App() {
         }
       : {
           dayNumber: state.dayNumber,
-          timeOfDayHour: ((state.timeOfDayHour ?? 9) + 6) % 24,
-          postsTowardNextDay: prevPostsToward + 1,
+          timeOfDayHour:
+            prevPostsToward + 1 >= 2
+              ? Math.min(23, (state.timeOfDayHour ?? 9) + 3)
+              : ((state.timeOfDayHour ?? 9) + 6) % 24,
+          postsTowardNextDay:
+            prevPostsToward + 1 >= 2 ? prevPostsToward + 1 : prevPostsToward + 1,
         };
 
     const newPost: PostItem = {
@@ -2390,26 +2408,46 @@ export default function App() {
 
     // Optimistically place the user's post at the top of the feed (and sync timeline if day crossed)
     setState((prev) => {
-      const feedSync = shouldAdvanceDay
+      const innerEpoch = prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+      const innerGuard = prev.trainer
+        ? canAdvanceTrainerDay(prev.trainer, prev.dayNumber, innerEpoch)
+        : { allowed: true, medicalHoldCanDefer: false };
+      const innerCanAdvance =
+        innerGuard.allowed || Boolean(innerGuard.medicalHoldCanDefer);
+      const effectiveAdvance = shouldAdvanceDay && innerCanAdvance;
+      const targetDay = effectiveAdvance ? prev.dayNumber + 1 : prev.dayNumber;
+      const feedSync = effectiveAdvance
         ? syncFeedForDayTransition(prev, {
             fromDay: prev.dayNumber,
-            toDay: nextClock.dayNumber,
+            toDay: targetDay,
           })
         : null;
+      const nextTrainer =
+        effectiveAdvance && prev.trainer
+          ? advanceTrainerDay(prev.trainer, targetDay, {
+              currentDay: prev.dayNumber,
+              epochDateKey: innerEpoch,
+              forceSkipMandatory: Boolean(innerGuard.medicalHoldCanDefer),
+            })
+          : prev.trainer;
       return {
         ...prev,
         posts: mergeAndRetainFeedPosts(
-          [newPost, ...(feedSync?.addedPosts || [])],
+          [
+            { ...newPost, dayPosted: targetDay },
+            ...(feedSync?.addedPosts || []),
+          ],
           prev.posts
         ),
         trends: feedSync ? feedSync.trends : prev.trends,
         feedLifecycle: feedSync ? feedSync.feedLifecycle : prev.feedLifecycle,
-        dayNumber: nextClock.dayNumber,
-        timeOfDayHour: nextClock.timeOfDayHour,
-        postsTowardNextDay: nextClock.postsTowardNextDay,
-        umaFollowerCounts: shouldAdvanceDay
+        dayNumber: targetDay,
+        timeOfDayHour: effectiveAdvance ? 9 : nextClock.timeOfDayHour,
+        postsTowardNextDay: effectiveAdvance ? 0 : nextClock.postsTowardNextDay,
+        umaFollowerCounts: effectiveAdvance
           ? bumpUmaFollowerCounts(prev.umaFollowerCounts, { daysPassed: 1 })
           : prev.umaFollowerCounts,
+        trainer: nextTrainer,
         totalActions: prev.totalActions + 1,
       };
     });
@@ -2418,9 +2456,15 @@ export default function App() {
         formatSimulationClock(
           nextClock.dayNumber,
           nextClock.timeOfDayHour,
-          state.simulationStartDate || DEFAULT_SIMULATION_START_DATE
+          epoch
         )
       );
+    } else if (prevPostsToward + 1 >= 2 && !canAdvanceCalendar) {
+      setTrainerStatusBanner(
+        postDayGuard.reason ||
+          'Cannot advance day while a mandatory career race is scheduled today.'
+      );
+      showToast('Mandatory race due today!');
     }
     checkScheduledPlanReminders(nextClock.dayNumber, nextClock.timeOfDayHour);
     setComposerText('');
@@ -2677,7 +2721,23 @@ export default function App() {
             ].slice(0, 6)
           : prev.trends;
 
-        const crossedDay = prev.totalActions > 0 && prev.totalActions % 6 === 0;
+        const innerEpoch = prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+        const wantsDayCross = prev.totalActions > 0 && prev.totalActions % 6 === 0;
+        const waveGuard =
+          wantsDayCross && prev.trainer
+            ? canAdvanceTrainerDay(prev.trainer, prev.dayNumber, innerEpoch)
+            : { allowed: true, medicalHoldCanDefer: false };
+        const crossedDay =
+          wantsDayCross && (waveGuard.allowed || Boolean(waveGuard.medicalHoldCanDefer));
+        const nextDay = crossedDay ? prev.dayNumber + 1 : prev.dayNumber;
+        const nextTrainer =
+          crossedDay && prev.trainer
+            ? advanceTrainerDay(prev.trainer, nextDay, {
+                currentDay: prev.dayNumber,
+                epochDateKey: innerEpoch,
+                forceSkipMandatory: Boolean(waveGuard.medicalHoldCanDefer),
+              })
+            : prev.trainer;
         const featuredIds = createdPosts
           .map((p) => p.authorId)
           .filter((id) => Boolean(CHARACTER_BY_ID[id]));
@@ -2692,7 +2752,8 @@ export default function App() {
             daysPassed: crossedDay ? 1 : 0,
             featuredIds,
           }),
-          dayNumber: crossedDay ? prev.dayNumber + 1 : prev.dayNumber,
+          dayNumber: nextDay,
+          trainer: nextTrainer,
           totalActions: prev.totalActions + 1,
         };
       });
@@ -3163,7 +3224,21 @@ export default function App() {
       let triggerTitleToasts: string[] = [];
       const eventMentionsRace = isRaceMentionText(`${params.title} ${params.description}`);
       setState((prev) => {
-        const nextEventDay = prev.dayNumber + 1;
+        const innerEpoch = prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+        const eventGuard = prev.trainer
+          ? canAdvanceTrainerDay(prev.trainer, prev.dayNumber, innerEpoch)
+          : { allowed: true, medicalHoldCanDefer: false };
+        const canAdvanceEventDay =
+          eventGuard.allowed || Boolean(eventGuard.medicalHoldCanDefer);
+        const nextEventDay = canAdvanceEventDay ? prev.dayNumber + 1 : prev.dayNumber;
+        const nextTrainer =
+          canAdvanceEventDay && prev.trainer
+            ? advanceTrainerDay(prev.trainer, nextEventDay, {
+                currentDay: prev.dayNumber,
+                epochDateKey: innerEpoch,
+                forceSkipMandatory: Boolean(eventGuard.medicalHoldCanDefer),
+              })
+            : prev.trainer;
         const castSet = Array.from(
           new Set(
             [
@@ -3204,8 +3279,9 @@ export default function App() {
           ...prev.trends,
         ].slice(0, 6),
         dayNumber: nextEventDay,
+        trainer: nextTrainer,
         umaFollowerCounts: bumpUmaFollowerCounts(prev.umaFollowerCounts, {
-          daysPassed: 1,
+          daysPassed: canAdvanceEventDay ? 1 : 0,
           featuredIds: params.castIds || [],
           viralBoostIds: params.castIds || [],
         }),
@@ -4861,13 +4937,33 @@ export default function App() {
     const currentDay = state.dayNumber;
     const currentHour = state.timeOfDayHour ?? 9;
     const epoch = state.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+    const currentTrainer = ensureTrainerState(state);
 
     // Phase 4: Direct future-only time-period navigation
     if (mode === 'afternoon' || mode === 'night' || mode === 'next-morning') {
       const valid = getValidSkipPeriodOptions(currentDay, currentHour, epoch);
       const target = valid.find((opt) => opt.mode === mode);
       if (!target) return;
+      if (target.crossedDay) {
+        const guard = canAdvanceTrainerDay(currentTrainer, currentDay, epoch);
+        if (!guard.allowed && !guard.medicalHoldCanDefer) {
+          setTrainerStatusBanner(
+            guard.reason ||
+              'Cannot advance day while a mandatory career race is scheduled today.'
+          );
+          showToast('Mandatory race due today!');
+          return;
+        }
+      }
       setState((prev) => {
+        const innerEpoch = prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+        const innerGuard =
+          target.crossedDay && prev.trainer
+            ? canAdvanceTrainerDay(prev.trainer, prev.dayNumber, innerEpoch)
+            : { allowed: true, medicalHoldCanDefer: false };
+        if (target.crossedDay && !innerGuard.allowed && !innerGuard.medicalHoldCanDefer) {
+          return prev;
+        }
         const feedSync = syncFeedForDayTransition(prev, {
           fromDay: prev.dayNumber,
           toDay: target.targetDayNumber,
@@ -4877,8 +4973,8 @@ export default function App() {
           target.crossedDay && prev.trainer
             ? advanceTrainerDay(prev.trainer, target.targetDayNumber, {
                 currentDay: prev.dayNumber,
-                epochDateKey: epoch,
-                forceSkipMandatory: true,
+                epochDateKey: innerEpoch,
+                forceSkipMandatory: Boolean(innerGuard.medicalHoldCanDefer),
               })
             : prev.trainer;
         return {
@@ -4909,7 +5005,26 @@ export default function App() {
 
     if (mode === '6h') {
       const next = advanceClock(currentDay, currentHour, 6);
+      if (next.crossedDay) {
+        const guard = canAdvanceTrainerDay(currentTrainer, currentDay, epoch);
+        if (!guard.allowed && !guard.medicalHoldCanDefer) {
+          setTrainerStatusBanner(
+            guard.reason ||
+              'Cannot advance day while a mandatory career race is scheduled today.'
+          );
+          showToast('Mandatory race due today!');
+          return;
+        }
+      }
       setState((prev) => {
+        const innerEpoch = prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+        const innerGuard =
+          next.crossedDay && prev.trainer
+            ? canAdvanceTrainerDay(prev.trainer, prev.dayNumber, innerEpoch)
+            : { allowed: true, medicalHoldCanDefer: false };
+        if (next.crossedDay && !innerGuard.allowed && !innerGuard.medicalHoldCanDefer) {
+          return prev;
+        }
         const feedSync = syncFeedForDayTransition(prev, {
           fromDay: prev.dayNumber,
           toDay: next.dayNumber,
@@ -4919,8 +5034,8 @@ export default function App() {
           next.crossedDay && prev.trainer
             ? advanceTrainerDay(prev.trainer, next.dayNumber, {
                 currentDay: prev.dayNumber,
-                epochDateKey: epoch,
-                forceSkipMandatory: true,
+                epochDateKey: innerEpoch,
+                forceSkipMandatory: Boolean(innerGuard.medicalHoldCanDefer),
               })
             : prev.trainer;
         return {
@@ -4945,8 +5060,25 @@ export default function App() {
       return;
     }
 
+    const guard = canAdvanceTrainerDay(currentTrainer, currentDay, epoch);
+    if (!guard.allowed && !guard.medicalHoldCanDefer) {
+      setTrainerStatusBanner(
+        guard.reason ||
+          'Cannot advance day while a mandatory career race is scheduled today.'
+      );
+      showToast('Mandatory race due today!');
+      return;
+    }
+
     const nextDay = currentDay + 1;
     setState((prev) => {
+      const innerEpoch = prev.simulationStartDate || DEFAULT_SIMULATION_START_DATE;
+      const innerGuard = prev.trainer
+        ? canAdvanceTrainerDay(prev.trainer, prev.dayNumber, innerEpoch)
+        : { allowed: true, medicalHoldCanDefer: false };
+      if (!innerGuard.allowed && !innerGuard.medicalHoldCanDefer) {
+        return prev;
+      }
       const feedSync = syncFeedForDayTransition(prev, {
         fromDay: prev.dayNumber,
         toDay: nextDay,
@@ -4954,8 +5086,8 @@ export default function App() {
       const nextTrainer = prev.trainer
         ? advanceTrainerDay(prev.trainer, nextDay, {
             currentDay: prev.dayNumber,
-            epochDateKey: epoch,
-            forceSkipMandatory: true,
+            epochDateKey: innerEpoch,
+            forceSkipMandatory: Boolean(innerGuard.medicalHoldCanDefer),
           })
         : prev.trainer;
       return {
@@ -5510,7 +5642,7 @@ export default function App() {
       starterCharId: undefined,
       stories: fresh.stories,
       umaFollowerCounts: {},
-      autoDmsEnabled: state.autoDmsEnabled ?? true,
+      autoDmsEnabled: false,
       relations: buildInitialRelations(undefined),
       dms: {},
       groupChats: [],
@@ -6585,7 +6717,7 @@ export default function App() {
 
   const handleToggleAutoDms = () => {
     setState((prev) => {
-      const nextVal = !(prev.autoDmsEnabled !== false);
+      const nextVal = !(prev.autoDmsEnabled === true);
       showToast(nextVal ? 'Autonomous Uma texts enabled' : 'Autonomous Uma texts paused');
       return { ...prev, autoDmsEnabled: nextVal };
     });
@@ -6595,7 +6727,7 @@ export default function App() {
     const snap = stateRef.current;
     const now = Date.now();
     const gate = evaluateGlobalAutoTextGate({
-      autoDmsEnabled: snap.autoDmsEnabled !== false,
+      autoDmsEnabled: snap.autoDmsEnabled === true,
       isInFlight: autoDmInFlightRef.current,
       sendingDmCharId: sendingDmCharIdRef.current,
       isDocumentHidden: typeof document !== 'undefined' && document.hidden,
@@ -6832,7 +6964,7 @@ export default function App() {
         if (disposed) return;
         if (
           !document.hidden &&
-          stateRef.current.autoDmsEnabled !== false &&
+          stateRef.current.autoDmsEnabled === true &&
           stateRef.current.personaConfigured
         ) {
           void handleTriggerProactiveDm('just randomly wanted to drop into your DMs');
@@ -7336,7 +7468,15 @@ export default function App() {
       showToast(gate.code === 'mandatory-race-due' ? 'Mandatory race due today!' : (gate.reason || 'Daily training limit reached.'));
       return;
     }
-    const res = performTrainingSession(tr, stat, state.dayNumber, currentPeriod);
+    const res = performTrainingSession(
+      tr,
+      stat,
+      state.dayNumber,
+      currentPeriod,
+      Math.random,
+      undefined,
+      { epochDateKey: epoch }
+    );
     const reactionKind: TrainerEventKind = res.careerEnding
       ? 'career-ending-injury'
       : res.newCondition
@@ -7540,9 +7680,15 @@ export default function App() {
       });
       return { ...prev, trainer: nextTrainer };
     });
-    setTrainerStatusBanner(res.summary);
-    showToast(res.curedNames.length ? `Cured: ${res.curedNames.join(', ')}` : 'Infirmary treatment progressed');
-  };
+      setTrainerStatusBanner(res.summary);
+      showToast(
+        res.treatmentFailed
+          ? `Treatment failed (+${res.energyDelta} Energy)`
+          : res.curedNames.length
+            ? `Cured: ${res.curedNames.join(', ')}`
+            : 'Infirmary treatment progressed'
+      );
+    };
 
   const handleTrainerLearnSkill = (charId: string, skillId: string) => {
     const tr = ensureTrainerState(state).trainees[charId];
@@ -8231,11 +8377,237 @@ export default function App() {
     showToast(`Paddock call locked: ${choice}`);
   };
 
+  const commitPendingRaceSession = (targetOutcome: RaceDayOutcome) => {
+    const session = pendingRaceSessionRef.current;
+    const key = makeRaceCommitKey(targetOutcome);
+    if (!session || session.commitKey !== key || committedRaceKeysRef.current.has(key)) {
+      return;
+    }
+    committedRaceKeysRef.current.add(key);
+    pendingRaceSessionRef.current = null;
+
+    const {
+      charId,
+      race,
+      outcome,
+      combinedObjResult,
+      lockedRes,
+      effectiveEncouragement,
+      simDateKey,
+    } = session;
+
+    setTrainerLastRaceOutcome(outcome);
+    const formattedGrade = outcome.gradeLabel || getRaceGradeLabel(race.grade, outcome.country);
+    const statRewardParts = (['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[])
+      .filter((k) => (outcome.statGain[k] || 0) > 0)
+      .map((k) => `+${outcome.statGain[k]} ${k[0].toUpperCase() + k.slice(1)}`);
+    const raceRewardLine = `Rewards: ${statRewardParts.join(', ')} · +${outcome.skillPointsGain} SP · +${outcome.bondDelta.toFixed(1)} Bond`;
+
+    setState((prev) => {
+      const nextTrainer = ensureTrainerState({ trainer: lockedRes.trainer });
+      nextTrainer.trainees[charId] = combinedObjResult.trainee;
+      nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + outcome.reputationDelta));
+      nextTrainer.totalActionsCompleted += 1;
+      nextTrainer.dailyActions = recordTrainerAction(nextTrainer, 'race', prev.dayNumber);
+      nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+        dayNumber: prev.dayNumber,
+        simDateKey,
+        period: currentPeriod,
+        speaker: 'trainee',
+        charId,
+        category: outcome.isInternational ? 'international' : 'race',
+        title: `${race.name} (${formattedGrade}) — #${outcome.finishPosition}/${outcome.fieldSize}`,
+        text: outcome.reactionText,
+        detail: [
+          `${race.surface} ${race.distance} (${simDateKey})`,
+          raceRewardLine,
+          outcome.rivalNote,
+          outcome.negativeConditionAcquired
+            ? `Acquired Negative Skill: ${outcome.negativeConditionAcquired.name}`
+            : undefined,
+          outcome.injurySustained
+            ? `Post-Race Medical Assessment: ${outcome.injurySustained.diagnosis} (${outcome.injurySustained.severity})`
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        dedupeKey: `race:${charId}:${prev.dayNumber}:${outcome.occurrenceKey || race.id}`,
+      });
+      if (outcome.injurySustained) {
+        const injLine = buildCharacterEventDmFallback(
+          charId,
+          outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
+          {}
+        );
+        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
+          dayNumber: prev.dayNumber,
+          simDateKey,
+          period: currentPeriod,
+          speaker: 'trainee',
+          charId,
+          category: outcome.injurySustained.isCareerEnding ? 'retirement' : 'injury',
+          title: outcome.injurySustained.isCareerEnding
+            ? `Career-Ending Injury (Safe Retirement): ${outcome.injurySustained.diagnosis}`
+            : `Medical Hold: ${outcome.injurySustained.diagnosis}`,
+          text: injLine,
+          detail: `${outcome.injurySustained.explanation} ${outcome.injurySustained.recommendedTreatment}`,
+          dedupeKey: `race-inj:${charId}:${prev.dayNumber}:${outcome.injurySustained.id}`,
+        });
+      }
+
+      const prevRaceRecList = Array.isArray(prev.raceRecords?.[race.id])
+        ? prev.raceRecords[race.id]
+        : [];
+      const nextRaceRecords: WorldState['raceRecords'] = {
+        ...(prev.raceRecords || {}),
+        [race.id]: [
+          ...prevRaceRecList.filter((rec) => rec.charId !== charId),
+          {
+            charId,
+            raceId: race.id,
+            status: outcome.status,
+            finishPosition: outcome.finishPosition,
+            simDateKey,
+            recordedAt: outcome.recordedAt,
+          },
+        ],
+      };
+      const raceReason = `${race.name} finish #${outcome.finishPosition}/${outcome.fieldSize}`;
+      const rivalUpdates = (outcome.encounteredRivalIds || [])
+        .filter((rid) => rid !== charId && prev.relations[rid])
+        .slice(0, 2)
+        .map((rid) => ({
+          authorId: rid,
+          affinityDelta: outcome.finishPosition === 1 ? 0.6 : 0.4,
+          reason: `Raced against ${CHARACTER_BY_ID[charId]?.name || charId} in ${race.name}`,
+          memory: `Faced ${CHARACTER_BY_ID[charId]?.name || charId} at ${race.name} (${formattedGrade})`,
+          interactionType: 'casual_chat' as const,
+          triggerMessage: `${race.name} rival duel`,
+          currentDay: prev.dayNumber,
+        }));
+      const raceApplied = applyRelationUpdatesToMap(prev.relations, [
+        {
+          authorId: charId,
+          affinityDelta: outcome.bondDelta,
+          reason: raceReason,
+          memory: raceReason,
+          interactionType: outcome.finishPosition === 1 ? 'race_victory' : outcome.finishPosition > 5 ? 'race_defeat_support' : 'training_guidance',
+          triggerMessage: `${race.name} (${effectiveEncouragement} call)`,
+          currentDay: prev.dayNumber,
+        },
+        ...rivalUpdates,
+      ]);
+      let nextRelationsAfterRace = raceApplied.relations;
+      const nextRaceRel = nextRelationsAfterRace[charId];
+      const raceEvolved = nextRaceRel
+        ? evolveRelationshipLabelAfterMilestone({
+            relation: nextRaceRel,
+            isTrainee: true,
+            milestoneKind: outcome.status === 'won' ? 'race-win' : 'bond-milestone',
+          })
+        : null;
+      if (nextRaceRel && raceEvolved?.changed) {
+        nextRelationsAfterRace = {
+          ...nextRelationsAfterRace,
+          [charId]: { ...nextRaceRel, statusLabel: raceEvolved.nextLabel },
+        };
+      }
+      nextRelationsAfterRace = applyObjectiveCompletionSideEffects({
+        nextTrainer,
+        relations: nextRelationsAfterRace,
+        charId,
+        objResult: combinedObjResult,
+        dayNumber: prev.dayNumber,
+        period: currentPeriod,
+        simDateKey,
+      });
+      const raceFeedSync = generatePostRaceSocialWave(prev, {
+        trainee: combinedObjResult.trainee,
+        race,
+        outcome,
+        newlyCompletedObjectives: combinedObjResult.newlyCompleted,
+        dayNumber: prev.dayNumber,
+        nowIso: outcome.recordedAt,
+      });
+      return {
+        ...prev,
+        trainer: nextTrainer,
+        raceRecords: nextRaceRecords,
+        relations: nextRelationsAfterRace,
+        posts: raceFeedSync.posts,
+        trends: raceFeedSync.trends,
+        feedLifecycle: raceFeedSync.feedLifecycle,
+        activityLog: prependActivityLog(prev.activityLog, {
+          kind: 'event',
+          title: `${race.name} (${formattedGrade})`,
+          promptText: `Entered ${CHARACTER_BY_ID[charId]?.name || charId} in ${race.name} (${race.distance})`,
+          featuredCharId: charId,
+          summary: outcome.suitabilitySummary || raceReason,
+          reputationDelta: outcome.reputationDelta || undefined,
+          reputationReason: outcome.reputationDelta ? raceReason : undefined,
+          dayNumber: prev.dayNumber,
+          changes: raceApplied.changes,
+          dimensionChanges: raceApplied.dimensionChanges,
+        }),
+      };
+    });
+    setTrainerStatusBanner(
+      outcome.injurySustained
+        ? `${race.name} (${formattedGrade}): #${outcome.finishPosition}/${outcome.fieldSize} · Medical Assessment: ${outcome.injurySustained.diagnosis}`
+        : `${race.name} (${formattedGrade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`
+    );
+    showToast(
+      outcome.injurySustained
+        ? `${race.name}: #${outcome.finishPosition} · Medical Hold`
+        : `${race.name}: #${outcome.finishPosition}!`
+    );
+    // Only send DM on race victories or major medical holds AFTER broadcast completes or skips
+    if (outcome.injurySustained && (outcome.injurySustained.isCareerEnding || outcome.injurySustained.severity === 'severe-injury')) {
+      const injDm = buildCharacterEventDmFallback(
+        charId,
+        outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
+        {}
+      );
+      dispatchTrainerEventDm({
+        charId,
+        eventKind: outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
+        eventSummary: outcome.injurySustained.explanation,
+        immediateFallback: injDm,
+      });
+    } else if (outcome.status === 'won') {
+      dispatchTrainerEventDm({
+        charId,
+        eventKind: 'race-win',
+        eventSummary: `${race.name} (${formattedGrade}, ${outcome.country || 'Japan'} — ${outcome.racetrack || race.racetrack}): Finished #${outcome.finishPosition}/${outcome.fieldSize}.`,
+        context: {
+          raceName: race.name,
+          finishPosition: outcome.finishPosition,
+          country: outcome.country || 'Japan',
+          racetrack: outcome.racetrack || race.racetrack,
+          gradeLabel: formattedGrade,
+          isInternational: outcome.isInternational ? 1 : 0,
+        },
+        immediateFallback: outcome.reactionText,
+        milestoneKind: 'race-win',
+      });
+    }
+  };
+
+  const handleDismissPendingBroadcast = () => {
+    if (pendingRaceSessionRef.current) {
+      commitPendingRaceSession(pendingRaceSessionRef.current.outcome);
+    }
+    setPendingBroadcastOutcome(null);
+  };
+
   const handleTrainerRunRace = (params: {
     charId: string;
     raceId: string;
     encouragement: 'calm' | 'hype' | 'tactical';
   }) => {
+    if (pendingRaceSessionRef.current) {
+      return;
+    }
     const currentTrainer = ensureTrainerState(state);
     const tr = currentTrainer.trainees[params.charId];
     const race = getAnyRaceById(params.raceId);
@@ -8318,201 +8690,20 @@ export default function App() {
       ),
     };
 
-    setTrainerLastRaceOutcome(outcome);
-    const formattedGrade = outcome.gradeLabel || getRaceGradeLabel(race.grade, outcome.country);
-    const statRewardParts = (['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[])
-      .filter((k) => (outcome.statGain[k] || 0) > 0)
-      .map((k) => `+${outcome.statGain[k]} ${k[0].toUpperCase() + k.slice(1)}`);
-    const raceRewardLine = `Rewards: ${statRewardParts.join(', ')} · +${outcome.skillPointsGain} SP · +${outcome.bondDelta.toFixed(1)} Bond`;
-
-    setState((prev) => {
-      const nextTrainer = ensureTrainerState({ trainer: lockedRes.trainer });
-      nextTrainer.trainees[params.charId] = combinedObjResult.trainee;
-      nextTrainer.reputation = Math.max(0, Math.min(100, nextTrainer.reputation + outcome.reputationDelta));
-      nextTrainer.totalActionsCompleted += 1;
-      nextTrainer.dailyActions = recordTrainerAction(nextTrainer, 'race', prev.dayNumber);
-      nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-        dayNumber: prev.dayNumber,
-        simDateKey,
-        period: currentPeriod,
-        speaker: 'trainee',
-        charId: params.charId,
-        category: outcome.isInternational ? 'international' : 'race',
-        title: `${race.name} (${formattedGrade}) — #${outcome.finishPosition}/${outcome.fieldSize}`,
-        text: outcome.reactionText,
-        detail: [
-          `${race.surface} ${race.distance} (${simDateKey})`,
-          raceRewardLine,
-          outcome.rivalNote,
-          outcome.negativeConditionAcquired
-            ? `Acquired Negative Skill: ${outcome.negativeConditionAcquired.name}`
-            : undefined,
-          outcome.injurySustained
-            ? `Post-Race Medical Assessment: ${outcome.injurySustained.diagnosis} (${outcome.injurySustained.severity})`
-            : undefined,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        dedupeKey: `race:${params.charId}:${prev.dayNumber}:${outcome.occurrenceKey || race.id}`,
-      });
-      if (outcome.injurySustained) {
-        const injLine = buildCharacterEventDmFallback(
-          params.charId,
-          outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
-          {}
-        );
-        nextTrainer.careerLog = appendCareerLog(nextTrainer, {
-          dayNumber: prev.dayNumber,
-          simDateKey,
-          period: currentPeriod,
-          speaker: 'trainee',
-          charId: params.charId,
-          category: outcome.injurySustained.isCareerEnding ? 'retirement' : 'injury',
-          title: outcome.injurySustained.isCareerEnding
-            ? `Career-Ending Injury (Safe Retirement): ${outcome.injurySustained.diagnosis}`
-            : `Medical Hold: ${outcome.injurySustained.diagnosis}`,
-          text: injLine,
-          detail: `${outcome.injurySustained.explanation} ${outcome.injurySustained.recommendedTreatment}`,
-          dedupeKey: `race-inj:${params.charId}:${prev.dayNumber}:${outcome.injurySustained.id}`,
-        });
-      }
-
-      const prevRaceRecList = Array.isArray(prev.raceRecords?.[race.id])
-        ? prev.raceRecords[race.id]
-        : [];
-      const nextRaceRecords: WorldState['raceRecords'] = {
-        ...(prev.raceRecords || {}),
-        [race.id]: [
-          ...prevRaceRecList.filter((rec) => rec.charId !== params.charId),
-          {
-            charId: params.charId,
-            raceId: race.id,
-            status: outcome.status,
-            finishPosition: outcome.finishPosition,
-            simDateKey,
-            recordedAt: outcome.recordedAt,
-          },
-        ],
-      };
-      const raceReason = `${race.name} finish #${outcome.finishPosition}/${outcome.fieldSize}`;
-      const rivalUpdates = (outcome.encounteredRivalIds || [])
-        .filter((rid) => rid !== params.charId && prev.relations[rid])
-        .slice(0, 2)
-        .map((rid) => ({
-          authorId: rid,
-          affinityDelta: outcome.finishPosition === 1 ? 0.6 : 0.4,
-          reason: `Raced against ${CHARACTER_BY_ID[params.charId]?.name || params.charId} in ${race.name}`,
-          memory: `Faced ${CHARACTER_BY_ID[params.charId]?.name || params.charId} at ${race.name} (${formattedGrade})`,
-          interactionType: 'casual_chat' as const,
-          triggerMessage: `${race.name} rival duel`,
-          currentDay: prev.dayNumber,
-        }));
-      const raceApplied = applyRelationUpdatesToMap(prev.relations, [
-        {
-          authorId: params.charId,
-          affinityDelta: outcome.bondDelta,
-          reason: raceReason,
-          memory: raceReason,
-          interactionType: outcome.finishPosition === 1 ? 'race_victory' : outcome.finishPosition > 5 ? 'race_defeat_support' : 'training_guidance',
-          triggerMessage: `${race.name} (${effectiveEncouragement} call)`,
-          currentDay: prev.dayNumber,
-        },
-        ...rivalUpdates,
-      ]);
-      let nextRelationsAfterRace = raceApplied.relations;
-      const nextRaceRel = nextRelationsAfterRace[params.charId];
-      const raceEvolved = nextRaceRel
-        ? evolveRelationshipLabelAfterMilestone({
-            relation: nextRaceRel,
-            isTrainee: true,
-            milestoneKind: outcome.status === 'won' ? 'race-win' : 'bond-milestone',
-          })
-        : null;
-      if (nextRaceRel && raceEvolved?.changed) {
-        nextRelationsAfterRace = {
-          ...nextRelationsAfterRace,
-          [params.charId]: { ...nextRaceRel, statusLabel: raceEvolved.nextLabel },
-        };
-      }
-      nextRelationsAfterRace = applyObjectiveCompletionSideEffects({
-        nextTrainer,
-        relations: nextRelationsAfterRace,
-        charId: params.charId,
-        objResult: combinedObjResult,
-        dayNumber: prev.dayNumber,
-        period: currentPeriod,
-        simDateKey,
-      });
-      const raceFeedSync = generatePostRaceSocialWave(prev, {
-        trainee: combinedObjResult.trainee,
-        race,
-        outcome,
-        newlyCompletedObjectives: combinedObjResult.newlyCompleted,
-        dayNumber: prev.dayNumber,
-        nowIso: outcome.recordedAt,
-      });
-      return {
-        ...prev,
-        trainer: nextTrainer,
-        raceRecords: nextRaceRecords,
-        relations: nextRelationsAfterRace,
-        posts: raceFeedSync.posts,
-        trends: raceFeedSync.trends,
-        feedLifecycle: raceFeedSync.feedLifecycle,
-        activityLog: prependActivityLog(prev.activityLog, {
-          kind: 'event',
-          title: `${race.name} (${formattedGrade})`,
-          promptText: `Entered ${CHARACTER_BY_ID[params.charId]?.name || params.charId} in ${race.name} (${race.distance})`,
-          featuredCharId: params.charId,
-          summary: outcome.suitabilitySummary || raceReason,
-          reputationDelta: outcome.reputationDelta || undefined,
-          reputationReason: outcome.reputationDelta ? raceReason : undefined,
-          dayNumber: prev.dayNumber,
-          changes: raceApplied.changes,
-          dimensionChanges: raceApplied.dimensionChanges,
-        }),
-      };
-    });
-    setTrainerStatusBanner(
-      outcome.injurySustained
-        ? `${race.name} (${formattedGrade}): #${outcome.finishPosition}/${outcome.fieldSize} · Medical Assessment: ${outcome.injurySustained.diagnosis}`
-        : `${race.name} (${formattedGrade}): Finished #${outcome.finishPosition}/${outcome.fieldSize}`
-    );
-    showToast(
-      outcome.injurySustained
-        ? `${race.name}: #${outcome.finishPosition} · Medical Hold`
-        : `${race.name}: #${outcome.finishPosition}!`
-    );
-    // Only send DM on race victories or major medical holds
-    if (outcome.injurySustained && (outcome.injurySustained.isCareerEnding || outcome.injurySustained.severity === 'severe-injury')) {
-      const injDm = buildCharacterEventDmFallback(
-        params.charId,
-        outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
-        {}
-      );
-      dispatchTrainerEventDm({
-        charId: params.charId,
-        eventKind: outcome.injurySustained.isCareerEnding ? 'career-ending-injury' : 'injury',
-        eventSummary: outcome.injurySustained.explanation,
-        immediateFallback: injDm,
-      });
-    } else if (outcome.status === 'won') {
-      dispatchTrainerEventDm({
-        charId: params.charId,
-        eventKind: 'race-win',
-        eventSummary: `${race.name} (${formattedGrade}, ${outcome.country || 'Japan'} — ${outcome.racetrack || race.racetrack}): Finished #${outcome.finishPosition}/${outcome.fieldSize}.`,
-        context: {
-          raceName: race.name,
-          finishPosition: outcome.finishPosition,
-          country: outcome.country || 'Japan',
-          racetrack: outcome.racetrack || race.racetrack,
-          gradeLabel: formattedGrade,
-          isInternational: outcome.isInternational ? 1 : 0,
-        },
-        immediateFallback: outcome.reactionText,
-        milestoneKind: 'race-win',
-      });
-    }
+    // Store computed race session and open broadcast IMMEDIATELY without publishing results until finish/skip
+    pendingRaceSessionRef.current = {
+      commitKey: makeRaceCommitKey(outcome),
+      charId: params.charId,
+      race,
+      outcome,
+      simRes,
+      combinedObjResult,
+      lockedRes,
+      effectiveEncouragement,
+      simDateKey,
+      dayNumber: state.dayNumber,
+    };
+    setPendingBroadcastOutcome(outcome);
   };
 
   const handleCheckInvitations = (charId: string) => {
@@ -8945,7 +9136,7 @@ export default function App() {
           onExitToHome={() => setActiveTab('feed')}
           sendingCharId={sendingDmCharId}
           sendingGroupId={sendingGroupId}
-          autoDmsEnabled={state.autoDmsEnabled !== false}
+          autoDmsEnabled={state.autoDmsEnabled === true}
           onToggleAutoDms={handleToggleAutoDms}
           onRequestAutoDm={() => void handleTriggerProactiveDm('wanted to check in on you', true)}
           saveStatus={saveIndicatorState}
@@ -9833,6 +10024,9 @@ export default function App() {
               epochDateKey={state.simulationStartDate || DEFAULT_SIMULATION_START_DATE}
               initialSubTab={trainerInitialSubTab}
               lastOutcome={trainerLastRaceOutcome}
+              pendingBroadcastOutcome={pendingBroadcastOutcome}
+              onRevealRaceResults={commitPendingRaceSession}
+              onDismissPendingBroadcast={handleDismissPendingBroadcast}
               lastCraneSession={trainerLastCraneSession}
               onDismissCraneSession={() => setTrainerLastCraneSession(null)}
               statusBanner={trainerStatusBanner}

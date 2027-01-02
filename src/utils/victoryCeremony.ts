@@ -18,6 +18,7 @@ import {
   type PaddockReactionContext,
 } from '../data/trainer/paddockReactions.js';
 import { TRAINING_DIALOGUE_BY_ID } from '../data/trainer/trainingDialogue.js';
+import { getOfficialRaceTrophy } from '../data/trainer/raceTrophies.js';
 import type {
   RaceBroadcastPlan,
   RaceParticipantPlan,
@@ -70,6 +71,9 @@ export interface VictoryCeremonyPlan {
   contextTitle: string;
   contextSubtitle: string;
   trophyLabel: string;
+  trophyImageUrl?: string;
+  trophyKind?: 'race' | 'course';
+  hasOfficialTrophyArt: boolean;
   isDeadHeat: boolean;
   isPlayerVictory: boolean;
   isPlayerPodium: boolean;
@@ -462,6 +466,12 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
     });
   }
 
+  const officialTrophy = getOfficialRaceTrophy(
+    plan.raceId,
+    outcome.grade,
+    track.country || 'Japan'
+  );
+
   return {
     raceId: plan.raceId,
     raceName: plan.raceName,
@@ -476,6 +486,9 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
     contextTitle: ctx.contextTitle,
     contextSubtitle: ctx.contextSubtitle,
     trophyLabel: ctx.trophyLabel,
+    trophyImageUrl: officialTrophy?.url,
+    trophyKind: officialTrophy?.kind,
+    hasOfficialTrophyArt: Boolean(officialTrophy?.url),
     isDeadHeat,
     isPlayerVictory,
     isPlayerPodium,

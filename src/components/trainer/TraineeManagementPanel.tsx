@@ -28,14 +28,18 @@ import type { RelationshipDimensionKey } from '../../data/relationships/relation
 import {
   MOOD_LABELS,
   NEGATIVE_SKILL_REMOVE_SP_COST,
+  NORMAL_STAT_CAP,
   SCENARIO_LABELS,
   STAT_LABELS,
   calculateTrainingFailureRate,
   canTrainStatWhileInjured,
   canVisitInfirmary,
+  getEffectiveFacilityLevel,
+  getSummerCampStatus,
   getTraineeEffectiveStats,
   getTraineeInjuryStatus,
   getTraineeNegativeSkills,
+  getTraineeStatCapBreakdown,
   getTraineeStatModifiers,
   isNegativeRaceCondition,
   isTraineeRetired,
@@ -50,6 +54,7 @@ interface TraineeManagementPanelProps {
   bond?: number;
   dimensions?: Partial<Record<RelationshipDimensionKey, number>>;
   dayNumber: number;
+  epochDateKey?: string;
   dailyActions?: DailyActionState;
   mandatoryDueToday?: MandatoryRaceDueInfo[];
   mode: 'training' | 'infirmary';
@@ -82,6 +87,7 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   bond = 0,
   dimensions,
   dayNumber,
+  epochDateKey,
   dailyActions,
   mandatoryDueToday = [],
   mode,
@@ -120,10 +126,13 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
   const infirmaryEligibility = canVisitInfirmary(trainee);
   const blockingMandatory = mandatoryDueToday.filter((d) => d.eligibility.code !== 'injured');
   const hasMandatoryDue = blockingMandatory.length > 0;
+  const hasNonDebutMandatoryForTraining = blockingMandatory.some(
+    (d) => d.race.grade !== 'Debut' && !d.objectiveId.startsWith('debut-gate-')
+  );
 
   const baseTrainingLocked = Boolean(
     retired ||
-      hasMandatoryDue ||
+      hasNonDebutMandatoryForTraining ||
       (dailyActions &&
         (dailyActions.trainingCount >= dailyActions.maxTrainingsPerDay ||
           dailyActions.turnsUsed >= dailyActions.maxTurnsPerDay))
@@ -382,18 +391,28 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
           {STATS.map((stat) => {
             const baseVal = trainee.stats[stat];
             const effVal = effectiveStats[stat];
+            const capInfo = getTraineeStatCapBreakdown(trainee, stat);
+            const statCap = capInfo.effectiveCap;
+            const isOvercapped = effVal > NORMAL_STAT_CAP || baseVal > NORMAL_STAT_CAP;
             const penalty = statModifiers.penalties[stat];
             const penaltyReasons = statModifiers.reasonsByStat[stat];
             const bonus = profile?.growthBonus[stat] || 0;
-            const pct = Math.min(100, Math.round((effVal / 600) * 100));
+            const pct = Math.min(100, Math.round((effVal / Math.max(1, statCap)) * 100));
             return (
               <div
                 key={stat}
-                title={penalty > 0 ? penaltyReasons.join(', ') : undefined}
+                title={
+                  [
+                    ...(penalty > 0 ? penaltyReasons : []),
+                    ...(capInfo.overcapBonus > 0 ? [`Limit Break Cap ${statCap}: ${capInfo.sources.join(', ')}`] : [`Training Cap: ${statCap}`]),
+                  ].join(' · ') || undefined
+                }
                 className={`rounded-xl border p-2.5 ${
                   penalty > 0
                     ? 'border-purple-500/45 bg-purple-500/10'
-                    : 'border-[var(--x-border)] bg-[var(--x-bg)]/50'
+                    : isOvercapped
+                      ? 'border-amber-500/45 bg-amber-500/10'
+                      : 'border-[var(--x-border)] bg-[var(--x-bg)]/50'
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] font-bold text-[var(--x-muted)]">
@@ -402,28 +421,48 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                     <span className="text-emerald-600 dark:text-emerald-400">+{bonus}%</span>
                   )}
                 </div>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span
-                    className={`text-lg font-black ${
-                      penalty > 0 ? 'text-purple-700 dark:text-purple-300' : 'text-[var(--x-text)]'
-                    }`}
-                  >
-                    {effVal}
-                  </span>
-                  {penalty > 0 && (
-                    <span className="text-[10.5px] font-bold text-purple-600 dark:text-purple-300">
-                      (-{penalty})
+                <div className="flex items-baseline justify-between gap-1 mt-0.5">
+                  <div className="flex items-baseline gap-1">
+                    <span
+                      className={`text-lg font-black ${
+                        penalty > 0
+                          ? 'text-purple-700 dark:text-purple-300'
+                          : isOvercapped
+                            ? 'text-amber-600 dark:text-amber-300'
+                            : 'text-[var(--x-text)]'
+                      }`}
+                    >
+                      {effVal}
                     </span>
-                  )}
+                    {penalty > 0 && (
+                      <span className="text-[10.5px] font-bold text-purple-600 dark:text-purple-300">
+                        (-{penalty})
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-semibold text-[var(--x-muted)]">
+                    /{statCap}
+                  </span>
                 </div>
                 {penalty > 0 && (
                   <div className="text-[10px] text-[var(--x-muted)]">
                     Base {baseVal}
                   </div>
                 )}
+                {isOvercapped && penalty === 0 && (
+                  <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    Overcap {NORMAL_STAT_CAP}+
+                  </div>
+                )}
                 <div className="h-1.5 rounded-full bg-[var(--x-surface)] overflow-hidden mt-1">
                   <div
-                    className={`h-full ${penalty > 0 ? 'bg-purple-500' : STAT_BAR_COLORS[stat]}`}
+                    className={`h-full ${
+                      penalty > 0
+                        ? 'bg-purple-500'
+                        : isOvercapped
+                          ? 'bg-amber-500'
+                          : STAT_BAR_COLORS[stat]
+                    }`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -530,27 +569,47 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--x-border)] bg-[var(--x-surface)] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--x-text)]">
-              <Activity className="w-4 h-4 text-[var(--x-accent)]" />
-              <span>Training Menu</span>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] text-[var(--x-muted)]">
-              {dailyActions && (
-                <span>
-                  Today: <strong className="text-[var(--x-text)]">{dailyActions.trainingCount}/{dailyActions.maxTrainingsPerDay}</strong> sessions
-                </span>
-              )}
-              <span>Streak: {trainee.consecutiveTrainings}</span>
-            </div>
-          </div>
+          {(() => {
+            const summerCamp = getSummerCampStatus(dayNumber, epochDateKey);
+            return (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--x-text)]">
+                    <Activity className="w-4 h-4 text-[var(--x-accent)]" />
+                    <span>Training Menu</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-[var(--x-muted)]">
+                    {dailyActions && (
+                      <span>
+                        Today: <strong className="text-[var(--x-text)]">{dailyActions.trainingCount}/{dailyActions.maxTrainingsPerDay}</strong> sessions
+                      </span>
+                    )}
+                    <span>Streak: {trainee.consecutiveTrainings}</span>
+                  </div>
+                </div>
+
+                {summerCamp.active && (
+                  <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold">
+                      {summerCamp.label}
+                    </span>
+                    <span className="text-[11px] opacity-90">
+                      Saved normal levels are preserved and restored after August.
+                    </span>
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           {hasMandatoryDue && (
             <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-200 font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
                 <span>
-                  Mandatory race today ({mandatoryDueToday[0].charName}: {mandatoryDueToday[0].race.name}). Complete it on Race Day before training or advancing!
+                  {hasNonDebutMandatoryForTraining
+                    ? `Mandatory race today (${mandatoryDueToday[0].charName}: ${mandatoryDueToday[0].race.name}). Complete it on Race Day before training or advancing!`
+                    : `Mandatory Debut today (${mandatoryDueToday[0].charName}: ${mandatoryDueToday[0].race.name}). Train & enjoy an outing first if desired, then complete the Debut before resting or advancing!`}
                 </span>
               </div>
               {onGoToRaceDay && (
@@ -569,6 +628,8 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {STATS.map((stat) => {
               const statRule = canTrainStatWhileInjured(trainee, stat);
+              const facInfo = getEffectiveFacilityLevel(trainee, stat, dayNumber, epochDateKey);
+              const facBonusPct = Math.round((facInfo.gainMultiplier - 1) * 100);
               const failRate = calculateTrainingFailureRate(
                 trainee.energy,
                 trainee.activeConditions,
@@ -597,7 +658,9 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                       ? 'border-emerald-500/50 bg-emerald-500/10 hover:border-emerald-400'
                       : !statRule.ok
                         ? 'border-rose-500/35 bg-rose-500/5'
-                        : 'border-[var(--x-border)] bg-[var(--x-bg)]/50 hover:border-[var(--x-accent)]'
+                        : facInfo.isSummerCampBoosted
+                          ? 'border-amber-500/45 bg-amber-500/5 hover:border-amber-400'
+                          : 'border-[var(--x-border)] bg-[var(--x-bg)]/50 hover:border-[var(--x-accent)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -612,11 +675,30 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                       <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
                         Medical Hold
                       </span>
-                    ) : bonus > 0 ? (
-                      <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                        +{bonus}%
+                    ) : (
+                      <span
+                        className={`text-[10.5px] font-bold tabular-nums ${
+                          facInfo.isSummerCampBoosted
+                            ? 'text-amber-600 dark:text-amber-300'
+                            : 'text-sky-600 dark:text-sky-400'
+                        }`}
+                      >
+                        {facInfo.isSummerCampBoosted
+                          ? `Lv. 5 Camp (Saved Lv.${facInfo.savedLevel})`
+                          : `Facility Lv. ${facInfo.effectiveLevel}`}
                       </span>
-                    ) : null}
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-[10.5px] text-[var(--x-muted)] mt-1 tabular-nums">
+                    <span>
+                      {facBonusPct > 0 ? `+${facBonusPct}% Facility` : 'Base Facility'}
+                      {bonus > 0 ? ` · +${bonus}% Growth` : ''}
+                    </span>
+                    <span>
+                      {facInfo.isMax
+                        ? 'MAX'
+                        : `Next Lv: ${facInfo.xpInLevel}/${facInfo.xpForNextLevel}`}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-[var(--x-muted)] mt-1 tabular-nums">
                     <span>
@@ -671,8 +753,8 @@ export const TraineeManagementPanel: React.FC<TraineeManagementPanelProps> = ({
                 {hasMandatoryDue
                   ? 'Complete today’s mandatory objective race on Race Day first (click for details).'
                   : injuryStatus.hasInjury
-                    ? 'Recover +28–58 Energy, advance injury healing by 1 day & reset daily turns'
-                    : 'Recover +28–58 Energy (capped at 100), reset 3 daily turns & advance day'}
+                    ? 'Recover +30–70 Energy, advance injury healing by 1 day & reset daily turns'
+                    : 'Recover +30–70 Energy (capped at 100), reset 3 daily turns & advance day'}
               </div>
             </button>
           </div>

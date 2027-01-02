@@ -2862,7 +2862,7 @@ export const JRA_RACE_CALENDAR: RaceEvent[] = [
     surface: 'Dirt',
     distance: '2000m',
     purseYen: '¥100,000,000',
-    loreContext: 'Japan’s iconic December 29 international G1 dirt finale at Oi Racecourse. Won twice by Smart Falcon and Hokko Tarumae, plus Copano Rickey (2017) and Forever Young (2024).',
+    loreContext: 'Japan’s iconic December 29 international G1 dirt finale at Oi Racecourse. Won twice by Smart Falcon and Hokko Tarumae, plus Copano Rickey (2017) and Forever Young (2024). Forever Young closed his career here on Dec 29, 2026, finishing 4th behind upset winner Finger before retiring to Shadai Stallion Station.',
     scheduleNotes: 'Fixed annual December 29 twilight finale at Oi.',
     hashtag: 'TokyoDaishoten',
     sourceRef: 'NAR / IFHA',
@@ -2903,6 +2903,22 @@ export function getCyclicDayDelta(
   if (delta > DAYS_IN_NON_LEAP_YEAR / 2) delta -= DAYS_IN_NON_LEAP_YEAR;
   if (delta < -DAYS_IN_NON_LEAP_YEAR / 2) delta += DAYS_IN_NON_LEAP_YEAR;
   return delta;
+}
+
+/**
+ * Computes unsigned forward cyclic day distance from (baseMonth, baseDay)
+ * to (targetMonth, targetDay) in [0, 364]. Used for forward scheduling and
+ * upcoming race windows across any calendar epoch.
+ */
+export function getForwardCyclicDayDelta(
+  baseMonth: number,
+  baseDay: number,
+  targetMonth: number,
+  targetDay: number
+): number {
+  const b = toCyclicDayIndex(baseMonth, baseDay);
+  const t = toCyclicDayIndex(targetMonth, targetDay);
+  return ((t - b) % DAYS_IN_NON_LEAP_YEAR + DAYS_IN_NON_LEAP_YEAR) % DAYS_IN_NON_LEAP_YEAR;
 }
 
 export interface ActiveRaceContext {

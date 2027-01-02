@@ -39,6 +39,12 @@ export const VictoryCeremonyView: React.FC<VictoryCeremonyViewProps> = ({
       heroWinner.assets.racingPortraitUrl ||
       heroWinner.assets.iconUrl
     : undefined;
+  const trophyKey = `trophy-${ceremony.raceId}`;
+  const trophyArtUrl =
+    ceremony.hasOfficialTrophyArt && ceremony.trophyImageUrl && !failedArtKeys[trophyKey]
+      ? ceremony.trophyImageUrl
+      : undefined;
+  const isG1Trophy = ceremony.grade === 'G1';
 
   return (
     <div data-testid="victory-ceremony-view" className="space-y-4">
@@ -52,30 +58,95 @@ export const VictoryCeremonyView: React.FC<VictoryCeremonyViewProps> = ({
               : 'border-white/20 bg-gradient-to-br from-slate-800/80 via-slate-900 to-slate-950'
         }`}
       >
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          {/* Official Artwork / Crest */}
-          {heroArtUrl ? (
-            <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-300/70 bg-white/95 shrink-0 shadow-xl">
-              <img
-                src={heroArtUrl}
-                alt={`${heroWinner.name} Winner's Circle`}
-                referrerPolicy="no-referrer"
-                onError={() =>
-                  setFailedArtKeys((prev) => ({ ...prev, [heroKey]: true }))
-                }
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
-          ) : (
-            <div
-              className="w-24 h-24 rounded-2xl flex items-center justify-center text-3xl font-black border-2 border-amber-300/70 shrink-0 shadow-xl"
-              style={{
-                background: `linear-gradient(135deg, ${heroWinner.assets.primaryColor}, ${heroWinner.assets.secondaryColor})`,
-              }}
-            >
-              {heroWinner.assets.monogram}
-            </div>
-          )}
+        {/* Subtle Award Stage Spotlight Beams when official trophy is presented */}
+        {trophyArtUrl && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-10 left-8 h-56 w-56 rounded-full bg-amber-300/15 blur-3xl"
+          />
+        )}
+
+        <div className="relative flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
+          {/* Winner Standing Beside Her Official Award Trophy */}
+          <div
+            className={`flex items-end justify-center shrink-0 ${
+              trophyArtUrl ? 'gap-2.5 sm:gap-3' : ''
+            }`}
+          >
+            {/* Winning Umamusume Official Artwork / Crest */}
+            {heroArtUrl ? (
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-300/75 bg-white/95 shrink-0 shadow-xl ring-2 ring-amber-400/20">
+                <img
+                  src={heroArtUrl}
+                  alt={`${heroWinner.name} Winner's Circle`}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedArtKeys((prev) => ({ ...prev, [heroKey]: true }))
+                  }
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ) : (
+              <div
+                className="w-24 h-24 rounded-2xl flex items-center justify-center text-3xl font-black border-2 border-amber-300/70 shrink-0 shadow-xl"
+                style={{
+                  background: `linear-gradient(135deg, ${heroWinner.assets.primaryColor}, ${heroWinner.assets.secondaryColor})`,
+                }}
+              >
+                {heroWinner.assets.monogram}
+              </div>
+            )}
+
+            {/* Official Race Trophy Pedestal (Japanese G3 / G2 / G1 ONLY) */}
+            {trophyArtUrl && (
+              <div
+                data-testid="victory-ceremony-trophy"
+                className="relative flex flex-col items-center shrink-0"
+              >
+                <div
+                  className={`relative flex items-center justify-center w-24 h-28 sm:w-28 sm:h-32 rounded-2xl border p-2 shadow-2xl ${
+                    isG1Trophy
+                      ? 'border-amber-300/80 bg-gradient-to-b from-amber-300/25 via-amber-950/35 to-slate-950/80 ring-1 ring-amber-300/35'
+                      : 'border-sky-200/50 bg-gradient-to-b from-white/15 via-slate-800/45 to-slate-950/80'
+                  }`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-2 rounded-full blur-xl ${
+                      isG1Trophy ? 'bg-amber-300/30' : 'bg-sky-200/20'
+                    }`}
+                  />
+                  <img
+                    src={trophyArtUrl}
+                    alt={`${ceremony.raceName} Official Trophy`}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedArtKeys((prev) => ({ ...prev, [trophyKey]: true }))
+                    }
+                    className="relative z-10 max-h-[88%] max-w-[92%] object-contain drop-shadow-[0_6px_14px_rgba(251,191,36,0.45)]"
+                  />
+                  {/* Pedestal plinth lip */}
+                  <div
+                    aria-hidden="true"
+                    className={`absolute inset-x-2.5 bottom-1.5 h-1.5 rounded-full ${
+                      isG1Trophy
+                        ? 'bg-gradient-to-r from-amber-600 via-amber-200 to-amber-600 opacity-85'
+                        : 'bg-gradient-to-r from-slate-500 via-slate-200 to-slate-500 opacity-75'
+                    }`}
+                  />
+                </div>
+                <span
+                  className={`mt-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
+                    isG1Trophy
+                      ? 'border-amber-300/70 bg-amber-400/20 text-amber-200'
+                      : 'border-white/25 bg-white/10 text-white/85'
+                  }`}
+                >
+                  {ceremony.grade} Trophy
+                </span>
+              </div>
+            )}
+          </div>
 
           <div className="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-bold">

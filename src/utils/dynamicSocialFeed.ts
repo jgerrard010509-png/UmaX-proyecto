@@ -95,24 +95,27 @@ function scalePostMetrics(
   seed: string,
   importanceBoost = 1
 ): { likes: number; reposts: number; views: number; totalReplies: number } {
-  const effectiveFollowers = isMedia ? 2_200_000 : Math.max(30_000, followers || 260_000);
+  // Reflect Tracen Academy's global broadcast audience plus organic UmaX discovery
+  // so posts sit naturally alongside the starter timeline (tens to hundreds of thousands of likes).
+  const rawFollowers = Math.max(24_000, followers || 180_000);
+  const effectiveReach = isMedia ? 2_400_000 : Math.max(420_000, rawFollowers * 0.55 + 480_000);
   const r1 = seededFloat(`${seed}:m1`);
   const r2 = seededFloat(`${seed}:m2`);
-  const ratio = (isMedia ? 0.022 + r1 * 0.038 : 0.016 + r1 * 0.034) * importanceBoost;
-  const likes = Math.max(640, Math.min(540_000, Math.round(effectiveFollowers * ratio)));
-  const reposts = Math.max(70, Math.min(82_000, Math.round(likes * (0.09 + r2 * 0.11))));
-  const views = Math.max(likes * 8, Math.round(likes * (11 + r1 * 8)));
-  const totalReplies = Math.max(12, Math.min(7200, Math.round(likes / 62)));
+  const ratio = (isMedia ? 0.048 + r1 * 0.036 : 0.058 + r1 * 0.056) * importanceBoost;
+  const likes = Math.max(12_000, Math.min(540_000, Math.round(effectiveReach * ratio)));
+  const reposts = Math.max(1_200, Math.min(82_000, Math.round(likes * (0.11 + r2 * 0.12))));
+  const views = Math.max(likes * 8, Math.round(likes * (9 + r1 * 6)));
+  const totalReplies = Math.max(42, Math.min(8400, Math.round(likes / 78)));
   return { likes, reposts, views, totalReplies };
 }
 
 function scaleReplyLikes(parentLikes: number, authorFollowers: number, isNpc: boolean, seed: string): number {
   const r = seededFloat(`${seed}:rl`);
   if (isNpc) {
-    return Math.max(24, Math.min(18_000, Math.round(parentLikes * (0.025 + r * 0.045))));
+    return Math.max(420, Math.min(38_000, Math.round(parentLikes * (0.04 + r * 0.07))));
   }
-  const boost = authorFollowers >= 700_000 ? 0.24 : authorFollowers >= 300_000 ? 0.15 : 0.09;
-  return Math.max(85, Math.min(Math.round(parentLikes * 0.72), Math.round(parentLikes * (boost + r * 0.12))));
+  const boost = authorFollowers >= 700_000 ? 0.34 : authorFollowers >= 250_000 ? 0.24 : 0.16;
+  return Math.max(2_400, Math.min(Math.round(parentLikes * 0.78), Math.round(parentLikes * (boost + r * 0.16))));
 }
 
 function getCyclicDaysUntil(fromMonth: number, fromDay: number, toMonth: number, toDay: number): number {
@@ -506,6 +509,40 @@ function pickRelationshipReactors(
     .map((x) => x.cand);
 }
 
+function normalizeReplyKey(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function pickUniqueReply(
+  candidates: string[],
+  seed: string,
+  usedTexts?: Set<string>,
+  fallbackPool: string[] = []
+): string {
+  const combined = [...candidates, ...fallbackPool];
+  if (combined.length === 0) return '';
+  const start = hashString(seed) % candidates.length;
+  for (let i = 0; i < candidates.length; i++) {
+    const pick = candidates[(start + i) % candidates.length];
+    const key = normalizeReplyKey(pick);
+    if (!usedTexts || !usedTexts.has(key)) {
+      usedTexts?.add(key);
+      return pick;
+    }
+  }
+  for (let i = 0; i < fallbackPool.length; i++) {
+    const pick = fallbackPool[(hashString(`${seed}:fb:${i}`) + i) % fallbackPool.length];
+    const key = normalizeReplyKey(pick);
+    if (!usedTexts || !usedTexts.has(key)) {
+      usedTexts?.add(key);
+      return pick;
+    }
+  }
+  const chosen = combined[start % combined.length];
+  usedTexts?.add(normalizeReplyKey(chosen));
+  return chosen;
+}
+
 function formatReactorReplyContent(
   reactor: ReactorCandidate,
   subject: UmamusumeCharacter,
@@ -515,136 +552,366 @@ function formatReactorReplyContent(
     finishPosition?: number;
     winnerLabel?: string;
     seed: string;
+    usedTexts?: Set<string>;
   }
 ): string {
   const arch = inferVoiceArchetype(reactor.char);
   const raceName = ctx.race?.name || 'the race';
+  const trackName = ctx.race?.racetrack || 'the track';
   const subjHandle = `@${subject.handle}`;
+  const dormName = reactor.char.dorm || 'the dorm';
+  const baseSeed = `${ctx.seed}:${reactor.char.id}`;
 
   if (ctx.kind === 'win') {
+    const generalWinPool = [
+      `Huge congratulations on winning ${raceName}, ${subjHandle}! All those late track sessions really showed on the final bend!`,
+      `That surge down the stretch in ${raceName} was unreal, ${subjHandle}! Enjoy every second of that #1 finish!`,
+      `Couldn’t help cheering from the stands when you pulled clear at ${trackName}, ${subjHandle}—what a win!`,
+      `First place in ${raceName} looks so right on you, ${subjHandle}! Your pacing from start to wire was spotless.`,
+      `You really owned ${trackName} today, ${subjHandle}! Congratulations on bringing ${raceName} home!`,
+      `Still smiling watching that replay of ${raceName}, ${subjHandle}—you earned every roar from the crowd!`,
+      `Sharp turn, zero hesitation, straight to the wire in ${raceName}. Well run, ${subjHandle}!`,
+      `Save a slice of victory cake for the trackside crew too, ${subjHandle}—huge win in ${raceName}!`,
+    ];
     if (reactor.role === 'roommate') {
       if (arch === 'tsundere') {
-        return `Don't stay out bragging all night, ${subjHandle}—I already cleared space on the ${reactor.char.dorm} desk for your trophy. Good job today.`;
+        return pickUniqueReply(
+          [
+            `Don't stay out bragging all night, ${subjHandle}—I already cleared space on the ${dormName} desk for your trophy. Good job today.`,
+            `Hmph, took you long enough to wrap ${raceName} up, ${subjHandle}. Still… welcome home a winner, idiot.`,
+            `I only cheered because I know how hard you practiced back at ${dormName}, ${subjHandle}! Congrats on #1.`,
+          ],
+          baseSeed,
+          ctx.usedTexts,
+          generalWinPool
+        );
       }
       if (arch === 'foodie') {
-        return `${subjHandle}!! We are turning ${reactor.char.dorm} into a celebration banquet tonight! Congrats on ${raceName}!`;
+        return pickUniqueReply(
+          [
+            `${subjHandle}!! We are turning ${dormName} into a celebration banquet tonight! Congrats on ${raceName}!`,
+            `Winner buys extra melon bread on the walk back to ${dormName}, ${subjHandle}—no backing out after winning ${raceName}!`,
+            `That finish in ${raceName} gave me chills AND made me hungry, ${subjHandle}! Feast night at ${dormName}!`,
+          ],
+          baseSeed,
+          ctx.usedTexts,
+          generalWinPool
+        );
       }
-      return `Watching you take ${raceName} from the railing had our whole dorm cheering, ${subjHandle}! Come back and rest your legs—tea’s already ready!`;
+      return pickUniqueReply(
+        [
+          `Watching you take ${raceName} from the railing had our whole dorm cheering, ${subjHandle}! Come back and rest your legs—tea’s already ready!`,
+          `Our ${dormName} hallway is never gonna hear the end of ${raceName}, ${subjHandle}! So proud of you today!`,
+          `Saw your smile crossing the line at ${trackName}, ${subjHandle}—that makes all those early alarms in ${dormName} worth it!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
     }
     if (reactor.role === 'rival') {
       if (arch === 'regal') {
-        return `A splendid charge down the stretch in ${raceName}, ${subjHandle}. Enjoy the crown tonight—next time I intend to take it back.`;
+        return pickUniqueReply(
+          [
+            `A splendid charge down the stretch in ${raceName}, ${subjHandle}. Enjoy the crown tonight—next time I intend to take it back.`,
+            `Credit where it is due: ${raceName} was magnificently run, ${subjHandle}. Keep it polished until our next clash.`,
+            `You commanded ${trackName} with admirable poise today, ${subjHandle}. I shall look forward to contesting the rematches.`,
+          ],
+          baseSeed,
+          ctx.usedTexts,
+          generalWinPool
+        );
       }
       if (arch === 'tsundere') {
-        return `Tch… that final kick in ${raceName} wasn’t half bad, ${subjHandle}. Don't get comfortable on top—our next clash isn't far off.`;
+        return pickUniqueReply(
+          [
+            `Tch… that final kick in ${raceName} wasn’t half bad, ${subjHandle}. Don't get comfortable on top—our next clash isn't far off.`,
+            `Fine, you had the better line in ${raceName}, ${subjHandle}. Just wait until I answer that next time we share a gate.`,
+            `Don’t think winning ${raceName} puts you out of reach, ${subjHandle}! Next time I’m crossing that line first.`,
+          ],
+          baseSeed,
+          ctx.usedTexts,
+          generalWinPool
+        );
       }
       if (arch === 'chaotic') {
-        return `OI ${subjHandle}!! Who authorized you to sprint that fast in ${raceName}?! Saving my secret rematch turbo boost for next round!!`;
+        return pickUniqueReply(
+          [
+            `OI ${subjHandle}!! Who authorized you to sprint that fast in ${raceName}?! Saving my secret rematch turbo boost for next round!!`,
+            `Whoa there, rocket boots!! ${subjHandle} blew the roof off ${trackName}—now I gotta train twice as wild to top that!`,
+            `Respect for hijacking the spotlight in ${raceName}, ${subjHandle}!! Just wait till our next showdown!`,
+          ],
+          baseSeed,
+          ctx.usedTexts,
+          generalWinPool
+        );
       }
-      return `What a finish in ${raceName}, ${subjHandle}. You earned every cheer out there—I’ll sharpen my pace for our next duel!`;
+      return pickUniqueReply(
+        [
+          `What a finish in ${raceName}, ${subjHandle}. You earned every cheer out there—I’ll sharpen my pace for our next duel!`,
+          `Hats off on taking ${raceName}, ${subjHandle}. Watching that kick from the rail just lit a fire under my training too.`,
+          `You raised the bar at ${trackName} today, ${subjHandle}. Enjoy the trophy—I’ll be chasing you next meet!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
     }
     // Close friend / teammate
     if (arch === 'shy') {
-      return `You looked incredible out there, ${subjHandle}…! Watching you cross #1 in ${raceName} made me tear up a little.`;
+      return pickUniqueReply(
+        [
+          `You looked incredible out there, ${subjHandle}…! Watching you cross #1 in ${raceName} made me tear up a little.`,
+          `I-I cheered so loud at ${trackName} I lost my voice, ${subjHandle}… congratulations on ${raceName}!`,
+          `Seeing all your hard work shine in ${raceName} gave me so much courage too, ${subjHandle}.`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
     }
     if (arch === 'gyaru') {
-      return `YOOO ${subjHandle} actually ate ${raceName} UP!! Bestie energy all day 🔥`;
+      return pickUniqueReply(
+        [
+          `YOOO ${subjHandle} actually ate ${raceName} UP!! Bestie energy all day 🔥`,
+          `Okay main character!! Crossing #1 at ${trackName} like that? We’re taking victory selfies ASAP, ${subjHandle}!`,
+          `Period!! Nobody was catching that homestretch kick in ${raceName}, ${subjHandle}!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
     }
-    return `Huge congratulations on winning ${raceName}, ${subjHandle}! All those late track sessions really showed on the final bend!`;
+    if (arch === 'regal') {
+      return pickUniqueReply(
+        [
+          `Bravo on a commanding victory in ${raceName}, ${subjHandle}. Every meter down the stretch spoke of true dedication.`,
+          `Graceful pacing and a decisive finish at ${trackName}—well done, ${subjHandle}.`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
+    }
+    if (arch === 'tsundere') {
+      return pickUniqueReply(
+        [
+          `Guess I can admit you looked cool winning ${raceName}, ${subjHandle}. Don’t let all those cheers go to your head!`,
+          `Not bad at all at ${trackName}, ${subjHandle}—you better keep winning like that or I’ll never hear the end of it!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
+    }
+    if (arch === 'foodie') {
+      return pickUniqueReply(
+        [
+          `YESSS ${subjHandle}!! Winning ${raceName} officially calls for parfaits after cooldown!`,
+          `You flew through ${trackName} like a fresh carrot bun was waiting at the finish line, ${subjHandle}! Congrats!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
+    }
+    if (arch === 'chaotic') {
+      return pickUniqueReply(
+        [
+          `BOOM!! ${subjHandle} cleared ${raceName} in absolute style! Encore victory lap when?!`,
+          `The grandstands nearly lifted off when you hit top gear at ${trackName}, ${subjHandle}!!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalWinPool
+      );
+    }
+    return pickUniqueReply(generalWinPool, baseSeed, ctx.usedTexts);
   }
 
   if (ctx.kind === 'placed') {
     const pos = ctx.finishPosition || 2;
+    const generalPlacedPool = [
+      `#${pos} in a field like ${raceName} is serious grit, ${subjHandle}—you were right in the thick of that homestretch battle!`,
+      `Holding a podium spot (#${pos}) at ${trackName} takes real composure, ${subjHandle}. Great run!`,
+      `That late push for #${pos} in ${raceName} had the whole rail leaning forward, ${subjHandle}!`,
+      `Solid podium hardware from ${raceName}, ${subjHandle}—you’re knocking right on the door of #1!`,
+    ];
     if (reactor.role === 'rival') {
-      return `You pushed the pace hard for #${pos} in ${raceName}, ${subjHandle}. That finish was closer than the scoreboard looks.`;
+      return pickUniqueReply(
+        [
+          `You pushed the pace hard for #${pos} in ${raceName}, ${subjHandle}. That finish was closer than the scoreboard looks.`,
+          `Don’t mistake #${pos} at ${trackName} for slowing down, ${subjHandle}—I saw how fierce your stretch drive was.`,
+          `A podium run like that in ${raceName} keeps the whole division sharp, ${subjHandle}. See you at the next gate.`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalPlacedPool
+      );
     }
     if (reactor.role === 'roommate') {
-      return `Podium #${pos} in ${raceName} is something to be proud of, ${subjHandle}! Let’s ice up and talk splits tonight.`;
+      return pickUniqueReply(
+        [
+          `Podium #${pos} in ${raceName} is something to be proud of, ${subjHandle}! Let’s ice up and talk splits tonight.`,
+          `Proud to welcome a ${raceName} podium finisher back to ${dormName}, ${subjHandle}! Nice run!`,
+          `You stayed brave down the whole stretch at ${trackName} for #${pos}, ${subjHandle}—snacks are waiting in the room!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalPlacedPool
+      );
     }
-    return `#${pos} in a field like ${raceName} is serious grit, ${subjHandle}—you were right in the thick of that homestretch battle!`;
+    return pickUniqueReply(generalPlacedPool, baseSeed, ctx.usedTexts);
   }
 
   if (ctx.kind === 'lost') {
     const pos = ctx.finishPosition || 6;
+    const winner = ctx.winnerLabel || 'that field';
+    const generalLostPool = [
+      `Tough break in ${raceName}, ${subjHandle}, especially against ${winner}—keep your head up, your next stride will be sharper.`,
+      `You ran honestly through the wire at ${trackName} (#${pos}), ${subjHandle}. One result never defines your form!`,
+      `Shake off ${raceName}, ${subjHandle}—the lessons from running against ${winner} always pay off next race.`,
+      `Sending good vibes after #${pos} in ${raceName}, ${subjHandle}. Next time the final straight falls your way!`,
+    ];
     if (reactor.role === 'rival') {
-      return `Finishing #${pos} in ${raceName} won’t hold you back long, ${subjHandle}. Shake it off—next gate won’t be easy for either of us.`;
+      return pickUniqueReply(
+        [
+          `Finishing #${pos} in ${raceName} won’t hold you back long, ${subjHandle}. Shake it off—next gate won’t be easy for either of us.`,
+          `I know you hate leaving ${trackName} at #${pos}, ${subjHandle}. Rest up and come back swinging.`,
+          `${winner} had the edge today in ${raceName}, ${subjHandle}, nothing more. We both know you bounce back faster than anyone.`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalLostPool
+      );
     }
     if (reactor.role === 'roommate') {
-      return `You fought all the way to the wire for #${pos} in ${raceName}, ${subjHandle}. Hot dinner and rest back at ${reactor.char.dorm} tonight, okay?`;
+      return pickUniqueReply(
+        [
+          `You fought all the way to the wire for #${pos} in ${raceName}, ${subjHandle}. Hot dinner and rest back at ${dormName} tonight, okay?`,
+          `Doesn’t matter what the board says at ${trackName}—we saw how hard you tried, ${subjHandle}. Door’s unlocked back at ${dormName}.`,
+          `Let’s leave ${raceName} at the gate tonight, ${subjHandle}. Warm tea and a reset at ${dormName} will do wonders.`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalLostPool
+      );
     }
-    return `Tough break in ${raceName}, ${subjHandle}, especially against ${ctx.winnerLabel || 'that field'}—keep your head up, your next stride will be sharper.`;
+    return pickUniqueReply(generalLostPool, baseSeed, ctx.usedTexts);
   }
 
   if (ctx.kind === 'purse') {
+    const generalPursePool = [
+      `Well earned after that run, ${subjHandle}—treat yourself properly for once!`,
+      `Every yen of that ${raceName} prize reflects the miles you logged, ${subjHandle}!`,
+      `Careful before the cafeteria hears you cashed a ${raceName} check, ${subjHandle} haha!`,
+      `Smart spending or big feast—either way you earned every bit of it, ${subjHandle}!`,
+    ];
     if (arch === 'tsundere') {
-      return `Just make sure you actually save at least HALF of that before hitting the dessert shops, ${subjHandle}!!`;
+      return pickUniqueReply(
+        [
+          `Just make sure you actually save at least HALF of that before hitting the dessert shops, ${subjHandle}!!`,
+          `Don’t blow the whole ${raceName} purse on impulse snacks, ${subjHandle}—though I guess a small celebration is fine.`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalPursePool
+      );
     }
     if (arch === 'foodie') {
-      return `${subjHandle} wait if you’re buying extra ramen toppings I am literally already putting my shoes on!!`;
+      return pickUniqueReply(
+        [
+          `${subjHandle} wait if you’re buying extra ramen toppings I am literally already putting my shoes on!!`,
+          `Calling dibs on the victory parfait spot tonight, ${subjHandle}! ${raceName} treated us well!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalPursePool
+      );
     }
     if (reactor.role === 'roommate') {
-      return `Hahaha please tell me there’s a little snack budget left for your hardworking roommate, ${subjHandle}!`;
+      return pickUniqueReply(
+        [
+          `Hahaha please tell me there’s a little snack budget left for your hardworking roommate, ${subjHandle}!`,
+          `Back at ${dormName} we accept victory payouts in fancy tea bags and melon bread, ${subjHandle}!`,
+        ],
+        baseSeed,
+        ctx.usedTexts,
+        generalPursePool
+      );
     }
-    return `Well earned after that run, ${subjHandle}—treat yourself properly for once!`;
+    return pickUniqueReply(generalPursePool, baseSeed, ctx.usedTexts);
   }
 
   if (ctx.kind === 'preview') {
     if (reactor.role === 'rival') {
-      return seededPick(
+      return pickUniqueReply(
         [
           `Everyone’s circling ${raceName} on the calendar for a reason, ${subjHandle}. Let’s give the stands a battle worth remembering.`,
           `Don’t leave anything in reserve when ${raceName} breaks, ${subjHandle}—I’ll be tracking your silks every meter.`,
+          `Ready to see what you bring to ${trackName} for ${raceName}, ${subjHandle}. No holding back.`,
         ],
-        `${ctx.seed}:${reactor.char.id}:prev`
+        `${baseSeed}:prev`,
+        ctx.usedTexts
       );
     }
-    return seededPick(
+    return pickUniqueReply(
       [
         `Count on me cheering loud when ${raceName} kicks off, ${subjHandle}!`,
         `Your final split times looked crisp this week, ${subjHandle}—go tear up ${raceName}!`,
+        `Can’t wait to watch you shine at ${trackName}, ${subjHandle}!`,
       ],
-      `${ctx.seed}:${reactor.char.id}:prev`
+      `${baseSeed}:prev`,
+      ctx.usedTexts
     );
   }
 
   if (reactor.role === 'roommate') {
-    return seededPick(
+    return pickUniqueReply(
       [
-        `Leave room at ${reactor.char.dorm} tonight, ${subjHandle}—we’re comparing training logs after dinner!`,
-        `Honestly, hearing your alarms go off early at ${reactor.char.dorm} paid off—keep pacing smart, ${subjHandle}!`,
+        `Leave room at ${dormName} tonight, ${subjHandle}—we’re comparing training logs after dinner!`,
+        `Honestly, hearing your alarms go off early at ${dormName} paid off—keep pacing smart, ${subjHandle}!`,
         `Tea’s steeping back at the room whenever you wrap cooldown, ${subjHandle}!`,
+        `Just save me the window seat when we unwind at ${dormName} later, ${subjHandle}!`,
       ],
-      `${ctx.seed}:${reactor.char.id}:daily-rm`
+      `${baseSeed}:daily-rm`,
+      ctx.usedTexts
     );
   }
   if (reactor.role === 'rival') {
-    return seededPick(
+    return pickUniqueReply(
       [
         `Looking sharp today, ${subjHandle}. Just don’t let up—I’m putting in double reps on my end too.`,
         `Saw your splits from trackside, ${subjHandle}. Next time we share a gate, neither of us holds back.`,
         `Keep polishing that stride, ${subjHandle}—it makes beating you on race day way sweeter.`,
+        `Good rhythm out there today, ${subjHandle}. Hope you’re ready when our schedules cross again.`,
       ],
-      `${ctx.seed}:${reactor.char.id}:daily-riv`
+      `${baseSeed}:daily-riv`,
+      ctx.usedTexts
     );
   }
   if (reactor.role === 'friend') {
-    return seededPick(
+    return pickUniqueReply(
       [
         `That sounds so much like you today, ${subjHandle}—save a seat at lunch later!`,
         `Right beside you on the rail whenever you need a sparring partner, ${subjHandle}!`,
         `Always love seeing your daily updates, ${subjHandle}—let’s crush tomorrow’s block too!`,
+        `Checking in after training? Count me in for a cooldown walk later, ${subjHandle}!`,
       ],
-      `${ctx.seed}:${reactor.char.id}:daily-fr`
+      `${baseSeed}:daily-fr`,
+      ctx.usedTexts
     );
   }
 
-  return seededPick(
+  return pickUniqueReply(
     [
       `Save some energy for tomorrow’s turf block, ${subjHandle}!`,
       `Honestly that sounds so on-brand for you today, ${subjHandle}.`,
       `Drop the split times next time too, ${subjHandle}!`,
+      `Rooting for your week ahead, ${subjHandle}—keep that pace steady!`,
     ],
-    `${ctx.seed}:${reactor.char.id}:daily`
+    `${baseSeed}:daily`,
+    ctx.usedTexts
   );
 }
 
@@ -1295,10 +1562,15 @@ function buildDailyLivingPostForDay(params: {
     seed: `${seed}:reactors`,
   });
   const metrics = scalePostMetrics(author.baseFollowers, false, seed);
+  const usedDailyReplyTexts = new Set<string>();
   const replies: ReplyItem[] = reactors.map((rc, idx) => ({
     id: `rep-${hashString(`${seed}:r${idx}`).toString(36)}`,
     authorId: rc.char.id,
-    content: formatReactorReplyContent(rc, author, { kind: 'daily', seed: `${seed}:rc${idx}` }),
+    content: formatReactorReplyContent(rc, author, {
+      kind: 'daily',
+      seed: `${seed}:rc${idx}`,
+      usedTexts: usedDailyReplyTexts,
+    }),
     createdAt: new Date(Date.parse(createdAt) + (idx + 1) * 5_000).toISOString(),
     likes: scaleReplyLikes(metrics.likes, rc.char.baseFollowers, false, `${seed}:rl${idx}`),
     likedByUser: false,
@@ -1935,6 +2207,7 @@ export function generatePostRaceSocialWave(
 
     const mediaMetrics = scalePostMetrics(2_200_000, true, `${seed}:med`, race.grade === 'G1' ? 1.45 : 1.1);
     const mediaReplies: ReplyItem[] = [];
+    const usedMediaReplyTexts = new Set<string>();
 
     reactors.slice(0, 2).forEach((rc, idx) => {
       mediaReplies.push({
@@ -1946,6 +2219,7 @@ export function generatePostRaceSocialWave(
           finishPosition: outcome.finishPosition,
           winnerLabel,
           seed: `${mediaKey}:rc${idx}`,
+          usedTexts: usedMediaReplyTexts,
         }),
         createdAt: new Date(Date.parse(mediaTimestamp) + (idx + 1) * 4_000).toISOString(),
         likes: scaleReplyLikes(mediaMetrics.likes, rc.char.baseFollowers, false, `${mediaKey}:r${idx}`),
@@ -2024,6 +2298,7 @@ export function generatePostRaceSocialWave(
       traineeKey,
       outcome.status === 'won' ? (race.grade === 'G1' ? 1.55 : 1.25) : 1.05
     );
+    const usedOwnReplyTexts = new Set<string>();
     const ownReplies: ReplyItem[] = reactors.map((rc, idx) => ({
       id: `rep-${hashString(`${traineeKey}:r${idx}`).toString(36)}`,
       authorId: rc.char.id,
@@ -2033,6 +2308,7 @@ export function generatePostRaceSocialWave(
         finishPosition: outcome.finishPosition,
         winnerLabel,
         seed: `${traineeKey}:rc${idx}`,
+        usedTexts: usedOwnReplyTexts,
       }),
       createdAt: new Date(Date.parse(ownTimestamp) + (idx + 1) * 5_000).toISOString(),
       likes: scaleReplyLikes(ownMetrics.likes, rc.char.baseFollowers, false, `${traineeKey}:rl${idx}`),
@@ -2105,6 +2381,7 @@ export function generatePostRaceSocialWave(
     });
     const purseMetrics = scalePostMetrics(char.baseFollowers, false, purseKey, 1.15);
     const purseReactors = reactors.slice(0, 2);
+    const usedPurseReplyTexts = new Set<string>();
     const purseReplies: ReplyItem[] = purseReactors.map((rc, idx) => ({
       id: `rep-${hashString(`${purseKey}:r${idx}`).toString(36)}`,
       authorId: rc.char.id,
@@ -2112,6 +2389,7 @@ export function generatePostRaceSocialWave(
         kind: 'purse',
         race,
         seed: `${purseKey}:rc${idx}`,
+        usedTexts: usedPurseReplyTexts,
       }),
       createdAt: new Date(Date.parse(purseTimestamp) + (idx + 1) * 5_000).toISOString(),
       likes: scaleReplyLikes(purseMetrics.likes, rc.char.baseFollowers, false, `${purseKey}:rl${idx}`),

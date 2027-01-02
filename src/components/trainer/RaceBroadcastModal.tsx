@@ -32,6 +32,7 @@ import { buildVictoryCeremonyPlan } from '../../utils/victoryCeremony';
 interface RaceBroadcastModalProps {
   outcome: RaceDayOutcome | null;
   onClose: () => void;
+  onRevealResults?: (outcome: RaceDayOutcome) => void;
 }
 
 const CAMERA_OPTIONS: Array<{ id: RaceCameraAngle | 'auto'; label: string }> = [
@@ -55,6 +56,7 @@ type BroadcastStage = 'race' | 'victory-lap' | 'ceremony' | 'results';
 export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
   outcome,
   onClose,
+  onRevealResults,
 }) => {
   const plan = useMemo(() => (outcome ? buildRaceBroadcastPlan(outcome) : null), [outcome]);
   const ceremonyPlan = useMemo(
@@ -75,6 +77,15 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
 
   const lastTickRef = useRef<number | null>(null);
   const firedCuesRef = useRef<Set<string>>(new Set());
+  const revealedKeysRef = useRef<Set<string>>(new Set());
+
+  const revealResultsOnce = (target: RaceDayOutcome | null) => {
+    if (!target || !onRevealResults) return;
+    const key = `${target.charId}:${target.raceId}:${target.recordedAt}`;
+    if (revealedKeysRef.current.has(key)) return;
+    revealedKeysRef.current.add(key);
+    onRevealResults(target);
+  };
 
   // Reset cleanly whenever a new race outcome opens
   useEffect(() => {
@@ -87,6 +98,14 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
     lastTickRef.current = null;
     firedCuesRef.current = new Set();
   }, [outcome]);
+
+  // Reveal authoritative results ONLY once the live race finishes or user skips out of race stage
+  useEffect(() => {
+    if (!outcome) return;
+    if (stage !== 'race') {
+      revealResultsOnce(outcome);
+    }
+  }, [outcome, stage]);
 
   // Responsive viewport & prefers-reduced-motion checks
   useEffect(() => {
@@ -219,6 +238,12 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
     setNormalizedTime(1);
     setIsPlaying(false);
     setStage('results');
+    revealResultsOnce(outcome);
+  };
+
+  const handleCloseModal = () => {
+    revealResultsOnce(outcome);
+    onClose();
   };
 
   const handleReplay = () => {
@@ -286,7 +311,7 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseModal}
               aria-label="Close race broadcast"
               className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 text-white/85 transition"
             >
@@ -301,7 +326,7 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
             <RaceResultsBoard
               plan={plan}
               onReplay={handleReplay}
-              onClose={onClose}
+              onClose={handleCloseModal}
             />
           ) : stage === 'ceremony' ? (
             <VictoryCeremonyView

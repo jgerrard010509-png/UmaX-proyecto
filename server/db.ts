@@ -1486,6 +1486,9 @@ export function createUniverseForAccount(
   const cleanName = (name || 'New Universe').trim().slice(0, 48) || 'New Universe';
   const nextState = structuredClone(state);
   stripLegacySexualInterest(nextState);
+  if (typeof nextState.autoDmsEnabled !== 'boolean') {
+    nextState.autoDmsEnabled = false;
+  }
   if (nextState.world) {
     nextState.world.name = cleanName;
   }

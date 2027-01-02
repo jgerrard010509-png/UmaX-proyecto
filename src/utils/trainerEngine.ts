@@ -17,7 +17,7 @@
 import { UMAMUSUME_CHARACTERS, getCharacterById } from '../data/characters.js';
 import {
   JRA_RACE_CALENDAR,
-  getCyclicDayDelta,
+  getForwardCyclicDayDelta,
   getRaceDistanceCategory,
   getRaceGradeLabel,
   resolveCanonicalRaceId,
@@ -525,6 +525,253 @@ export function getTraineeStatModifiers(trainee: TraineeRecord): {
   return { penalties, reasonsByStat };
 }
 
+export const NORMAL_STAT_CAP = 1200;
+export const MAX_OVERCAP_STAT = 2000;
+
+export const SCENARIO_STAT_CAP_BONUS: Record<ScenarioId, number> = {
+  'ura-finals': 0,
+  'unity-cup': 100,
+  'make-a-new-track': 200,
+  'grand-live': 300,
+  'grand-masters': 400,
+};
+
+export interface StatCapBreakdown {
+  normalCap: number;
+  effectiveCap: number;
+  overcapBonus: number;
+  sources: string[];
+}
+
+export function getTraineeStatCapBreakdown(
+  trainee: TraineeRecord,
+  stat: TrainingStatKey
+): StatCapBreakdown {
+  let bonus = 0;
+  const sources: string[] = [];
+
+  const scenarioId = trainee.scenarioId || 'ura-finals';
+  const scenarioBonus = SCENARIO_STAT_CAP_BONUS[scenarioId] || 0;
+  if (scenarioBonus > 0) {
+    bonus += scenarioBonus;
+    sources.push(`${SCENARIO_LABELS[scenarioId]} (+${scenarioBonus})`);
+  }
+
+  if (
+    trainee.careerStatus === 'completed-ura' ||
+    trainee.careerStatus === 'completed-scenario'
+  ) {
+    bonus += 100;
+    sources.push('Completed Career Scenario (+100)');
+  }
+
+  if ((trainee.g1Wins || 0) >= 3) {
+    bonus += 100;
+    sources.push('Triple G1 Breakthrough (+100)');
+  }
+
+  const perStatBonus = trainee.statCapBonuses?.[stat] || 0;
+  if (perStatBonus > 0) {
+    bonus += perStatBonus;
+    sources.push(`Stat Limit Break (+${perStatBonus})`);
+  }
+
+  const tempCapMod = (trainee.tempEffects || []).reduce(
+    (sum, eff) => sum + (eff.statCapMod || 0),
+    0
+  );
+  if (tempCapMod > 0) {
+    bonus += tempCapMod;
+    sources.push(`Temporary Overcap Effect (+${tempCapMod})`);
+  }
+
+  let effectiveCap = clamp(
+    NORMAL_STAT_CAP + bonus,
+    NORMAL_STAT_CAP,
+    MAX_OVERCAP_STAT
+  );
+  const explicitOverride = trainee.statCaps?.[stat];
+  if (typeof explicitOverride === 'number' && Number.isFinite(explicitOverride)) {
+    const clampedOverride = clamp(
+      Math.round(explicitOverride),
+      NORMAL_STAT_CAP,
+      MAX_OVERCAP_STAT
+    );
+    if (clampedOverride > effectiveCap) {
+      effectiveCap = clampedOverride;
+      sources.push(`Custom Stat Cap (${clampedOverride})`);
+    }
+  }
+
+  return {
+    normalCap: NORMAL_STAT_CAP,
+    effectiveCap,
+    overcapBonus: Math.max(0, effectiveCap - NORMAL_STAT_CAP),
+    sources,
+  };
+}
+
+export function getTraineeStatCap(
+  trainee: TraineeRecord,
+  stat: TrainingStatKey
+): number {
+  return getTraineeStatCapBreakdown(trainee, stat).effectiveCap;
+}
+
+export function getTraineeStatCaps(trainee: TraineeRecord): TraineeStats {
+  return {
+    speed: getTraineeStatCap(trainee, 'speed'),
+    stamina: getTraineeStatCap(trainee, 'stamina'),
+    power: getTraineeStatCap(trainee, 'power'),
+    guts: getTraineeStatCap(trainee, 'guts'),
+    wit: getTraineeStatCap(trainee, 'wit'),
+  };
+}
+
+function applyStatDeltaWithCap(
+  currentValue: number,
+  delta: number,
+  cap: number
+): number {
+  const safeCurrent = Number.isFinite(currentValue) ? currentValue : 50;
+  const effectiveCeiling = Math.max(cap, safeCurrent);
+  return clamp(Math.round(safeCurrent + delta), 50, effectiveCeiling);
+}
+
+export const MAX_FACILITY_LEVEL = 5;
+// Cumulative successful sessions required to reach Lv 1..5 (~5-6 successful sessions per level)
+export const FACILITY_LEVEL_XP_THRESHOLDS = [0, 5, 11, 17, 23] as const;
+export const FACILITY_GAIN_MULTIPLIER: Record<number, number> = {
+  1: 1.0,
+  2: 1.14,
+  3: 1.28,
+  4: 1.44,
+  5: 1.62,
+};
+
+function createDefaultFacilityLevels(): Record<TrainingStatKey, number> {
+  return { speed: 1, stamina: 1, power: 1, guts: 1, wit: 1 };
+}
+
+function createDefaultFacilityXp(): Record<TrainingStatKey, number> {
+  return { speed: 0, stamina: 0, power: 0, guts: 0, wit: 0 };
+}
+
+function computeLevelFromFacilityXp(xp: number): number {
+  const safeXp = Math.max(0, Math.floor(xp));
+  let lvl = 1;
+  for (let i = 1; i < FACILITY_LEVEL_XP_THRESHOLDS.length; i++) {
+    if (safeXp >= FACILITY_LEVEL_XP_THRESHOLDS[i]) {
+      lvl = i + 1;
+    }
+  }
+  return clamp(lvl, 1, MAX_FACILITY_LEVEL);
+}
+
+/**
+ * Summer Camp runs every year across early June through late August (months 6..8).
+ * Computed purely from simulated calendar date so year rollovers and universe switches
+ * always activate/restore cleanly without ever mutating saved normal facility levels.
+ */
+export function isSummerCampActive(
+  dayNumber: number,
+  epochDateKey?: string
+): boolean {
+  const sim = dayNumberToSimDate(Math.max(1, dayNumber), epochDateKey);
+  return sim.month >= 6 && sim.month <= 8;
+}
+
+export function getSummerCampStatus(
+  dayNumber: number,
+  epochDateKey?: string
+): {
+  active: boolean;
+  month: number;
+  day: number;
+  year: number;
+  label: string;
+} {
+  const sim = dayNumberToSimDate(Math.max(1, dayNumber), epochDateKey);
+  const active = sim.month >= 6 && sim.month <= 8;
+  return {
+    active,
+    month: sim.month,
+    day: sim.day,
+    year: sim.year,
+    label: active
+      ? `Summer Camp Active (${sim.formattedMonthDay}) · All Facilities Boosted to Lv. 5`
+      : 'Tracen Standard Facilities',
+  };
+}
+
+export interface NormalFacilityStatState {
+  level: number;
+  totalXp: number;
+  xpInLevel: number;
+  xpForNextLevel: number;
+  isMax: boolean;
+}
+
+export function getTraineeNormalFacilityState(
+  trainee: TraineeRecord,
+  stat: TrainingStatKey
+): NormalFacilityStatState {
+  const rawSavedLevel = clamp(
+    Math.floor(trainee.facilityLevels?.[stat] ?? 1),
+    1,
+    MAX_FACILITY_LEVEL
+  );
+  const rawXp = Math.max(0, Math.floor(trainee.facilityXp?.[stat] ?? 0));
+  const minXpForSavedLevel = FACILITY_LEVEL_XP_THRESHOLDS[rawSavedLevel - 1] ?? 0;
+  const totalXp = Math.max(rawXp, minXpForSavedLevel);
+  const level = Math.max(rawSavedLevel, computeLevelFromFacilityXp(totalXp));
+  const isMax = level >= MAX_FACILITY_LEVEL;
+  if (isMax) {
+    return { level: MAX_FACILITY_LEVEL, totalXp, xpInLevel: 0, xpForNextLevel: 0, isMax: true };
+  }
+  const curThresh = FACILITY_LEVEL_XP_THRESHOLDS[level - 1] ?? 0;
+  const nextThresh = FACILITY_LEVEL_XP_THRESHOLDS[level] ?? curThresh + 6;
+  return {
+    level,
+    totalXp,
+    xpInLevel: Math.max(0, totalXp - curThresh),
+    xpForNextLevel: Math.max(1, nextThresh - curThresh),
+    isMax: false,
+  };
+}
+
+export interface EffectiveFacilityLevelInfo extends NormalFacilityStatState {
+  effectiveLevel: number;
+  savedLevel: number;
+  isSummerCampActive: boolean;
+  isSummerCampBoosted: boolean;
+  gainMultiplier: number;
+}
+
+export function getEffectiveFacilityLevel(
+  trainee: TraineeRecord,
+  stat: TrainingStatKey,
+  dayNumber = 1,
+  epochDateKey?: string
+): EffectiveFacilityLevelInfo {
+  const normal = getTraineeNormalFacilityState(trainee, stat);
+  const summerActive = isSummerCampActive(dayNumber, epochDateKey);
+  const effectiveLevel = summerActive ? MAX_FACILITY_LEVEL : normal.level;
+  return {
+    ...normal,
+    effectiveLevel,
+    savedLevel: normal.level,
+    isSummerCampActive: summerActive,
+    isSummerCampBoosted: summerActive && normal.level < MAX_FACILITY_LEVEL,
+    gainMultiplier: FACILITY_GAIN_MULTIPLIER[effectiveLevel] ?? 1.0,
+  };
+}
+
+function scaleRaceStatForScore(value: number): number {
+  if (value <= NORMAL_STAT_CAP) return value;
+  return NORMAL_STAT_CAP + (value - NORMAL_STAT_CAP) * 0.75;
+}
+
 export function getTraineeEffectiveStats(trainee: TraineeRecord): TraineeStats {
   const { penalties } = getTraineeStatModifiers(trainee);
   return {
@@ -717,8 +964,21 @@ export function canPerformTrainerAction(
   const daily = getDailyActionState(trainer, dayNumber);
   if (epochDateKey && (action === 'training' || action === 'rest')) {
     const dueRaces = getMandatoryCareerRacesDueToday(trainer, dayNumber, epochDateKey);
-    const blockingDueRaces = dueRaces.filter((d) => d.eligibility.code !== 'injured');
-    if (blockingDueRaces.length > 0) {
+    const blockingDueRaces = dueRaces.filter((d) => {
+      if (d.eligibility.code === 'injured') return false;
+      // Restore original Debut flow: allow both daily training sessions & outings BEFORE Make Debut,
+      // while keeping Rest and Next Day advancement locked until Debut is completed.
+      if (
+        action === 'training' &&
+        (d.race.grade === 'Debut' || d.objectiveId.startsWith('debut-gate-'))
+      ) {
+        return false;
+      }
+      return true;
+    });
+    const allowWitEnergyRecovery =
+      action === 'training' && stat === 'wit' && Boolean(trainee && trainee.energy < 15);
+    if (blockingDueRaces.length > 0 && !allowWitEnergyRecovery) {
       return {
         ok: false,
         code: 'mandatory-race-due',
@@ -959,7 +1219,7 @@ export function getMandatoryCareerRacesDueToday(
         if (!raceId || seenRaceIds.has(raceId)) continue;
         const race = getAnyRaceById(raceId);
         if (!race) continue;
-        const delta = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
+        const delta = getForwardCyclicDayDelta(sim.month, sim.day, race.month, race.day);
         if (delta !== 0) continue;
 
         const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
@@ -994,7 +1254,7 @@ export function getMandatoryCareerRacesDueToday(
     if (!hasCompletedDebut(tr)) {
       const debutRace = getScheduledDebutRaceForTrainee(tr, epochDateKey);
       if (debutRace && !seenRaceIds.has(debutRace.id)) {
-        const delta = getCyclicDayDelta(sim.month, sim.day, debutRace.month, debutRace.day);
+        const delta = getForwardCyclicDayDelta(sim.month, sim.day, debutRace.month, debutRace.day);
         const occurrenceKey = getRaceOccurrenceKey(debutRace.id, sim.year);
         const alreadyRanThisYear =
           (tr.completedRaceOccurrenceKeys || []).includes(occurrenceKey) ||
@@ -1040,7 +1300,12 @@ export function formatMandatoryRaceBlockMessage(dueRaces: MandatoryRaceDueInfo[]
     return `Mandatory Race Day TODAY: ${first.charName} has ${first.race.name} (${gradeLabel} · ${raceCountry}) for "${first.objectiveTitle}", but entry is currently blocked — ${first.blockedReason}${needsTravelHint}`;
   }
   const extraCount = dueRaces.length - 1;
-  return `Mandatory Race Day TODAY: ${first.charName} must compete in ${first.race.name} (${gradeLabel} · ${raceCountry}) for "${first.objectiveTitle}"${extraCount > 0 ? ` (+${extraCount} more)` : ''}. Go to Race Day to run the race before resting, training, or advancing.`;
+  const onlyDebutDue = dueRaces.every(
+    (d) => d.race.grade === 'Debut' || d.objectiveId.startsWith('debut-gate-')
+  );
+  return onlyDebutDue
+    ? `Mandatory Make Debut TODAY: ${first.charName} must run ${first.race.name} (${gradeLabel} · ${raceCountry})${extraCount > 0 ? ` (+${extraCount} more)` : ''}. Complete training & outings first if desired, then enter the Debut on Race Day before resting or advancing.`
+    : `Mandatory Race Day TODAY: ${first.charName} must compete in ${first.race.name} (${gradeLabel} · ${raceCountry}) for "${first.objectiveTitle}"${extraCount > 0 ? ` (+${extraCount} more)` : ''}. Go to Race Day to run the race before resting, training, or advancing.`;
 }
 
 export function canAdvanceTrainerDay(
@@ -1177,7 +1442,7 @@ export function advanceTrainerDay(
             if (completedRaceIds.has(cId)) return false;
             const race = getAnyRaceById(cId);
             if (!race || (race.country || 'Japan') !== tripCountry) return false;
-            const delta = getCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
+            const delta = getForwardCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
             return delta >= 0 && delta <= 21;
           }) ||
             (tr.objectives || []).some((obj) => {
@@ -1191,7 +1456,7 @@ export function advanceTrainerDay(
               return ids.some((cId) => {
                 const race = getAnyRaceById(cId);
                 if (!race || (race.country || 'Japan') !== tripCountry) return false;
-                const delta = getCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
+                const delta = getForwardCyclicDayDelta(nextSim.month, nextSim.day, race.month, race.day);
                 const isMandatory = obj.isMandatory ?? Boolean(obj.targetRaceId || obj.targetRaceIds?.length);
                 return delta >= 0 && delta <= (isMandatory ? 30 : 21);
               });
@@ -1446,8 +1711,21 @@ export function initializeTraineeExtras(tr: TraineeRecord): TraineeRecord {
       : [];
   const hydratedObjectives = [...baseObjectives, ...missingHistoricalCareer];
 
+  const nextFacilityLevels = createDefaultFacilityLevels();
+  const nextFacilityXp = createDefaultFacilityXp();
+  for (const statKey of ['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[]) {
+    const rawXp = Math.max(0, Math.floor(tr.facilityXp?.[statKey] ?? 0));
+    const rawLvl = clamp(Math.floor(tr.facilityLevels?.[statKey] ?? 1), 1, MAX_FACILITY_LEVEL);
+    const minXp = FACILITY_LEVEL_XP_THRESHOLDS[rawLvl - 1] ?? 0;
+    const syncedXp = Math.max(rawXp, minXp);
+    nextFacilityXp[statKey] = syncedXp;
+    nextFacilityLevels[statKey] = Math.max(rawLvl, computeLevelFromFacilityXp(syncedXp));
+  }
+
   return {
     ...tr,
+    facilityLevels: nextFacilityLevels,
+    facilityXp: nextFacilityXp,
     careerId: tr.careerId || `career-${tr.charId}-${tr.recruitedDay || 1}`,
     scenarioId: tr.scenarioId || 'ura-finals',
     careerStatus: tr.careerStatus || 'active',
@@ -2663,6 +2941,11 @@ export interface TrainingSessionResult {
   newCondition?: TraineeActiveCondition;
   injurySeverity?: InjurySeverity;
   careerEnding?: boolean;
+  facilityLevelBefore?: number;
+  facilityLevelAfter?: number;
+  facilityLeveledUp?: boolean;
+  effectiveFacilityLevel?: number;
+  isSummerCamp?: boolean;
   summary: string;
 }
 
@@ -3016,7 +3299,13 @@ export function evaluateTraineeObjectives(
       const reward = getObjectiveCompletionReward(next);
       for (const statKey of ['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[]) {
         const d = reward.statDelta[statKey] || 0;
-        if (d > 0) nextStats[statKey] = clamp(nextStats[statKey] + d, 50, 1200);
+        if (d > 0) {
+          nextStats[statKey] = applyStatDeltaWithCap(
+            nextStats[statKey],
+            d,
+            getTraineeStatCap(base, statKey)
+          );
+        }
       }
       totalSkillPointsDelta += reward.skillPointsDelta;
       totalBondDelta = Math.round((totalBondDelta + reward.bondDelta) * 10) / 10;
@@ -3226,7 +3515,8 @@ export function performTrainingSession(
   dayNumber: number,
   period: 'morning' | 'afternoon' | 'night',
   rng: () => number = Math.random,
-  nowIso = new Date().toISOString()
+  nowIso = new Date().toISOString(),
+  options?: { epochDateKey?: string }
 ): TrainingSessionResult {
   const char = getCharacterById(trainee.charId);
   const profile = TRAINEE_PROFILE_BY_ID[trainee.charId];
@@ -3267,7 +3557,11 @@ export function performTrainingSession(
     const statDelta: Partial<TraineeStats> = { [stat]: statLoss };
     const nextStats: TraineeStats = {
       ...trainee.stats,
-      [stat]: Math.max(50, trainee.stats[stat] + statLoss),
+      [stat]: applyStatDeltaWithCap(
+        trainee.stats[stat],
+        statLoss,
+        getTraineeStatCap(trainee, stat)
+      ),
     };
     const nextConditions = [...trainee.activeConditions];
     let newCondition: TraineeActiveCondition | undefined;
@@ -3408,7 +3702,8 @@ export function performTrainingSession(
     };
   }
 
-  // Successful session — apply growth bonus, mood multiplier & secondary stat synergy
+  // Successful session — apply growth bonus, mood multiplier, facility level & Summer Camp multiplier
+  const facilityInfo = getEffectiveFacilityLevel(trainee, stat, dayNumber, options?.epochDateKey);
   const growthPct = profile?.growthBonus[stat] || 0;
   const moodMult = MOOD_TRAINING_MULTIPLIER[trainee.mood];
   const slackerPenalty = hasSlacker && rng() < 0.35 ? 0.55 : 1;
@@ -3425,7 +3720,8 @@ export function performTrainingSession(
         moodMult *
         slackerPenalty *
         metabPenalty *
-        gainMult
+        gainMult *
+        facilityInfo.gainMultiplier
     )
   );
 
@@ -3437,17 +3733,48 @@ export function performTrainingSession(
     wit: 'speed',
   };
   const secondaryStat = secondaryMap[stat];
-  const secondaryGain = Math.max(2, Math.round((5 + Math.floor(rng() * 4)) * moodMult * slackerPenalty));
+  const secondaryFacilityMult = 1 + (facilityInfo.effectiveLevel - 1) * 0.08;
+  const secondaryGain = Math.max(
+    2,
+    Math.round((5 + Math.floor(rng() * 4)) * moodMult * slackerPenalty * secondaryFacilityMult)
+  );
   const skillPointsDelta = Math.round((stat === 'wit' ? 16 : 10) + Math.floor(rng() * 6));
 
+  // Advance ONLY saved normal facility XP & level (never overwrite saved normal levels with Summer Camp's Lv 5)
+  const nextFacilityXpMap = {
+    ...createDefaultFacilityXp(),
+    ...(trainee.facilityXp || {}),
+  };
+  const nextFacilityLevelMap = {
+    ...createDefaultFacilityLevels(),
+    ...(trainee.facilityLevels || {}),
+  };
+  const prevSavedLevel = facilityInfo.savedLevel;
+  const nextStatXp = facilityInfo.totalXp + 1;
+  const nextSavedLevel = Math.max(prevSavedLevel, computeLevelFromFacilityXp(nextStatXp));
+  nextFacilityXpMap[stat] = nextStatXp;
+  nextFacilityLevelMap[stat] = nextSavedLevel;
+  const facilityLeveledUp = nextSavedLevel > prevSavedLevel;
+
+  const primaryCap = getTraineeStatCap(trainee, stat);
+  const secondaryCap = getTraineeStatCap(trainee, secondaryStat);
+  const nextPrimaryVal = applyStatDeltaWithCap(trainee.stats[stat], primaryGain, primaryCap);
+  const nextSecondaryVal = applyStatDeltaWithCap(
+    trainee.stats[secondaryStat],
+    secondaryGain,
+    secondaryCap
+  );
+  const actualPrimaryGain = nextPrimaryVal - trainee.stats[stat];
+  const actualSecondaryGain = nextSecondaryVal - trainee.stats[secondaryStat];
+
   const statDelta: Partial<TraineeStats> = {
-    [stat]: primaryGain,
-    [secondaryStat]: secondaryGain,
+    [stat]: actualPrimaryGain,
+    [secondaryStat]: actualSecondaryGain,
   };
   const nextStats: TraineeStats = {
     ...trainee.stats,
-    [stat]: clamp(trainee.stats[stat] + primaryGain, 50, 1200),
-    [secondaryStat]: clamp(trainee.stats[secondaryStat] + secondaryGain, 50, 1200),
+    [stat]: nextPrimaryVal,
+    [secondaryStat]: nextSecondaryVal,
   };
 
   // Chance of mild overwork condition if pushing past 4+ consecutive sessions at low energy
@@ -3466,14 +3793,20 @@ export function performTrainingSession(
   }
 
   const nextEnergy = clamp(trainee.energy + energyDelta, 0, trainee.maxEnergy);
+  const facilityTag = facilityInfo.isSummerCampBoosted
+    ? `Summer Camp Lv. 5`
+    : `Lv. ${facilityInfo.effectiveLevel}`;
   const summary =
-    `${char?.name || trainee.charId} completed ${STAT_LABELS[stat]} training ` +
-    `(+${primaryGain} ${STAT_LABELS[stat]}, +${secondaryGain} ${STAT_LABELS[secondaryStat]}, +${skillPointsDelta} SP)` +
+    `${char?.name || trainee.charId} completed ${STAT_LABELS[stat]} training [${facilityTag}] ` +
+    `(+${actualPrimaryGain} ${STAT_LABELS[stat]}, +${actualSecondaryGain} ${STAT_LABELS[secondaryStat]}, +${skillPointsDelta} SP)` +
+    (facilityLeveledUp ? ` · ${STAT_LABELS[stat]} Facility reached Lv. ${nextSavedLevel}!` : '') +
     (newCondition ? ` — warning: developed ${newCondition.name}.` : '.');
 
   const nextTrainee: TraineeRecord = {
     ...trainee,
     stats: nextStats,
+    facilityLevels: nextFacilityLevelMap,
+    facilityXp: nextFacilityXpMap,
     energy: nextEnergy,
     skillPoints: trainee.skillPoints + skillPointsDelta,
     activeConditions: nextConditions,
@@ -3487,7 +3820,7 @@ export function performTrainingSession(
       period,
       kind: 'training',
       stat,
-      title: `${STAT_LABELS[stat]} Training`,
+      title: `${STAT_LABELS[stat]} Training (${facilityTag})`,
       summary,
       statDelta,
       energyDelta: nextEnergy - trainee.energy,
@@ -3506,9 +3839,25 @@ export function performTrainingSession(
     bondDelta: 0.9,
     reputationDelta: 0.2,
     newCondition,
+    facilityLevelBefore: prevSavedLevel,
+    facilityLevelAfter: nextSavedLevel,
+    facilityLeveledUp,
+    effectiveFacilityLevel: facilityInfo.effectiveLevel,
+    isSummerCamp: facilityInfo.isSummerCampActive,
     summary,
   };
 }
+
+export type RestOutcomeTier = 'sleep-deprived' | 'all-refreshed' | 'well-rested';
+
+export const REST_OUTCOME_CONFIG: Record<
+  RestOutcomeTier,
+  { label: string; energyGain: number; moodBoost: number }
+> = {
+  'sleep-deprived': { label: 'Sleep Deprived', energyGain: 30, moodBoost: 0 },
+  'all-refreshed': { label: 'All Refreshed', energyGain: 50, moodBoost: 0 },
+  'well-rested': { label: 'Well-Rested', energyGain: 70, moodBoost: 1 },
+};
 
 export function performRestDay(
   trainee: TraineeRecord,
@@ -3516,32 +3865,82 @@ export function performRestDay(
   period: 'morning' | 'afternoon' | 'night',
   rng: () => number = Math.random,
   nowIso = new Date().toISOString()
-): { trainee: TraineeRecord; energyDelta: number; newCondition?: TraineeActiveCondition; summary: string } {
+): {
+  trainee: TraineeRecord;
+  energyDelta: number;
+  outcome: RestOutcomeTier;
+  outcomeLabel: string;
+  newCondition?: TraineeActiveCondition;
+  curedNames: string[];
+  summary: string;
+} {
   const roll = rng();
-  const baseGain = roll < 0.2 ? 28 : roll < 0.78 ? 44 : 58;
-  const nextEnergy = clamp(trainee.energy + baseGain, 0, trainee.maxEnergy);
-  const nextConditions = [...trainee.activeConditions];
-  let newCondition: TraineeActiveCondition | undefined;
+  const outcome: RestOutcomeTier =
+    roll < 0.2 ? 'sleep-deprived' : roll < 0.78 ? 'all-refreshed' : 'well-rested';
+  const cfg = REST_OUTCOME_CONFIG[outcome];
+  const nextEnergy = clamp(trainee.energy + cfg.energyGain, 0, trainee.maxEnergy);
+  const actualDelta = nextEnergy - trainee.energy;
 
-  // Classic rare sleepy setback (Night Owl) on poor rest roll
-  if (roll < 0.1 && !nextConditions.some((c) => c.id === 'night-owl')) {
-    newCondition = {
-      ...CONDITION_CATALOG['night-owl'],
-      detectedDay: dayNumber,
-      recoveryDaysRemaining: 1,
-    };
-    nextConditions.push(newCondition);
+  let nextConditions = [...trainee.activeConditions];
+  let newCondition: TraineeActiveCondition | undefined;
+  const curedNames: string[] = [];
+
+  if (outcome === 'sleep-deprived') {
+    // Night Owl triggers rarely and ONLY when Sleep Deprived (~15% of Sleep Deprived = ~3% overall)
+    if (!nextConditions.some((c) => c.id === 'night-owl') && rng() < 0.15) {
+      newCondition = {
+        ...CONDITION_CATALOG['night-owl'],
+        detectedDay: dayNumber,
+        recoveryDaysRemaining: 1,
+      };
+      nextConditions.push(newCondition);
+    }
+  } else {
+    // Probabilistic condition recovery on All Refreshed & Well-Rested, scaled by severity
+    const remaining: TraineeActiveCondition[] = [];
+    for (const cond of nextConditions) {
+      if (cond.isCareerEnding || cond.blocksTraining || cond.blocksRacing) {
+        remaining.push(cond);
+        continue;
+      }
+      const cureChance =
+        outcome === 'well-rested'
+          ? cond.severity === 'mild'
+            ? 0.55
+            : cond.severity === 'moderate'
+              ? 0.32
+              : 0.15
+          : cond.severity === 'mild'
+            ? 0.25
+            : cond.severity === 'moderate'
+              ? 0.12
+              : 0.05;
+      if (rng() < cureChance) {
+        curedNames.push(cond.name);
+      } else {
+        remaining.push(cond);
+      }
+    }
+    nextConditions = remaining;
   }
 
-  const moodBoost = roll >= 0.78 ? 1 : 0;
-  const nextMood = moodBoost > 0 ? shiftMood(trainee.mood, moodBoost, nextConditions) : trainee.mood;
-  const actualDelta = nextEnergy - trainee.energy;
+  const nextMood =
+    cfg.moodBoost > 0
+      ? shiftMood(trainee.mood, cfg.moodBoost, nextConditions)
+      : curedNames.length > 0
+        ? shiftMood(trainee.mood, 0, nextConditions)
+        : trainee.mood;
+
+  const curedText =
+    curedNames.length > 0 ? ` and naturally recovered from ${curedNames.join(', ')}` : '';
   const summary =
-    roll >= 0.78
-      ? `Deep, restorative sleep! Recovered +${actualDelta} Energy and boosted mood to ${MOOD_LABELS[nextMood]}.`
-      : newCondition
-        ? `Restless sleep (+${actualDelta} Energy) — developed Night Owl.`
-        : `Well-earned rest recovered +${actualDelta} Energy and eased fatigue.`;
+    outcome === 'well-rested'
+      ? `Well-Rested! Deep sleep recovered +${actualDelta} Energy, boosted mood to ${MOOD_LABELS[nextMood]}${curedText}.`
+      : outcome === 'all-refreshed'
+        ? `All Refreshed! Solid sleep recovered +${actualDelta} Energy${curedText}.`
+        : newCondition
+          ? `Sleep Deprived — restless sleep recovered +${actualDelta} Energy and triggered Night Owl.`
+          : `Sleep Deprived — restless sleep only recovered +${actualDelta} Energy.`;
 
   return {
     trainee: {
@@ -3556,14 +3955,17 @@ export function performRestDay(
         dayNumber,
         period,
         kind: 'rest',
-        title: 'Rest Day',
+        title: `Rest Day (${cfg.label})`,
         summary,
         energyDelta: actualDelta,
         createdAt: nowIso,
       }),
     },
     energyDelta: actualDelta,
+    outcome,
+    outcomeLabel: cfg.label,
     newCondition,
+    curedNames,
     summary,
   };
 }
@@ -3574,7 +3976,15 @@ export function visitInfirmary(
   period: 'morning' | 'afternoon' | 'night',
   rng: () => number = Math.random,
   nowIso = new Date().toISOString()
-): { ok: boolean; reason?: string; trainee: TraineeRecord; curedNames: string[]; energyDelta: number; summary: string } {
+): {
+  ok: boolean;
+  reason?: string;
+  trainee: TraineeRecord;
+  curedNames: string[];
+  treatmentFailed: boolean;
+  energyDelta: number;
+  summary: string;
+} {
   const eligibility = canVisitInfirmary(trainee);
   if (!eligibility.ok) {
     return {
@@ -3582,12 +3992,51 @@ export function visitInfirmary(
       reason: eligibility.reason,
       trainee,
       curedNames: [],
+      treatmentFailed: false,
       energyDelta: 0,
       summary: eligibility.reason || 'Infirmary visit is not needed right now.',
     };
   }
 
   const prevConditions = trainee.activeConditions;
+  const treatmentRoll = rng();
+  // ~18% treatment failure rate: condition persists while still offering small +10..15 Energy recovery
+  if (treatmentRoll >= 0.82) {
+    const smallEnergyGain = 10 + Math.floor(rng() * 6); // +10 to +15
+    const nextEnergy = clamp(trainee.energy + smallEnergyGain, 0, trainee.maxEnergy);
+    const energyDelta = nextEnergy - trainee.energy;
+    const activeNames = prevConditions.map((c) => c.name).filter(Boolean);
+    const condLabel =
+      activeNames.length > 0
+        ? activeNames.join(', ')
+        : trainee.activeInjuryAssessment?.diagnosis || 'active condition';
+    const summary = `Infirmary treatment failed to clear ${condLabel} this visit, though brief bed rest restored +${energyDelta} Energy.`;
+
+    return {
+      ok: true,
+      trainee: {
+        ...trainee,
+        energy: nextEnergy,
+        consecutiveTrainings: 0,
+        lastInfirmaryDay: dayNumber,
+        history: appendHistory(trainee, {
+          id: makeId('tr-inf'),
+          dayNumber,
+          period,
+          kind: 'infirmary',
+          title: 'Infirmary Care (Incomplete)',
+          summary,
+          energyDelta,
+          createdAt: nowIso,
+        }),
+      },
+      curedNames: [],
+      treatmentFailed: true,
+      energyDelta,
+      summary,
+    };
+  }
+
   const curedNames: string[] = [];
   const remaining: TraineeActiveCondition[] = [];
 
@@ -3695,6 +4144,7 @@ export function visitInfirmary(
       }),
     },
     curedNames,
+    treatmentFailed: false,
     energyDelta,
     summary,
   };
@@ -4409,7 +4859,11 @@ export function useInventoryItemOnTrainee(
   if (item.statBonus) {
     for (const key of ['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[]) {
       if (item.statBonus[key]) {
-        nextStats[key] = clamp(nextStats[key] + (item.statBonus[key] || 0), 50, 1200);
+        nextStats[key] = applyStatDeltaWithCap(
+          nextStats[key],
+          item.statBonus[key] || 0,
+          getTraineeStatCap(trainee, key)
+        );
       }
     }
   }
@@ -4537,7 +4991,11 @@ export function resolveCareerEventChoice(params: {
   if (choice.statDelta) {
     for (const key of ['speed', 'stamina', 'power', 'guts', 'wit'] as TrainingStatKey[]) {
       if (choice.statDelta[key]) {
-        nextStats[key] = clamp(nextStats[key] + (choice.statDelta[key] || 0), 50, 1200);
+        nextStats[key] = applyStatDeltaWithCap(
+          nextStats[key],
+          choice.statDelta[key] || 0,
+          getTraineeStatCap(trainee, key)
+        );
       }
     }
   }
@@ -4851,8 +5309,8 @@ export function getScheduledDebutRaceForTrainee(
   const recruitSim = dayNumberToSimDate(Math.max(1, trainee.recruitedDay || 1), epochDateKey);
   return [...pool].sort(
     (a, b) =>
-      getCyclicDayDelta(recruitSim.month, recruitSim.day, a.month, a.day) -
-      getCyclicDayDelta(recruitSim.month, recruitSim.day, b.month, b.day)
+      getForwardCyclicDayDelta(recruitSim.month, recruitSim.day, a.month, a.day) -
+      getForwardCyclicDayDelta(recruitSim.month, recruitSim.day, b.month, b.day)
   )[0];
 }
 
@@ -4891,7 +5349,7 @@ function getRaceDayStatus(simMonth: number, simDay: number, raceMonth: number, r
   signedDayOffset: number;
   isPastThisSeason: boolean;
 } {
-  const daysAway = getCyclicDayDelta(simMonth, simDay, raceMonth, raceDay);
+  const daysAway = getForwardCyclicDayDelta(simMonth, simDay, raceMonth, raceDay);
   if (daysAway === 0) return { daysAway: 0, signedDayOffset: 0, isPastThisSeason: false };
   // If cyclic daysAway is > 275, the race date occurred earlier within the past ~90 days
   if (daysAway > 275) {
@@ -5194,7 +5652,7 @@ export function getUpcomingMatchingRaces(
 
   const list = sourceCalendar
     .map((race) => {
-      const delta = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
+      const delta = getForwardCyclicDayDelta(sim.month, sim.day, race.month, race.day);
       const occurrenceKey = getRaceOccurrenceKey(race.id, sim.year);
       const alreadyCompleted = Boolean(
         trainee && (trainee.completedRaceOccurrenceKeys || []).includes(occurrenceKey)
@@ -5429,20 +5887,20 @@ export function simulateRaceDay(params: {
     }
   }
 
-  // Raw base stat rating vs effective stat rating (shows exact negative-condition impact cleanly)
+  // Raw base stat rating vs effective stat rating (scales cleanly up to 1,200 and beyond with smooth overcap returns)
   const rawStatScore = Math.round(
-    trainee.stats.speed * 0.35 * distMult +
-      trainee.stats.stamina * 0.23 +
-      trainee.stats.power * 0.22 * surfaceMult +
-      trainee.stats.guts * 0.11 +
-      trainee.stats.wit * 0.09
+    scaleRaceStatForScore(trainee.stats.speed) * 0.35 * distMult +
+      scaleRaceStatForScore(trainee.stats.stamina) * 0.23 +
+      scaleRaceStatForScore(trainee.stats.power) * 0.22 * surfaceMult +
+      scaleRaceStatForScore(trainee.stats.guts) * 0.11 +
+      scaleRaceStatForScore(trainee.stats.wit) * 0.09
   );
   const effectiveStatScore = Math.round(
-    effectiveStats.speed * 0.35 * distMult +
-      effectiveStats.stamina * 0.23 +
-      effectiveStats.power * 0.22 * surfaceMult +
-      effectiveStats.guts * 0.11 +
-      effectiveStats.wit * 0.09
+    scaleRaceStatForScore(effectiveStats.speed) * 0.35 * distMult +
+      scaleRaceStatForScore(effectiveStats.stamina) * 0.23 +
+      scaleRaceStatForScore(effectiveStats.power) * 0.22 * surfaceMult +
+      scaleRaceStatForScore(effectiveStats.guts) * 0.11 +
+      scaleRaceStatForScore(effectiveStats.wit) * 0.09
   );
   const negativeStatScorePenalty = Math.max(0, rawStatScore - effectiveStatScore);
 
@@ -5731,11 +6189,11 @@ export function simulateRaceDay(params: {
       );
 
   const nextStats: TraineeStats = {
-    speed: clamp(trainee.stats.speed + (statGain.speed || 0), 50, 1200),
-    stamina: clamp(trainee.stats.stamina + (statGain.stamina || 0), 50, 1200),
-    power: clamp(trainee.stats.power + (statGain.power || 0), 50, 1200),
-    guts: clamp(trainee.stats.guts + (statGain.guts || 0), 50, 1200),
-    wit: trainee.stats.wit,
+    speed: applyStatDeltaWithCap(trainee.stats.speed, statGain.speed || 0, getTraineeStatCap(trainee, 'speed')),
+    stamina: applyStatDeltaWithCap(trainee.stats.stamina, statGain.stamina || 0, getTraineeStatCap(trainee, 'stamina')),
+    power: applyStatDeltaWithCap(trainee.stats.power, statGain.power || 0, getTraineeStatCap(trainee, 'power')),
+    guts: applyStatDeltaWithCap(trainee.stats.guts, statGain.guts || 0, getTraineeStatCap(trainee, 'guts')),
+    wit: applyStatDeltaWithCap(trainee.stats.wit, statGain.wit || 0, getTraineeStatCap(trainee, 'wit')),
   };
   const nextEnergy = clamp(trainee.energy - energyCost, 0, trainee.maxEnergy);
   const nextMood = shiftMood(
@@ -6093,7 +6551,7 @@ export function getUpcomingMandatoryOverseasRaces(
         );
       if (alreadyRanThisYear) continue;
 
-      const daysUntil = getCyclicDayDelta(sim.month, sim.day, race.month, race.day);
+      const daysUntil = getForwardCyclicDayDelta(sim.month, sim.day, race.month, race.day);
       if (daysUntil >= 0 && daysUntil <= windowDays) {
         seenRaceIds.add(race.id);
         upcoming.push({

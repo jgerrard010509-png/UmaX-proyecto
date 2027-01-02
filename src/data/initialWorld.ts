@@ -788,7 +788,7 @@ export function createInitialWorldState(
     characterPortraits: {},
     posts: buildRandomizedDayOnePosts(),
     stories: buildRandomizedStarterStories(5),
-    autoDmsEnabled: true,
+    autoDmsEnabled: false,
     dms: {},
     groupChats: [],
     relations: buildInitialRelations(starterCharId),

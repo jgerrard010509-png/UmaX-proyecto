@@ -592,6 +592,27 @@ export function computeCameraFocusProgress(
   }
 }
 
+export function getCameraProjectionParams(cameraAngle: RaceCameraAngle): {
+  anchor: number;
+  spread: number;
+} {
+  switch (cameraAngle) {
+    case 'closeup':
+      return { anchor: 52, spread: 720 };
+    case 'wide':
+      return { anchor: 84, spread: 580 };
+    case 'corner':
+      return { anchor: 80, spread: 640 };
+    case 'stretch':
+      return { anchor: 82, spread: 680 };
+    case 'finish':
+      return { anchor: 76, spread: 600 };
+    case 'side':
+    default:
+      return { anchor: 79, spread: 640 };
+  }
+}
+
 /**
  * Determines whether the fixed physical Finish Line (progress = 1.0) lies inside
  * the active camera's visible frustum, and returns its projected screen X% (or depth for front cam).
@@ -605,7 +626,7 @@ export function isFinishLineInCameraFrame(
     return { visible: false, screenXPct: 999 };
   }
   if (cameraAngle === 'finish') {
-    return { visible: true, screenXPct: 76 };
+    return { visible: true, screenXPct: getCameraProjectionParams('finish').anchor };
   }
   if (cameraAngle === 'front') {
     const delta = 1.0 - leaderProgress;
@@ -614,21 +635,12 @@ export function isFinishLineInCameraFrame(
     const depth = clamp(1 - (delta + 0.035) * 4.8, 0, 1);
     return { visible, screenXPct: 50, depth };
   }
+  const { anchor, spread } = getCameraProjectionParams(cameraAngle);
   if (cameraAngle === 'closeup') {
-    const screenXPct = 52 + (1.0 - focusRunnerProgress) * 580;
+    const screenXPct = anchor + (1.0 - focusRunnerProgress) * spread;
     return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
   }
-  if (cameraAngle === 'wide') {
-    const screenXPct = 84 + (1.0 - leaderProgress) * 440;
-    return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
-  }
-  if (cameraAngle === 'corner') {
-    const screenXPct = 78 + (1.0 - leaderProgress) * 460;
-    return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
-  }
-  const stretchSpread = cameraAngle === 'stretch' ? 490 : 455;
-  const leaderScreenX = cameraAngle === 'stretch' ? 78 : 75;
-  const screenXPct = leaderScreenX + (1.0 - leaderProgress) * stretchSpread;
+  const screenXPct = anchor + (1.0 - leaderProgress) * spread;
   return { visible: screenXPct >= -8 && screenXPct <= 108, screenXPct };
 }
 
@@ -681,14 +693,14 @@ function getStyleProfile(style: RunningStyle): {
 } {
   switch (style) {
     case 'Front':
-      return { earlyOffset: 0.055, midOffset: 0.042, lateKick: 0.01, preferredLaneMin: 0.06, preferredLaneMax: 0.34 };
+      return { earlyOffset: 0.068, midOffset: 0.052, lateKick: 0.012, preferredLaneMin: 0.05, preferredLaneMax: 0.36 };
     case 'Pace':
-      return { earlyOffset: 0.025, midOffset: 0.022, lateKick: 0.025, preferredLaneMin: 0.16, preferredLaneMax: 0.56 };
+      return { earlyOffset: 0.03, midOffset: 0.025, lateKick: 0.028, preferredLaneMin: 0.16, preferredLaneMax: 0.56 };
     case 'Late':
-      return { earlyOffset: -0.025, midOffset: -0.015, lateKick: 0.062, preferredLaneMin: 0.32, preferredLaneMax: 0.78 };
+      return { earlyOffset: -0.032, midOffset: -0.02, lateKick: 0.072, preferredLaneMin: 0.36, preferredLaneMax: 0.8 };
     case 'End':
     default:
-      return { earlyOffset: -0.052, midOffset: -0.038, lateKick: 0.09, preferredLaneMin: 0.48, preferredLaneMax: 0.94 };
+      return { earlyOffset: -0.066, midOffset: -0.048, lateKick: 0.105, preferredLaneMin: 0.52, preferredLaneMax: 0.95 };
   }
 }
 
@@ -702,7 +714,7 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
   const durationSeconds = computeRaceDurationSeconds(distanceMeters);
   const racetrack = outcome.racetrack || 'Tokyo Racecourse';
   const handedness = getRacetrackHandedness(racetrack);
-  const finishLineTime = 0.925;
+  const finishLineTime = 0.885;
 
   const track: RaceTrackProfile = {
     racetrack,
@@ -758,6 +770,23 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
     gateByOrderIdx.set(g.idx, rank + 1);
   });
 
+  // Stratified lane slot assignment blended with running style preference so runners fan
+  // naturally across the full turf width instead of bunching in the center lanes.
+  const laneSlotOrder = ordered
+    .map((entry, idx) => {
+      const styleProf = getStyleProfile(entry.runningStyle);
+      const rSeed = hashString(`${raceSeed}:${entry.charId || entry.name}:${idx}`);
+      const styleMid = (styleProf.preferredLaneMin + styleProf.preferredLaneMax) * 0.5;
+      const gateFrac = ((gateByOrderIdx.get(idx) || idx + 1) - 1) / Math.max(1, ordered.length - 1);
+      const laneSortKey = styleMid * 0.62 + gateFrac * 0.28 + seededUnit(rSeed + 17) * 0.1;
+      return { idx, laneSortKey };
+    })
+    .sort((a, b) => a.laneSortKey - b.laneSortKey);
+  const stratifiedLaneByIdx = new Map<number, number>();
+  laneSlotOrder.forEach((item, slot) => {
+    stratifiedLaneByIdx.set(item.idx, lerp(0.06, 0.94, slot / Math.max(1, ordered.length - 1)));
+  });
+
   // Compute exact finish positions preserving ties (identical estimatedScore -> same tie rank)
   const topScore = ordered[0]?.estimatedScore ?? 100;
   let runningMarginGap = 0;
@@ -776,24 +805,23 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
     const scoreGapFromPrev = prev ? Math.max(0, prev.estimatedScore - entry.estimatedScore) : 0;
     const isDeadHeat = Boolean(prev && prev.estimatedScore === entry.estimatedScore && exactPosition === (prev.finishPosition ?? idx));
 
-    // Visual spacing at finish line (compressed so everyone looks competitive yet unmistakably ordered!)
+    // Visual spacing at finish line (wide enough for crisp individual chibis, yet unmistakably ordered!)
     const scoreDiffFromLeader = Math.max(0, topScore - entry.estimatedScore);
     if (idx === 0) {
       runningMarginGap = 0;
     } else if (isDeadHeat) {
       // keep exact same gap as tied runner!
     } else {
-      const step = Math.max(0.0045, Math.min(0.022, 0.004 + scoreGapFromPrev * 0.0011));
+      const step = Math.max(0.0065, Math.min(0.025, 0.006 + scoreGapFromPrev * 0.0012));
       runningMarginGap += step;
     }
     const finalMarginProgress = isDeadHeat
       ? runningMarginGap
-      : clamp(Math.max(runningMarginGap, idx === 0 ? 0 : scoreDiffFromLeader * 0.0014), 0, 0.145);
+      : clamp(Math.max(runningMarginGap, idx === 0 ? 0 : scoreDiffFromLeader * 0.0015), 0, 0.165);
 
     const styleProf = getStyleProfile(entry.runningStyle);
     const baseLane = clamp(
-      lerp(styleProf.preferredLaneMin, styleProf.preferredLaneMax, seededUnit(runnerSeed + 17)) * 0.72 +
-        ((gateNumber - 1) / Math.max(1, ordered.length - 1)) * 0.28,
+      (stratifiedLaneByIdx.get(idx) ?? 0.5) + (seededUnit(runnerSeed + 17) - 0.5) * 0.04,
       0.05,
       0.95
     );
@@ -822,7 +850,7 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
       lateKick: styleProf.lateKick + (seededUnit(runnerSeed + 19) - 0.5) * 0.02,
       waveAmp: 0.005 + seededUnit(runnerSeed + 23) * 0.006,
       waveFreq: 2.0 + seededUnit(runnerSeed + 29) * 2.5,
-      targetFinishT: clamp(finishLineTime + finalMarginProgress * 0.55, finishLineTime, 0.992),
+      targetFinishT: computeExactTargetFinishTime(finishLineTime, finalMarginProgress),
     };
   });
 
@@ -926,8 +954,8 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
     { angle: 'wide', label: 'Wide Field View', startTime: 0.22, endTime: 0.34, focusRunnerId: winnerRunner.runnerId },
     { angle: 'corner', label: handedness === 'left' ? 'Left Turn Sweep' : 'Right Turn Sweep', startTime: 0.34, endTime: 0.54, focusRunnerId: playerRunner.runnerId },
     { angle: 'front', label: 'Head-On Charge', startTime: 0.54, endTime: 0.67, focusRunnerId: playerRunner.runnerId },
-    { angle: 'stretch', label: 'Final Stretch', startTime: 0.67, endTime: 0.885, focusRunnerId: playerRunner.runnerId },
-    { angle: 'finish', label: 'Finish Line', startTime: 0.885, endTime: 1.0, focusRunnerId: winnerRunner.runnerId },
+    { angle: 'stretch', label: 'Final Stretch', startTime: 0.67, endTime: 0.86, focusRunnerId: playerRunner.runnerId },
+    { angle: 'finish', label: 'Finish Line', startTime: 0.86, endTime: 1.0, focusRunnerId: winnerRunner.runnerId },
   ];
 
   // Splice up to 3 smooth close-up moments for real skill activations / guts duel
@@ -1076,6 +1104,29 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
   };
 }
 
+const POST_FINISH_GALLOP_DISTANCE = 0.195;
+
+function evaluatePostFinishGallopOffset(postT: number): number {
+  const safePost = clamp(postT, 0, 1);
+  return (safePost * 0.62 + Math.sin(safePost * Math.PI * 0.5) * 0.38) * POST_FINISH_GALLOP_DISTANCE;
+}
+
+function computeExactTargetFinishTime(finishLineTime: number, finalMarginProgress: number): number {
+  if (finalMarginProgress <= 0) return finishLineTime;
+  const finishWindow = Math.max(0.001, 1 - finishLineTime);
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (evaluatePostFinishGallopOffset(mid) >= finalMarginProgress) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return clamp(finishLineTime + hi * finishWindow, finishLineTime, 0.998);
+}
+
 function computeRunnerProgressAtTime(
   plan: RaceBroadcastPlan,
   runner: RaceParticipantPlan,
@@ -1091,11 +1142,11 @@ function computeRunnerProgressAtTime(
   const runT = clamp((safeT - 0.048) / (plan.finishLineTime - 0.048), 0, 1);
   const finishProgress = 1.0 - runner.finalMarginProgress;
 
-  // After crossing finish line, smooth gallop-out maintaining exact final order!
+  // After winner hits finishLineTime, every runner maintains exact placement spacing and smoothly
+  // gallops across the finish line (progress >= 1.0) BEFORE t = 1.0.
   if (safeT >= plan.finishLineTime) {
     const postT = (safeT - plan.finishLineTime) / Math.max(0.001, 1 - plan.finishLineTime);
-    const gallopOut = Math.sin(postT * Math.PI * 0.5) * 0.068;
-    return finishProgress + gallopOut;
+    return finishProgress + evaluatePostFinishGallopOffset(postT);
   }
 
   // Gentle break acceleration out of gate (fast start curve)
@@ -1146,12 +1197,12 @@ function computeRunnerProgressAtTime(
   }
 
   // Smooth convergence toward exact finalMarginProgress as runner approaches final 18% of race
-  const lockBlend = smoothstep(0.76, 0.995, runT);
+  const lockBlend = smoothstep(0.74, 0.985, runT);
   const rawProgress = baseCurve + styleShift + wave + conditionShift + skillBoost;
   const targetFinishCurve = baseCurve * finishProgress;
   const blended = lerp(rawProgress, targetFinishCurve, lockBlend);
 
-  return clamp(blended, 0, 1.0);
+  return clamp(blended, 0, 0.9995);
 }
 
 function getPhaseInfo(t: number, finishLineTime: number): { phase: RacePhase; label: string } {
@@ -1203,7 +1254,8 @@ export function sampleRaceFrame(
       t <= 0.048
         ? 0
         : clamp(((progress - prevProgress) / dtLook) * 0.92, 0.55, 1.45);
-    const crossedFinish = t >= p.targetFinishT || t >= 0.995;
+    // Strictly celebrate ONLY after physically crossing the checkered finish line (progress >= 1.0)
+    const crossedFinish = progress >= 1.0 - 1e-6;
 
     // Subtle lateral weaving when overtaking on final bend / stretch
     const laneSwing =

@@ -7984,6 +7984,564 @@ var HISTORICAL_G1_WINNERS = [
     historicalNote: "Completed the 2020 Grand Prix Double (Takarazuka Kinen + Arima Kinen).",
     verified: true,
     sourceRef: "JRA / Wikipedia"
+  },
+  // ── NAR JpnI / International G1 Dirt Flagships (10 Races) ──────────────────
+  // Kawasaki Kinen (Dirt 2100m, Kawasaki — NAR JpnI)
+  {
+    raceId: "kawasaki-kinen",
+    year: 2012,
+    winnerName: "Smart Falcon",
+    winnerCharId: "smart-falcon",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "2100m",
+    historicalNote: "Dominated from the front during his peak nine-race winning streak on Japanese sand.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kawasaki-kinen",
+    year: 2014,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "2100m",
+    historicalNote: "Captured the first of three consecutive Kawasaki Kinen crowns.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kawasaki-kinen",
+    year: 2015,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "2100m",
+    historicalNote: "Defended his Kawasaki Kinen title by controlling the tempo over 2100m.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kawasaki-kinen",
+    year: 2016,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "2100m",
+    historicalNote: "Completed a historic three-peat in Kawasaki\u2019s staying dirt flagship.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // Kashiwa Kinen (Dirt 1600m, Funabashi — NAR JpnI)
+  {
+    raceId: "kashiwa-kinen",
+    year: 2009,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Captured his first career JpnI trophy with an assertive Golden Week mile performance.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2010,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Repeated in the Kashiwa Kinen as Japan\u2019s reigning dirt champion.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2011,
+    winnerName: "Furioso",
+    winnerCharId: "furioso",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Funabashi\u2019s local NAR hero defended his home turf with a stirring Golden Week victory.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2012,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Reclaimed the Kashiwa Kinen crown for a landmark third triumph.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2013,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Broke through for his first top-level JpnI triumph at Funabashi.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2014,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Followed his February Stakes upset with his first Kashiwa Kinen victory.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2015,
+    winnerName: "Wonder Acute",
+    winnerCharId: "wonder-acute",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Showed remarkable longevity by capturing the Kashiwa Kinen at age nine.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2016,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Returned to the Funabashi winner\u2019s circle with a commanding front-running mile.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "kashiwa-kinen",
+    year: 2017,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Funabashi",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Matched Espoir City with a third Kashiwa Kinen title.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // Teio Sho (Dirt 2000m, Oi — NAR JpnI)
+  {
+    raceId: "teio-sho",
+    year: 2008,
+    winnerName: "Furioso",
+    winnerCharId: "furioso",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Overcame JRA opposition under Oi\u2019s Twinkle Race lights for his first Teio Sho crown.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "teio-sho",
+    year: 2010,
+    winnerName: "Furioso",
+    winnerCharId: "furioso",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Earned a second Teio Sho triumph as the face of regional NAR racing.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "teio-sho",
+    year: 2011,
+    winnerName: "Smart Falcon",
+    winnerCharId: "smart-falcon",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Set a blistering pace to take Oi\u2019s mid-year dirt Grand Prix.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "teio-sho",
+    year: 2013,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Secured the first of two Teio Sho victories over Oi\u2019s 2000m course.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "teio-sho",
+    year: 2014,
+    winnerName: "Wonder Acute",
+    winnerCharId: "wonder-acute",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Outfinished his rivals in a gritty duel to claim the Teio Sho at age eight.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "teio-sho",
+    year: 2015,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Won his second Teio Sho crown, cementing his dominance across Oi\u2019s flagship tests.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "teio-sho",
+    year: 2016,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Pulled clear on the Oi stretch to add the Teio Sho to his vast G1/JpnI tally.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // Japan Dirt Classic (Dirt 2000m, Oi — formerly Japan Dirt Derby, NAR JpnI)
+  {
+    raceId: "japan-dirt-classic",
+    year: 2007,
+    winnerName: "Furioso",
+    winnerCharId: "furioso",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Won the race under its original Japan Dirt Derby name to announce himself as a generational NAR star.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "japan-dirt-classic",
+    year: 2024,
+    winnerName: "Forever Young",
+    winnerCharId: "forever-young",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Captured the inaugural Japan Dirt Classic running as the finale of Japan\u2019s reorganized 3yo Dirt Triple Crown.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // Mile Championship Nambu Hai (Dirt 1600m, Morioka — NAR JpnI)
+  {
+    raceId: "mile-championship-nambu-hai",
+    year: 2001,
+    winnerName: "Agnes Digital",
+    winnerCharId: "agnes-digital",
+    racetrack: "Morioka",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Launched his legendary autumn dirt-and-turf treble campaign with victory at Morioka.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "mile-championship-nambu-hai",
+    year: 2009,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Morioka",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Claimed the first of three Nambu Hai mile titles at Morioka.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "mile-championship-nambu-hai",
+    year: 2012,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Morioka",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Stormed back to win Morioka\u2019s autumn dirt mile three years after his first title.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "mile-championship-nambu-hai",
+    year: 2013,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Morioka",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Defended the Nambu Hai crown for a memorable third victory.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // JBC Ladies' Classic (Dirt 1800m, Rotating NAR Track — NAR JpnI)
+  {
+    raceId: "jbc-ladies-classic",
+    year: 2011,
+    winnerName: "Miracle Legend",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1800m",
+    historicalNote: "Inaugural winner of the JBC Ladies\u2019 Classic (run at Oi in 2011).",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-ladies-classic",
+    year: 2012,
+    winnerName: "Miracle Legend",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1800m",
+    historicalNote: "Defended her JBC Ladies\u2019 Classic crown back-to-back (run at Kawasaki in 2012).",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-ladies-classic",
+    year: 2015,
+    winnerName: "White Fugue",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1800m",
+    historicalNote: "Captured the first of two consecutive JBC Ladies\u2019 Classic wins (run at Oi in 2015).",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-ladies-classic",
+    year: 2016,
+    winnerName: "White Fugue",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1800m",
+    historicalNote: "Completed back-to-back JBC Ladies\u2019 Classic victories (run at Kawasaki in 2016).",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-ladies-classic",
+    year: 2020,
+    winnerName: "Fashionista",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1800m",
+    historicalNote: "Captured the 2020 edition at Oi (where UmaX roster mare Marche Lorraine placed 3rd).",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // JBC Sprint (Dirt 1200m, Rotating NAR Track — NAR JpnI)
+  {
+    raceId: "jbc-sprint",
+    year: 2013,
+    winnerName: "Espoir City",
+    winnerCharId: "espoir-city",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "1200m",
+    historicalNote: "Proved his blazing versatility by dropping back in trip to win the 2013 JBC Sprint at Kanazawa.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // JBC Classic (Dirt 2000m, Rotating NAR Track — NAR JpnI)
+  {
+    raceId: "jbc-classic",
+    year: 2010,
+    winnerName: "Smart Falcon",
+    winnerCharId: "smart-falcon",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Dominated Funabashi\u2019s 2010 JBC Classic with effortless early speed.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-classic",
+    year: 2011,
+    winnerName: "Smart Falcon",
+    winnerCharId: "smart-falcon",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Successfully defended the JBC Classic crown back-to-back at Oi.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-classic",
+    year: 2012,
+    winnerName: "Wonder Acute",
+    winnerCharId: "wonder-acute",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Captured his breakthrough top-level JpnI title in the 2012 JBC Classic at Kawasaki.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-classic",
+    year: 2013,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Won the 2013 JBC Classic at Kanazawa during a landmark championship season.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-classic",
+    year: 2014,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Secured the first of back-to-back JBC Classic triumphs at Morioka.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "jbc-classic",
+    year: 2015,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Rotating NAR Track",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Defended his JBC Classic crown in a star-studded 2015 edition at Oi.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // Zen-Nippon Nisai Yushun (Dirt 1600m, Kawasaki — NAR JpnI)
+  {
+    raceId: "zen-nippon-nisai-yushun",
+    year: 2006,
+    winnerName: "Furioso",
+    winnerCharId: "furioso",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Captured Japan\u2019s premier two-year-old dirt championship for regional NAR racing.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  {
+    raceId: "zen-nippon-nisai-yushun",
+    year: 2023,
+    winnerName: "Forever Young",
+    winnerCharId: "forever-young",
+    racetrack: "Kawasaki",
+    surface: "Dirt",
+    distance: "1600m",
+    historicalNote: "Powered away undefeated to claim his first top-level JpnI crown at Kawasaki.",
+    verified: true,
+    sourceRef: "NAR / Wikipedia"
+  },
+  // Tokyo Daishoten (Dirt 2000m, Oi — International G1)
+  {
+    raceId: "tokyo-daishoten",
+    year: 2010,
+    winnerName: "Smart Falcon",
+    winnerCharId: "smart-falcon",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Closed out 2010 with a dominant triumph in Japan\u2019s year-end dirt finale at Oi.",
+    verified: true,
+    sourceRef: "NAR / IFHA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-daishoten",
+    year: 2011,
+    winnerName: "Smart Falcon",
+    winnerCharId: "smart-falcon",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Defended the Tokyo Daishoten in the race\u2019s inaugural year as an international G1.",
+    verified: true,
+    sourceRef: "NAR / IFHA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-daishoten",
+    year: 2013,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Captured his first Tokyo Daishoten crown on December 29 at Oi.",
+    verified: true,
+    sourceRef: "NAR / IFHA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-daishoten",
+    year: 2014,
+    winnerName: "Hokko Tarumae",
+    winnerCharId: "hokko-tarumae",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Defended the Tokyo Daishoten back-to-back to cap a historic 2014 campaign.",
+    verified: true,
+    sourceRef: "NAR / IFHA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-daishoten",
+    year: 2017,
+    winnerName: "Copano Rickey",
+    winnerCharId: "copano-rickey",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Retired in glory with his record-setting 11th G1/JpnI dirt victory at Oi.",
+    verified: true,
+    sourceRef: "NAR / IFHA / Wikipedia"
+  },
+  {
+    raceId: "tokyo-daishoten",
+    year: 2024,
+    winnerName: "Forever Young",
+    winnerCharId: "forever-young",
+    racetrack: "Oi",
+    surface: "Dirt",
+    distance: "2000m",
+    historicalNote: "Won the 2024 Tokyo Daishoten as a 3-year-old; later returned on December 29, 2026 to finish 4th behind Finger in his farewell race before retiring to Shadai Stallion Station.",
+    verified: true,
+    sourceRef: "NAR / IFHA / Wikipedia"
   }
 ];
 var HISTORICAL_RIVALRIES = [
@@ -10784,7 +11342,7 @@ var JRA_RACE_CALENDAR = [
     surface: "Dirt",
     distance: "2000m",
     purseYen: "\xA5100,000,000",
-    loreContext: "Japan\u2019s iconic December 29 international G1 dirt finale at Oi Racecourse. Won twice by Smart Falcon and Hokko Tarumae, plus Copano Rickey (2017) and Forever Young (2024).",
+    loreContext: "Japan\u2019s iconic December 29 international G1 dirt finale at Oi Racecourse. Won twice by Smart Falcon and Hokko Tarumae, plus Copano Rickey (2017) and Forever Young (2024). Forever Young closed his career here on Dec 29, 2026, finishing 4th behind upset winner Finger before retiring to Shadai Stallion Station.",
     scheduleNotes: "Fixed annual December 29 twilight finale at Oi.",
     hashtag: "TokyoDaishoten",
     sourceRef: "NAR / IFHA",
@@ -42403,6 +42961,9 @@ function createUniverseForAccount(account, name, state) {
   const cleanName = (name || "New Universe").trim().slice(0, 48) || "New Universe";
   const nextState = structuredClone(state);
   stripLegacySexualInterest(nextState);
+  if (typeof nextState.autoDmsEnabled !== "boolean") {
+    nextState.autoDmsEnabled = false;
+  }
   if (nextState.world) {
     nextState.world.name = cleanName;
   }

@@ -41,6 +41,7 @@ import {
   getMandatoryCareerRacesDueToday,
   getTraineeEffectiveStats,
   isNegativeRaceCondition,
+  isSummerCampActive,
   isTraineeRetired,
   type PitchStyle,
 } from '../../utils/trainerEngine';
@@ -71,6 +72,9 @@ interface TrainerHubViewProps {
   epochDateKey?: string;
   initialSubTab?: TrainerSubTab;
   lastOutcome: RaceDayOutcome | null;
+  pendingBroadcastOutcome?: RaceDayOutcome | null;
+  onRevealRaceResults?: (outcome: RaceDayOutcome) => void;
+  onDismissPendingBroadcast?: () => void;
   lastCraneSession?: CraneGameSessionResult | null;
   onDismissCraneSession?: () => void;
   statusBanner: string | null;
@@ -161,6 +165,9 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
   epochDateKey,
   initialSubTab = 'trainees',
   lastOutcome,
+  pendingBroadcastOutcome = null,
+  onRevealRaceResults,
+  onDismissPendingBroadcast,
   lastCraneSession,
   onDismissCraneSession,
   statusBanner,
@@ -207,6 +214,22 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
 
   const initialOutcomeKey = lastOutcome ? `${lastOutcome.raceId}:${lastOutcome.recordedAt}` : null;
   const lastSeenOutcomeKeyRef = useRef<string | null>(initialOutcomeKey);
+  const lastSeenPendingKeyRef = useRef<string | null>(
+    pendingBroadcastOutcome ? `${pendingBroadcastOutcome.raceId}:${pendingBroadcastOutcome.recordedAt}` : null
+  );
+
+  useEffect(() => {
+    if (!pendingBroadcastOutcome) {
+      lastSeenPendingKeyRef.current = null;
+      return;
+    }
+    const key = `${pendingBroadcastOutcome.raceId}:${pendingBroadcastOutcome.recordedAt}`;
+    if (lastSeenPendingKeyRef.current !== key) {
+      lastSeenPendingKeyRef.current = key;
+      lastSeenOutcomeKeyRef.current = key;
+      setBroadcastOutcome(pendingBroadcastOutcome);
+    }
+  }, [pendingBroadcastOutcome]);
 
   useEffect(() => {
     if (!lastOutcome) return;
@@ -281,6 +304,11 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
               Day {dayNumber} · {traineeList.length} trainee
               {traineeList.length === 1 ? '' : 's'} · Hot Spring Tickets:{' '}
               {trainer.inventory.hotSpringTickets}
+              {isSummerCampActive(dayNumber, epochDateKey) ? (
+                <span className="ml-2 inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  Summer Camp · All Facilities Lv. 5
+                </span>
+              ) : null}
             </p>
           </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -878,6 +906,7 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
           bond={Number(activeRelation?.affinity || 0)}
           dimensions={activeRelation?.advancedDimensions as Partial<Record<RelationshipDimensionKey, number>> | undefined}
           dayNumber={dayNumber}
+          epochDateKey={epochDateKey}
           dailyActions={dailyActions}
           mandatoryDueToday={blockingMandatoryToday}
           mode={subTab}
@@ -958,7 +987,11 @@ export const TrainerHubView: React.FC<TrainerHubViewProps> = ({
       {/* Cinematic Umamusume Race Broadcast Modal */}
       <RaceBroadcastModal
         outcome={broadcastOutcome}
-        onClose={() => setBroadcastOutcome(null)}
+        onRevealResults={onRevealRaceResults}
+        onClose={() => {
+          setBroadcastOutcome(null);
+          onDismissPendingBroadcast?.();
+        }}
       />
     </div>
   );

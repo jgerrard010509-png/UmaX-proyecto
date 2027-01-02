@@ -738,6 +738,7 @@ export interface TrainerTempEffect {
   failureRateMod: number; // e.g. -8 lowers failure chance by 8%, +12 raises by 12%
   trainingGainMod: number; // e.g. +0.12 = +12% stat gain, -0.10 = -10%
   raceScoreMod: number; // flat race score mod
+  statCapMod?: number; // optional temporary/event overcap unlock above 1,200
   daysRemaining: number;
   appliedDay: number;
   description: string;
@@ -749,6 +750,10 @@ export interface TraineeRecord {
   recruitedDay: number;
   recruitmentMethod: 'tazuna-recommendation' | 'tazuna-introduction' | 'direct-pitch';
   stats: TraineeStats;
+  statCaps?: Partial<TraineeStats>; // Optional per-stat cap overrides (defaults to 1,200 across all 5 stats)
+  statCapBonuses?: Partial<TraineeStats>; // Optional additive cap bonuses enabling >1,200 overcap training
+  facilityLevels?: Record<TrainingStatKey, number>; // Independent 1..5 facility levels per training stat
+  facilityXp?: Record<TrainingStatKey, number>; // Successful training sessions per facility stat
   aptitudes: TraineeAptitudes;
   energy: number; // 0..100
   maxEnergy: number;

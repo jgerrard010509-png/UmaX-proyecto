@@ -197,7 +197,7 @@ export function MessagesView({
   onExitToHome,
   sendingCharId,
   sendingGroupId,
-  autoDmsEnabled = true,
+  autoDmsEnabled = false,
   onToggleAutoDms,
   onRequestAutoDm,
   saveStatus = 'saved',
