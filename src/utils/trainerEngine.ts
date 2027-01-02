@@ -50,6 +50,11 @@ import {
   isAptitudeAtLeast,
 } from '../data/trainer/skillsCatalog.js';
 import { generateRaceField } from '../data/trainer/mobRunners.js';
+import { getCharacterRaceVictoryMessage } from '../data/trainer/raceVictoryMessages.js';
+import {
+  getCharacterRaceLostMessage,
+  getCharacterRacePlacedMessage,
+} from '../data/trainer/raceDefeatMessages.js';
 import {
   TRAINEE_PROFILE_BY_ID,
   getDynamicTazunaRecommendations,
@@ -6667,7 +6672,11 @@ export function buildCharacterEventDmFallback(
     return getCharacterInternationalDialogue(charId, 'arrive', { country: dest });
   }
 
-  const specific = CHARACTER_SPECIFIC_REACTIONS[charId]?.[eventKind];
+  const isRaceOutcomeEvent =
+    eventKind === 'race-win' || eventKind === 'race-placed' || eventKind === 'race-lost';
+  const specific = !isRaceOutcomeEvent
+    ? CHARACTER_SPECIFIC_REACTIONS[charId]?.[eventKind]
+    : undefined;
   if (specific) return specific;
 
   const char = getCharacterById(charId);
@@ -6713,16 +6722,23 @@ export function buildCharacterEventDmFallback(
     case 'hot-spring-ticket':
       return `Wait — we ACTUALLY drew the Hot Spring Ticket?! I still can't believe it! Let's make sure we save it for a proper trip to Yukoma Inn!`;
     case 'race-win':
-      return `1st place in the ${context.raceName || 'race'}! We pulled it off together, Trainer — thank you for calling the shot from the paddock!`;
+      return (
+        getCharacterRaceVictoryMessage(charId, context.raceName || 'race') ||
+        `1st place in the ${context.raceName || 'race'}! We pulled it off together, Trainer — every lap of work showed right at the wire.`
+      );
     case 'race-placed':
-      return `Top three finish (#${context.finishPosition || 2}) in the ${context.raceName || 'race'}! So close to the crown — let's sharpen up and take 1st next time.`;
+      return (
+        getCharacterRacePlacedMessage(charId, context.raceName || 'race', context.finishPosition || 2) ||
+        `Top three finish (#${context.finishPosition || 2}) in the ${context.raceName || 'race'}! So close to the crown — let's sharpen up and take 1st next time.`
+      );
     case 'race-lost': {
-      const variants = [
-        `#${context.finishPosition || '—'} in the ${context.raceName || 'race'} today. Good benchmark against tough rivals — let's check our split notes and bounce back sharper.`,
-        `Didn't land the podium in the ${context.raceName || 'race'} (#${context.finishPosition || '—'}), though the pace felt faster entering the final curve. Onward to the next block!`,
-        `Solid battle out there in the ${context.raceName || 'race'} (#${context.finishPosition || '—'}). A bit more stamina or one clean skill trigger changes that stretch completely!`,
-      ];
-      return variants[Math.abs((context.finishPosition || 0) + (charId.length)) % variants.length];
+      const uniqueLoss = getCharacterRaceLostMessage(
+        charId,
+        context.raceName || 'race',
+        context.finishPosition || 4
+      );
+      if (uniqueLoss) return uniqueLoss;
+      return `#${context.finishPosition || '—'} in the ${context.raceName || 'race'} today. Good benchmark against tough rivals — let's check our split notes and bounce back sharper.`;
     }
     case 'plan-completed':
       return `That ${context.planTitle || 'plan'} we just wrapped up was genuinely awesome${styleHint ? ` — definitely glad I spent time with someone who gets my pace` : ''}. Let's do something again soon!`;

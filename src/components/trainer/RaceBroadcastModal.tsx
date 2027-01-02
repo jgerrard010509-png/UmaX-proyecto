@@ -395,9 +395,9 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
                   <RaceCourseMinimap plan={plan} frame={frame} isFullscreen={isFullscreen} />
                 </div>
 
-                {/* Bottom-Left Trainee Live Position Chip */}
+                {/* Bottom-Left Trainee Live Position Chip (compact edge badge, never covering center lane) */}
                 {playerFrame && (
-                  <div className="absolute bottom-3 left-2.5 sm:left-3 z-40 rounded-xl bg-slate-950/82 backdrop-blur-md border border-amber-400/60 px-2.5 py-1.5 text-xs pointer-events-none tabular-nums shadow-lg">
+                  <div className="absolute bottom-2.5 left-2.5 sm:left-3 z-40 rounded-xl bg-slate-950/80 backdrop-blur-md border border-amber-400/60 px-2.5 py-1 text-[11px] sm:text-xs pointer-events-none tabular-nums shadow-lg">
                     <span className="text-amber-300 font-black mr-1.5">
                       #{playerFrame.liveRank}/{plan.participants.length}
                     </span>
@@ -407,43 +407,43 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
                     )}
                   </div>
                 )}
+              </div>
 
-                {/* Bottom-Center JRA-Style Live Pack Spread Strip (desktop/tablet, ZERO jockeys!) */}
-                <div
-                  data-testid="live-pack-strip"
-                  className="hidden md:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none items-center gap-2 rounded-full bg-slate-950/78 backdrop-blur-md border border-white/15 px-3 py-1 shadow-lg w-[46%] max-w-[460px]"
-                >
-                  <span className="text-[8.5px] font-black uppercase tracking-wider text-amber-300 shrink-0">
-                    ◀ Lead
-                  </span>
-                  <div className="relative flex-1 h-5 flex items-center">
-                    <div className="w-full h-[1.5px] bg-white/25 rounded-full" />
-                    {[...frame.runners]
-                      .sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer))
-                      .map((r) => {
-                        const rel = Math.max(0, Math.min(1, (frame.leaderProgress - r.progress) / packSpan));
-                        return (
-                          <span
-                            key={r.runnerId}
-                            className={`absolute -translate-x-1/2 rounded-full flex items-center justify-center font-black tabular-nums leading-none shadow ${
-                              r.isPlayer
-                                ? 'w-5 h-5 text-[9.5px] bg-amber-400 text-amber-950 border-2 border-white z-20 ring-2 ring-amber-400/50'
-                                : 'w-4 h-4 text-[8.5px] text-white border border-white/80 z-10'
-                            }`}
-                            style={{
-                              left: `${(rel * 100).toFixed(1)}%`,
-                              backgroundColor: r.isPlayer ? undefined : r.assets.primaryColor,
-                            }}
-                          >
-                            {r.gateNumber}
-                          </span>
-                        );
-                      })}
-                  </div>
-                  <span className="text-[8.5px] font-bold uppercase text-white/50 shrink-0">
-                    Back
-                  </span>
+              {/* JRA-Style Live Pack Spread Strip (docked cleanly below stage so foreground runners & finish line stay unobstructed) */}
+              <div
+                data-testid="live-pack-strip"
+                className="flex items-center gap-2 rounded-xl bg-slate-950/70 border border-white/10 px-3 py-1.5 w-full"
+              >
+                <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 shrink-0">
+                  ◀ Lead
+                </span>
+                <div className="relative flex-1 h-5 flex items-center">
+                  <div className="w-full h-[1.5px] bg-white/25 rounded-full" />
+                  {[...frame.runners]
+                    .sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer))
+                    .map((r) => {
+                      const rel = Math.max(0, Math.min(1, (frame.leaderProgress - r.progress) / packSpan));
+                      return (
+                        <span
+                          key={r.runnerId}
+                          className={`absolute -translate-x-1/2 rounded-full flex items-center justify-center font-black tabular-nums leading-none shadow ${
+                            r.isPlayer
+                              ? 'w-5 h-5 text-[9.5px] bg-amber-400 text-amber-950 border-2 border-white z-20 ring-2 ring-amber-400/50'
+                              : 'w-4 h-4 text-[8.5px] text-white border border-white/80 z-10'
+                          }`}
+                          style={{
+                            left: `${(rel * 100).toFixed(1)}%`,
+                            backgroundColor: r.isPlayer ? undefined : r.assets.primaryColor,
+                          }}
+                        >
+                          {r.gateNumber}
+                        </span>
+                      );
+                    })}
                 </div>
+                <span className="text-[9px] font-bold uppercase text-white/50 shrink-0">
+                  Back
+                </span>
               </div>
 
               {/* Commentary Line */}

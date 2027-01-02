@@ -74,14 +74,14 @@ export const RaceRunnerFigure: React.FC<RaceRunnerFigureProps> = ({
     surface === 'Dirt' ? 'rgba(214, 179, 130, 0.72)' : 'rgba(134, 211, 132, 0.62)';
   const showDust = isRunning && !reducedMotion && Math.sin(runner.stridePhase) < -0.35;
 
-  // Use energetic right column on SD chibi sheet during sprints, skills, overtakes, or finish
-  const useEnergeticPose =
-    runner.isAccelerating || hasSkillGlow || runner.isOvertaking || runner.isGutsDuel || runner.crossedFinish;
+  // Keep the focused left column throughout the entire race (including skills, overtakes,
+  // acceleration, and guts duels). Show the happy celebrating right column ONLY after crossing the finish line.
+  const useCelebrationPose = Boolean(runner.crossedFinish);
 
   const renderArtwork = () => {
     // 1. Official GameTora SD Chibi Sprite Sheet (137/147 named Umamusume)
     if (assets.hasOfficialChibi && assets.chibiSheetUrl && !chibiFailed) {
-      const colShift = useEnergeticPose ? -50 : 0;
+      const colShift = useCelebrationPose ? -50 : 0;
       return (
         <div
           className="relative w-full h-full overflow-hidden drop-shadow-[0_4px_6px_rgba(0,0,0,0.38)]"

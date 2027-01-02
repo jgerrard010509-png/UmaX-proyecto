@@ -1031,12 +1031,20 @@ export function buildRaceBroadcastPlan(outcome: RaceDayOutcome): RaceBroadcastPl
     },
     {
       startTime: 0.67,
-      endTime: 0.885,
+      endTime: 0.855,
       text: `Final stretch at ${track.racetrack}! Every runner drives hard toward the finish post!`,
       tone: 'exciting',
     },
     {
-      startTime: 0.885,
+      startTime: 0.855,
+      endTime: finishLineTime,
+      text: hasDeadHeatForWin
+        ? `Neck and neck charging for the wire in the ${outcome.raceName}!`
+        : `${winnerRunner.name} drives hard for the finish line in the ${outcome.raceName}!`,
+      tone: 'exciting',
+    },
+    {
+      startTime: finishLineTime,
       endTime: 1.0,
       text: hasDeadHeatForWin
         ? `PHOTO FINISH! Dead heat at the line in the ${outcome.raceName}!`
@@ -1416,6 +1424,7 @@ export function sampleRaceFrame(
 
   // Active broadcast overlay banner
   let activeBanner: SampledRaceFrame['activeBanner'] = null;
+  const leaderCrossedFinish = t >= plan.finishLineTime && leaderProgress >= 1.0 - 1e-4;
   if (t >= 0.045 && t <= 0.09) {
     activeBanner = { title: 'Gates Open!', subtitle: `${plan.raceName} · ${plan.track.distanceLabel}`, kind: 'start' };
   } else if (activeSkillCue) {
@@ -1432,7 +1441,7 @@ export function sampleRaceFrame(
     activeBanner = { title: 'Losing Pace', subtitle: 'Low late stamina', kind: 'fade' };
   } else if (t >= 0.67 && t <= 0.725) {
     activeBanner = { title: 'Final Spurt', subtitle: `${Math.max(100, Math.round(plan.track.distanceMeters * plan.track.straightRatio))}m to go`, kind: 'spurt' };
-  } else if (t >= plan.finishLineTime) {
+  } else if (leaderCrossedFinish) {
     activeBanner = {
       title: plan.hasDeadHeatForWin ? 'Photo Finish · Dead Heat' : 'Finish!',
       subtitle: `${plan.participants[0].name} wins`,
@@ -1440,9 +1449,14 @@ export function sampleRaceFrame(
     };
   }
 
-  const commentary =
+  let commentary =
     plan.commentaryBeats.find((b) => t >= b.startTime && t < b.endTime) ||
     plan.commentaryBeats[plan.commentaryBeats.length - 1];
+  if (!leaderCrossedFinish && commentary && commentary.startTime >= plan.finishLineTime) {
+    // Never declare a winner before the leader physically crosses the finish line
+    commentary =
+      plan.commentaryBeats[plan.commentaryBeats.length - 2] || commentary;
+  }
 
   const isPhotoFinish = Boolean(
     plan.isCloseFinish && t >= plan.finishLineTime - 0.04 && t <= plan.finishLineTime + 0.03

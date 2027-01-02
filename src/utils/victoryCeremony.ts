@@ -8,9 +8,15 @@
 
 import { getCharacterById } from '../data/characters.js';
 import {
+  getCharacterConnections,
   getDocumentedRivalsForCharacter,
   getRoommateIdsForCharacter,
 } from '../data/relationships/characterConnections.js';
+import {
+  getCharacterPaddockReaction,
+  type CharacterPaddockReactions,
+  type PaddockReactionContext,
+} from '../data/trainer/paddockReactions.js';
 import { TRAINING_DIALOGUE_BY_ID } from '../data/trainer/trainingDialogue.js';
 import type {
   RaceBroadcastPlan,
@@ -40,6 +46,7 @@ export interface CeremonyParticipantReaction {
     | 'Co-Winner'
     | 'Podium Contender'
     | 'Roommate'
+    | 'Close Friend'
     | 'Documented Rival'
     | 'Classmate'
     | 'Trackside';
@@ -148,11 +155,6 @@ function buildNamedWinnerQuote(winner: RaceParticipantPlan, plan: RaceBroadcastP
     return plan.outcome.reactionText;
   }
   if (winner.charId) {
-    const pool = TRAINING_DIALOGUE_BY_ID[winner.charId];
-    if (pool?.onSuccess && pool.onSuccess.length > 0) {
-      const idx = Math.abs(winner.seed) % pool.onSuccess.length;
-      return `${pool.onSuccess[idx]} Today at ${plan.raceName}, every stride answered cleanly.`;
-    }
     const ch = getCharacterById(winner.charId);
     if (ch?.name) {
       return buildCharacterEventDmFallback(winner.charId, 'race-win', {
@@ -160,8 +162,17 @@ function buildNamedWinnerQuote(winner: RaceParticipantPlan, plan: RaceBroadcastP
         finishPosition: 1,
       });
     }
+    const pool = TRAINING_DIALOGUE_BY_ID[winner.charId];
+    if (pool?.onSuccess && pool.onSuccess.length > 0) {
+      const idx = Math.abs(winner.seed) % pool.onSuccess.length;
+      return `${pool.onSuccess[idx]} Today at ${plan.raceName}, every stride answered cleanly.`;
+    }
   }
   return `What a determined drive through the ${plan.track.racetrack} stretch! Every runner gave the crowd a race to remember.`;
+}
+
+function normalizeQuoteKey(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function buildParticipantReactionQuote(
@@ -170,35 +181,96 @@ function buildParticipantReactionQuote(
   relationLabel: CeremonyParticipantReaction['relationLabel'],
   plan: RaceBroadcastPlan,
   isWinnerPlayer: boolean,
-  winnerName: string
+  winnerName: string,
+  playerName: string,
+  reactorPos: number | undefined,
+  isReactorWinner: boolean,
+  isDeadHeat: boolean,
+  marginLabel: string | undefined,
+  usedQuotes: Set<string>
 ): string {
+  const ctx: PaddockReactionContext = {
+    raceName: plan.raceName,
+    racetrack: plan.track.racetrack,
+    winnerName,
+    playerName,
+    reactorPos,
+    playerPos: plan.outcome.finishPosition,
+    isDeadHeat,
+    isPlayerWinner: isWinnerPlayer,
+    isReactorWinner,
+    marginLabel,
+  };
+
+  const reserve = (candidate: string): string | null => {
+    const key = normalizeQuoteKey(candidate);
+    if (!candidate.trim() || usedQuotes.has(key)) return null;
+    usedQuotes.add(key);
+    return candidate;
+  };
+
+  // Dead heat co-winner reaction (keeps character voice + dead-heat context)
   if (relationLabel === 'Co-Winner') {
-    return `Sharing the top step at ${plan.raceName} right down to the wire — next time we'll settle it by a nose!`;
-  }
-  if (relationLabel === 'Documented Rival') {
     if (charId) {
-      const ch = getCharacterById(charId);
-      const catchphrase = ch?.bio ? '' : '';
-      void catchphrase;
+      const charWin = getCharacterPaddockReaction(charId, 'rival', ctx);
+      if (charWin) {
+        const line = `${charWin} (Dead heat at the ${plan.raceName} wire!)`;
+        const unique = reserve(line);
+        if (unique) return unique;
+      }
     }
-    return isWinnerPlayer
-      ? `You held the line when it mattered in ${plan.raceName}, ${winnerName}. Don't think I'm letting you have the next meeting so easily!`
-      : `Good pace out there today in ${plan.raceName}. Keep sharpening that kick — our next showdown isn't far off.`;
+    const dhLine = `A dead heat with ${winnerName} down the ${plan.track.racetrack} stretch in the ${plan.raceName} — next time we settle it by a nose!`;
+    return reserve(dhLine) || `${runnerName}: dead heat at ${plan.raceName}!`;
   }
-  if (relationLabel === 'Roommate') {
-    return isWinnerPlayer
-      ? `That's my roommate out there on top of the podium! Let's celebrate properly back at the dorm tonight!`
-      : `You fought hard every step of ${plan.raceName}. Hurry back — tea and carrots are waiting in our room!`;
-  }
-  if (charId) {
-    const ch = getCharacterById(charId);
-    if (ch) {
+
+  // Ordered bucket preference by relationship & actual race outcome
+  const bucketOrder: Array<keyof CharacterPaddockReactions> = (() => {
+    if (relationLabel === 'Documented Rival') {
       return isWinnerPlayer
-        ? `Watching ${winnerName} fly down the ${plan.track.racetrack} homestretch was inspiring — congratulations on ${plan.raceName}!`
-        : `${plan.raceName} had such intense pace around the final bend. Respect to everyone who pushed to the wire!`;
+        ? ['rival', 'congrats', 'afterLoss', 'friend']
+        : ['rival', 'afterLoss', 'congrats', 'friend'];
+    }
+    if (relationLabel === 'Roommate' || relationLabel === 'Close Friend') {
+      return isWinnerPlayer
+        ? ['friend', 'congrats', 'afterLoss', 'rival']
+        : ['afterLoss', 'friend', 'congrats', 'rival'];
+    }
+    if (!isWinnerPlayer) {
+      return isReactorWinner
+        ? ['rival', 'congrats', 'afterLoss', 'friend']
+        : ['afterLoss', 'congrats', 'rival', 'friend'];
+    }
+    return ['congrats', 'friend', 'rival', 'afterLoss'];
+  })();
+
+  if (charId) {
+    for (const bucket of bucketOrder) {
+      const line = getCharacterPaddockReaction(charId, bucket, ctx);
+      if (!line) continue;
+      const unique = reserve(line);
+      if (unique) return unique;
+    }
+    // Defensive last-resort variation if every bucket somehow collided within the same race
+    const base = getCharacterPaddockReaction(charId, bucketOrder[0], ctx);
+    if (base) {
+      const suffix = reactorPos
+        ? ` — ${runnerName}, #${reactorPos}`
+        : ` — ${runnerName}`;
+      const forced = `${base}${suffix}`;
+      usedQuotes.add(normalizeQuoteKey(forced));
+      return forced;
     }
   }
-  return `${runnerName} tips her cap toward the packed ${plan.track.racetrack} grandstand after the ${plan.raceName} finish.`;
+
+  // Generic mob / unmapped fallback with finish-position uniqueness
+  const mobFallback = isWinnerPlayer
+    ? `${runnerName}${reactorPos ? ` (#${reactorPos})` : ''} tips her cap toward ${winnerName} across the ${plan.track.racetrack} stretch after the ${plan.raceName}.`
+    : `${runnerName}${reactorPos ? ` (#${reactorPos})` : ''} salutes ${playerName} and winner ${winnerName} after the ${plan.raceName} finish.`;
+  const uniqueMob = reserve(mobFallback);
+  if (uniqueMob) return uniqueMob;
+  const dedupMob = `${mobFallback} (${plan.track.distanceLabel})`;
+  usedQuotes.add(normalizeQuoteKey(dedupMob));
+  return dedupMob;
 }
 
 export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremonyPlan {
@@ -250,15 +322,36 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
         ? `Warm applause from the Tracen faithful welcomes ${playerRunner.name}'s official debut!`
         : `Trackside spectators salute the podium finishers across ${track.distanceLabel}!`;
 
-  // Gather reactions (co-winners, podium rivals, roommates, and documented rivals)
+  // Gather reactions (co-winners, podium rivals, roommates, close friends, and documented rivals)
   const reactions: CeremonyParticipantReaction[] = [];
   const seenKey = new Set<string>();
+  const usedQuotes = new Set<string>();
   const playerCharId = playerRunner.charId;
   const roommateSet = new Set(playerCharId ? getRoommateIdsForCharacter(playerCharId) : []);
+  const playerConns = playerCharId ? getCharacterConnections(playerCharId) : [];
+  const closeFriendSet = new Set(
+    playerConns
+      .filter((c) =>
+        c.categories.some((cat) => cat === 'friend' || cat === 'teammate' || cat === 'family')
+      )
+      .map((c) => c.targetId)
+  );
   const rivalSet = new Set([
     ...(outcome.encounteredRivalIds || []),
     ...(playerCharId ? getDocumentedRivalsForCharacter(playerCharId) : []),
   ]);
+
+  const resolveRelationLabel = (
+    charId: string | undefined,
+    isCoWinner: boolean,
+    fallback: CeremonyParticipantReaction['relationLabel']
+  ): CeremonyParticipantReaction['relationLabel'] => {
+    if (isCoWinner) return 'Co-Winner';
+    if (charId && rivalSet.has(charId)) return 'Documented Rival';
+    if (charId && roommateSet.has(charId)) return 'Roommate';
+    if (charId && closeFriendSet.has(charId)) return 'Close Friend';
+    return fallback;
+  };
 
   // 1. Co-winners & podium non-player named runners
   for (const entry of podium) {
@@ -267,14 +360,7 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
     const key = r.charId || r.runnerId;
     if (seenKey.has(key)) continue;
     seenKey.add(key);
-    const rel: CeremonyParticipantReaction['relationLabel'] =
-      entry.place === 1 && isDeadHeat
-        ? 'Co-Winner'
-        : r.charId && rivalSet.has(r.charId)
-          ? 'Documented Rival'
-          : r.charId && roommateSet.has(r.charId)
-            ? 'Roommate'
-            : 'Podium Contender';
+    const rel = resolveRelationLabel(r.charId, entry.place === 1 && isDeadHeat, 'Podium Contender');
     reactions.push({
       charId: r.charId,
       name: r.name,
@@ -285,7 +371,13 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
         rel,
         plan,
         isPlayerVictory,
-        primaryWinner.name
+        primaryWinner.name,
+        playerRunner.name,
+        r.finishPosition,
+        r.finishPosition === 1,
+        isDeadHeat,
+        r.marginLabel,
+        usedQuotes
       ),
       iconUrl: r.assets.iconUrl,
       racingPortraitUrl: r.assets.racingPortraitUrl,
@@ -293,27 +385,38 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
     });
   }
 
-  // 2. Named field rivals / classmates in the race
-  for (const p of participants) {
+  // 2. Named field rivals / roommates / close friends / classmates in the race
+  //    Prioritize documented rivals, roommates, and close friends ahead of ordinary classmates
+  const fieldCandidates = participants
+    .filter((p) => !p.isPlayer && !p.isMob && Boolean(p.charId) && !seenKey.has(p.charId!))
+    .sort((a, b) => {
+      const score = (id: string) =>
+        rivalSet.has(id) ? 3 : roommateSet.has(id) ? 2 : closeFriendSet.has(id) ? 1 : 0;
+      return score(b.charId!) - score(a.charId!);
+    });
+  for (const p of fieldCandidates) {
     if (reactions.length >= 4) break;
-    if (p.isPlayer || p.isMob || !p.charId || seenKey.has(p.charId)) continue;
-    const rel: CeremonyParticipantReaction['relationLabel'] = rivalSet.has(p.charId)
-      ? 'Documented Rival'
-      : roommateSet.has(p.charId)
-        ? 'Roommate'
-        : 'Classmate';
-    seenKey.add(p.charId);
+    const cid = p.charId!;
+    if (seenKey.has(cid)) continue;
+    const rel = resolveRelationLabel(cid, false, 'Classmate');
+    seenKey.add(cid);
     reactions.push({
-      charId: p.charId,
+      charId: cid,
       name: p.name,
       relationLabel: rel,
       quote: buildParticipantReactionQuote(
         p.name,
-        p.charId,
+        cid,
         rel,
         plan,
         isPlayerVictory,
-        primaryWinner.name
+        primaryWinner.name,
+        playerRunner.name,
+        p.finishPosition,
+        p.finishPosition === 1,
+        isDeadHeat,
+        p.marginLabel,
+        usedQuotes
       ),
       iconUrl: p.assets.iconUrl,
       racingPortraitUrl: p.assets.racingPortraitUrl,
@@ -321,25 +424,37 @@ export function buildVictoryCeremonyPlan(plan: RaceBroadcastPlan): VictoryCeremo
     });
   }
 
-  // 3. Trackside roommate reaction if room allows
-  for (const rmId of roommateSet) {
+  // 3. Trackside roommate / close friend reactions if slots remain
+  const tracksideSupporters = [
+    ...Array.from(roommateSet).map((id) => ({ id, label: 'Roommate' as const })),
+    ...Array.from(closeFriendSet)
+      .filter((id) => !roommateSet.has(id))
+      .map((id) => ({ id, label: 'Close Friend' as const })),
+  ];
+  for (const sup of tracksideSupporters) {
     if (reactions.length >= 4) break;
-    if (seenKey.has(rmId)) continue;
-    const rmChar = getCharacterById(rmId);
-    if (!rmChar) continue;
-    seenKey.add(rmId);
-    const matchedParticipant = participants.find((p) => p.charId === rmId);
+    if (seenKey.has(sup.id)) continue;
+    const supChar = getCharacterById(sup.id);
+    if (!supChar) continue;
+    seenKey.add(sup.id);
+    const matchedParticipant = participants.find((p) => p.charId === sup.id);
     reactions.push({
-      charId: rmId,
-      name: rmChar.name,
-      relationLabel: 'Roommate',
+      charId: sup.id,
+      name: supChar.name,
+      relationLabel: rivalSet.has(sup.id) ? 'Documented Rival' : sup.label,
       quote: buildParticipantReactionQuote(
-        rmChar.name,
-        rmId,
-        'Roommate',
+        supChar.name,
+        sup.id,
+        rivalSet.has(sup.id) ? 'Documented Rival' : sup.label,
         plan,
         isPlayerVictory,
-        primaryWinner.name
+        primaryWinner.name,
+        playerRunner.name,
+        matchedParticipant?.finishPosition,
+        matchedParticipant?.finishPosition === 1,
+        isDeadHeat,
+        matchedParticipant?.marginLabel,
+        usedQuotes
       ),
       iconUrl: matchedParticipant?.assets.iconUrl,
       racingPortraitUrl: matchedParticipant?.assets.racingPortraitUrl,

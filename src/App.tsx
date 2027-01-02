@@ -132,6 +132,7 @@ import {
   normalizePersonaHandleKey,
 } from './utils/personaManagement';
 import { resetVerificationIfHandleChanged } from './utils/verification';
+import { stripImageMetadataTags } from './utils/socialTextSanitizer';
 import { PersonaVerifiedBadge } from './components/VerifiedBadge';
 import {
   MAX_POST_IMAGES,
@@ -366,13 +367,31 @@ async function resizePostImageToDataUrl(file: File, maxDim = 960): Promise<strin
 
 function sanitizeLoadedPosts(posts: PostItem[]): PostItem[] {
   const cleaned = posts.map((p) => {
+    const cleanContent = stripImageMetadataTags(p.content);
+    const cleanReplies = Array.isArray(p.replies)
+      ? p.replies.map((r) => ({ ...r, content: stripImageMetadataTags(r.content) }))
+      : p.replies;
     if (p.imageUrl && p.imageUrl.toLowerCase().includes('gametora')) {
       const { imageUrl: _url, imageCredit: _credit, imageSourceUrl: _src, ...rest } = p;
-      return rest;
+      return { ...rest, content: cleanContent, replies: cleanReplies };
     }
-    return p;
+    return { ...p, content: cleanContent, replies: cleanReplies };
   });
   return mergeAndRetainFeedPosts(cleaned, []);
+}
+
+function sanitizeLoadedStories(stories: StoryItem[]): StoryItem[] {
+  return stories.map((s) => ({
+    ...s,
+    headline: stripImageMetadataTags(s.headline),
+    caption: stripImageMetadataTags(s.caption),
+    thoughtText: s.thoughtText
+      ? stripImageMetadataTags(s.thoughtText)
+      : s.thoughtText,
+    comments: Array.isArray(s.comments)
+      ? s.comments.map((c) => ({ ...c, content: stripImageMetadataTags(c.content) }))
+      : s.comments,
+  }));
 }
 
 function loadSavedState(): WorldState {
@@ -708,7 +727,7 @@ export default function App() {
       groupChats: Array.isArray(rawState.groupChats) ? rawState.groupChats : [],
       stories:
         Array.isArray(rawState.stories) && rawState.stories.length > 0
-          ? rawState.stories
+          ? sanitizeLoadedStories(rawState.stories)
           : base.stories,
       umaFollowerCounts:
         rawState.umaFollowerCounts && typeof rawState.umaFollowerCounts === 'object'
@@ -1489,8 +1508,8 @@ export default function App() {
               imageUrl: img.url,
               imageCredit: img.credit,
               imageSourceUrl: img.sourceUrl,
-              headline: img.matchedHeadline || s.headline,
-              caption: img.matchedCaption || s.caption,
+              headline: stripImageMetadataTags(img.matchedHeadline || s.headline),
+              caption: stripImageMetadataTags(img.matchedCaption || s.caption),
             };
           }),
         }));

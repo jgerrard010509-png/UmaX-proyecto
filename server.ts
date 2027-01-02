@@ -33,6 +33,7 @@ import {
   computeNpcStoryCommentLikes,
   computePlayerStoryCommentLikes,
 } from './src/utils/storyLikes.js';
+import { stripImageMetadataTags } from './src/utils/socialTextSanitizer.js';
 import {
   authenticateAccount,
   buildPersonaSnapshotFromTemplate,
@@ -376,8 +377,9 @@ for (const c of UMAMUSUME_CHARACTERS) {
 }
 
 function resolveMentionHandles(text: string): string {
-  if (!text || !text.includes('@')) return text;
-  return text.replace(/@([A-Za-z0-9_]+)/g, (full, raw: string) => {
+  const cleaned = stripImageMetadataTags(text || '');
+  if (!cleaned || !cleaned.includes('@')) return cleaned;
+  return cleaned.replace(/@([A-Za-z0-9_]+)/g, (full, raw: string) => {
     const lower = raw.toLowerCase();
     const mapped =
       SERVER_MENTION_MAP.get(lower) ||
@@ -676,8 +678,7 @@ function verifyMutationOrigin(req: Request): boolean {
 }
 
 function stripBracketAttachments(text: string): string {
-  return String(text || '')
-    .replace(/\[\s*(?:sending|attached|attachment|image|photo|selfie|pic|video|sticker)[^\]]*\]/gi, '')
+  return stripImageMetadataTags(String(text || ''))
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
@@ -1889,9 +1890,9 @@ app.post('/api/social/story-images', async (req: Request, res: Response) => {
         const interaction = await callGeminiInteraction({
           timeoutMs: 10_000,
           system_instruction:
-            'Write punchy, authentic, casual Umamusume Instagram Story headlines (3–7 words) and captions (1–2 sentences) that naturally match the visible tags in each photo. Stay in-character and never mention regular horses.',
-          input: `Generate photo-matched Story text for each entry:\n${taggedEntries
-            .map((t) => `- id="${t.id}" | ${t.name} | visible photo tags: [${t.sceneHint}]`)
+            'Write punchy, authentic, casual Umamusume Instagram Story headlines (3–7 words) and captions (1–2 sentences) that naturally match the visible contents of each photo. Stay in-character, never mention regular horses, and NEVER output bracketed tag lists or metadata keywords (like [blush, dress, hat, smile]) in your headline or caption.',
+          input: `Generate photo-matched Story text for each entry (describe naturally — never repeat raw tag lists or brackets):\n${taggedEntries
+            .map((t) => `- id="${t.id}" | ${t.name} | photo elements: ${t.sceneHint}`)
             .join('\n')}`,
           response_format: {
             type: 'text',
@@ -1971,12 +1972,12 @@ app.post('/api/social/feed-wave', async (req: Request, res: Response) => {
     );
     const photoHintsBlock =
       prefetchedImages.size > 0
-        ? `\nPRE-ATTACHED PHOTOS (write each post so it naturally mentions/matches what is visible in her photo!):\n${Array.from(
+        ? `\nPRE-ATTACHED PHOTOS (write each post so it naturally fits what is visible in her photo — NEVER copy raw tag lists or bracketed tags like [blush, dress, hat, smile] into post text or replies!):\n${Array.from(
             prefetchedImages.entries()
           )
             .map(([id, img]) => {
               const ch = candidateCharacters.find((c) => c.id === id);
-              return `- ${ch?.name || id} (id="${id}"): photo shows [${img.sceneHint || 'a candid portrait/scene'}]. Reference these exact visual details naturally in her caption!`;
+              return `- ${ch?.name || id} (id="${id}"): photo shows ${img.sceneHint || 'a candid portrait/scene'}. Reference these details naturally in plain words without echoing any tag syntax.`;
             })
             .join('\n')}`
         : '';
@@ -4916,7 +4917,7 @@ Rules:
 - "caption": 1–2 sentences shown inside the story Comments sheet explaining what happened.
 - ${
       safeImg?.sceneHint
-        ? `PHOTO COHERENCE (CRITICAL): The attached photo visibly contains [${safeImg.sceneHint}]. Write "headline" and "caption" so they directly fit and mention what she is wearing/doing in that photo (e.g., dress/formal -> dressing up; car -> posing by a car; cafe/food -> the snack)!`
+        ? `PHOTO COHERENCE (CRITICAL): The attached photo visibly contains: ${safeImg.sceneHint}. Write "headline" and "caption" so they naturally fit what she is wearing/doing in that photo (e.g., dress/formal -> dressing up; car -> posing by a car; cafe/food -> the snack). NEVER print bracketed tag lists, booru tags, or metadata words like [blush, dress, hat, smile] verbatim!`
         : 'Keep the story grounded in her daily life at Tracen Academy.'
     }
 - "currentlyFeeling": ${
@@ -4985,7 +4986,7 @@ Generate 1 fresh Story for ${author.name}.`;
     res.json({
       headline: resolveMentionHandles((data.headline || 'long day at tracen').slice(0, 80)),
       caption: resolveMentionHandles((data.caption || 'Just felt like sharing a quick moment today.').slice(0, 220)),
-      currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || undefined,
+      currentlyFeeling: stripImageMetadataTags(data.currentlyFeeling || '').slice(0, 220) || undefined,
       gradientFrom: cleanHex(data.gradientFrom, '#3B82F6'),
       gradientTo: cleanHex(data.gradientTo, '#111827'),
       imageUrl: safeImg?.url,

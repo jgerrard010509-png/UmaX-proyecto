@@ -24254,6 +24254,6525 @@ link("sakura-chiyono-o", "yaeno-muteki", ["rival", "generation"], "1988 Classic 
 link("sakura-chiyono-o", "super-creek", ["generation", "rival"], "1988 Classic-generation turf peer.");
 link("fuji-kiseki", "hishi-amazon", ["teammate", "friend"], "Ritto/Miho dorm leaders managing Tracen Academy side by side.");
 
+// src/data/gametoraMeta.ts
+var GAMETORA_META = {
+  "special-week": {
+    "charId": 1001,
+    "urlName": "special-week",
+    "status": "playable",
+    "colorMain": "#EE6DCB",
+    "colorSub": "#FFDEF9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1001.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1001_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1001.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1001.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/special-week-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/special-week-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30001.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30025.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30081.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/special-week",
+    "height": 158,
+    "birthday": "5/2",
+    "rlRecord": "10-4-2-1",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Rar'n to go! A pure-hearted girl focused on her dream.",
+      "selfIntro": "My name's Special Week! My dream is to be the top Umamusume in all of Japan! I gotta work hard to make my moms proud!",
+      "ears": "Perks up and teleports to the kitchen when she hears the sounds of cooking",
+      "tail": "Moves along with her emotions, making her a terrible poker player",
+      "strong": "Detailed food reports",
+      "weak": "Using her train pass",
+      "family": "She gets her eye color from her birth mother",
+      "secrets": [
+        "Did you know? She can tell different brands of milk apart from taste alone.",
+        "Did you know? She's great at giving piggyback rides. Whoever she carries quickly falls asleep."
+      ]
+    }
+  },
+  "silence-suzuka": {
+    "charId": 1002,
+    "urlName": "silence-suzuka",
+    "status": "playable",
+    "colorMain": "#29BD70",
+    "colorSub": "#FFCE48",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1002.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1002_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1002.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1002.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/silence-suzuka-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/silence-suzuka-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30002.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30062.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30076.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/silence-suzuka",
+    "height": 161,
+    "birthday": "5/1",
+    "rlRecord": "9-1-0-6",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The silent runner aiming to break the sound barrier.",
+      "selfIntro": "I'm Silence Suzuka. I love to run, and I won't give up my lead to anyone. Uh... that's about it.",
+      "ears": "Sometimes doesn't hear anything when she thinks about running",
+      "tail": "She always makes efforts to reduce her wind resistance",
+      "strong": "Running long distances",
+      "weak": "Crowded places",
+      "family": "Gave her more pocket money for shoes",
+      "secrets": [
+        "Did you know? She's skilled at spinning pens.",
+        "Did you know? She keeps several identical pairs of shoes just in case."
+      ]
+    }
+  },
+  "tokai-teio": {
+    "charId": 1003,
+    "urlName": "tokai-teio",
+    "status": "playable",
+    "colorMain": "#3376D2",
+    "colorSub": "#FF99D0",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1003.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1003_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1003.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1003.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tokai-teio-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tokai-teio-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30003.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30058.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30111.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tokai-teio",
+    "height": 150,
+    "birthday": "4/20",
+    "rlRecord": "9-0-0-3",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Unbeatable and adorable! A happy hoppin' racer.",
+      "selfIntro": "Hey hey! It's Tokai Teio! You might wanna keep an eye on me! Because there's gonna be a new undefeated Triple Crown champion in town!",
+      "ears": "Never fails to hear praise or the Prez's voice",
+      "tail": "Wags with excitement when she's receiving attention",
+      "strong": "Making friends",
+      "weak": "Doctors",
+      "family": 'They cried when she stopped calling them "Mama" and "Papa"',
+      "secrets": [
+        "Did you know? She holds the record for her forward bend.",
+        'Did you know? She played at the seaside a lot when she was a kid, and everyone called her the "Beach Monarch."'
+      ]
+    }
+  },
+  "maruzensky": {
+    "charId": 1004,
+    "urlName": "maruzensky",
+    "status": "playable",
+    "colorMain": "#EA504A",
+    "colorSub": "#FFCD00",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1004.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1004_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1004.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1004.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/maruzensky-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/maruzensky-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30107.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30235.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20062.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/maruzensky",
+    "height": 164,
+    "birthday": "5/19",
+    "rlRecord": "8-0-0-0",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Lives alone",
+      "tagline": "Keeping it old-school! A real hot rod!",
+      "selfIntro": "Hiii! Maruzensky here! You came here to see me, right? My running's out of this world! Hehe! Try not to fall in love too hard, okay? \u266A",
+      "ears": "Wants to boogie when she hears Eurobeat music",
+      "tail": "Getting it all silky with a morning shower is her favorite part of the day",
+      "strong": "Drifting",
+      "weak": "Leisurely drives",
+      "family": "The bright red sports car is a hand-me-down from her dad",
+      "secrets": [
+        "Did you know? She gets carsick when she's in the passenger seat.",
+        "Did you know? When enjoying nata de coco, she gets indecisive over when to swallow the gelatin bits."
+      ]
+    }
+  },
+  "fuji-kiseki": {
+    "charId": 1005,
+    "urlName": "fuji-kiseki",
+    "status": "playable",
+    "colorMain": "#444745",
+    "colorSub": "#33B839",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1005.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1005_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1005.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1005.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fuji-kiseki-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fuji-kiseki-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30219.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30271.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20001.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/fuji-kiseki",
+    "height": 168,
+    "birthday": "4/15",
+    "rlRecord": "4-0-0-0",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Always at your service. The classiest racer around.",
+      "selfIntro": "It's everyone's favorite jet-black entertainer, Fuji Kiseki! I'm a modern miracle! I put smiles on faces wherever I go, you know? \u266A",
+      "ears": "Has perfect pitch",
+      "tail": "Sway gracefully like magnificent feather accessories of the stage",
+      "strong": "Surprising people",
+      "weak": "Sweets",
+      "family": "Coming from a theater family, her parents travel all over the country",
+      "secrets": [
+        "Did you know? She can make a dove appear out of a top hat, and she can make a top hat appear out of nothing.",
+        "Did you know? She often goes to tea parties organized by her fan club."
+      ]
+    }
+  },
+  "oguri-cap": {
+    "charId": 1006,
+    "urlName": "oguri-cap",
+    "status": "playable",
+    "colorMain": "#3A7AD2",
+    "colorSub": "#ECE7E7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1006.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1006_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1006.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1006.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/oguri-cap-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/oguri-cap-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30024.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30146.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20048.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/oguri-cap",
+    "height": 167,
+    "birthday": "3/27",
+    "rlRecord": "22-6-1-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A coolheaded dreamer from the countryside.",
+      "selfIntro": "I'm Oguri Cap. I'll do my best to win for the folks back home. Thanks for your support.",
+      "ears": "Can tell apart people from her hometown just from their cheers",
+      "tail": "She's flexible enough, so there's no spot she can't reach",
+      "strong": "Eating delicious food",
+      "weak": "Swimming",
+      "family": "Her family always vacations at hot springs, and knows of at least one hidden spring",
+      "secrets": [
+        "Did you know? She's fantastic at trimming her nails just right.",
+        'Did you know? When asked about her dream as a child, her answer was "stew."'
+      ]
+    }
+  },
+  "gold-ship": {
+    "charId": 1007,
+    "urlName": "gold-ship",
+    "status": "playable",
+    "colorMain": "#DA3C57",
+    "colorSub": "#E9DA36",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1007.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1007_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1007.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1007.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gold-ship-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gold-ship-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30004.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30057.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30168.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/gold-ship",
+    "height": 170,
+    "birthday": "3/6",
+    "rlRecord": "13-3-2-10",
+    "lore": {
+      "class": "???",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Wild and unpredictable, this golden runner is unlike anybody else!",
+      "selfIntro": "Bow down! Gold Ship has arrived! Whether I gotta go through a raging inferno, the most downtrodden turf, or even way out there in outer space, I'm always up for adventure! \u2606",
+      "ears": `She covers people's ears and asks "Guess who?"`,
+      "tail": "Sometimes forgets it in her room (according to her)",
+      "strong": "Moving facial muscles",
+      "weak": "Staying still",
+      "family": "Apparently, it's a national secret",
+      "secrets": [
+        "Did you know? She's scarily good at trivia quizzes.",
+        "Did you know? She constantly lies about unimportant things, but hardly ever about the things that matter."
+      ]
+    }
+  },
+  "vodka": {
+    "charId": 1008,
+    "urlName": "vodka",
+    "status": "playable",
+    "colorMain": "#D4C200",
+    "colorSub": "#3DD1D7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1008.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1008_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1008.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1008.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/vodka-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/vodka-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30005.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30150.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30202.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/vodka",
+    "height": 165,
+    "birthday": "4/4",
+    "rlRecord": "10-5-3-8",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Headstrong and full of life! A roadster with a heart of gold.",
+      "selfIntro": "Yo! Vodka here! Listen up. My policy is to be the coolest at all times! I don't act all lame. Got that?",
+      "ears": "She gets strangely bashful when they're touched",
+      "tail": "Currently practicing a cool way to swish her tail",
+      "strong": "Air bike",
+      "weak": "Gossiping about romance",
+      "family": "Often gets scolded by her mom for causing mischief with her dad",
+      "secrets": [
+        "Did you know? She practices how to slide a glass down a counter.",
+        "Did you know? She's saving her New Year's money to buy a motorcycle."
+      ]
+    }
+  },
+  "daiwa-scarlet": {
+    "charId": 1009,
+    "urlName": "daiwa-scarlet",
+    "status": "playable",
+    "colorMain": "#4F64D8",
+    "colorSub": "#E73472",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1009.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/100901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1009_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1009.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1009.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daiwa-scarlet-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daiwa-scarlet-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30047.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30093.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30148.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/daiwa-scarlet",
+    "height": 163,
+    "birthday": "5/13",
+    "rlRecord": "8-4-0-0",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Beyond arrogant! This hothead hates to lose.",
+      "selfIntro": `Hello! Daiwa Scarlet here! I'll try my best to... What am I saying? "Trying" won't cut it. I will be number one!`,
+      "ears": "Completely betray her true feelings",
+      "tail": "Fights with her comb everyday to tame her curls",
+      "strong": "Studying, housework",
+      "weak": "Compromising",
+      "family": "Admires and misses her hard-working mother",
+      "secrets": [
+        "Did you know? She can draw straight lines without using a ruler.",
+        "Did you know? She faithfully writes fan letters to her favorite manga author."
+      ]
+    }
+  },
+  "taiki-shuttle": {
+    "charId": 1010,
+    "urlName": "taiki-shuttle",
+    "status": "playable",
+    "colorMain": "#73C032",
+    "colorSub": "#FFAC42",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1010.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1010_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1010.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1010.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/taiki-shuttle-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/taiki-shuttle-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30053.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30218.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20067.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/taiki-shuttle",
+    "height": 172,
+    "birthday": "3/23",
+    "rlRecord": "11-1-1-0",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "A friendly girl born in the U.S.",
+      "selfIntro": "Howdy! Taiki Shuttle here! I'm aimin' to put smiles on some faces with some hard runnin'!",
+      "ears": 'She comes running the second she hears "party"',
+      "tail": "She uses a tail spray sent by the folks back home",
+      "strong": "Positive thinking",
+      "weak": "Being alone",
+      "family": "Welcome-home fireworks are always at the ready for her",
+      "secrets": [
+        "Did you know? She's the reigning quick draw competition champion.",
+        "Did you know? At barbecues, she likes to eat the hamburger last."
+      ]
+    }
+  },
+  "grass-wonder": {
+    "charId": 1011,
+    "urlName": "grass-wonder",
+    "status": "playable",
+    "colorMain": "#3A34AC",
+    "colorSub": "#E3493F",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1011.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1011_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1011.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1011.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/grass-wonder-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/grass-wonder-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30006.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30129.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20065.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/grass-wonder",
+    "height": 152,
+    "birthday": "2/18",
+    "rlRecord": "9-1-0-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Neat and sweet. Japanese at heart, she's back home from the U.S.",
+      "selfIntro": "My name is Grass Wonder. I was born an Umamusume, so I will take this path as far as I possibly can. Hee hee. \u266A",
+      "ears": "Do not tremble in the slightest when she's doing a tea ceremony",
+      "tail": "Can get bugs off her back without looking over her shoulder",
+      "strong": "Japanese sweets, Japanese culture, competitive karuta",
+      "weak": "Insects, disrespect for history and tradition",
+      "family": "Gets her love of Japan from her parents. Her home has a Japanese-style room",
+      "secrets": [
+        "Did you know? She's secretly particular about her skirt length.",
+        `Did you know? She can't figure out if matcha lattes are "Japanese" enough.`
+      ]
+    }
+  },
+  "hishi-amazon": {
+    "charId": 1012,
+    "urlName": "hishi-amazon",
+    "status": "playable",
+    "colorMain": "#2185D0",
+    "colorSub": "#E6453A",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1012.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1012_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1012.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1012.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hishi-amazon-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hishi-amazon-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30164.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30223.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20003.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/hishi-amazon",
+    "height": 160,
+    "birthday": "3/26",
+    "rlRecord": "10-5-0-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "You wanna go? One-on-one! The dorm leader everyone knows and loves.",
+      "selfIntro": "I see a buncha Umamusume here looking like they wanna take me on! Well, Hishiama will give you all you can handle! Come at me! One-on-one!",
+      "ears": 'Can hear someone say "one-on-one" from a mile away',
+      "tail": "Her glossy black tail is admired by many students",
+      "strong": "Serving homemade cooking",
+      "weak": "Using her head",
+      "family": "Gets her caring nature from her mother and is actually the youngest child",
+      "secrets": [
+        "Did you know? She uses a peculiar ironing cloth.",
+        "Did you know? Younger students help her post pics of her character-themed bento lunches on Umastagram."
+      ]
+    }
+  },
+  "mejiro-mcqueen": {
+    "charId": 1013,
+    "urlName": "mejiro-mcqueen",
+    "status": "playable",
+    "colorMain": "#00B5BE",
+    "colorSub": "#DFC8E7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1013.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1013_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1013.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1013.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-mcqueen-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-mcqueen-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30022.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30139.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30172.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-mcqueen",
+    "height": 159,
+    "birthday": "4/3",
+    "rlRecord": "12-6-1-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The crown jewel of the prestigious Mejiro family. A classy and poised young lady.",
+      "selfIntro": "I am Mejiro McQueen. I shall surely fulfill my family's ambition to claim the Tenno Sho crown.",
+      "ears": "Tend to stand very straight when she's around others",
+      "tail": "Swishes her tail excitedly when she talks about sports",
+      "strong": "Table manners",
+      "weak": "Resisting sweets",
+      "family": 'Her parents call her "Mackie"',
+      "secrets": [
+        `Did you know? She sometime shouts "Bring 'em home!" in her sleep and wakes herself up.`,
+        "Did you know? She prefers her milk tea poured milk-first."
+      ]
+    }
+  },
+  "el-condor-pasa": {
+    "charId": 1014,
+    "urlName": "el-condor-pasa",
+    "status": "playable",
+    "colorMain": "#DD4E31",
+    "colorSub": "#EFDB28",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1014.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1014_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1014.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1014.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/el-condor-pasa-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/el-condor-pasa-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30007.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30102.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30161.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/el-condor-pasa",
+    "height": 163,
+    "birthday": "3/17",
+    "rlRecord": "8-3-0-0",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "The North American Phantom Bird! A vivacious and quirky lucha libre.",
+      "selfIntro": "A mighty crimson bird swoops onto the track! It's the one, the only! El Condor Pasaaa, the strongest Umamusume in the wooorld!",
+      "ears": "Stand up straight whenever she hears someone count",
+      "tail": "Apparently grabbing the tail is a foul",
+      "strong": "Pro wrestling",
+      "weak": "Being quiet",
+      "family": 'Grew up with a hawk named "Mambo" that was basically a sibling to her',
+      "secrets": [
+        "Did you know? She has a special fabric softener just for her mask.",
+        "Did you know? She's extremely ticklish."
+      ]
+    }
+  },
+  "tm-opera-o": {
+    "charId": 1015,
+    "urlName": "tm-opera-o",
+    "status": "playable",
+    "colorMain": "#F271C4",
+    "colorSub": "#FBE415",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1015.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1015_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1015.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1015.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tm-opera-o-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tm-opera-o-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30152.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30231.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20054.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tm-opera-o",
+    "height": 156,
+    "birthday": "3/13",
+    "rlRecord": "14-6-3-3",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The pompous star of the stage. Her laugh fills the room!",
+      "selfIntro": "Muahahaha! Feast your eyes upon your beautiful and powerful Overlord, T.M. Opera O! My legend... begins now!",
+      "ears": "Hear everything as a compliment",
+      "tail": "Seems to glisten when light hits it",
+      "strong": "Impromptu opera performances",
+      "weak": "Boring tasks",
+      "family": "She's thankful to her parents for making a beautiful daughter like her",
+      "secrets": [
+        "Did you know? She's made just one huge change to her ear decoration in the past.",
+        "Did you know? She's been using the same hand mirror daily since elementary school."
+      ]
+    }
+  },
+  "narita-brian": {
+    "charId": 1016,
+    "urlName": "narita-brian",
+    "status": "playable",
+    "colorMain": "#75358C",
+    "colorSub": "#D638A3",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1016.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1016_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1016.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1016.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/narita-brian-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/narita-brian-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30044.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30069.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30123.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/narita-brian",
+    "height": 160,
+    "birthday": "5/3",
+    "rlRecord": "12-3-1-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Actions speak louder than words! A tough and stubborn lone wolf.",
+      "selfIntro": "I'm Narita Brian. I'm here to run circles around my opponents, not chit-chat. That's it.",
+      "ears": "Her blood starts pumping when she hears fanfare",
+      "tail": "She never cared much for appearances",
+      "strong": "Cracking walnuts",
+      "weak": "Petting small creatures",
+      "family": "Her parents and sister say her silence is proof of her kindness",
+      "secrets": [
+        "Did you know? The stem in her mouth comes from her family's gardens.",
+        "Did you know? She occasionally likes to visit owl cafes."
+      ]
+    }
+  },
+  "symboli-rudolf": {
+    "charId": 1017,
+    "urlName": "symboli-rudolf",
+    "status": "playable",
+    "colorMain": "#1C7763",
+    "colorSub": "#C6314B",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1017.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1017_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1017.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1017.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/symboli-rudolf-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/symboli-rudolf-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30037.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30067.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30090.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/symboli-rudolf",
+    "height": 165,
+    "birthday": "3/13",
+    "rlRecord": "13-1-1-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "The reigning Emperor. Her rule is absolute!",
+      "selfIntro": 'I am Symboli Rudolf. I hold the honor of being the "Emperor" who seeks to help all Umamusume reach their true potential. Together, let us forge a path to honor and glory!',
+      "ears": "Twitch noticeably whenever she comes up with a pun",
+      "tail": "Even the hairs on her tail feel electric when she's giving a speech",
+      "strong": "Chess",
+      "weak": "Small talk",
+      "family": "Her parents have been teaching her the art of governing from a young age",
+      "secrets": [
+        "Did you know? She'll always remember a face.",
+        "Did you know? Her secret pleasure is challenging herself to stamp documents with perfect precision, no smudges."
+      ]
+    }
+  },
+  "air-groove": {
+    "charId": 1018,
+    "urlName": "air-groove",
+    "status": "playable",
+    "colorMain": "#0092CB",
+    "colorSub": "#FAE053",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1018.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1018_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1018.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1018.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/air-groove-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/air-groove-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30106.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30124.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30159.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/air-groove",
+    "height": 165,
+    "birthday": "4/6",
+    "rlRecord": "9-5-3-2",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The coolly calculating Empress. Highly gifted and ambitious.",
+      "selfIntro": "I am Air Groove. If you are unwavering in your beliefs, your ideals will blossom. It is my role as Empress to lead by example.",
+      "ears": "Droop ever so slightly when she takes care of flowers",
+      "tail": "Uses the same tail oil as her mother",
+      "strong": "Growing flowers",
+      "weak": "Things that suddenly flash or move",
+      "family": "Meticulously plans her mom's birthday party a year in advance.",
+      "secrets": [
+        "Did you know? She hates all insects except ladybugs.",
+        "Did you know? She listens to Chopin when she wants to relax."
+      ]
+    }
+  },
+  "agnes-digital": {
+    "charId": 1019,
+    "urlName": "agnes-digital",
+    "status": "playable",
+    "colorMain": "#F37F96",
+    "colorSub": "#F9F189",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1019.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/101901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1019_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1019.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1019.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/agnes-digital-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/agnes-digital-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30085.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30229.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30297.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/agnes-digital",
+    "height": 143,
+    "birthday": "5/15",
+    "rlRecord": "12-5-4-11",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "I love Umamusume! A super versatile otaku.",
+      "selfIntro": "Hi hi! I'm Digitan! I'm here to support all these sparkling Umamusume! Every day here is a good day! Especially for an Uma Otaku!",
+      "ears": 'Their hair bristles when they pick up an "emotional wave"',
+      "tail": "She gets her tail done at a salon before concerts",
+      "strong": "Miracle-level massages",
+      "weak": "Shipping Wars",
+      "family": "Her family loves camping, festivals, and barbecues!",
+      "secrets": [
+        `Did you know? When she's bringing up the rear, she wishes she at least had an "End of the Line" sign.`,
+        "Did you know? She's a pro at dealing with both hot and cold weather."
+      ]
+    }
+  },
+  "seiun-sky": {
+    "charId": 1020,
+    "urlName": "seiun-sky",
+    "status": "playable",
+    "colorMain": "#65D283",
+    "colorSub": "#F4DA40",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1020.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1020_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1020.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1020.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/seiun-sky-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/seiun-sky-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30008.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30055.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30204.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/seiun-sky",
+    "height": 155,
+    "birthday": "4/26",
+    "rlRecord": "7-1-1-4",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Does what she wants, when she wants. As free as a drifting cloud...",
+      "selfIntro": "Hello. I'm Seiun Sky. I'm just taking things as they come. Good things come to those who wait, you know?",
+      "ears": "Occasionally stand straight and still when she hears something",
+      "tail": "Just looks good without doing anything",
+      "strong": "Naps, fishing",
+      "weak": "Small, confined spaces (The gate, the gate!)",
+      "family": "Goes fishing with her grandpa every time she goes home",
+      "secrets": [
+        "Did you know? She really, really, really cannot handle hot food.",
+        "Did you know? She hates clothes that are tight around the neck."
+      ]
+    }
+  },
+  "tamamo-cross": {
+    "charId": 1021,
+    "urlName": "tamamo-cross",
+    "status": "playable",
+    "colorMain": "#3290D6",
+    "colorSub": "#C6DAE7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1021.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1021_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1021.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1021.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tamamo-cross-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tamamo-cross-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30009.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30064.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30256.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tamamo-cross",
+    "height": 140,
+    "birthday": "5/23",
+    "rlRecord": "9-3-2-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Her comebacks are lightning fast. Showin' 'em what Naniwa girls are made of!",
+      "selfIntro": "I'm Tamamo Cross! I'm gonna race my butt off and make a name for myself! I may not look like much, but ya don't wanna mess with me!",
+      "ears": 'Perk straight up at words like "bargain" and "sale"',
+      "tail": "Crackles like lightning when she's angry",
+      "strong": "Mental arithmetic (finances only)",
+      "weak": "Kotatsu heaters",
+      "family": "Her younger siblings get to see her soft side",
+      "secrets": [
+        "Did you know? Her specialty is cooking with bean sprouts and fish cakes.",
+        "Did you know? She's a purist about making takoyaki and cooks them on a gas stove."
+      ]
+    }
+  },
+  "fine-motion": {
+    "charId": 1022,
+    "urlName": "fine-motion",
+    "status": "playable",
+    "colorMain": "#20A95C",
+    "colorSub": "#EE5340",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1022.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1022_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1022.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1022.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fine-motion-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fine-motion-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30010.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30167.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30214.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/fine-motion",
+    "height": 158,
+    "birthday": "1/27",
+    "rlRecord": "8-3-0-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A sheltered lady excited to make memories that will last a lifetime.",
+      "selfIntro": "Pleased to meet you. I'm Fine Motion. I look forward to making lots of memories here. Would you happen to know of a good local ramen spot?",
+      "ears": "Keenly interested in hearing about popular culture",
+      "tail": 'The "Royal Tail" is of noble quality',
+      "strong": "Peacemaking",
+      "weak": "Doubting others",
+      "family": "She's better at handling her uninhibited sister than her parents",
+      "secrets": [
+        "Did you know? She's a pro at keep-ups.",
+        'Did you know? She recently learned how to play "Umapyoi Legend" on the violin.'
+      ]
+    }
+  },
+  "biwa-hayahide": {
+    "charId": 1023,
+    "urlName": "biwa-hayahide",
+    "status": "playable",
+    "colorMain": "#B03D81",
+    "colorSub": "#E776B6",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1023.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1023_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1023.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1023.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/biwa-hayahide-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/biwa-hayahide-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30061.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30113.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20006.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/biwa-hayahide",
+    "height": 171,
+    "birthday": "3/10",
+    "rlRecord": "10-5-0-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A fiery intellectual. Logic is her weapon!",
+      "selfIntro": "I'm Biwa Hayahide. My goal is to devise the perfect winning equation... I'd also like to point out that my head is of completely average size!",
+      "ears": "She's been sensitive to noises since she was little, and was therefore easily startled",
+      "tail": "Has a hard time getting her tail through the hole in her pants when it's humid",
+      "strong": "Cleaning",
+      "weak": "Rainy season",
+      "family": "Her mother used to have her wear matching hairstyles with her sister",
+      "secrets": [
+        "Did you know? She writes hair spray reviews.",
+        "Did you know? She can eat a banana in under five seconds."
+      ]
+    }
+  },
+  "mayano-top-gun": {
+    "charId": 1024,
+    "urlName": "mayano-top-gun",
+    "status": "playable",
+    "colorMain": "#F57D38",
+    "colorSub": "#FFC845",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1024.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1024_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1024.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1024.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mayano-top-gun-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mayano-top-gun-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30072.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30151.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30322.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mayano-top-gun",
+    "height": 143,
+    "birthday": "3/24",
+    "rlRecord": "8-4-5-4",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "She's like your sweet little sister. She can't wait to grow up!",
+      "selfIntro": "I'm Maya, heh heh! \u2606 I love all things exciting! The thrill of adrenaline's the best! \u266A Nice to meet ya!",
+      "ears": "Can pop her ears at will",
+      "tail": "Her tail wags ferociously when she lies",
+      "strong": "Pretty much anything",
+      "weak": "Secrets",
+      "family": "Her father is a pilot, and they used to play together at the airport",
+      "secrets": [
+        "Did you know? No matter the paper, she can always make an amazing paper airplane.",
+        "Did you know? She's incredibly picky about action movies."
+      ]
+    }
+  },
+  "manhattan-cafe": {
+    "charId": 1025,
+    "urlName": "manhattan-cafe",
+    "status": "playable",
+    "colorMain": "#494541",
+    "colorSub": "#E8DD4C",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1025.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1025_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1025.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1025.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/manhattan-cafe-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/manhattan-cafe-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30075.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30110.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30157.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/manhattan-cafe",
+    "height": 155,
+    "birthday": "3/5",
+    "rlRecord": "6-0-1-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Always chasing shadows... Quite the mysterious Umamusume.",
+      "selfIntro": "I'm Manhattan Cafe. I have... a friend I want to catch up with... She's always running ahead of me... You see, right there...",
+      "ears": "Can hear a voice no one else can",
+      "tail": "Silky and well-moisturized, even without using any products",
+      "strong": "Brewing coffee",
+      "weak": "Sunny days",
+      "family": "Her whole family are coffee lovers, so they import coffee beans directly",
+      "secrets": [
+        "Did you know? She loves mountain climbing.",
+        "Did you know? She knows a surprising amount about deep-sea creatures."
+      ]
+    }
+  },
+  "mihono-bourbon": {
+    "charId": 1026,
+    "urlName": "mihono-bourbon",
+    "status": "playable",
+    "colorMain": "#EE60A1",
+    "colorSub": "#F0ED41",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1026.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1026_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1026.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1026.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mihono-bourbon-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mihono-bourbon-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30059.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30066.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30121.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mihono-bourbon",
+    "height": 160,
+    "birthday": "4/25",
+    "rlRecord": "7-1-0-0",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Always follows commands! The cyborg Umamusume.",
+      "selfIntro": "My name is Mihono Bourbon. My objective is to win the Triple Crown. Please refer to my specs for information regarding my capabilities.",
+      "ears": "Perk right up when they hear a command, even if she's dead asleep",
+      "tail": "Her tail's strong enough that she can stand on it... according to rumors",
+      "strong": "Staring contests",
+      "weak": "Using electronic appliances",
+      "family": "Her family lives an analog lifestyle now because their appliances kept breaking",
+      "secrets": [
+        "Did you know? Thanks to her father, she still thinks something might steal her tail when thunder strikes.",
+        "Did you know? Those who have experienced her piggyback rides say her back is comfortingly spacious."
+      ]
+    }
+  },
+  "mejiro-ryan": {
+    "charId": 1027,
+    "urlName": "mejiro-ryan",
+    "status": "playable",
+    "colorMain": "#14BAAE",
+    "colorSub": "#7C4D3A",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1027.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1027_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1027.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1027.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-ryan-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-ryan-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30048.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30176.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30258.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-ryan",
+    "height": 163,
+    "birthday": "4/11",
+    "rlRecord": "7-4-3-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Nothing beats a good workout! Even the sweat of her brow is earnest and pure.",
+      "selfIntro": "Sup! Mejiro Ryan here! I'm real big into fitness and lifting. It's all 'bout keeping yourself swole! See you at the gym!",
+      "ears": "Change positions a lot when she's reading romance manga",
+      "tail": "She really works up a sweat, so she has a separate towel for her tail",
+      "strong": "Resistance Training",
+      "weak": "Cholesterol",
+      "family": "Her dad looks so young that he's often mistaken for her brother",
+      "secrets": [
+        "Did you know? It takes her a long time to decide what body cleansing wipes to buy.",
+        "Did you know? She never buys an article of clothing unless she's tried it on first."
+      ]
+    }
+  },
+  "hishi-akebono": {
+    "charId": 1028,
+    "urlName": "hishi-akebono",
+    "status": "playable",
+    "colorMain": "#208BCD",
+    "colorSub": "#FA6F8B",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1028.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1028_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1028.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1028.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hishi-akebono-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hishi-akebono-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30040.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30133.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20060.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/hishi-akebono",
+    "height": 180,
+    "birthday": "2/27",
+    "rlRecord": "6-1-6-17",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Big and generous... portions? Get some more buono in your life! \u266A",
+      "selfIntro": "Buono, buono! \u266A Hishi Akebono here! \u2606 Whether it's cooking or racing, I put a little bit of love into everything I do!",
+      "ears": "Can hear the faintest rumble of an empty stomach",
+      "tail": "Twirls around whenever she whisks ingredients",
+      "strong": "Making sweets, sumo wrestling",
+      "weak": "Hot-pot control freaks",
+      "family": "Her father is a master chef, and her mother is a confectionary teacher",
+      "secrets": [
+        "Did you know? She burns through notebooks at an extremely fast rate.",
+        "Did you know? She keeps her eyes shut tight when getting a shot at the doctor's."
+      ]
+    }
+  },
+  "yukino-bijin": {
+    "charId": 1029,
+    "urlName": "yukino-bijin",
+    "status": "playable",
+    "colorMain": "#AF7E51",
+    "colorSub": "#C8D8EB",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1029.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/102901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1029_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1029.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1029.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/yukino-bijin-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/yukino-bijin-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30031.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30070.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20011.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/yukino-bijin",
+    "height": 156,
+    "birthday": "3/10",
+    "rlRecord": "6-2-0-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "She's gonna be a real city girl! Just a hardwork'n girl from the country.",
+      "selfIntro": "My name's, uh, Yukino Bijin! My dream's to run in the Twinkly Series and shine like a real city girl! Whew... I think I managed t' say it all without mess'n up...",
+      "ears": "Has a collection of cutesy ear warmers",
+      "tail": "Currently trying out cheap and cheerful grooming goods",
+      "strong": "Making hot pot dishes, snowball fights",
+      "weak": "Hot weather",
+      "family": "Her family's relieved she's retained her dialect even after moving to the big city",
+      "secrets": [
+        "Did you know? Her braiding skills are on par with that of a professional hairstylist.",
+        "Did you know? She can catch, clean, and cook river fish all by herself."
+      ]
+    }
+  },
+  "rice-shower": {
+    "charId": 1030,
+    "urlName": "rice-shower",
+    "status": "playable",
+    "colorMain": "#384A86",
+    "colorSub": "#CA3E6D",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1030.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1030_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1030.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1030.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rice-shower-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rice-shower-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30023.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30034.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30100.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/rice-shower",
+    "height": 145,
+    "birthday": "3/5",
+    "rlRecord": "6-5-2-12",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Bringer of misfortune? This racer pursues her dreams despite her dreary outlook.",
+      "selfIntro": "I'm Rice Shower... To be honest, all I ever do is cause bad things to happen, and... I'm really just no good... B-but I'm trying to be better!",
+      "ears": "Droop when she hears of other people's misfortune",
+      "tail": "She's mindful not to hit people with her tail",
+      "strong": "Drawing",
+      "weak": "Others' misfortune, ghosts",
+      "family": "Her parents used to read her picture books as bedtime stories",
+      "secrets": [
+        "Did you know? She prefers bread for breakfast.",
+        "Did you know? Her dream is to one day buy a 500-piece colored pencil set."
+      ]
+    }
+  },
+  "ines-fujin": {
+    "charId": 1031,
+    "urlName": "ines-fujin",
+    "status": "playable",
+    "colorMain": "#F078C5",
+    "colorSub": "#54AE1B",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1031.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1031_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1031.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1031.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/ines-fujin-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/ines-fujin-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30011.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20030.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10035.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/ines-fujin",
+    "height": 167,
+    "birthday": "4/10",
+    "rlRecord": "4-3-0-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Bursting with energy! This girl works hard for her family.",
+      "selfIntro": "Hello-lo! I'm Ines Fujin! I'm here to work hard and race harder to make my family proud!",
+      "ears": "Always react to the sound of children's voices",
+      "tail": "Due to years of sibling antics, they no longer react to being grabbed",
+      "strong": "Quick and easy recipes",
+      "weak": "Splurging, being asked for help (she can't say no)",
+      "family": "Her family has a rule to always hold hands when going out",
+      "secrets": [
+        'Did you know? At least three times a month, her classmates accidentally call her "Big Sis."',
+        "Did you know? She can beautifully gift wrap any kind of box in seconds."
+      ]
+    }
+  },
+  "agnes-tachyon": {
+    "charId": 1032,
+    "urlName": "agnes-tachyon",
+    "status": "playable",
+    "colorMain": "#35B2B6",
+    "colorSub": "#E2E868",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1032.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1032_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1032.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1032.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/agnes-tachyon-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/agnes-tachyon-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30101.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30299.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20012.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/agnes-tachyon",
+    "height": 159,
+    "birthday": "4/13",
+    "rlRecord": "4-0-0-0",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A mad scientist who fears no law. Weaknesses of the flesh can be overcome!",
+      "selfIntro": "I'm Agnes Tachyon. You wouldn't be interested in finding out just how fast an Umamusume can run, would you? I just so happen to be looking for a guinea pig...",
+      "ears": "Never, ever touch her ears or forehead",
+      "tail": "The hairs stand on end when she gets an idea",
+      "strong": "Research, eating sweets with tea",
+      "weak": "Research interruptions, bitter things",
+      "family": "The oddball of a famous racing family",
+      "secrets": [
+        "Did you know? She's constantly getting packages from abroad.",
+        "Did you know? She buys her clothes online without much thought, so most of them don't fit well."
+      ]
+    }
+  },
+  "admire-vega": {
+    "charId": 1033,
+    "urlName": "admire-vega",
+    "status": "playable",
+    "colorMain": "#3865A1",
+    "colorSub": "#78D5E1",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1033.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1033_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1033.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1033.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/admire-vega-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/admire-vega-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30077.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30162.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20041.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/admire-vega",
+    "height": 157,
+    "birthday": "3/12",
+    "rlRecord": "4-1-0-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The lone star that shines brightest. She carries the weight of her immense resolve.",
+      "selfIntro": "My name is Admire Vega... Now, may I please go? I have to train more\u2014win more. So I can be the brightest star.",
+      "ears": 'Twitch involuntarily when someone says "sister"',
+      "tail": "She has a habit of holding her tail tightly while asleep",
+      "strong": "Reading aloud, cold weather",
+      "weak": "Crowded places",
+      "family": "She prepares two birthday cakes every year",
+      "secrets": [
+        "Did you know? She rates every pair of fuzzy slippers she tries on by their fluffiness.",
+        "Did you know? She buys bread from different bakeries depending on what type she wants."
+      ]
+    }
+  },
+  "inari-one": {
+    "charId": 1034,
+    "urlName": "inari-one",
+    "status": "playable",
+    "colorMain": "#AE419E",
+    "colorSub": "#EC86D0",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1034.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1034_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1034.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1034.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/inari-one-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/inari-one-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30281.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20032.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10068.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/inari-one",
+    "height": 139,
+    "birthday": "5/7",
+    "rlRecord": "12-3-2-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "You heard right! This Edo Uma is quick as lightning!",
+      "selfIntro": "Watch it, you're talkin' to Inari One! As I'm sure ya can see, I'm an Edo gal through and through\u2014and I'm gonna be the biggest racer in the scene!",
+      "ears": "Start to dance when they hear festival music",
+      "tail": "She insists on washing it with hot water even in the heat of summer",
+      "strong": "Festival games",
+      "weak": "Waiting in line, flattering others",
+      "family": "Her family decides who gets to bathe first with a game of menko",
+      "secrets": [
+        "Did you know? She drinks fruit milk after taking a bath.",
+        "Did you know? She really admires tatami mat makers."
+      ]
+    }
+  },
+  "winning-ticket": {
+    "charId": 1035,
+    "urlName": "winning-ticket",
+    "status": "playable",
+    "colorMain": "#DD3D5B",
+    "colorSub": "#EDE233",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1035.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1035_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1035.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1035.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/winning-ticket-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/winning-ticket-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30012.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30033.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30046.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/winning-ticket",
+    "height": 157,
+    "birthday": "3/21",
+    "rlRecord": "6-1-2-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Never hold back your feelings! This girl wears her heart on her sleeve.",
+      "selfIntro": "Hey, hey! My dream's always been to become a Derby Champion! OH, RIGHT! MY NAME! I'm Winning Ticket! Keep your eyes on me!",
+      "ears": 'Her best friend says "Even the way her ears move is annoying"',
+      "tail": "Expresses her joy, anger, and even sorrow",
+      "strong": "Cheering on friends, feeling her feelings",
+      "weak": "Not going all out!",
+      "family": "Nothing gets in the way of her family's annual tradition of watching the Derby",
+      "secrets": [
+        "Did you know? She's very particular about her choice of undergarments.",
+        "Did you know? She's very knowledgeable about the rules of all kinds of sports."
+      ]
+    }
+  },
+  "air-shakur": {
+    "charId": 1036,
+    "urlName": "air-shakur",
+    "status": "playable",
+    "colorMain": "#2459B4",
+    "colorSub": "#E1E000",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1036.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1036_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1036.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1036.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/air-shakur-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/air-shakur-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30013.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30092.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30226.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/air-shakur",
+    "height": 168,
+    "birthday": "2/26",
+    "rlRecord": "4-6-1-9",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Always takes the logical approach! A brilliant but eccentric racer.",
+      "selfIntro": "The name's Air Shakur. The data always tells the true story, and I've got my simulations on point. Hope everyone's ready to get crushed by my logic.",
+      "ears": "Stand straight up when she's deep in logical thought",
+      "tail": "Maintained at the perfect length and volume for running",
+      "strong": "Programming",
+      "weak": "Cicadas",
+      "family": "Doesn't open any of the care packages her mother sends",
+      "secrets": [
+        "Did you know? She has a habit of leaning to the right whenever she right-clicks her mouse.",
+        "Did you know? She frequently watches broadcasts of Italian soccer games."
+      ]
+    }
+  },
+  "eishin-flash": {
+    "charId": 1037,
+    "urlName": "eishin-flash",
+    "status": "playable",
+    "colorMain": "#3D3B3A",
+    "colorSub": "#E33067",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1037.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1037_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1037.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1037.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/eishin-flash-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/eishin-flash-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30122.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30272.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20013.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/eishin-flash",
+    "height": 160,
+    "birthday": "3/27",
+    "rlRecord": "6-3-7-11",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Everything she does is according to her plan. A solemn and diligent m\xE4dchen.",
+      "selfIntro": "My name is Eishin Flash. I run to preserve Umamusume tradition. I always run right on schedule.",
+      "ears": "Finds the sound of a metronome calming",
+      "tail": "She trims it to the most exact millimeter",
+      "strong": "Recreating Art",
+      "weak": "Art (Excluding Recreations)",
+      "family": "They run a cake shop famous for its baumkuchen",
+      "secrets": [
+        "Did you know? She's great at reading storybooks out loud.",
+        "Did you know? She doesn't like the taste of mint very much, but never refuses to eat it."
+      ]
+    }
+  },
+  "curren-chan": {
+    "charId": 1038,
+    "urlName": "curren-chan",
+    "status": "playable",
+    "colorMain": "#F86669",
+    "colorSub": "#47423E",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1038.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1038_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1038.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1038.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/curren-chan-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/curren-chan-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30068.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30237.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20044.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/curren-chan",
+    "height": 155,
+    "birthday": "3/31",
+    "rlRecord": "9-3-1-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A shining star of pure cuteness! I need lots of love and attention, okay?",
+      "selfIntro": "Here comes Curren Chan, ready to make the whooole world a cuter place! \u2606 Curren's the only girl you need to keep your eyes on! Okay? \u266A",
+      "ears": "If she beckons you, it's because she wants to be spoiled",
+      "tail": "Ultra-soft and fluffy\u2014almost captivatingly so",
+      "strong": "Selfies, piano",
+      "weak": "Eating snacks with tea",
+      "family": "They miss their daughter so much, they've applied for positions at Tracen Academy",
+      "secrets": [
+        "Did you know? Half of her top ten favorite movies are horror films.",
+        "Did you know? She's a black belt in aikido."
+      ]
+    }
+  },
+  "kawakami-princess": {
+    "charId": 1039,
+    "urlName": "kawakami-princess",
+    "status": "playable",
+    "colorMain": "#E146A7",
+    "colorSub": "#00C7B1",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1039.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/103901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1039_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1039.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1039.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/kawakami-princess-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/kawakami-princess-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30039.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30096.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20089.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/kawakami-princess",
+    "height": 154,
+    "birthday": "6/5",
+    "rlRecord": "5-2-2-8",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "She dreams of being a princess! A bold spitfire of an Umamusume.",
+      "selfIntro": "Ohoho! I am Kawakami Princess. That's right! A princess among princesses. I'm here to smash my opponents into the dirt. Gracefully, of course!",
+      "ears": "She's proud to have ears most fitting of a tiara",
+      "tail": 'Lovingly named "Princess Tail"',
+      "strong": "Exterminating pests (by hand)",
+      "weak": "Being wasteful",
+      "family": "Her parents knew to give her clothing that was durable as well as cute",
+      "secrets": [
+        "Did you know? She once grew twelve centimeters in a year.",
+        "Did you know? She can catch beetles like no other."
+      ]
+    }
+  },
+  "gold-city": {
+    "charId": 1040,
+    "urlName": "gold-city",
+    "status": "playable",
+    "colorMain": "#245099",
+    "colorSub": "#E63C5C",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1040.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1040_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1040.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1040.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gold-city-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gold-city-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30014.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30153.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20049.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/gold-city",
+    "height": 158,
+    "birthday": "4/16",
+    "rlRecord": "3-4-3-10",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A blunt racer and the gold standard in racing and beauty.",
+      "selfIntro": "The name's Gold City. You better not think I'm just another pretty face. I'll let my running do my talking for me.",
+      "ears": "Will win the struggle against her alarm clock someday",
+      "tail": "Involuntarily goes completely still when having her picture taken",
+      "strong": "Model walk",
+      "weak": "Waking up early",
+      "family": "Gets her flawless skin from her mom and her golden blonde hair from her dad",
+      "secrets": [
+        "Did you know? Her alarm clock is set to ring every two minutes.",
+        "Did you know? When browsing clothes or cosmetics, she thinks of the people those items would suit most."
+      ]
+    }
+  },
+  "sakura-bakushin-o": {
+    "charId": 1041,
+    "urlName": "sakura-bakushin-o",
+    "status": "playable",
+    "colorMain": "#EE6FAB",
+    "colorSub": "#F2D4D7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1041.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1041_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1041.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1041.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-bakushin-o-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-bakushin-o-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30015.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30083.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30184.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sakura-bakushin-o",
+    "height": 158,
+    "birthday": "4/14",
+    "rlRecord": "11-2-1-7",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "This class representative's gone wild! Full Speed Bakushiiiin!",
+      "selfIntro": "Hello! I'm Sakura Bakushin O! As you can tell, I'm the model class representative AND Umamusume! BAKUSHIIIN!",
+      "ears": "Only hear about half of what anyone says",
+      "tail": "Good luck grabbing it when she's in full-on Bakushin Mode",
+      "strong": "Being needed, helping others",
+      "weak": "Anything requiring three or more steps",
+      "family": `Her family's motto is "Compliments, compliments, and more compliments!"`,
+      "secrets": [
+        "Did you know? She'll always protect her lance pieces in shogi.",
+        "Did you know? She's an excellent brewer of green tea."
+      ]
+    }
+  },
+  "seeking-the-pearl": {
+    "charId": 1042,
+    "urlName": "seeking-the-pearl",
+    "status": "playable",
+    "colorMain": "#B02D40",
+    "colorSub": "#1690D4",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1042.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1042_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1042.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1042.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/seeking-the-pearl-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/seeking-the-pearl-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30095.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30236.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20029.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/seeking-the-pearl",
+    "height": 168,
+    "birthday": "4/16",
+    "rlRecord": "8-2-3-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "She's taking on the whole world, ready to make the impossible look easy.",
+      "selfIntro": "Hohoho! Seeking the Pearl here! You know the world's your oyster, don't you? I'm here to prove it!",
+      "ears": 'Can understand various words just by their aural "feel"',
+      "tail": "Mastered calligraphy using her tail to showcase abroad",
+      "strong": "Pantomime, giving presentations",
+      "weak": "Gargling",
+      "family": "Her whole family has the same pair of sunglasses",
+      "secrets": [
+        "Did you know? Her voice gets slightly quieter when the weather is bad.",
+        "Did you know? She can tell what shop a bento lunch is from just by looking at its contents."
+      ]
+    }
+  },
+  "shinko-windy": {
+    "charId": 1043,
+    "urlName": "shinko-windy",
+    "status": "playable",
+    "colorMain": "#63666A",
+    "colorSub": "#6F2678",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1043.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1043_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1043.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1043.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/shinko-windy-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/shinko-windy-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30117.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20031.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10066.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/shinko-windy",
+    "height": 152,
+    "birthday": "4/14",
+    "rlRecord": "5-3-1-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "A total prankster! Watch out: she bites!",
+      "selfIntro": "Grawr! I'm Shinko Windy! Did I scare ya? Aw, come on! Admit it! Hey! I'm talking to you! Chomp!",
+      "ears": "Gets twitchy-eared when coming up with a new prank",
+      "tail": "Sometimes has drool on it first thing in the morning",
+      "strong": "Playing tricks, digging holes, climbing rooftops",
+      "weak": "Cotton candy",
+      "family": "Whenever a commercial for her dad's company comes on, the whole family sings the jingle",
+      "secrets": [
+        "Did you know? She can't fall asleep when her roommate isn't home.",
+        "Did you know? She brushes her teeth for more than ten minutes."
+      ]
+    }
+  },
+  "sweep-tosho": {
+    "charId": 1044,
+    "urlName": "sweep-tosho",
+    "status": "playable",
+    "colorMain": "#926DDA",
+    "colorSub": "#BC204B",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1044.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1044_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1044.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1044.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sweep-tosho-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sweep-tosho-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30045.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30128.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20023.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sweep-tosho",
+    "height": 139,
+    "birthday": "5/9",
+    "rlRecord": "8-4-2-10",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A totally spoiled brat! She swears she'll be a witch someday!",
+      "selfIntro": "Sweep Tosho is just an alias! My true identity is Magical Girl Sweepy! Don't make me cast a spell on you! Hey! Thunk!",
+      "ears": "To them, unknown words sound like some sort of spell",
+      "tail": "Treated like a toy by the black cat she tried to befriend",
+      "strong": "Guessing plant names (and sometimes making them up)",
+      "weak": "Vehicles other than a broom",
+      "family": "Every time she calls her father, he starts crying before hanging up",
+      "secrets": [
+        "Did you know? Her father is the only person she'll never listen to.",
+        "Did you know? She names each and every one of her plushies."
+      ]
+    }
+  },
+  "super-creek": {
+    "charId": 1045,
+    "urlName": "super-creek",
+    "status": "playable",
+    "colorMain": "#5693DA",
+    "colorSub": "#C8C9C7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1045.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1045_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1045.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1045.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/super-creek-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/super-creek-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30016.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20097.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10019.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/super-creek",
+    "height": 168,
+    "birthday": "5/27",
+    "rlRecord": "8-2-2-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Motherly and kind, her presence is soothing.",
+      "selfIntro": "Hehe. \u266A I'm Super Creek. I'll work hard to make everyone around me smile. Just leave it to me. \u266A",
+      "ears": "Likes cleaning out people's ears. Does not like having her ears cleaned",
+      "tail": "Great at calming children",
+      "strong": "Taking care of others",
+      "weak": "Drawing",
+      "family": "Her family runs a daycare with a reputation for warmth",
+      "secrets": [
+        "Did you know? She's great at rolling perfectly round rice cakes.",
+        "Did you know? She learned quite a lot about golfing from her father."
+      ]
+    }
+  },
+  "smart-falcon": {
+    "charId": 1046,
+    "urlName": "smart-falcon",
+    "status": "playable",
+    "colorMain": "#F8587B",
+    "colorSub": "#403A35",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1046.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1046_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1046.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1046.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/smart-falcon-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/smart-falcon-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30017.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30210.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20045.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/smart-falcon",
+    "height": 156,
+    "birthday": "4/4",
+    "rlRecord": "23-4-1-6",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Leave the fanservice to her! Self-proclaimed future top Umadol.",
+      "selfIntro": "My name's Smart Falcon, but you can call me Falco! My dream is to become an Umadol! Just let me know if you want my autograph! \u2606",
+      "ears": "Can hear every single one of her fans",
+      "tail": "She's mindful of how she sits so as not to mess up the hairs",
+      "strong": "Remembering names and faces",
+      "weak": "Studying",
+      "family": "Her hair ornament is the first idol costume part that her mother made",
+      "secrets": [
+        "Did you know? She's a pro at making hand-drawn signs.",
+        "Did you know? She can fall asleep absolutely anywhere."
+      ]
+    }
+  },
+  "zenno-rob-roy": {
+    "charId": 1047,
+    "urlName": "zenno-rob-roy",
+    "status": "playable",
+    "colorMain": "#5F9B26",
+    "colorSub": "#F3EA5D",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1047.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1047_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1047.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1047.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/zenno-rob-roy-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/zenno-rob-roy-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30065.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30104.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20028.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/zenno-rob-roy",
+    "height": 140,
+    "birthday": "3/27",
+    "rlRecord": "7-6-4-3",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "One day, she'll write her own epic tale. A voracious reader with a rich imagination.",
+      "selfIntro": "My name is Zenno Rob Roy. It's a little embarrassing, but I love fantasy novels, and... well, someday I hope to write my own legend through racing!",
+      "ears": "Bend backwards as a story's climax approaches",
+      "tail": "Gets nervous in crowds and doesn't move her tail an inch",
+      "strong": "Giving very precise directions to places",
+      "weak": "Humidity, goats",
+      "family": "Her parents can talk about the latest household appliances from sunup to sundown",
+      "secrets": [
+        "Did you know? Cows absolutely love her.",
+        "Did you know? She likes the smell of liqueur-flavored candy and chocolate."
+      ]
+    }
+  },
+  "tosen-jordan": {
+    "charId": 1048,
+    "urlName": "tosen-jordan",
+    "status": "playable",
+    "colorMain": "#25B8AE",
+    "colorSub": "#1C57B9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1048.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1048_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1048.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1048.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tosen-jordan-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tosen-jordan-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30084.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30273.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20035.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tosen-jordan",
+    "height": 157,
+    "birthday": "2/4",
+    "rlRecord": "9-4-2-15",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "You'll never catch her looking basic! Modern and stylish! \u2606",
+      "selfIntro": "Name's Tosen Jordan. My dream is... you know, intros aren't really my thing, so let's skip it. Nice to meecha. \u2606 Anyway, check out my nails! Nice, huh?",
+      "ears": "She wants to popularize selfies with both ears folded up",
+      "tail": "She always worries whether she missed any split ends",
+      "strong": "Doing nails, basketball",
+      "weak": "Health food, grapes with seeds",
+      "family": "She has many memories of being scolded to eat her vegetables first",
+      "secrets": [
+        "Did you know? She dreams of launching her own nail polish brand.",
+        "Did you know? She takes the morning horoscopes on TV very seriously."
+      ]
+    }
+  },
+  "nakayama-festa": {
+    "charId": 1049,
+    "urlName": "nakayama-festa",
+    "status": "playable",
+    "colorMain": "#C0453F",
+    "colorSub": "#236192",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1049.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/104901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1049_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1049.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1049.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/nakayama-festa-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/nakayama-festa-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30043.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30108.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30163.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/nakayama-festa",
+    "height": 159,
+    "birthday": "4/5",
+    "rlRecord": "5-3-0-7",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "The ultimate high roller. Lives on the edge and isn't afraid to skirt the law.",
+      "selfIntro": "The name's Nakayama Festa. I need a lot more than a lukewarm race to thrill me, get it? It's gotta be something hotter\u2014hot enough to burn!",
+      "ears": "Cuts and sews her own ear holes for hats",
+      "tail": "Uses her tail to bluff when making bets",
+      "strong": "Looking after plants and small animals",
+      "weak": "Dried cuttlefish",
+      "family": "The entire family tosses and turns in their sleep",
+      "secrets": [
+        "Did you know? She can't handle carbonated drinks.",
+        "Did you know? She knows a tiny bit about opera."
+      ]
+    }
+  },
+  "narita-taishin": {
+    "charId": 1050,
+    "urlName": "narita-taishin",
+    "status": "playable",
+    "colorMain": "#E575CE",
+    "colorSub": "#F3DD6D",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1050.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1050_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1050.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1050.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/narita-taishin-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/narita-taishin-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30073.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30201.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20014.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/narita-taishin",
+    "height": 145,
+    "birthday": "6/10",
+    "rlRecord": "4-6-1-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Cool and matter-of-fact! Her slight frame gives her an unexpected advantage.",
+      "selfIntro": "The name's Narita Taishin. I'm in this to make all the people who doubted me look stupid. Now leave me alone.",
+      "ears": "Only pay attention to topics she's interested in",
+      "tail": "Unless you're a friend, touching it will earn you a swift kick",
+      "strong": "Games, housework",
+      "weak": "Crowds",
+      "family": "There's a rumor that a BNW mom group is about to form",
+      "secrets": [
+        "Did you know? She's a big deal in the rhythm game scene.",
+        "Did you know? She's really into watching solo camping vlogs."
+      ]
+    }
+  },
+  "nishino-flower": {
+    "charId": 1051,
+    "urlName": "nishino-flower",
+    "status": "playable",
+    "colorMain": "#E26ECB",
+    "colorSub": "#F6EB61",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1051.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1051_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1051.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1051.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/nishino-flower-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/nishino-flower-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30018.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30082.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30208.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/nishino-flower",
+    "height": 135,
+    "birthday": "4/19",
+    "rlRecord": "7-1-3-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Her smile brightens the room. She's a very thoughtful and kind Umamusume.",
+      "selfIntro": "Hello. My name is Nishino Flower. My dream is to become the kind of Umamusume that everyone can depend on!",
+      "ears": "Known to be comforting to those who touch them",
+      "tail": "Smells like the sun and the flowers from each season",
+      "strong": "Housework, gardening",
+      "weak": "Carbonated drinks",
+      "family": "Still treasures the watering can her parents gave her",
+      "secrets": [
+        "Did you know? She can juggle forever.",
+        "Did you know? She has a collection of the finest-smelling erasers."
+      ]
+    }
+  },
+  "haru-urara": {
+    "charId": 1052,
+    "urlName": "haru-urara",
+    "status": "playable",
+    "colorMain": "#FA7395",
+    "colorSub": "#EDE04B",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1052.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1052_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1052.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1052.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/haru-urara-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/haru-urara-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30019.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30098.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30171.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/haru-urara",
+    "height": 140,
+    "birthday": "2/27",
+    "rlRecord": "0-5-7-101",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "No matter how many times she falls, this girl always picks herself back up!",
+      "selfIntro": "I'm Haru Urara! I like carrots! Oh, and running too! \u266A I'm always working my hardest to take first place!",
+      "ears": "Big words go in one ear and out the other",
+      "tail": "She used to think spinning it would make her run faster",
+      "strong": "Working as hard as possible",
+      "weak": "Difficult kanji",
+      "family": "She likes her mom's carrot rice the best",
+      "secrets": [
+        `Did you know? She can't say "prestigious."`,
+        "Did you know? She's very good at catching dragonflies with her bare hands."
+      ]
+    }
+  },
+  "bamboo-memory": {
+    "charId": 1053,
+    "urlName": "bamboo-memory",
+    "status": "playable",
+    "colorMain": "#366965",
+    "colorSub": "#2D2926",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1053.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1053_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1053.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1053.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/bamboo-memory-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/bamboo-memory-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30042.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30094.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30197.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/bamboo-memory",
+    "height": 157,
+    "birthday": "5/14",
+    "rlRecord": "8-7-5-19",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Lookin' for some real competition! The hot-blooded disciplinary committee chair.",
+      "selfIntro": "Hey, sup! I'm Bamboo Memory. I'm just as tough running the race track as I am running the disciplinary committee, so watch out!",
+      "ears": "Nearly flop down when removing her hachimaki",
+      "tail": "Does tail workouts every day",
+      "strong": "Rising and sleeping early, making swift decisions!",
+      "weak": "Chewing thoroughly before swallowing",
+      "family": "Her father, extremely passionate about athletics, is her teacher and origin as an athlete",
+      "secrets": [
+        "Did you know? She's got the best forward somersault in the entire school.",
+        "Did you know? She has exceptionally strong teeth."
+      ]
+    }
+  },
+  "biko-pegasus": {
+    "charId": 1054,
+    "urlName": "biko-pegasus",
+    "status": "playable",
+    "colorMain": "#E7396F",
+    "colorSub": "#D162B8",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1054.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1054_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1054.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1054.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/biko-pegasus-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/biko-pegasus-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30020.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30132.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30315.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/biko-pegasus",
+    "height": 144,
+    "birthday": "2/8",
+    "rlRecord": "4-6-2-15",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The flames of justice burn bright in her heart! Feel the heat of this hero!",
+      "selfIntro": "Never fear! Biko Pegasus, defender of justice, is here! I leave my enemies in the dust with my blazing speed! I'm the true people's champion, putting a smile on every person's face!",
+      "ears": "Always responds to a cry for help",
+      "tail": "Tends to stomp on things when striking a hero pose",
+      "strong": "Tree climbing",
+      "weak": "Eating lots (unconsciously)",
+      "family": "Sunday mornings are tokusatsu-watching time with the whole family!",
+      "secrets": [
+        "Did you know? She's concocted over ten different ways she'd deal with a bad guy entering her classroom.",
+        "Did you know? She can pick up soft tofu with chopsticks without breaking it."
+      ]
+    }
+  },
+  "marvelous-sunday": {
+    "charId": 1055,
+    "urlName": "marvelous-sunday",
+    "status": "playable",
+    "colorMain": "#CA46B0",
+    "colorSub": "#B52542",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1055.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1055_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1055.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1055.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/marvelous-sunday-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/marvelous-sunday-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30074.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30089.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30131.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/marvelous-sunday",
+    "height": 145,
+    "birthday": "5/31",
+    "rlRecord": "10-2-1-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Marvelous! She'll change the world with her unbeatable spirit!",
+      "selfIntro": "Hey, hey! It's Marvelous Sunday! I hope you'll join me on my mission to make the world just a little more marvelous wherever I go!",
+      "ears": "Can distinguish between various marvelous sounds \u2606",
+      "tail": "Her tail's an antenna for seeking out marvelous finds \u2606",
+      "strong": "Listening to many people at once",
+      "weak": "Coffee and tea",
+      "family": "Has a close relationship with her grandmother; they go autumn leaf viewing together",
+      "secrets": [
+        "Did you know? She's super knowledgeable about ancient ruins.",
+        "Did you know? She can tell the approximate time just by looking at the sun or stars."
+      ]
+    }
+  },
+  "matikanefukukitaru": {
+    "charId": 1056,
+    "urlName": "matikanefukukitaru",
+    "status": "playable",
+    "colorMain": "#3D89E9",
+    "colorSub": "#F8A717",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1056.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1056_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1056.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1056.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/matikanefukukitaru-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/matikanefukukitaru-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30078.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30225.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30286.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/matikanefukukitaru",
+    "height": 158,
+    "birthday": "5/22",
+    "rlRecord": "6-4-1-11",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Fortune be with me! This charm-tastic Umamusume loves fortune-telling.",
+      "selfIntro": "Greetings! They call me Matikanefukukitaru! My unwavering faith in the great Shiraoki will bring abundant blessings into our lives. Available for divination day and night!",
+      "ears": "Sometimes used as directional fortune-telling",
+      "tail": "Completely stops moving when she's fortune-telling",
+      "strong": "Fortune-telling",
+      "weak": "Unlucky things",
+      "family": "The talented older sister admires her little sister's bright personality",
+      "secrets": [
+        "Did you know? She holds an advanced rank in Japanese calligraphy.",
+        "Did you know? Miss Nya the lucky cat and Daruman the hair tie were gifts from her grandmother."
+      ]
+    }
+  },
+  "mr-cb": {
+    "charId": 1057,
+    "urlName": "mr-cb",
+    "status": "playable",
+    "colorMain": "#6FC346",
+    "colorSub": "#FBE122",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1057.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1057_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1057.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1057.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mr-cb-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mr-cb-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30097.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30312.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10078.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mr-cb",
+    "height": 166,
+    "birthday": "4/7",
+    "rlRecord": "8-3-1-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Lives alone",
+      "tagline": "Cheerful and free-spirited, nothing can hold her down!",
+      "selfIntro": "There's a wind you'll only find while racing. It's a gentle tailwind, calm and true to itself. By the way, the name's Mr. C.B.\u2014it's a pleasure.",
+      "ears": "Can touch her ears with her feet",
+      "tail": "Switches between different tail care treatments",
+      "strong": "Writing poetry, meandering travels, poker",
+      "weak": "Standing in a line, lies and flimsy excuses",
+      "family": "Her parents pretty much eloped instead of having a wedding ceremony",
+      "secrets": [
+        "Did you know? She's not great with elevators.",
+        "Did you know? She loves kabuki theater and goes to see it often."
+      ]
+    }
+  },
+  "meisho-doto": {
+    "charId": 1058,
+    "urlName": "meisho-doto",
+    "status": "playable",
+    "colorMain": "#46449B",
+    "colorSub": "#D64388",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1058.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1058_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1058.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1058.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/meisho-doto-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/meisho-doto-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30079.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30230.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30304.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/meisho-doto",
+    "height": 164,
+    "birthday": "3/25",
+    "rlRecord": "10-8-2-7",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "In order to change her outlook and herself, this pessimist gives it her all.",
+      "selfIntro": "Hi! I-I'm Meisho Doto. I, uh... I... I hope someday I can have the confidence to... Uh... I e-endeavor to... Oh, d-dang, I keep tripping up...",
+      "ears": "Often tremble slightly",
+      "tail": "Gets tangled often because she fidgets with it when she worries",
+      "strong": "Staying positive, enka",
+      "weak": "Tongue twisters",
+      "family": "As a family that's had to travel and move for work a lot, they're are all skilled in languages",
+      "secrets": [
+        "Did you know? She likes her food super spicy.",
+        "Did you know? She can tell how a goat is feeling by looking into its eyes."
+      ]
+    }
+  },
+  "mejiro-dober": {
+    "charId": 1059,
+    "urlName": "mejiro-dober",
+    "status": "playable",
+    "colorMain": "#19B49E",
+    "colorSub": "#6F3B42",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1059.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/105901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1059_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1059.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1059.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-dober-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-dober-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30041.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30174.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20018.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-dober",
+    "height": 157,
+    "birthday": "5/6",
+    "rlRecord": "10-3-1-7",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "She wants to change! This Umamusume bears the scars of her past.",
+      "selfIntro": "Yes, hello. I'm Mejiro Dober. I... plan to race in a way worthy of the Mejiro name.",
+      "ears": "She tenses up at the sound of a man's voice",
+      "tail": "Rather than luxury brands, she prefers accessories that best match her hair",
+      "strong": "Knowledgeable about tea brands",
+      "weak": "Men, thunder",
+      "family": 'Her father laments being banned from calling her "Berry"',
+      "secrets": [
+        "Did you know? Sketches for a manga about a girl and her fateful encounters are hidden deep within her drawer.",
+        "Did you know? Her piano skills are on par with a kindergarten teacher."
+      ]
+    }
+  },
+  "nice-nature": {
+    "charId": 1060,
+    "urlName": "nice-nature",
+    "status": "playable",
+    "colorMain": "#28A959",
+    "colorSub": "#B82720",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1060.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1060_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1060.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1060.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/nice-nature-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/nice-nature-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30054.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30138.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30239.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/nice-nature",
+    "height": 157,
+    "birthday": "4/16",
+    "rlRecord": "7-6-8-20",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Don't expect much from her. This Umamusume is super cynical.",
+      "selfIntro": "Hey. I'm Nice Nature. Haha, truth is, I don't really live up to people's expectations of me, but... that's cool too, you know? I prefer to take it easy.",
+      "ears": 'Always jerk a little anytime she hears "Natie"',
+      "tail": "She secretly brushes it late at night",
+      "strong": "Table tennis, finding new snacks",
+      "weak": "Social media",
+      "family": "Articles about her are displayed on the walls of her family's bar",
+      "secrets": [
+        "Did you know? She's an expert at using up leftovers in the fridge.",
+        "Did you know? She's really good at making origami."
+      ]
+    }
+  },
+  "king-halo": {
+    "charId": 1061,
+    "urlName": "king-halo",
+    "status": "playable",
+    "colorMain": "#0E9451",
+    "colorSub": "#1C57A5",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1061.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1061_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1061.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1061.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/king-halo-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/king-halo-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30056.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30170.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30285.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/king-halo",
+    "height": 159,
+    "birthday": "4/28",
+    "rlRecord": "6-4-4-13",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Extremely haughty. Her pride extends to the heavens!",
+      "selfIntro": "Ohoho! My name is King Halo. As a first-rate competitor, you can naturally expect great things from me. Rest assured, King Halo will be a household name soon enough.",
+      "ears": "Uninterested in hearing anything that isn't first-rate",
+      "tail": "Even her tail movements are first-rate",
+      "strong": "Design and fashion",
+      "weak": "Things unsuitable for a king, such as crowds and heat",
+      "family": "Her mother is terrible at housework, so they have a full-time maid",
+      "secrets": [
+        "Did you know? She'll keep playing raffles until she wins or empties her wallet.",
+        "Did you know? When watching TV dramas, she tends to criticize the characters out loud."
+      ]
+    }
+  },
+  "matikanetannhauser": {
+    "charId": 1062,
+    "urlName": "matikanetannhauser",
+    "status": "playable",
+    "colorMain": "#0f8dce",
+    "colorSub": "#ee5b56",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1062.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1062_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1062.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1062.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/matikanetannhauser-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/matikanetannhauser-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30030.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30103.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30317.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/matikanetannhauser",
+    "height": 155,
+    "birthday": "5/7",
+    "rlRecord": "8-2-2-20",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "This unpolished gem is loved by all. Today's her day!",
+      "selfIntro": "Hi, hi, Matikanetannhauser here. I need to train as hard as I can to make sure I don't lose... Huh? Wait, there's no training today?!",
+      "ears": "Able to hear distinct sounds even in noisy environments",
+      "tail": "Always ends up slanted when she cuts it herself",
+      "strong": "Tug-of-wars, giving romance tips (she says)",
+      "weak": "Real spiders, tomato juice",
+      "family": "A big banner is strung up across her family's restaurant when she visits home",
+      "secrets": [
+        "Did you know? She's currently on her third hat.",
+        "Did you know? She has a unique sense for naming things."
+      ]
+    }
+  },
+  "ikuno-dictus": {
+    "charId": 1063,
+    "urlName": "ikuno-dictus",
+    "status": "playable",
+    "colorMain": "#49b73f",
+    "colorSub": "#c6d1d5",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1063.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1063_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1063.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1063.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/ikuno-dictus-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/ikuno-dictus-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30063.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30099.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30143.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/ikuno-dictus",
+    "height": 163,
+    "birthday": "4/16",
+    "rlRecord": "9-8-5-29",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Control freak. A skilled Umamusume who can adapt to anything.",
+      "selfIntro": "Well met. I am Ikuno Dictus. Allow me to meet all of your management needs with my iron will.",
+      "ears": "Always neatly trimmed to be completely even on both sides",
+      "tail": "Sometimes uses it in place of a pointer",
+      "strong": "Earning perfect attendance awards, splitting disposable chopsticks cleanly",
+      "weak": "Gambling, taking selfies",
+      "family": "Always put in charge of moderating family meetings",
+      "secrets": [
+        "Did you know? Her braid always has the same number of braids in it.",
+        "Did you know? She's pretty messy when eating hamburgers."
+      ]
+    }
+  },
+  "mejiro-palmer": {
+    "charId": 1064,
+    "urlName": "mejiro-palmer",
+    "status": "playable",
+    "colorMain": "#27c79c",
+    "colorSub": "#865432",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1064.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1064_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1064.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1064.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-palmer-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-palmer-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30027.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30115.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30154.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-palmer",
+    "height": 160,
+    "birthday": "3/21",
+    "rlRecord": "9-5-2-22",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Let's have a good time! This Umamusume is upbeat and always there for friends.",
+      "selfIntro": "I'm Mejiro Palmer! How ya doing? I'm always around if you need me, so don't be shy! \u266A",
+      "ears": "Can sense wind speed and direction",
+      "tail": "Has a tendency to tickle people's legs",
+      "strong": "Golf, digging holes",
+      "weak": "Hurdles",
+      "family": "Her father taught her how to golf, but her handicap is now lower than his",
+      "secrets": [
+        "Did you know? She writes down any slang she learns in her journal.",
+        "Did you know? She's a strong proponent of using only the best sunscreen."
+      ]
+    }
+  },
+  "daitaku-helios": {
+    "charId": 1065,
+    "urlName": "daitaku-helios",
+    "status": "playable",
+    "colorMain": "#5b64d5",
+    "colorSub": "#fbe247",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1065.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1065_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1065.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1065.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daitaku-helios-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daitaku-helios-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30071.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30116.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30155.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/daitaku-helios",
+    "height": 156,
+    "birthday": "4/10",
+    "rlRecord": "10-6-1-18",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Good vibes only! For real, for real! No cap! \u2606 Who's ready to party? This racer!",
+      "selfIntro": "Wahey! Daitaku Helios in the hooouse! My running will have you vibing in no time! Now let me hear you shout! \u2606",
+      "ears": "They move around a ton on sunny days lol",
+      "tail": "She and her friends make a heart shape with their tails when taking pics",
+      "strong": "Outta this world at Old Maid, hype-inducing Umastagram filter expert",
+      "weak": "Silence is sooo hard, but speaking formally is waaay harder",
+      "family": "My parents always fall for it when I play dead haha",
+      "secrets": [
+        "Did you know? When she's bummed out, she gets clingy with her BFFs.",
+        "Did you know? The longest she can sit seiza-style on her knees is only ten seconds."
+      ]
+    }
+  },
+  "twin-turbo": {
+    "charId": 1066,
+    "urlName": "twin-turbo",
+    "status": "playable",
+    "colorMain": "#1985d2",
+    "colorSub": "#27b784",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1066.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1066_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1066.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1066.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/twin-turbo-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/twin-turbo-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30026.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30060.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30112.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/twin-turbo",
+    "height": 146,
+    "birthday": "4/13",
+    "rlRecord": "6-2-0-27",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Turbo boost! This wild charger knows no limits!",
+      "selfIntro": "Twin Turbo here about to take first place! Let's go! Turbo booost!",
+      "ears": "Twitch with joy the more she's backed into a corner",
+      "tail": "Lacking composure, her tail constantly moves to and fro",
+      "strong": "Busting through any and all limits",
+      "weak": "Japanese kanji",
+      "family": "After seeing their daughter struggle with a weak constitution, they think of her going overboard as a sign of growth",
+      "secrets": [
+        "Did you know? She's great at moonwalking.",
+        "Did you know? When she uses eye drops, she opens her mouth for some reason."
+      ]
+    }
+  },
+  "satono-diamond": {
+    "charId": 1067,
+    "urlName": "satono-diamond",
+    "status": "playable",
+    "colorMain": "#94bf01",
+    "colorSub": "#f9eb39",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1067.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1067_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1067.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1067.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/satono-diamond-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/satono-diamond-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30029.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30088.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30179.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/satono-diamond",
+    "height": 158,
+    "birthday": "1/30",
+    "rlRecord": "8-1-3-6",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Possesses a will harder than diamonds! She can handle any jinx!",
+      "selfIntro": "My name is Satono Diamond. There's no such thing as fate. I intend to race my way into a bright shining future of my own making!",
+      "ears": "Always have a glossy sheen to them",
+      "tail": "Perfect to the touch (according to Kitasan Black)",
+      "strong": "Never forgetting plans, claw machines",
+      "weak": "Rain, walking through crowds",
+      "family": "Her father is a prominent businessman known for his philanthropic contributions to the racing world",
+      "secrets": [
+        "Did you know? Her most prized possession is the jukebox her father gave her.",
+        "Did you know? She's not very good at slurping up ramen noodles."
+      ]
+    }
+  },
+  "kitasan-black": {
+    "charId": 1068,
+    "urlName": "kitasan-black",
+    "status": "playable",
+    "colorMain": "#5a6065",
+    "colorSub": "#fc6d31",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1068.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1068_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1068.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1068.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/kitasan-black-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/kitasan-black-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30028.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30180.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30189.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/kitasan-black",
+    "height": 162,
+    "birthday": "3/10",
+    "rlRecord": "12-2-4-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Her smile brightens the room. A festival-loving bucket of sunshine.",
+      "selfIntro": "I'm Kitasan Black. I always do my best to create a festive atmosphere that everyone can enjoy when I race!",
+      "ears": "Excellent sense of pitch",
+      "tail": "Even her tail can carry a heavy weight",
+      "strong": "Giving massages",
+      "weak": "Turning a blind eye",
+      "family": "Including her father's pupils, her family home houses thirty people",
+      "secrets": [
+        "Did you know? She usually falls in love with things at first sight.",
+        "Did you know? Once she starts eating candy, she can't stop."
+      ]
+    }
+  },
+  "sakura-chiyono-o": {
+    "charId": 1069,
+    "urlName": "sakura-chiyono-o",
+    "status": "playable",
+    "colorMain": "#f9879d",
+    "colorSub": "#f7dde2",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1069.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/106901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1069_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1069.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1069.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-chiyono-o-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-chiyono-o-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30038.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30109.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30300.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sakura-chiyono-o",
+    "height": 156,
+    "birthday": "2/19",
+    "rlRecord": "5-1-1-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Follow your dreams! This Umamusume is honest and hardworking.",
+      "selfIntro": "I-I'm Sakura Chiyono O! My dream is to stand on the same stage as my hero! And I will make my dreams blossom!",
+      "ears": "Quiver whenever she thinks of a good saying or proverb",
+      "tail": "She treats it with the same oil that Maruzensky uses",
+      "strong": "Making Japanese sweets, straightening up",
+      "weak": "Cars, planes, etc. (motion sickness)",
+      "family": "Her family often eats dinner around a big hot pot",
+      "secrets": [
+        "Did you know? Red cars always get her attention.",
+        "Did you know? She's fine with wasabi but can't handle spicy mustard."
+      ]
+    }
+  },
+  "sirius-symboli": {
+    "charId": 1070,
+    "urlName": "sirius-symboli",
+    "status": "playable",
+    "colorMain": "#248379",
+    "colorSub": "#e3628c",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1070.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1070_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1070.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1070.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sirius-symboli-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sirius-symboli-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30091.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20038.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10071.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sirius-symboli",
+    "height": 167,
+    "birthday": "3/26",
+    "rlRecord": "4-4-2-16",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "She's gonna be the biggest star in the world! A charismatic Umamusume of great ambitions.",
+      "selfIntro": "Sirius Symboli, ready to go! There's no room for complaining in a race. Just keep silent and watch\u2014I'm gonna win and prove that I'm the greatest in the world.",
+      "ears": "Needs earplugs to sleep",
+      "tail": "Makes a disheveled mess of her tail when irritated",
+      "strong": "Savate, training dogs",
+      "weak": "Meaningless small talk, flattery, puns",
+      "family": "Her father insisted on her home tutors changing daily",
+      "secrets": [
+        "Did you know? She has a pilot license.",
+        "Did you know? She has several favorite pool halls, both inside and outside Japan."
+      ]
+    }
+  },
+  "mejiro-ardan": {
+    "charId": 1071,
+    "urlName": "mejiro-ardan",
+    "status": "playable",
+    "colorMain": "#28baa5",
+    "colorSub": "#bfe4eb",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1071.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1071_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1071.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1071.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-ardan-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-ardan-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30119.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30234.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20034.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-ardan",
+    "height": 162,
+    "birthday": "3/28",
+    "rlRecord": "4-3-2-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "She wants to shine bright, no matter how briefly! This well-to-do girl has legs of glass.",
+      "selfIntro": "A pleasure. I'm Mejiro Ardan. My legs may be fragile, but I want to shine brightly on the track, even if only for a moment.",
+      "ears": "Flip down at the sound of glass breaking",
+      "tail": "Loves to use custom-made organic treatments",
+      "strong": "Wrapping the perfect bandage",
+      "weak": "Fighting, arguing, cherries",
+      "family": "Her mother wants to invite all her academy friends to visit",
+      "secrets": [
+        "Did you know? She loves looking through bright and colorful sales flyers.",
+        "Did you know? She can spend hours and hours staring into a kaleidoscope."
+      ]
+    }
+  },
+  "yaeno-muteki": {
+    "charId": 1072,
+    "urlName": "yaeno-muteki",
+    "status": "playable",
+    "colorMain": "#da483a",
+    "colorSub": "#ffda93",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1072.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1072_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1072.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1072.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/yaeno-muteki-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/yaeno-muteki-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30032.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30120.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20074.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/yaeno-muteki",
+    "height": 159,
+    "birthday": "4/11",
+    "rlRecord": "8-4-3-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "She runs with the dignity of a warrior. This Umamusume is rough and rugged.",
+      "selfIntro": "I am Yaeno Muteki. As a student of the Kongo Yaegaki style, I am always in search of honorable opponents with whom to race. Let us fight fair and square!",
+      "ears": "Turn ever so slightly red upon hearing a cute voice",
+      "tail": "Strong enough to knock down incoming projectiles",
+      "strong": "Sewing, wiping floors",
+      "weak": "Kneeling, eating on the street",
+      "family": "Always gives her grandfather a shoulder massage when she visits home",
+      "secrets": [
+        "Did you know? When she's agitated, it really shows in her handwriting.",
+        "Did you know? She can't watch movies about animals, because just watching the trailer for one makes her cry."
+      ]
+    }
+  },
+  "tsurumaru-tsuyoshi": {
+    "charId": 1073,
+    "urlName": "tsurumaru-tsuyoshi",
+    "status": "playable",
+    "colorMain": "#8F4DAC",
+    "colorSub": "#F5CD47",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1073.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1073_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1073.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1073.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tsurumaru-tsuyoshi-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tsurumaru-tsuyoshi-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30169.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20052.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10081.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tsurumaru-tsuyoshi",
+    "height": 160,
+    "birthday": "4/6",
+    "rlRecord": "5-0-1-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Dreams of the Triple Crown! Always gives 110%! Knows no limits!",
+      "selfIntro": "Tsurumaru Tsuyoshi here! I've always dreamed of winning the Triple Crown, and now I'm going all out to\u2014cough, cough! I-I'm all right, just choked on air. Really, never felt better!",
+      "ears": "Sways happily with a little bounce when someone relies on her",
+      "tail": "If she doesn't dry it right after washing, she'll catch a cold",
+      "strong": "Developing original smoothies",
+      "weak": "The smell of medicated patches, low atmospheric pressure, 'strict bed rest'",
+      "family": "Often sends care packages of fruit",
+      "secrets": [
+        "Did you know? She's secretly proud of the fact that people often ask her for directions.",
+        "Did you know? She spends quite a lot of time fixing her white bangs every morning."
+      ]
+    }
+  },
+  "mejiro-bright": {
+    "charId": 1074,
+    "urlName": "mejiro-bright",
+    "status": "playable",
+    "colorMain": "#45C5C1",
+    "colorSub": "#9F5F54",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1074.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1074_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1074.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1074.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-bright-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-bright-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30087.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30244.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10076.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-bright",
+    "height": 157,
+    "birthday": "4/19",
+    "rlRecord": "8-8-3-6",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Hard determination wins at a slow pace! A lady of leisure.",
+      "selfIntro": "...Oh? Is it time for self-introductions already? Teehee! My name is Mejiro Bright, and I will strive to live up to the Mejiro family name.",
+      "ears": "A good ear cleaning puts her right to sleep",
+      "tail": "Doesn't bother her when she's sitting on it",
+      "strong": "Making doll clothes",
+      "weak": "Eating ice cream before it melts",
+      "family": "When the holidays roll around, her entire family is there to welcome her home",
+      "secrets": [
+        "Did you know? She loves to watch trains go by.",
+        "Did you know? She wants to give solo travel a try one day."
+      ]
+    }
+  },
+  "daring-tact": {
+    "charId": 1075,
+    "urlName": "daring-tact",
+    "status": "upcoming",
+    "colorMain": "#79c6db",
+    "colorSub": "#6c5953",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1075.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1075_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1075.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1075.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daring-tact-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daring-tact-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30248.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30293.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10120.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/daring-tact",
+    "height": 158,
+    "birthday": "4/15",
+    "rlRecord": "5-1-3-4",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A pure, innocent child of Mother Nature",
+      "selfIntro": "I'm Daring Tact. For the sake of my hometown that raised me so strictly yet warmly... my dream is big: to 'become an Umamusume who goes down in history!'",
+      "ears": "Can distinguish the subtle calls of insects and animals",
+      "tail": "Sometimes has leaves stuck to them",
+      "strong": "Drawing illustrations of animals and plants that capture their essence",
+      "weak": "Artificial sweeteners, managing social media accounts",
+      "family": "Both father and daughter love the bird paintings her mother draws",
+      "secrets": [
+        "Secretly tapes a sheet of calligraphy paper with her dream written on it to the ceiling above her bed.",
+        "Secretly, little birds gather around her when she plays her handmade wooden flute."
+      ]
+    }
+  },
+  "sakura-laurel": {
+    "charId": 1076,
+    "urlName": "sakura-laurel",
+    "status": "playable",
+    "colorMain": "#f0638a",
+    "colorSub": "#fecdc9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1076.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1076_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1076.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1076.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-laurel-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-laurel-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30125.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30142.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20080.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sakura-laurel",
+    "height": 162,
+    "birthday": "5/8",
+    "rlRecord": "9-5-4-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Calm yet persistent. Winter passes, the sakura bloom.",
+      "selfIntro": "My name is Sakura Laurel, and I'm aiming for the top. In other words, the Prix de l'Arc de Triomphe! Hehe, while it may be just a dream for now, someday... I'll make sure it comes true.",
+      "ears": "Her spine and ears straighten when she hears a trumpet",
+      "tail": "Has a very fluffy tail, same as her mother",
+      "strong": "Eating salad like it's wanko soba",
+      "weak": "The moment the plane takes off (everything else is fine)",
+      "family": "Learned how to make omelets and galettes directly from her father",
+      "secrets": [
+        "Did you know? She's studied French long enough to tour the country on her own.",
+        "Did you know? She's actually a connoisseur of grilling meat."
+      ]
+    }
+  },
+  "narita-top-road": {
+    "charId": 1077,
+    "urlName": "narita-top-road",
+    "status": "playable",
+    "colorMain": "#ea5bc0",
+    "colorSub": "#8f3d7d",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1077.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1077_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1077.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1077.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/narita-top-road-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/narita-top-road-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30086.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20053.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10077.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/narita-top-road",
+    "height": 166,
+    "birthday": "4/4",
+    "rlRecord": "8-6-8-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "An energetic honor student! ...But also kind of a supporting character?",
+      "selfIntro": "Hi, I'm Narita Top Road! I'm so thankful to all the people rooting for me. I'll do everything I can to make them proud!",
+      "ears": "Once worked as an ear model",
+      "tail": "Worries about it getting a little frizzy in the humidity",
+      "strong": "Super long passes in soccer, making flashcards",
+      "weak": "Cats, crows",
+      "family": "She gets her sharp glare when angry from her father",
+      "secrets": [
+        "Did you know? Her face only resembles her father's when she's angry.",
+        "Did you know? She challenges herself to jump over basically every puddle."
+      ]
+    }
+  },
+  "yamanin-zephyr": {
+    "charId": 1078,
+    "urlName": "yamanin-zephyr",
+    "status": "playable",
+    "colorMain": "#5192C1",
+    "colorSub": "#AE4544",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1078.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1078_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1078.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1078.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/yamanin-zephyr-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/yamanin-zephyr-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30126.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30196.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10086.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/yamanin-zephyr",
+    "height": 154,
+    "birthday": "5/27",
+    "rlRecord": "8-5-2-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Though she be gentle as a zephyr, in her soul howls a gale.",
+      "selfIntro": "I'm Yamanin Zephyr... My goal is to be like the wind... running faster and more freely than anything. That's what I aspire to be.",
+      "ears": "Butterflies and small creatures like perching on them",
+      "tail": "Prefers to let it dry naturally",
+      "strong": "Wind instruments, flying kites, song and dance improv",
+      "weak": "AC units",
+      "family": "Her house back home is famous for being a whimsical dwelling for fairies",
+      "secrets": [
+        "Did you know? She's quite good at playing the trumpet.",
+        "Did you know? She's friends with a super popular Umamusume actress."
+      ]
+    }
+  },
+  "furioso": {
+    "charId": 1079,
+    "urlName": "furioso",
+    "status": "upcoming",
+    "colorMain": "#3f54bf",
+    "colorSub": "#dd3543",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1079.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/107901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1079_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1079.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1079.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/furioso-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/furioso-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/furioso",
+    "height": 161,
+    "birthday": "5/1",
+    "rlRecord": "11-14-2-12",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Lives alone",
+      "tagline": "Unwavering love for Funabashi. A quiet transfer student from the countryside",
+      "selfIntro": "I'm Furioso. I'm not from the central circuit\u2014I'm a special exchange student from Funabashi. I will definitely prove it... the strength of Funabashi.",
+      "ears": "Sways happily when she hears the sound of waves or feels the sea breeze",
+      "tail": "When she's about to give in to emotion, she slaps her legs to scold herself",
+      "strong": "Giving tours of Funabashi (with a handmade map)",
+      "weak": "Jellyfish",
+      "family": "The family's birthday cake is always a pear tart",
+      "secrets": [
+        "Secretly, she can tell if a carrot is from Funabashi or not with just one bite.",
+        "Secretly, she's started talking to her pet crayfish more often since living alone."
+      ]
+    }
+  },
+  "transcend": {
+    "charId": 1080,
+    "urlName": "transcend",
+    "status": "playable",
+    "colorMain": "#13a9b0",
+    "colorSub": "#f8475f",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1080.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1080_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1080.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1080.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/transcend-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/transcend-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30249.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10125.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/transcend",
+    "height": 164,
+    "birthday": "3/9",
+    "rlRecord": "10-5-1-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Wants a thrill! An info broker seeking the unknown",
+      "selfIntro": "So yeah, nice to meet ya, Trainer-chan! Let's go find something super thrilling and exciting together!",
+      "ears": "Supersonic hearing!",
+      "tail": "Tends to use it as a test subject for new tail care products",
+      "strong": "Video editing, chopstick skills, cat's cradle",
+      "weak": "Predictable outcomes, bubblegum",
+      "family": "Deliberately doesn't follow her parents on social media",
+      "secrets": [
+        "Secretly the champion of the Ritto Dorm staring contest.",
+        "Secretly finds the smell of New Polytrack kind of addictive and likes it."
+      ]
+    }
+  },
+  "espoir-city": {
+    "charId": 1081,
+    "urlName": "espoir-city",
+    "status": "upcoming",
+    "colorMain": "#d93842",
+    "colorSub": "#293aab",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1081.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1081_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1081.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1081.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/espoir-city-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/espoir-city-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30222.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30251.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10110.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/espoir-city",
+    "height": 153,
+    "birthday": "4/22",
+    "rlRecord": "17-10-3-10",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Don't underestimate me! A yappy, rebellious girl",
+      "selfIntro": "I'm Espoir City! Bring on the races! I'll make 'em all gasp for air... Hey, bastard! Don't pat my head!",
+      "ears": "Took a whole month to work up the nerve to get her first ear piercing",
+      "tail": "Gives it a quick brush with Rickey's comb (good luck charm included!)",
+      "strong": "Tidying up her room, dice stacking",
+      "weak": "Personality quizzes, static electricity",
+      "family": "At her younger brother's sports day, her family's cheering is the loudest of all",
+      "secrets": [
+        "Actually, she's not good with popping candy.",
+        "Actually, whenever she sees snacks with prize-draw tickets, she can't help buying them."
+      ]
+    }
+  },
+  "north-flight": {
+    "charId": 1082,
+    "urlName": "north-flight",
+    "status": "playable",
+    "colorMain": "#ca3b61",
+    "colorSub": "#32b5d6",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1082.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1082_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1082.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1082.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/north-flight-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/north-flight-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30185.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20081.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10102.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/north-flight",
+    "height": 156,
+    "birthday": "4/12",
+    "rlRecord": "8-2-0-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Radiance is something you polish! A sparkling fashionista",
+      "selfIntro": "Yes, I'm North Flight! Outfits, makeup, accessories, and tireless effort\u2014please watch the radiance I've polished with everything I have!",
+      "ears": "Keeps her circulation good with careful ear massages",
+      "tail": "Has several different styling patterns for it",
+      "strong": "Fashion coordination, yoga, Memory (matching card game)",
+      "weak": "Foot massages",
+      "family": "Her whole family is close with her older sister",
+      "secrets": [
+        "Actually, she's also interested in becoming a glass artisan.",
+        'Actually, before meeting her "big sis," she was pretty bad at being spoiled.'
+      ]
+    }
+  },
+  "symboli-kris-s": {
+    "charId": 1083,
+    "urlName": "symboli-kris-s",
+    "status": "playable",
+    "colorMain": "#12762f",
+    "colorSub": "#292d45",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1083.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1083_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1083.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1083.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/symboli-kris-s-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/symboli-kris-s-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30118.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30136.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30220.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/symboli-kris-s",
+    "height": 170,
+    "birthday": "1/21",
+    "rlRecord": "8-2-4-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Overseas-born. Taciturn. Mission-driven.",
+      "selfIntro": "...Symboli Kris S here. I owe the Symboli family a debt. As one of its members, I will fulfill both my own goals and carry out the missions I'm given.",
+      "ears": "Keeps Umamusume with similar ears in her sights",
+      "tail": "Scrubs it thoroughly with a special shampoo",
+      "strong": "Making protein drinks",
+      "weak": "Walking around barefoot",
+      "family": "The entire family drinks black coffee for breakfast",
+      "secrets": [
+        "Did you know? She somehow ends up squinting in every picture of her."
+      ]
+    }
+  },
+  "tanino-gimlet": {
+    "charId": 1084,
+    "urlName": "tanino-gimlet",
+    "status": "playable",
+    "colorMain": "#dab610",
+    "colorSub": "#173061",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1084.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1084_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1084.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1084.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tanino-gimlet-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tanino-gimlet-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30145.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30165.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20072.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tanino-gimlet",
+    "height": 166,
+    "birthday": "5/4",
+    "rlRecord": "5-1-2-0",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Let my aesthetic overwhelm you! The embodiment of aesthetically divine destruction.",
+      "selfIntro": "The name's Tanino Gimlet! I'm here to find the most ideal version of myself. Life's too short to live as a pale imitation! So kick down the walls, smash them to pieces, and run for Valhalla!",
+      "ears": "Who can sing my praises better than I? (Ignoring the interviewer)",
+      "tail": "Fight preconception! Raise the nation! (Trying to smash a fence with her tail)",
+      "strong": 'Mythology, philosophy, pronouncing "v" words, DIY',
+      "weak": "Following established plans, soft-boiled eggs, apples",
+      "family": "The nameplate in front of their house is made from recycled bits of destroyed fence (Mom's handiwork)",
+      "secrets": [
+        `Did you know? She's great at DIY carpentry... or as she describes it, her "ritual to guide lingering spirits to the dawn."`
+      ]
+    }
+  },
+  "daiichi-ruby": {
+    "charId": 1085,
+    "urlName": "daiichi-ruby",
+    "status": "playable",
+    "colorMain": "#d2445d",
+    "colorSub": "#6946a9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1085.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1085_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1085.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1085.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daiichi-ruby-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daiichi-ruby-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30114.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30270.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10079.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/daiichi-ruby",
+    "height": 141,
+    "birthday": "4/15",
+    "rlRecord": "6-6-1-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Victory is an inevitability with this scion of a glorious house.",
+      "selfIntro": "Greetings. I am Daiichi Ruby. To be ever supreme is the duty of our house. With this calling as my guide, I shall go forth, undaunted.",
+      "ears": "Sometimes perk up when she hears music",
+      "tail": "The ends curl naturally into a noble style",
+      "strong": "Writing with a fountain pen, chess",
+      "weak": "Sun-showers, clothes that don't fit",
+      "family": "Has photos of her mother and grandmother up in her room",
+      "secrets": [
+        'Did you know? Her dog Sapphy is said to be "like THE cutest no cap."',
+        "Did you know? Her hair ribbon costs as much as a school uniform."
+      ]
+    }
+  },
+  "mejiro-ramonu": {
+    "charId": 1086,
+    "urlName": "mejiro-ramonu",
+    "status": "playable",
+    "colorMain": "#4bb6af",
+    "colorSub": "#3c5161",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1086.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1086_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1086.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1086.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-ramonu-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/mejiro-ramonu-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30134.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30175.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20083.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mejiro-ramonu",
+    "height": 165,
+    "birthday": "4/9",
+    "rlRecord": "9-0-0-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "A bewitching flower with an unconditional love for racing, blooming in outstanding heights.",
+      "selfIntro": "You wish to know about me? Then step onto the turf. There, you will learn all there is to know about Mejiro Ramonu.",
+      "ears": "Has her massages done all the way to the tips of her ears",
+      "tail": "Always a smooth, streamlined flow",
+      "strong": "Oil painting, yoga, having her photo taken",
+      "weak": "Artificial flowers, microwaves",
+      "family": "The wintersweet planted in their garden is a family favorite",
+      "secrets": [
+        "Did you know? She always carries a pair of vintage glasses."
+      ]
+    }
+  },
+  "aston-machan": {
+    "charId": 1087,
+    "urlName": "aston-machan",
+    "status": "playable",
+    "colorMain": "#CF4436",
+    "colorSub": "#E1DCCB",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1087.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1087_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1087.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1087.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/aston-machan-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/aston-machan-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30149.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30296.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20055.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/aston-machan",
+    "height": 152,
+    "birthday": "3/5",
+    "rlRecord": "5-2-0-4",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Up-and-coming mascot. An ephemeral mystery.",
+      "selfIntro": "I'm Machan. Aston Machan. One day, I'll be a mascot worthy of the world, so keep your eyes steady on me.",
+      "ears": "Loses earrings often; this is her ninth one",
+      "tail": "Looking for a style that'll look cute when her mascot goods are mass-produced",
+      "strong": "Observing the natural world, darts",
+      "weak": "Whistling",
+      "family": "It was her job to carry her napping mother from the sofa to the bed",
+      "secrets": [
+        "Did you know? She's great at doing impressions, but she'll rarely demonstrate.",
+        "Did you know? She secretly enjoys hearing about her younger sister's surprisingly complicated love life."
+      ]
+    }
+  },
+  "satono-crown": {
+    "charId": 1088,
+    "urlName": "satono-crown",
+    "status": "playable",
+    "colorMain": "#21713A",
+    "colorSub": "#F3F19D",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1088.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1088_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1088.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1088.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/satono-crown-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/satono-crown-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/satono-crown",
+    "height": 163,
+    "birthday": "3/10",
+    "rlRecord": "7-1-1-11",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "The magician of the turf! A reliable elite big sister",
+      "selfIntro": "I'm Satono Crown. I will definitely bring the crown to Satono. To do that, I'll make every possible preparation and turn even adversity into my strength! Look forward to it!",
+      "ears": "Has a habit of clenching them tight at the crucial moment",
+      "tail": "Orders products favored by Satono-affiliated hotels",
+      "strong": "Magic tricks (especially large-scale ones), multitasking",
+      "weak": "Midsummer sunlight, days off with no plans",
+      "family": "They share even trivial everyday stories with each other on social media",
+      "secrets": [
+        "Did you know? She likes collecting rain boots."
+      ]
+    }
+  },
+  "cheval-grand": {
+    "charId": 1089,
+    "urlName": "cheval-grand",
+    "status": "playable",
+    "colorMain": "#64C3C1",
+    "colorSub": "#1E3872",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1089.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/108901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1089_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1089.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1089.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/cheval-grand-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/cheval-grand-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30193.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10105.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/cheval-grand",
+    "height": 160,
+    "birthday": "3/14",
+    "rlRecord": "7-7-7-12",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Ambition held within a shy heart. Aiming to become a great Umamusume",
+      "selfIntro": "...I'm Cheval Grand. ...Um, I know I'm aiming way above my station. But... someday\u2014a g-great... no, I'll do my best.",
+      "ears": "When she's alone, she takes off her hat to let them catch the breeze",
+      "tail": "Her younger sister used to braid it without asking all the time",
+      "strong": "Sea fishing, baseball, passing the time alone",
+      "weak": "Self-introductions, weight management",
+      "family": "For family trips abroad, they take turns deciding the destination",
+      "secrets": [
+        "Did you know? She calls her childhood friend in Australia whenever something good happens."
+      ]
+    }
+  },
+  "verxina": {
+    "charId": 1090,
+    "urlName": "verxina",
+    "status": "playable",
+    "colorMain": "#4747cc",
+    "colorSub": "#84c6e7",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1090.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1090_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1090.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1090.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/verxina-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/verxina-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30205.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20070.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10097.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/verxina",
+    "height": 158,
+    "birthday": "3/5",
+    "rlRecord": "5-5-2-9",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": 'Toward the throne of "Queen" befitting her. A competitive celebrity Umamusume',
+      "selfIntro": "I am Verxina. Until the day I break through everything and become Queen, I refuse to let myself be discouraged.",
+      "ears": "Can tell which family member threw the ball just by the sound of it hitting the mitt",
+      "tail": "When she was little, her mother often combed it for her",
+      "strong": "Kickboxing, baseball, backflips",
+      "weak": "Silver dragees, hard-boiled eggs",
+      "family": "Tends to have heart-to-heart talks while playing catch",
+      "secrets": [
+        "Actually, she's a master at getting rid of bugs.",
+        "Actually, she's not good with dry, crumbly foods."
+      ]
+    }
+  },
+  "vivlos": {
+    "charId": 1091,
+    "urlName": "vivlos",
+    "status": "playable",
+    "colorMain": "#404fb1",
+    "colorSub": "#84d4e3",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1091.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1091_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1091.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1091.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/vivlos-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/vivlos-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30177.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30192.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30206.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/vivlos",
+    "height": 156,
+    "birthday": "4/9",
+    "rlRecord": "4-6-0-7",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A natural at being spoiled, with dreams reaching far across the sea",
+      "selfIntro": "I'm Vivlos! Someday, I'm definitely gonna run a glamorous celebrity race in sparkling Dubai\u266A Come with me! I've already decided\u266A",
+      "ears": "When she wants to be spoiled, they can't help fluttering back and forth",
+      "tail": "Uses conditioner favored by celebrities",
+      "strong": "Resistant to the cold, baseball, pretending to be a celebrity",
+      "weak": "Loud noises, cleaning",
+      "family": "Whenever the whole family gets together, they always have Dad's Salisbury steak",
+      "secrets": [
+        'Secretly has about 20 variations of "Please? \u2661"',
+        "Secretly practices acting spoiled for the day she grows taller than her older sisters."
+      ]
+    }
+  },
+  "dantsu-flame": {
+    "charId": 1092,
+    "urlName": "dantsu-flame",
+    "status": "playable",
+    "colorMain": "#e97d97",
+    "colorSub": "#119d76",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1092.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1092_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1092.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1092.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/dantsu-flame-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/dantsu-flame-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30209.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30269.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30325.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/dantsu-flame",
+    "height": 163,
+    "birthday": "4/19",
+    "rlRecord": "6-6-0-14",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Good-natured! The adorably round, easily pushed-around type",
+      "selfIntro": "I'm Dantsu Flame. Come on, come on, don't fight. Let's eat something sweet and do our best, you know?",
+      "ears": "Spent 3 days agonizing over the color of her ear covers",
+      "tail": "Twitch and bounce when she hears ghost stories",
+      "strong": '100% accuracy rate on guessing "Did you change your hairstyle a little?"',
+      "weak": "Choosing clothes for herself",
+      "family": "Everyone in her family packs for moving at a professional speed",
+      "secrets": [
+        "Secretly always carries her own stash of grated cheese.",
+        'Secretly nicknamed "Dantsu-sensei" by the little kids in the neighborhood.'
+      ]
+    }
+  },
+  "ks-miracle": {
+    "charId": 1093,
+    "urlName": "ksmiracle",
+    "status": "playable",
+    "colorMain": "#85aae1",
+    "colorSub": "#ebd64a",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1093.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1093_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1093.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1093.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/ksmiracle-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/ksmiracle-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30130.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30195.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20051.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/ksmiracle",
+    "height": 156,
+    "birthday": "3/16",
+    "rlRecord": "5-2-1-2",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "From kindness, miracles are born. A kindhearted, calm Umamusume.",
+      "selfIntro": "...I'm K.S.Miracle. I vow to bring forth a miracle, for everyone who gave me the opportunity to live.",
+      "ears": "Sways slightly when she hears laughter",
+      "tail": "Smells like soap",
+      "strong": "Giving directions, playing by ear",
+      "weak": "Overly strong seasoning, the sound of sirens",
+      "family": "Becomes just a little more talkative when speaking with her parents",
+      "secrets": [
+        "Did you know? Many of her belongings feature a swan motif due to her favorite picture book.",
+        "Did you know? She talks very loudly in her sleep."
+      ]
+    }
+  },
+  "jungle-pocket": {
+    "charId": 1094,
+    "urlName": "jungle-pocket",
+    "status": "playable",
+    "colorMain": "#6ac43c",
+    "colorSub": "#e6d734",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1094.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1094_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1094.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1094.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/jungle-pocket-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/jungle-pocket-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30147.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30158.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30203.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/jungle-pocket",
+    "height": 158,
+    "birthday": "5/7",
+    "rlRecord": "5-3-2-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Full speed ahead to the very top! A delinquent graced with flawless charisma.",
+      "selfIntro": "I'm Jungle Pocket. If it's a race you want, it's a race you'll get. Not that you'll be taking the top spot from me anytime soon.",
+      "ears": "For some reason, little birds occasionally perch on them",
+      "tail": "Tends to wag furiously in front of Fuji Kiseki",
+      "strong": "Huddles, tree climbing, being the first to sing at karaoke!",
+      "weak": "Gloomy stories, mint candies",
+      "family": "Can't accept that her older brother is surprisingly popular",
+      "secrets": [
+        "Did you know? She starts licking her lips whenever she gets excited."
+      ]
+    }
+  },
+  "believe": {
+    "charId": 1095,
+    "urlName": "believe",
+    "status": "upcoming",
+    "colorMain": "#4baece",
+    "colorSub": "#c63663",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1095.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1095_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1095.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1095.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/believe-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/believe-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30327.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10150.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/believe",
+    "height": 156,
+    "birthday": "4/26",
+    "rlRecord": "10-3-5-10",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": '"Fastest" is the pinnacle of craft. A steadfast, artisan Umamusume',
+      "selfIntro": "I'm Believe. I hope to do a good job. ...Please take care of me.",
+      "ears": "Relies on sound as well when mixing mortar",
+      "tail": "Her grooming brush is a masterpiece by a master craftsman known only to those in the know",
+      "strong": "Threading a needle, belaying",
+      "weak": "Stories where dogs suffer a sad fate",
+      "family": "The pillars at her grandparents' house still have the height-measuring marks",
+      "secrets": [
+        "Secretly often listens to the radio to study English conversation.",
+        "Secretly belongs to the local mountain climbing club."
+      ]
+    }
+  },
+  "no-reason": {
+    "charId": 1096,
+    "urlName": "no-reason",
+    "status": "upcoming",
+    "colorMain": "#cb243e",
+    "colorSub": "#9ad2f5",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1096.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1096_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1096.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1096.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/no-reason-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/no-reason-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30200.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30324.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10117.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/no-reason",
+    "height": 160,
+    "birthday": "6/4",
+    "rlRecord": "3-1-0-8",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Unify the realm! You don't need a reason to chase a dream",
+      "selfIntro": "Nya-ha-ha, I am none other than No Reason! I'll stop at nothing to rule the realm. Now, let the uprising begin~!",
+      "ears": "Custom-orders helmets shaped to fit her ears",
+      "tail": "Likes washing it with carbonated shampoo",
+      "strong": "Appraising tea utensils, reading classical Chinese texts",
+      "weak": "Super thin pillows, the scent of flower nectar",
+      "family": "Her father cheers for her races at home with a war drum",
+      "secrets": [
+        "Secretly, her strategy planning goes smoothly when done on a sandy beach.",
+        "Secretly uses the sound of a conch shell trumpet as her alarm clock."
+      ]
+    }
+  },
+  "still-in-love": {
+    "charId": 1097,
+    "urlName": "still-in-love",
+    "status": "playable",
+    "colorMain": "#d83a43",
+    "colorSub": "#6fbbf1",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1097.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1097_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1097.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1097.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/still-in-love-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/still-in-love-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30215.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10096.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/still-in-love",
+    "height": 153,
+    "birthday": "5/2",
+    "rlRecord": "5-2-1-8",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Torn between conscience and instinct. A bewitching lady who harbors a thirst",
+      "selfIntro": "I am Still in Love... I... no. There is nothing in particular worth speaking of... All I have are, yes... things that must be kept secret...",
+      "ears": "Always turned earnestly toward her Trainer",
+      "tail": "Gives off a faint, pleasant scent when it sways",
+      "strong": "Bobbin lace, making red berry jam",
+      "weak": "Large full-length mirrors, strong-smelling food, full moons",
+      "family": "Often has discussions about history with her father",
+      "secrets": [
+        "Truth is, having sweets makes her happy. Having coffee too makes her even happier.",
+        "Truth is, she often practices smiling in front of the mirror."
+      ]
+    }
+  },
+  "copano-rickey": {
+    "charId": 1098,
+    "urlName": "copano-rickey",
+    "status": "playable",
+    "colorMain": "#eeb42a",
+    "colorSub": "#d93c49",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1098.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1098_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1098.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1098.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/copano-rickey-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/copano-rickey-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30211.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20064.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10092.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/copano-rickey",
+    "height": 165,
+    "birthday": "3/24",
+    "rlRecord": "16-3-3-11",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Rickey \u2606 Lucky \u2606 Super sweet feng shui guru \u2606",
+      "selfIntro": "Rickey! \u2606 Lucky! \u2606 Great omens abound! \u2606 I'm Copano Rickey, and with the power of feng shui, I'll make you happy! \u266A",
+      "ears": "Her dad made her ear covers",
+      "tail": "Flutters in that day's lucky direction",
+      "strong": "Cleaning, decluttering, taking care of plants",
+      "weak": "Dusty places",
+      "family": "Has many siblings, so the house is always lively \u2606",
+      "secrets": [
+        "Did you know? She enjoys mochi wrapped in oak leaves so much that she could eat just about an infinite number of them.",
+        "Did you know? She's unwittingly been a lot of kids' first crush."
+      ]
+    }
+  },
+  "hokko-tarumae": {
+    "charId": 1099,
+    "urlName": "hokko-tarumae",
+    "status": "playable",
+    "colorMain": "#d94149",
+    "colorSub": "#cddee0",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1099.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/109901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1099_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1099.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1099.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hokko-tarumae-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hokko-tarumae-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30182.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20092.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10090.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/hokko-tarumae",
+    "height": 162,
+    "birthday": "5/26",
+    "rlRecord": "17-5-7-10",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Running to represent Tomakomai is the grounded hometown idol.",
+      "selfIntro": "From the northern port she flies, a migratory bird on white paper wings. \u266A Hokko Tarumae, local idol and pride of Tomakomai at yer service! Hmm... Maybe I should try making it rhyme?",
+      "ears": "Never forgets to accessorize",
+      "tail": `Moves even more when she's in "local idol mode"`,
+      "strong": "Acing quizzes on Tomakomai, mountain climbing",
+      "weak": "Relying on luck, riding boats",
+      "family": "The care packages she receives always include cherished hometown sweets from Tomakomai",
+      "secrets": [
+        "Did you know? She believes the secret to good luck is not relying on luck at all.",
+        "Did you know? She puts small objects on her head when she's stressed out."
+      ]
+    }
+  },
+  "wonder-acute": {
+    "charId": 1100,
+    "urlName": "wonder-acute",
+    "status": "playable",
+    "colorMain": "#d85081",
+    "colorSub": "#d8d2d9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1100.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1100_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1100.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1100.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/wonder-acute-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/wonder-acute-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30156.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30212.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10093.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/wonder-acute",
+    "height": 159,
+    "birthday": "3/14",
+    "rlRecord": "13-10-8-17",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Slow and steady wins the race. An Umamusume with a backbone of steel.",
+      "selfIntro": "I'm Wonder Acute. I may take my sweet time, but I'll get there with slow and steady perseverance. It's lovely to meet you, dearie.",
+      "ears": "React to the ringing of a gong",
+      "tail": "Dexterously avoids contact with nearby objects",
+      "strong": "Beadwork, cutting daikon radishes into fanciful shapes",
+      "weak": "Reading newfangled Western terms, hi-tech gadgets",
+      "family": "Within their family, her mother is the most laid-back",
+      "secrets": [
+        "Did you know? Her favorite hero is T\u014Dyama no Kin-san.",
+        "Did you know? She had to get dragged to the doctor's office by both of her parents when she was little."
+      ]
+    }
+  },
+  "samson-big": {
+    "charId": 1101,
+    "urlName": "samson-big",
+    "status": "upcoming",
+    "colorMain": "#3dc3c2",
+    "colorSub": "#f0688e",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1101.png",
+    "racingUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1101_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1101.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1101.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/samson-big-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/samson-big-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30316.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10148.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/samson-big",
+    "height": 143,
+    "birthday": "4/14",
+    "rlRecord": "4-4-3-24",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Her dreams are bigger than anyone's! A little giant who keeps on challenging",
+      "selfIntro": "I'm Samson Big! I'll take on any challenge and become a big-time Umamusume known all over the world!",
+      "secrets": []
+    }
+  },
+  "sounds-of-earth": {
+    "charId": 1102,
+    "urlName": "sounds-of-earth",
+    "status": "playable",
+    "colorMain": "#ca4640",
+    "colorSub": "#305991",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1102.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1102_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1102.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1102.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sounds-of-earth-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sounds-of-earth-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30173.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30191.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10098.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sounds-of-earth",
+    "height": 161,
+    "birthday": "4/12",
+    "rlRecord": "2-8-1-19",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Races are an ensemble! An artistic Umamusume who loves music",
+      "selfIntro": "Oh, my beloved musicistas! Together with I, Sounds of Earth, let us weave our melodies together today as well!",
+      "ears": "Her ear covers are made by a foreign brand with particular attention to the fabric",
+      "tail": "Changes her tail cologne between casual wear and formal attire",
+      "strong": "Escorting, maintaining silverware",
+      "weak": "Wasabi, artificial sweeteners, taking notes",
+      "family": "Often converses through musical jam sessions",
+      "secrets": [
+        "Truth is, her go-to companion while composing is a 'globe.'",
+        "Truth is, she sends letters on stationery scented with cologne."
+      ]
+    }
+  },
+  "royce-and-royce": {
+    "charId": 1103,
+    "urlName": "royce-and-royce",
+    "status": "playable",
+    "colorMain": "#e69a22",
+    "colorSub": "#cc382e",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1103.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1103_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1103.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1103.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/royce-and-royce-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/royce-and-royce-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/20071.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10100.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/royce-and-royce",
+    "height": 159,
+    "birthday": "3/10",
+    "rlRecord": "3-9-7-9",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Create a legend! Aiming to be the strongest with a unique perspective",
+      "selfIntro": "I have but one wish\u2014the title of 'the strongest'! I want to be an Umamusume who remains in people's memories! And what's needed for that is... yes, self-production!",
+      "ears": "Immediately catches wind of her own reputation!",
+      "tail": "Blends her own tail cologne",
+      "strong": "Organizing data (prefers spreadsheets), multitasking exercise",
+      "weak": "'Tear here from any side'",
+      "family": "In the past, she produced her younger sister's elementary school debut",
+      "secrets": [
+        "Truth is, she's good at flash mental arithmetic.",
+        "Truth is, she's a collector of certifications."
+      ]
+    }
+  },
+  "katsuragi-ace": {
+    "charId": 1104,
+    "urlName": "katsuragi-ace",
+    "status": "playable",
+    "colorMain": "#7db0e0",
+    "colorSub": "#f77696",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1104.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1104_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1104.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1104.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/katsuragi-ace-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/katsuragi-ace-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30135.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10091.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/katsuragi-ace",
+    "height": 165,
+    "birthday": "4/24",
+    "rlRecord": "10-4-1-7",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "An energetic girl charging full speed ahead toward her ambition to be racing's top ace!",
+      "selfIntro": "Katsuragi Ace, at your service! Don't be afraid to chase your dreams! I'll help you bust down those claustrophobic walls!",
+      "ears": "Pumps herself up by putting her ear accessory on last when dressing",
+      "tail": "Is always up for a good brushing session",
+      "strong": "Working the soil, jump rope",
+      "weak": "Prepackaged rice, transferring trains, moving walkways",
+      "family": "Was so unruly as a child, she accidentally burned her hand; her family brings the incident up even now",
+      "secrets": [
+        "Did you know? She has a license to operate small motor vehicles."
+      ]
+    }
+  },
+  "neo-universe": {
+    "charId": 1105,
+    "urlName": "neo-universe",
+    "status": "playable",
+    "colorMain": "#5abae6",
+    "colorSub": "#f8db55",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1105.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1105_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1105.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1105.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/neo-universe-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/neo-universe-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30198.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30287.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10106.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/neo-universe",
+    "height": 160,
+    "birthday": "5/21",
+    "rlRecord": "7-0-3-3",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A cosmic Umamusume\u2014is she somewhat or entirely out of this world?",
+      "selfIntro": 'Proposal: A friendly "First Contact." Redefined: "It Is Nice To Meet You."',
+      "ears": "Signal received. Ears in optimal parabola formation.",
+      "tail": `Becomes akin to a comet's "dust tail" when feeling down`,
+      "strong": "Forecasting the weather, falling block puzzles",
+      "weak": "Normal conversation, wasabi",
+      "family": "She and her father can understand each other's conversation about 54% of the time",
+      "secrets": [
+        "Truth is, she likes splitting food in half to share.",
+        "Truth is, she has a handmade planetarium ready for a future sleepover."
+      ]
+    }
+  },
+  "hishi-miracle": {
+    "charId": 1106,
+    "urlName": "hishi-miracle",
+    "status": "playable",
+    "colorMain": "#4a71b2",
+    "colorSub": "#bdd1e9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1106.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1106_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1106.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1106.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hishi-miracle-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/hishi-miracle-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30199.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10107.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/hishi-miracle",
+    "height": 156,
+    "birthday": "3/31",
+    "rlRecord": "6-3-4-15",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A laid-back Umamusume. Another average day of rolling along.",
+      "selfIntro": "Hey, Hishi Miracle here. I guess we could sort of try doing our best together? Anyway, looking forward to working with you.",
+      "ears": "Takes time after waking for them to stand upright",
+      "tail": "Considered dyeing her tail at one point",
+      "strong": "Finding forest bathing spots, not getting called on in class",
+      "weak": "Swimming...",
+      "family": "Her parents sent her application to the academy before she could do it herself",
+      "secrets": [
+        "Truth is, she strictly takes local trains (so she can get a seat).",
+        "Truth is, she once had trouble getting a ring-shaped snack off her finger."
+      ]
+    }
+  },
+  "tap-dance-city": {
+    "charId": 1107,
+    "urlName": "tap-dance-city",
+    "status": "playable",
+    "colorMain": "#d44853",
+    "colorSub": "#4840ad",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1107.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1107_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1107.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1107.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tap-dance-city-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/tap-dance-city-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30166.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30298.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20075.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tap-dance-city",
+    "height": 170,
+    "birthday": "3/16",
+    "rlRecord": "12-6-7-17",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Taking it all\u2014friends, dreams, and gold! An Umamusume who lives for romance",
+      "selfIntro": "Come on, a heart-pounding journey! Days of dancing with friends! Everyone! All you guys who want to dream\u2014get aboard the ship of Tap Dance City!",
+      "ears": "Moves around briskly in search of romance",
+      "tail": "Treats it with oil so it looks great when she dances",
+      "strong": "Cutting pizza, breaking up fights",
+      "weak": "Being punctual, staring contests",
+      "family": "Her mom's baked marshmallow pie is a flavor she's proud of",
+      "secrets": [
+        "Truth is, she doesn't get jet lag at all.",
+        "Truth is, she's a body pillow person."
+      ]
+    }
+  },
+  "duramente": {
+    "charId": 1108,
+    "urlName": "duramente",
+    "status": "playable",
+    "colorMain": "#bf3344",
+    "colorSub": "#4e4e4e",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1108.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1108_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1108.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1108.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/duramente-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/duramente-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30178.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30190.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30262.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/duramente",
+    "height": 166,
+    "birthday": "3/22",
+    "rlRecord": "5-4-0-0",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Flowing through her is the blood of the strongest. The crystallization of a prestigious family",
+      "selfIntro": "...I am Duramente. What I aim for is not victory, but 'the strongest' that lies beyond. ...That is all.",
+      "ears": "Often perked straight up with dignity",
+      "tail": "Decides on and maintains a weight suitable for exercise herself",
+      "strong": "Physical fitness tests (especially side steps)",
+      "weak": "Cracking eggs cleanly",
+      "family": "On hot spring trips, the whole family has serious table tennis matches",
+      "secrets": [
+        "Truth is, she's quite the fair-weather girl.",
+        "Truth is, even when she wears sunglasses, she tends to drop them while exercising."
+      ]
+    }
+  },
+  "rhein-kraft": {
+    "charId": 1109,
+    "urlName": "rhein-kraft",
+    "status": "playable",
+    "colorMain": "#f15b75",
+    "colorSub": "#2c9679",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1109.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/110901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1109_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1109.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1109.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rhein-kraft-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rhein-kraft-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30194.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30253.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10114.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/rhein-kraft",
+    "height": 157,
+    "birthday": "4/4",
+    "rlRecord": "6-3-2-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Toward a shining future! A sunshine girl dreaming of the Tiara",
+      "selfIntro": "I'm Rhein Kraft! Inheriting feelings, paving the way, and connecting them to the future\u2014that's the kind of Tiara Umamusume I want to be!",
+      "ears": "They droop down and relax completely during skinship",
+      "tail": "Always fluffy and soft",
+      "strong": "All kinds of handmade crafts, rock climbing",
+      "weak": "Bugs (especially flies), acting",
+      "family": "A family picnic is the classic tradition whenever everyone gets together",
+      "secrets": [
+        "Secretly proud of the lightning-shaped stray hair sticking up on her head.",
+        "Actually insanely good at marble battles."
+      ]
+    }
+  },
+  "cesario": {
+    "charId": 1110,
+    "urlName": "cesario",
+    "status": "playable",
+    "colorMain": "#948eab",
+    "colorSub": "#0a3874",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1110.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1110_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1110.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1110.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/cesario-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/cesario-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30217.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10115.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/cesario",
+    "height": 167,
+    "birthday": "3/31",
+    "rlRecord": "5-1-0-0",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A stern warrior and a gentle saint\u2014an Umamusume with two faces",
+      "selfIntro": "My lifelong wish is to be crowned with the Tiara and become the cornerstone of a radiant future. \u2014I look forward to working with you\u266A",
+      "ears": "Occasionally flatten back into airplane ears when no one lets her spoil them",
+      "tail": "Uses deep-sea water shampoo",
+      "strong": "Singing, eyeballing measurements, disguises",
+      "weak": "Tragic love stories, winter mornings",
+      "family": "Her glazed carrots follow a recipe passed down directly from her mother",
+      "secrets": [
+        "Actually quite fond of comedy plays.",
+        "Secretly collects f\xE8ves (galette des rois trinkets) as a hobby."
+      ]
+    }
+  },
+  "air-messiah": {
+    "charId": 1111,
+    "urlName": "air-messiah",
+    "status": "playable",
+    "colorMain": "#2c2f9d",
+    "colorSub": "#fffd8c",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1111.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1111_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1111.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1111.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/air-messiah-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/air-messiah-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30255.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10127.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/air-messiah",
+    "height": 162,
+    "birthday": "2/4",
+    "rlRecord": "4-4-2-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Carrying her mother's hopes, steadily advancing... toward a long-cherished dream",
+      "selfIntro": "My goal is to be a strong, graceful Umamusume... just like my mother. I, Air Messiah, will prove the greatness of what is inherited and the preciousness of the future it connects to.",
+      "ears": "Actually become softer the more she lets her guard down around someone",
+      "tail": "Silky, well-kept coat inherited from her mother",
+      "strong": "Erasing chalkboards so thoroughly not a single speck of chalk remains",
+      "weak": "Winking on the spot",
+      "family": "Everyone in the family keeps a diary in some form or another",
+      "secrets": [
+        "Can actually walk briskly with a bucket of water balanced on her head.",
+        "Actually thinks pineapple on pizza is, well, acceptable."
+      ]
+    }
+  },
+  "daring-heart": {
+    "charId": 1112,
+    "urlName": "daring-heart",
+    "status": "playable",
+    "colorMain": "#d0ba00",
+    "colorSub": "#38312b",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1112.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1112_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1112.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1112.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daring-heart-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/daring-heart-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30254.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30294.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20087.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/daring-heart",
+    "height": 165,
+    "birthday": "3/9",
+    "rlRecord": "4-4-4-14",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Sparkling with refined confidence\u2014the Queen Heart!",
+      "selfIntro": "Follow my lead! Just you watch. The Tiara's radiance is guaranteed to shine down on me\u2014the future queen, Daring Heart!",
+      "ears": "Throws a celebration party with her friends every time she redyes the tips",
+      "tail": "Stays silky smooth and neatly styled even after washing it in river water",
+      "strong": "Improvising songs on acoustic guitar, tail brushing",
+      "weak": "The smell of newspaper ink",
+      "family": "Has a favorite hidden cherry-blossom viewing spot taught to her by her brother",
+      "secrets": [
+        "Actually a shark movie fanatic.",
+        "Actually a regular at a reptile caf\xE9."
+      ]
+    }
+  },
+  "fusaichi-pandora": {
+    "charId": 1113,
+    "urlName": "fusaichi-pandora",
+    "status": "playable",
+    "colorMain": "#fd637f",
+    "colorSub": "#fbd872",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1113.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1113_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1113.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1113.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fusaichi-pandora-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fusaichi-pandora-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30259.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30309.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10129.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/fusaichi-pandora",
+    "height": 165,
+    "birthday": "2/27",
+    "rlRecord": "4-4-4-9",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Burst right out! Endless hope and a marshmallow heart\u2661",
+      "selfIntro": "It's your girl Fusaichi Pandora~\u2661 I'm seriously a genius, so I'm totally low-maintenance\u2661 S~o~ let's steer clear of any guts-and-grit stuff, kay\u2661",
+      "ears": "Droops them to the absolute limit when she's seriously begging for something",
+      "tail": "How wildly it thrashes around while she's sleeping is feared by all",
+      "strong": "Pretty much everything~\u2661 (Quick-changes, whistling",
+      "weak": "Anything that's way too harsh or intense",
+      "family": "The entire family is the type that can't sleep the night before a trip",
+      "secrets": [
+        "Actually a self-proclaimed lottery master. (Drawing from the bottom is the se-cret\u2661",
+        "Actually buys any pillow that looks even slightly nice on the spot."
+      ]
+    }
+  },
+  "buena-vista": {
+    "charId": 1114,
+    "urlName": "buena-vista",
+    "status": "playable",
+    "colorMain": "#c0af3b",
+    "colorSub": "#583d3e",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1114.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1114_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1114.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1114.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/buena-vista-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/buena-vista-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30216.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30250.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10118.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/buena-vista",
+    "height": 159,
+    "birthday": "3/14",
+    "rlRecord": "9-8-3-3",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Toward the 'breathtaking view' someday. A devoted and beloved Umamusume.",
+      "selfIntro": "I'm Buena Vista! My dream is to fulfill a promise... to reach that breathtaking view. Nice to meet you, Trainer! ...Hehe.",
+      "ears": "Her ability to distinguish the voices of her fans is remarkably accurate.",
+      "tail": "When walking with someone, she leans ever so slightly toward them.",
+      "strong": "Making bento boxes, kyudo (Japanese archery).",
+      "weak": "Traffic jams, suspense movies.",
+      "family": "She went through a phase where she imitated everything her mother did.",
+      "secrets": [
+        "Actually, she's currently researching homemade salad dressings.",
+        "Actually, she's not very fond of dates."
+      ]
+    }
+  },
+  "orfevre": {
+    "charId": 1115,
+    "urlName": "orfevre",
+    "status": "playable",
+    "colorMain": "#be4134",
+    "colorSub": "#ecd898",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1115.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1115_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1115.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1115.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/orfevre-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/orfevre-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30187.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30280.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10103.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/orfevre",
+    "height": 165,
+    "birthday": "5/14",
+    "rlRecord": "12-6-1-2",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Supreme above and below the heavens, a tyrant who calls herself the King of the Turf.",
+      "selfIntro": "How impudent. Kneel at once. \u2014Prostrate yourself and bear witness to the supreme path of I, Orfevre.",
+      "ears": "Her ear ornaments were made by her father.",
+      "tail": "Her older sister's grooming is always flawless.",
+      "strong": "All things in this world, bending to her will.",
+      "weak": "Humidity.",
+      "family": "Her exceptional artistic sensibility is inherited from her parents.",
+      "secrets": [
+        "Actually, she can blow away a stone statue with just the wind pressure of a high kick.",
+        "Actually, on humid days, she gets magnificent bedhead."
+      ]
+    }
+  },
+  "gentildonna": {
+    "charId": 1116,
+    "urlName": "gentildonna",
+    "status": "playable",
+    "colorMain": "#cf2f2b",
+    "colorSub": "#533c3d",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1116.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1116_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1116.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1116.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gentildonna-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gentildonna-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30186.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10113.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/gentildonna",
+    "height": 167,
+    "birthday": "2/20",
+    "rlRecord": "10-4-1-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A resolute and noble lady. Blooming boldly with sheer strength!",
+      "selfIntro": "Process and logic are utterly meaningless. The victor is justice, wouldn't you agree? I, Gentildonna, shall bring all to their knees.",
+      "ears": "She's so particular about her earmasks that she chooses her outfits to match them.",
+      "tail": "She uses a needle-lace tail cover when sleeping.",
+      "strong": "Diving, farriery, mascara.",
+      "weak": "Leopard print, tapioca.",
+      "family": "Her family rule for Mt. Fuji: 3rd station at age 3, 5th station at age 5, and the summit at age 7.",
+      "secrets": [
+        "Actually, she can crush walnuts with her toes.",
+        "Actually, her family home has a closet dedicated to her earmask collection."
+      ]
+    }
+  },
+  "win-variation": {
+    "charId": 1117,
+    "urlName": "win-variation",
+    "status": "playable",
+    "colorMain": "#c1213c",
+    "colorSub": "#bad7f4",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1117.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1117_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1117.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1117.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/win-variation-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/win-variation-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30261.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10131.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/win-variation",
+    "height": 159,
+    "birthday": "4/10",
+    "rlRecord": "4-7-2-10",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Fall down seven times, get up eight. No matter how many times she loses, her spirit will never break!",
+      "selfIntro": "I'm Win Variation! To become the star... the Principal, hard work is the only way! Everyone around me is super strong, but I won't let it get me down!",
+      "ears": "She responds readily to classical music.",
+      "tail": "She gets flustered, though she doesn't actually dislike being touched.",
+      "strong": "Watermelon splitting, stretching exercises.",
+      "weak": "Contemporary dance, runway walking.",
+      "family": "She learned how to care for her nails from her mother.",
+      "secrets": [
+        "Actually, she can walk with her eyes closed in places she's familiar with.",
+        "Actually, she's the type who can't forgive leaving the meat inside shijimi clams."
+      ]
+    }
+  },
+  "admire-groove": {
+    "charId": 1118,
+    "urlName": "admire-groove",
+    "status": "upcoming",
+    "colorMain": "#344d99",
+    "colorSub": "#5cbac8",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1118.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1118_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1118.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1118.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/admire-groove-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/admire-groove-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30265.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30320.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10133.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/admire-groove",
+    "height": 165,
+    "birthday": "4/30",
+    "rlRecord": "8-1-3-9",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Noble and dignified\u2014a silver-blue flower blooming in solitude.",
+      "selfIntro": "I'm Admire Groove. I have no need for coddling or kindness. I only want to elevate myself... that is all.",
+      "ears": "She can't relax unless her earphones have noise cancellation.",
+      "tail": "Her hair-cutting skills are professional-level.",
+      "strong": "Origami.",
+      "weak": "Press scrums, physical affection in general.",
+      "family": "She has never once broken her bedtime.",
+      "secrets": [
+        "Actually, she believes chocolate is a devil that invites corruption.",
+        "Actually, she sometimes stares intently at aquariums."
+      ]
+    }
+  },
+  "dream-journey": {
+    "charId": 1119,
+    "urlName": "dream-journey",
+    "status": "playable",
+    "colorMain": "#332d1f",
+    "colorSub": "#e6e08a",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1119.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/111901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1119_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1119.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1119.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/dream-journey-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/dream-journey-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30246.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10119.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/dream-journey",
+    "height": 144,
+    "birthday": "2/24",
+    "rlRecord": "9-3-5-14",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Never peer into the depths of her eyes, which brim with a smile as she journeys through dreams.",
+      "selfIntro": "If you need advice for an expedition, leave it to me, Dream Journey... Let's make it a dreamlike journey. Because you are worth it.",
+      "ears": "Do not touch",
+      "tail": "Do not touch",
+      "strong": "Listening to worries, packing",
+      "weak": "Fruit flies",
+      "family": "Not a day goes by that I don't think about them",
+      "secrets": [
+        "Actually, \u25A0\u25A0\u25A0\u25A0\u25A0\u25A0\u25A0\u25A0\u25A0\u25A0.",
+        "Actually, \u2014\u2014\u2014\u2014\u2014\u2014If you wanted to know that, you could have just asked me directly."
+      ]
+    }
+  },
+  "calstone-light-o": {
+    "charId": 1120,
+    "urlName": "calstone-light-o",
+    "status": "upcoming",
+    "colorMain": "#131b4c",
+    "colorSub": "#f7eb49",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1120.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/112001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1120_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1120.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1120.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/calstone-light-o-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/calstone-light-o-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30267.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20100.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10135.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/calstone-light-o",
+    "height": 159,
+    "birthday": "5/3",
+    "rlRecord": "9-4-7-16",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Beyond the light! The straight-line boss charging toward top speed",
+      "selfIntro": "Calstone Light O. My dream is to break my top speed. I like straightaways. That's all. Even my self-introduction is the fastest.",
+      "ears": "Never misses a cat's meow, no matter how far away",
+      "tail": "Uses a ruler when grooming to keep it strictly straight",
+      "strong": "Floor-wiping, dizzy bat races",
+      "weak": "Quadratic functions, diving",
+      "family": "Can usually tell what her parents are thinking just from their expressions",
+      "secrets": [
+        "Actually, for some reason, only the white blaze on her bangs always curves to the right.",
+        "Actually, it was recently discovered that all her PINs were set to 1111, so she was made to change them all."
+      ]
+    }
+  },
+  "durandal": {
+    "charId": 1121,
+    "urlName": "durandal",
+    "status": "upcoming",
+    "colorMain": "#efa605",
+    "colorSub": "#d22630",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1121.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/112101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1121_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1121.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1121.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/durandal-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/durandal-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30268.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10136.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/durandal",
+    "height": 162,
+    "birthday": "5/25",
+    "rlRecord": "8-4-1-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Behold! Twin twinkling legs, the holy sword of loyalty",
+      "selfIntro": "My holy sword radiates a galloping brilliance, cutting down the darkness that threatens you! I am Durandal, knight of oaths and loyalty!",
+      "ears": "Never misses a single word of praise",
+      "tail": "Often ponders whether it could be used as a weapon",
+      "strong": "Weeding, writing long analytical reviews of romance dramas",
+      "weak": "Staring contests, solo travel, 'surrendering'",
+      "family": "Decides chore duties with 'look that way' (acchi muite hoi)",
+      "secrets": [
+        "Actually, she can't eat tomatoes unless they're sliced super thin.",
+        "Actually, she once tossed and turned so badly in her sleep that she tore her bedsheets to shreds."
+      ]
+    }
+  },
+  "bubble-gum-fellow": {
+    "charId": 1124,
+    "urlName": "bubble-gum-fellow",
+    "status": "upcoming",
+    "colorMain": "#e5bd00",
+    "colorSub": "#0047bb",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1124.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/112401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1124_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1124.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1124.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/bubble-gum-fellow-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/bubble-gum-fellow-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30284.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20082.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10111.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/bubble-gum-fellow",
+    "height": 166,
+    "birthday": "4/11",
+    "rlRecord": "7-2-3-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Swelling dreams, bursting fighting spirit\u2014the vanguard captain!",
+      "selfIntro": "I hereby declare: 'As the vanguard captain, I'll stir up a Four Heavenly Kings whirlwind!' Let's expand our dreams together!",
+      "ears": "Has the sharpest hearing among the 'Four Heavenly Kings'",
+      "tail": "Likes to accessorize with pastel-colored items",
+      "strong": "Balloon art, a cappella covers of Western pop songs",
+      "weak": "Hamsters",
+      "family": "Everyone has a somewhat sweet and refined scent",
+      "secrets": [
+        "Actually, she subscribes to a monthly newspaper published by a dreamy-cute character brand.",
+        "Actually, for some reason, listening to German songs always makes her sleepy."
+      ]
+    }
+  },
+  "sakura-chitose-o": {
+    "charId": 1126,
+    "urlName": "sakura-chitose-o",
+    "status": "upcoming",
+    "colorMain": "#fa83cb",
+    "colorSub": "#d8c8d1",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1126.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1126_112601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1126_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1126.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1126.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-chitose-o-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sakura-chitose-o-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/20091.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10137.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sakura-chitose-o",
+    "height": 164,
+    "birthday": "5/11",
+    "rlRecord": "9-3-3-6",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Food as medicine\u2014the calm and composed sage Umamusume",
+      "selfIntro": "I'm Sakura Chitose O. ...Oh my, your complexion? If you'd like, perhaps review your diet. Balancing your vital energy, blood, and fluids is the source of daily vitality.",
+      "secrets": [
+        "Actually, collecting candles is her hobby.",
+        "Actually, she tries to clean her shoes every day if possible."
+      ]
+    }
+  },
+  "fenomeno": {
+    "charId": 1127,
+    "urlName": "fenomeno",
+    "status": "upcoming",
+    "colorMain": "#574a74",
+    "colorSub": "#f4db4e",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1127.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/112701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1127_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1127.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1127.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fenomeno-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/fenomeno-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30279.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10139.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/fenomeno",
+    "height": 171,
+    "birthday": "4/20",
+    "rlRecord": "7-2-0-9",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Strict justice\u2014the tough-looking police officer on the run",
+      "selfIntro": "Sir! I am Fenomeno, stationed at Central Tracen Academy! I will work my fingers to the bone to serve as a role model for the children!",
+      "ears": "Her dignified coat is a secret favorite of hers",
+      "tail": "Usually sways when in front of the Boss",
+      "strong": "Calligraphy, writing letters of appreciation",
+      "weak": "Hair wax, mint candies",
+      "family": "The entire family prefers chunky red bean paste (tsubuan)",
+      "secrets": [
+        "Actually, she likes patterns of sliced fruits and vegetables.",
+        "Actually, she strangely tends to run into spot-billed duck families crossing the road."
+      ]
+    }
+  },
+  "blast-onepiece": {
+    "charId": 1128,
+    "urlName": "blast-onepiece",
+    "status": "upcoming",
+    "colorMain": "#009cbd",
+    "colorSub": "#0cb85f",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1128.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1128_112801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1128_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1128.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1128.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/blast-onepiece-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/blast-onepiece-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30232.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30303.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10116.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/blast-onepiece",
+    "height": 174,
+    "birthday": "4/2",
+    "rlRecord": "7-0-1-10",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "A friendly Umamusume who connects with people through strong bonds",
+      "selfIntro": "I'm Blast Onepiece! Humans are so kind, I loooove them! I want to interact more and become great friends!!",
+      "secrets": [
+        "Actually, she uses an empty tin of value-pack carrot cookies as a treasure box.",
+        "Actually, the photos she posts on Umastagram are suuuper stylish."
+      ]
+    }
+  },
+  "almond-eye": {
+    "charId": 1129,
+    "urlName": "almond-eye",
+    "status": "upcoming",
+    "colorMain": "#69a9e9",
+    "colorSub": "#cc3300",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1129.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/112901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1129_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1129.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1129.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/almond-eye-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/almond-eye-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30242.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30308.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10122.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/almond-eye",
+    "height": 163,
+    "birthday": "3/10",
+    "rlRecord": "11-2-1-1",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "Super\xD79 hate to lose! The strongest challenger.",
+      "selfIntro": "I'm Almond Eye. Even if my opponent is a legend, I will win. Because I myself\u2014and no one else\u2014believe it!",
+      "ears": "For sun protection, she wears leather ear covers.",
+      "tail": "Ties it up during yoga.",
+      "strong": "Eye contact, spot-the-difference.",
+      "weak": "Disguises, saunas.",
+      "family": "During family drives, they get hyped up with hip-hop.",
+      "secrets": [
+        "Actually, she's good at puppet shows using Paka-Puchi.",
+        "Actually, she's a rice porridge person in the morning."
+      ]
+    }
+  },
+  "lucky-lilac": {
+    "charId": 1130,
+    "urlName": "lucky-lilac",
+    "status": "upcoming",
+    "colorMain": "#454152",
+    "colorSub": "#907594",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1130.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1130_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1130.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1130.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/lucky-lilac-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/lucky-lilac-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/20084.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10123.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/lucky-lilac",
+    "height": 162,
+    "birthday": "4/3",
+    "rlRecord": "7-4-3-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "That flower endures the long winter and is sure to bloom nobly.",
+      "selfIntro": "My name is Lucky Lilac. Aiming to be the star of the turf, I'll endure any trial. Pleased to meet you.",
+      "ears": "Adjusts her walking style by listening to her own footsteps.",
+      "tail": "Maintains it with camellia oil every day if possible.",
+      "strong": "Making original cleaning goods.",
+      "weak": "Slugs, abandoned ruins, and scary stories about creepy humans.",
+      "family": "Going to comedy theaters is a regular family event.",
+      "secrets": [
+        "Actually, her pen name for submitting comedy prompts is 'Lalala no Nee-chan.'",
+        "Actually, the oversized uniform she bought when enrolling became a perfect fit in no time."
+      ]
+    }
+  },
+  "gran-alegria": {
+    "charId": 1131,
+    "urlName": "gran-alegria",
+    "status": "upcoming",
+    "colorMain": "#53565a",
+    "colorSub": "#ef4d60",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1131.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1131_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1131.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1131.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gran-alegria-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/gran-alegria-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30243.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30301.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10124.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/gran-alegria",
+    "height": 160,
+    "birthday": "1/24",
+    "rlRecord": "9-2-2-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "The possibilities are infinite miles! The strongest mile Umamusume.",
+      "selfIntro": "Yes, I'm Gran Alegria! Whether it's 0.75 miles or 1.25 miles, the future Mile Queen won't lose!",
+      "ears": "Gets sleepy at lightning speed when given a massage.",
+      "tail": "Before sleeping, she ties it all the way to the tips with a red ribbon.",
+      "strong": "Sports in general, swirling soft-serve ice cream neatly.",
+      "weak": "Deep-sea fish, quiet places, hide-and-seek.",
+      "family": "They have an 'English Day' where the whole family speaks English.",
+      "secrets": [
+        "Actually, the kanji she thinks is the coolest is '\u54E9' (mile).",
+        "Actually, she gets a little disappointed when she thinks it's a mile, but it turns out to be a nautical mile."
+      ]
+    }
+  },
+  "loves-only-you": {
+    "charId": 1132,
+    "urlName": "loves-only-you",
+    "status": "upcoming",
+    "colorMain": "#424840",
+    "colorSub": "#268745",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1132.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1132_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1132.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1132.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/loves-only-you-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/loves-only-you-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/loves-only-you",
+    "height": 158,
+    "birthday": "3/26",
+    "rlRecord": "8-2-3-3",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Love me \u2661 Love you \u2661 A streamer overflowing with love.",
+      "selfIntro": "I'm Loves Only You\u266A My love isn't one-way\u2014it goes both ways! Let's spread it all over the world through our streams\u2661",
+      "ears": "Doesn't miss a single streaming noise in 360 degrees.",
+      "tail": "Distracts the cat so it doesn't crash her stream.",
+      "strong": "Video editing, collaborating with various people.",
+      "weak": "Drawing, horror games, days off doing nothing.",
+      "family": "On anniversaries, they shoot videos instead of taking photos.",
+      "secrets": [
+        "Actually, she's a beast at fighting games.",
+        "Actually, she's been bad with pickled plums ever since she mistook one for a raspberry and bit into it."
+      ]
+    }
+  },
+  "chrono-genesis": {
+    "charId": 1133,
+    "urlName": "chrono-genesis",
+    "status": "upcoming",
+    "colorMain": "#464647",
+    "colorSub": "#50a19f",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1133.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1133_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1133.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1133.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/chrono-genesis-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/chrono-genesis-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30266.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10134.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/chrono-genesis",
+    "height": 152,
+    "birthday": "3/6",
+    "rlRecord": "8-3-4-2",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A rare lover of racing history. Towards the creation of a new era!",
+      "selfIntro": "I'm Chrono Genesis. I love researching racing history... and I want to carve it too. My own hoofprints.",
+      "ears": "Designing a ring that can hold a pen for taking notes.",
+      "tail": "Starts keeping rhythm when the fanfare plays.",
+      "strong": "Quick note-taking, time schedule management.",
+      "weak": "Excessive humidity.",
+      "family": "The whole family holes up in the study, and in the end, everyone falls asleep.",
+      "secrets": [
+        "Actually, her hair color has been getting lighter year by year.",
+        "Actually, when passing through a ticket gate, she can't help saying 'In the gate...' in her head."
+      ]
+    }
+  },
+  "curren-bouquetdor": {
+    "charId": 1134,
+    "urlName": "curren-bouquetdor",
+    "status": "upcoming",
+    "colorMain": "#8e8180",
+    "colorSub": "#473d3c",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1134.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1134_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1134.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1134.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/curren-bouquetdor-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/curren-bouquetdor-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30274.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30295.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20088.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/curren-bouquetdor",
+    "height": 153,
+    "birthday": "4/23",
+    "rlRecord": "2-7-3-5",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "A lovely flower that runs, bundling together wishes and kindness.",
+      "selfIntro": "I'm Curren Bouquetd'or. I like arranging flowers beautifully. And, well... I might be a little bad at fighting and competing.",
+      "ears": "A little bit of flower-scented oil on the tips of her ears.",
+      "tail": "Tends to synchronize her movements with people nearby.",
+      "strong": "Making balm, braiding tails and hair.",
+      "weak": "Crispy potato chips, audio feedback.",
+      "family": "It's always sunny whenever she goes out with her mom",
+      "secrets": [
+        "Secretly hates the undersides of shiitake mushrooms.",
+        "Is secretly insanely good at balance games."
+      ]
+    }
+  },
+  "stay-gold": {
+    "charId": 1135,
+    "urlName": "stay-gold",
+    "status": "upcoming",
+    "colorMain": "#bfb33e",
+    "colorSub": "#49699c",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1135.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1135_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1135.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1135.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/stay-gold-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/stay-gold-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30264.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20102.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10132.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/stay-gold",
+    "height": 142,
+    "birthday": "3/24",
+    "rlRecord": "7-12-8-23",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A free-spirited wanderer! Heading for the golden journey she once saw",
+      "selfIntro": "Nice to meet you, I'm Stay Gold. Come on, let's make it a fun journey! A carefree golden voyage, right?",
+      "ears": "Judges people's true intentions by the changes in their tone of voice",
+      "tail": "Somehow stays silky smooth no matter what environment it's exposed to",
+      "strong": "Appraising real vs. fake gold, napping, hitchhiking",
+      "weak": "Health checkups",
+      "family": "According to her younger sisters, her taste in souvenirs is questionable",
+      "secrets": [
+        "Secretly collects bear-themed souvenirs from all over the world.",
+        "Has secretly never set an alarm clock."
+      ]
+    }
+  },
+  "red-desire": {
+    "charId": 1136,
+    "urlName": "red-desire",
+    "status": "upcoming",
+    "colorMain": "#cb3a43",
+    "colorSub": "#802f2d",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1136.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1136_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1136.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1136.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/red-desire-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/red-desire-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30310.png",
+      "https://media.gametora.com/umamusume/supports/full/small/20095.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10142.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/red-desire",
+    "height": 160,
+    "birthday": "4/19",
+    "rlRecord": "4-3-3-4",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "An unyielding saint, destined to become a savior at the end of her trials",
+      "selfIntro": "My name is Red Desire. The path ahead is full of trials, but I shall overcome them all and become a true saint!",
+      "ears": "Manhattan Cafe's voice sounds crystal clear to her",
+      "tail": "Purifies herself with cold water even in winter",
+      "strong": "First aid, baking cookies, doing laundry",
+      "weak": "Rough, scratchy tissues",
+      "family": "Often visited her mother's sets and even worked as a child actor",
+      "secrets": [
+        "Secretly enjoys drinking grape juice out of a wine glass.",
+        "Secretly insists on always naming game protagonists after herself."
+      ]
+    }
+  },
+  "kiseki": {
+    "charId": 1137,
+    "urlName": "kiseki",
+    "status": "upcoming",
+    "colorMain": "#2c9c46",
+    "colorSub": "#c8dbe9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1137.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/113701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1137_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1137.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1137.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/kiseki-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/kiseki-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30307.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10145.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/kiseki",
+    "height": 166,
+    "birthday": "5/13",
+    "rlRecord": "4-6-6-17",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A passionate creator who draws miracles",
+      "selfIntro": "I'm Kiseki! Grueling training, passionate friendships, dramatic victories! In that world of racing, I'll become the main character!",
+      "ears": "Reacts instantly to cool-sounding words",
+      "tail": "Unconsciously touches them while working on manuscripts",
+      "strong": "Book reports, autographs",
+      "weak": "Waiting for results to be announced, rhythm games",
+      "family": "Has a rule to go to bed first even if her parents come home late",
+      "secrets": [
+        "Secretly had five serialized manga running in her elementary school newspaper club.",
+        "Secretly filled every single textbook she owns with flipbook animations."
+      ]
+    }
+  },
+  "forever-young": {
+    "charId": 1138,
+    "urlName": "forever-young",
+    "status": "upcoming",
+    "colorMain": "#822b4a",
+    "colorSub": "#d8ced2",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1138.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1138_113801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1138_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1138.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1138.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/forever-young-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/forever-young-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30289.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10140.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/forever-young",
+    "height": 167,
+    "birthday": "2/24",
+    "rlRecord": "12-1-3-1",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A charismatic gyaru Umamusume who brings about innovation",
+      "selfIntro": "Hi! I'm Forever Young! The roadmap is ready to go! We've just gotta spark an innovation in the Umamusume world!",
+      "secrets": [
+        "Can secretly sleep on any pillow.",
+        "Secretly has a weakness for getting caught at ticket gates."
+      ]
+    }
+  },
+  "casino-drive": {
+    "charId": 1139,
+    "urlName": "casino-drive",
+    "status": "upcoming",
+    "colorMain": "#5198b0",
+    "colorSub": "#dde4e2",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1139.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1139_113901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1139_113901.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1139.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1139.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/casino-drive-uniform.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30290.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10141.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/casino-drive",
+    "height": 165,
+    "birthday": "3/7",
+    "rlRecord": "4-1-1-5",
+    "lore": {
+      "tagline": "A project leader challenging the world's highest peak",
+      "selfIntro": "I'm Casino Drive. No matter how high the peak, taking a step brings you closer to the goal. I await your courageous investment.",
+      "secrets": [
+        "Secretly used to be treated like a dress-up doll by her older sisters when she was little."
+      ]
+    }
+  },
+  "marche-lorraine": {
+    "charId": 1140,
+    "urlName": "marche-lorraine",
+    "status": "upcoming",
+    "colorMain": "#8b1538",
+    "colorSub": "#e9a2b2",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1140.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1140_114001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1140_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1140.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1140.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/marche-lorraine-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/marche-lorraine-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30292.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10144.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/marche-lorraine",
+    "height": 157,
+    "birthday": "2/4",
+    "rlRecord": "9-2-2-9",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Gazing out at the world from behind her puppet",
+      "selfIntro": "U-um... well\u2014'Hello\u2606 It's Maru-chan\u266A I'll do my best together with my childhood friend Love-chan\u2606'",
+      "secrets": [
+        "Her best art medium is secretly acrylic paint.",
+        "Her spare puppet secretly has a slightly sharper glare."
+      ]
+    }
+  },
+  "epiphaneia": {
+    "charId": 1141,
+    "urlName": "epiphaneia",
+    "status": "upcoming",
+    "colorMain": "#17af87",
+    "colorSub": "#d0dee8",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1141.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/114101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1141_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1141.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1141.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/epiphaneia-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/epiphaneia-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/epiphaneia",
+    "height": 159,
+    "birthday": "2/11",
+    "rlRecord": "6-2-1-5",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Hear this voice! A super runaway Umamusume beloved by fate",
+      "selfIntro": "I'm Epiphaneia! With the blessing of the 'Voice of Fate,' I'll lead everyone to happiness! I'll spread fate to the ends of the universe! Right now!",
+      "ears": "Loves how similar it is to Symboli Kris S's",
+      "tail": "Uses the same deep-sea water shampoo as Cesario",
+      "strong": "Finding others' good points, sailing yachts",
+      "weak": "Tongue twisters, tying shoelaces",
+      "family": "Her treasure is a Swiss wristwatch gifted by her father",
+      "secrets": [
+        "Secretly loves crispy galette des rois.",
+        "Secretly never spills anyone else's secrets."
+      ]
+    }
+  },
+  "logotype": {
+    "charId": 1142,
+    "urlName": "logotype",
+    "status": "upcoming",
+    "colorMain": "#7e2d40",
+    "colorSub": "#bd9b60",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1142.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1142_114201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1142_114201.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1142.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1142.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/logotype-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/logotype-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/logotype",
+    "height": 160,
+    "birthday": "3/10",
+    "rlRecord": "6-4-4-16",
+    "lore": {
+      "secrets": [
+        "Secretly has three pairs of denim jeans she's carefully breaking in.",
+        "Secretly has a hard time keeping up with carrot discussions."
+      ]
+    }
+  },
+  "victoire-pisa": {
+    "charId": 1143,
+    "urlName": "victoire-pisa",
+    "status": "upcoming",
+    "colorMain": "#4146b8",
+    "colorSub": "#f1eb9d",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1143.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/114301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1143_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1143.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1143.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/victoire-pisa-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/victoire-pisa-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30291.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10143.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/victoire-pisa",
+    "height": 161,
+    "birthday": "3/31",
+    "rlRecord": "8-1-2-4",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "A messenger of hope connecting a warm circle",
+      "selfIntro": "I am Victoire Pisa. I want to connect the world in a ring of hope so no one has to be 'all alone.' With my running.",
+      "ears": "Fluffy, and often lets friends touch them",
+      "tail": "The hair tie used to gather it has a turquoise stone",
+      "strong": "Trumpet, dividing sweets equally",
+      "weak": "Solving wire puzzles",
+      "family": "The furniture layout at her parents' house is calculated to perfection",
+      "secrets": [
+        "Actually, her ring toss skills are a guaranteed bullseye.",
+        "Actually, she's famous for her amazing driving technique in racing games."
+      ]
+    }
+  },
+  "rose-kingdom": {
+    "charId": 1144,
+    "urlName": "rose-kingdom",
+    "status": "upcoming",
+    "colorMain": "#cb363d",
+    "colorSub": "#52606b",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1144.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/114401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1144_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1144.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1144.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rose-kingdom-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rose-kingdom-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/rose-kingdom",
+    "height": 155,
+    "birthday": "5/10",
+    "rlRecord": "6-2-3-14",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The prince of roses carrying his family's cherished dream",
+      "selfIntro": "Rose Kingdom. A member of the Rose Clan, and the one who will fulfill its long-cherished wish. ...I'm counting on your support.",
+      "ears": "Prefers to wear ear caps in the bath whenever possible",
+      "tail": "Smells like roses when fluttering in the wind",
+      "strong": "Can eat without making a single sound with the tableware",
+      "weak": "The smell of disinfectant",
+      "family": "Everyone plants a commemorative rose on the day they are born",
+      "secrets": [
+        "Actually, she saw a fairy when she was little.",
+        "Actually, she regularly receives herb cookies from her family's pastry chef."
+      ]
+    }
+  },
+  "rulership": {
+    "charId": 1145,
+    "urlName": "rulership",
+    "status": "upcoming",
+    "colorMain": "#beab08",
+    "colorSub": "#3a4c5c",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1145.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/114501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1145_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1145.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1145.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rulership-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rulership-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30313.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10147.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/rulership",
+    "height": 160,
+    "birthday": "5/15",
+    "rlRecord": "8-2-4-6",
+    "lore": {
+      "class": "Senior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "The shrewd ruler of the board, though with a heart made of glass",
+      "selfIntro": "I am Rulership. With my flawless strategy, I shall magnificently dominate the board known as the Twinkle Series!",
+      "ears": "Feels calmer when wearing a headset",
+      "tail": "Often has marks from her sleeping bag",
+      "strong": "Board games in general, swimming, psychology",
+      "weak": "Cats, crowds, flying bugs",
+      "family": "Her concentration improves when using her little brother's piano as BGM",
+      "secrets": [
+        "Actually, she has a go-to tailor in Italy.",
+        "Actually, she chooses hotels based on the quality of their doormen."
+      ]
+    }
+  },
+  "efforia": {
+    "charId": 1146,
+    "urlName": "efforia",
+    "status": "upcoming",
+    "colorMain": "#3cbba7",
+    "colorSub": "#b33137",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1146.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1146_114601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1146_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1146.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1146.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/efforia-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/efforia-racing.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30311.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10146.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/efforia",
+    "height": 164,
+    "birthday": "3/10",
+    "rlRecord": "6-1-0-4",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Miho Dormitory",
+      "tagline": "A lady of a prestigious family who runs in accordance with destiny",
+      "selfIntro": "\u2014I'm Efforia. No matter the race, I will always win. If that is the destiny I must follow.",
+      "secrets": [
+        "Actually, her kyudo skills are so good she can shoot down falling leaves."
+      ]
+    }
+  },
+  "titleholder": {
+    "charId": 1148,
+    "urlName": "titleholder",
+    "status": "upcoming",
+    "colorMain": "#4ea547",
+    "colorSub": "#ebe367",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1148.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1148_114801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1148_114801.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1148.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1148.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/titleholder-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/titleholder-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/titleholder",
+    "height": 155,
+    "birthday": "2/10",
+    "rlRecord": "7-3-1-8",
+    "lore": {
+      "secrets": [
+        "Actually, if you want to know how she's doing lately, it's faster to check her sister's Umasta."
+      ]
+    }
+  },
+  "phalaenopsis": {
+    "charId": 1149,
+    "urlName": "phalaenopsis",
+    "status": "upcoming",
+    "colorMain": "#5ba4d9",
+    "colorSub": "#ae4555",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1149.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/114901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1149_000005.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1149.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1149.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/phalaenopsis-uniform.png",
+    "fullRacingArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/phalaenopsis-racing.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/phalaenopsis",
+    "height": 151,
+    "birthday": "4/4",
+    "rlRecord": "7-1-1-7",
+    "lore": {
+      "class": "Junior Division",
+      "dorm": "Ritto Dormitory",
+      "tagline": "Mowing down the shackles, blooming fiercely is the flower of the battlefield",
+      "selfIntro": "I'm Phalaenopsis. What do I care for misfortune or disadvantage? To repay a past debt of gratitude, I will crush everything in my path.",
+      "ears": "Her ear covers are handmade by the kids from her old club",
+      "tail": "Never forgets to tie it with a motoyui cord when going to bed",
+      "strong": "Hanafuda, searching for hidden gem shops",
+      "weak": "Closed rooms",
+      "family": "There is a shinai in every room, always ready for battle",
+      "secrets": [
+        "Actually, her naming sense is like a samurai's."
+      ]
+    }
+  },
+  "maurice": {
+    "charId": 1152,
+    "urlName": "maurice",
+    "status": "upcoming",
+    "colorMain": "#B0495A",
+    "colorSub": "#F5E2A4",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1152.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/trainee/256/115201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1152_000001.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1152.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1152.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/maurice",
+    "height": 159,
+    "birthday": "3/2",
+    "rlRecord": "11-2-1-4",
+    "lore": {
+      "dorm": "Miho Dormitory",
+      "tagline": "Gentle, humble powerhouse driven by extraordinary emotion-fueled concentration",
+      "selfIntro": "I'm Maurice. I'm usually pretty easygoing, so just tell me clearly when it's time to lock in\u2014I promise I'll give every honest stride when it counts.",
+      "ears": "Tends to circle and massage her ears gently after intense concentration.",
+      "tail": "Occasionally braids her tail on calm mornings.",
+      "strong": "Making kids laugh with tongue-out funny faces, locking into extreme race-day focus",
+      "weak": "Finding reminders of her own fame online; getting intimidated by Mejiro-family decor at home",
+      "family": "Her father is an actor (a nod to Screen Hero); Miho Dorm roommate is Gran Alegria.",
+      "secrets": [
+        "Secretly flusters and closes the tab whenever she accidentally sees praise about herself online.",
+        "Always circles and massages her ears right after finishing an intense focus session."
+      ]
+    }
+  },
+  "win-marilyn": {
+    "charId": 1153,
+    "urlName": "win-marilyn",
+    "status": "upcoming",
+    "colorMain": "#da483a",
+    "colorSub": "#ffda93",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_1153.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1153_115301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/1153_115301.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/1153.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/1153.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/win-marilyn",
+    "height": 158,
+    "birthday": "5/23",
+    "rlRecord": "6-2-1-13"
+  },
+  "happy-meek": {
+    "charId": 2001,
+    "urlName": "happy-meek",
+    "status": "npc",
+    "colorMain": "#FFFFFF",
+    "colorSub": "#FFFFFF",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2001.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2001_200101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2001_000002.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2001.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2001.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/happy-meek-uniform.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/happy-meek",
+    "height": 163,
+    "birthday": "3/20",
+    "lore": {
+      "tagline": "The epitome of gentle. Talents of the greatest scale take time to bloom!",
+      "secrets": [
+        "Did you know? She's really good at tongue twisters."
+      ]
+    }
+  },
+  "bitter-glasse": {
+    "charId": 2002,
+    "urlName": "bitter-glasse",
+    "status": "npc",
+    "colorMain": "#ed4f44",
+    "colorSub": "#674445",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2002.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2002_200201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2002_200201.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2002.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2002.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/bitter-glasse-uniform.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/bitter-glasse",
+    "height": 160,
+    "birthday": "4/1",
+    "lore": {
+      "secrets": [
+        "Did you know? She's popular among foodies for her soba noodle blog."
+      ]
+    }
+  },
+  "little-cocon": {
+    "charId": 2003,
+    "urlName": "little-cocon",
+    "status": "npc",
+    "colorMain": "#6973ab",
+    "colorSub": "#61c9f5",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2003.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2003_200301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2003_200301.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2003.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2003.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/little-cocon-uniform.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/little-cocon",
+    "height": 154,
+    "birthday": "3/14",
+    "lore": {
+      "secrets": [
+        "Did you know? On social media she only posts pics of clothes she's bought or her nails after she's done them."
+      ]
+    }
+  },
+  "montjeu": {
+    "charId": 2004,
+    "urlName": "montjeu",
+    "status": "npc",
+    "colorMain": "#da483a",
+    "colorSub": "#ffda93",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2004.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2004_200401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2004_200401.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2004.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2004.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/montjeu",
+    "height": 172,
+    "birthday": "4/4",
+    "rlRecord": "11-2-0-3"
+  },
+  "venus-paques": {
+    "charId": 2005,
+    "urlName": "venus-paques",
+    "status": "npc",
+    "colorMain": "#215a95",
+    "colorSub": "#db4977",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2005.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2005_200501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2005_200501.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2005.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2005.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/venus-paques-uniform.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/venus-paques",
+    "height": 155,
+    "birthday": "4/27",
+    "lore": {
+      "secrets": [
+        "Actually, her private life is so sloppy that her master occasionally scolds her."
+      ]
+    }
+  },
+  "rigantona": {
+    "charId": 2006,
+    "urlName": "rigantona",
+    "status": "npc",
+    "colorMain": "#da6642",
+    "colorSub": "#755151",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2006.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2006_200601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/2006_200601.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2006.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2006.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/rigantona-uniform.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/rigantona",
+    "height": 170,
+    "birthday": "4/22",
+    "lore": {
+      "secrets": [
+        "Actually, she catches colds easily, so her loungewear is super fluffy."
+      ]
+    }
+  },
+  "sonon-elfie": {
+    "charId": 2007,
+    "urlName": "sonon-elfie",
+    "status": "npc",
+    "colorMain": "#f07736",
+    "colorSub": "#ffa6d1",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2007.png",
+    "racingUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2007.png",
+    "uniformUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2007.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2007.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2007.png",
+    "fullUniformArtUrl": "https://media.gametora.com/umamusume/characters/official-art/thumb/sonon-elfie-uniform.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sonon-elfie",
+    "height": 175,
+    "birthday": "3/23",
+    "lore": {
+      "secrets": [
+        "Actually, going out with Suzuka-san is her personal reward."
+      ]
+    }
+  },
+  "st-2": {
+    "charId": 2008,
+    "urlName": "st-2",
+    "status": "npc",
+    "colorMain": "#FFFFFF",
+    "colorSub": "#FFFFFF",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2008.png",
+    "racingUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2008.png",
+    "uniformUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_2008.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/2008.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/2008.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/st-2",
+    "height": 157,
+    "birthday": "8/2"
+  },
+  "tazuna-hayakawa": {
+    "charId": 9001,
+    "urlName": "tazuna-hayakawa",
+    "status": "npc",
+    "colorMain": "#44A705",
+    "colorSub": "#F3CD00",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9001.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9001_900101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9001_900101.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9001.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9001.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30021.png",
+      "https://media.gametora.com/umamusume/supports/full/small/30305.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10021.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tazuna-hayakawa",
+    "height": 166,
+    "birthday": "5/2",
+    "rlRecord": "10-0-0-0",
+    "lore": {
+      "tagline": "The secretary to the Tracen Academy director has a wonderful smile.",
+      "selfIntro": "Hello. I'm Tazuna Hayakawa, the Tracen Academy director's secretary. I'm here to ensure that everyone has the best on-campus experience possible. \u266A",
+      "secrets": [
+        "Did you know? On days when something good happens, she cooks dinner in a special clay pot to celebrate."
+      ]
+    }
+  },
+  "yayoi-akikawa": {
+    "charId": 9002,
+    "urlName": "yayoi-akikawa",
+    "status": "npc",
+    "colorMain": "#FC8056",
+    "colorSub": "#D1BDBA",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9002.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9002_900201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9002_900201.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9002.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9002.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30207.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10109.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/yayoi-akikawa",
+    "height": 140,
+    "birthday": "3/15",
+    "rlRecord": "5-2-3-10",
+    "lore": {
+      "tagline": "Welcome! The Tracen Academy Chairwoman overflowing with love for her students",
+      "selfIntro": "I am Chairwoman Yayoi Akikawa! I vow to give my all for our school's students and the trainers who support them! Please, rely on me as much as you like!",
+      "secrets": [
+        "Did you know? She almost added a revolving sushi bar to the cafeteria, but was stopped."
+      ]
+    }
+  },
+  "etsuko-otonashi": {
+    "charId": 9003,
+    "urlName": "etsuko-otonashi",
+    "status": "npc",
+    "colorMain": "#FFFFFF",
+    "colorSub": "#FFFFFF",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9003.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9003_900301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9003_900301.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9003.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9003.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/etsuko-otonashi",
+    "height": 168,
+    "birthday": "5/3",
+    "lore": {
+      "secrets": [
+        "Did you know? She can speak seven languages."
+      ]
+    }
+  },
+  "aoi-kiryuin": {
+    "charId": 9004,
+    "urlName": "aoi-kiryuin",
+    "status": "npc",
+    "colorMain": "#464ed2",
+    "colorSub": "#e48cfa",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9004.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9004_900401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9004_900401.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9004.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9004.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/20021.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10022.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/aoi-kiryuin",
+    "height": 155,
+    "birthday": "10/13",
+    "lore": {
+      "tagline": "Meeting challenges head-on! This trainer is highly motivated.",
+      "selfIntro": "Hello. I'm Aoi Kiryuin, a new trainer here at Tracen Academy. I'm still learning as I go, but I'll do my absolute best!",
+      "secrets": [
+        "Did you know? She once received a letter of commendation for catching a purse snatcher."
+      ]
+    }
+  },
+  "sasami-anshinzawa": {
+    "charId": 9005,
+    "urlName": "sasami-anshinzawa",
+    "status": "npc",
+    "colorMain": "#df4945",
+    "colorSub": "#c3cacd",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9005.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9005_900501.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9005_900501.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9005.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9005.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30080.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10074.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sasami-anshinzawa",
+    "height": 173,
+    "birthday": "11/11",
+    "lore": {
+      "tagline": "The subject of pointed interest wherever she goes. World's greatest(?) acupuncturist.",
+      "selfIntro": "Sasami Anshinzawa, (apprentice of a) legendary acupuncturist, at your service! With one little poke, I'll have you ready to take on the world! Wow, right? No worries! \u2606",
+      "secrets": [
+        "Did you know? She makes all her own clothes."
+      ]
+    }
+  },
+  "riko-kashimoto": {
+    "charId": 9006,
+    "urlName": "riko-kashimoto",
+    "status": "npc",
+    "colorMain": "#54498c",
+    "colorSub": "#8b9096",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9006.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9006_900601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9006_900601.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9006.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9006.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30036.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10060.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/riko-kashimoto",
+    "height": 166,
+    "birthday": "7/1",
+    "lore": {
+      "tagline": "A professional straight from the URA, she is firm yet kind.",
+      "selfIntro": "I'm Riko Kashimoto. It is the role of a trainer to look after the health of their Umamusume. Therefore, it's appropriate to have some level of anxiety regarding one's work.",
+      "secrets": [
+        "Did you know? If she has more than two cups of coffee, she won't be able to sleep all night."
+      ]
+    }
+  },
+  "beauty-anshinzawa": {
+    "charId": 9007,
+    "urlName": "beauty-anshinzawa",
+    "status": "npc",
+    "colorMain": "#FFFFFF",
+    "colorSub": "#FFFFFF",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9007.png",
+    "racingUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9007.png",
+    "uniformUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9007.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9007.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9007.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/beauty-anshinzawa",
+    "height": 173,
+    "birthday": "11/11",
+    "lore": {
+      "secrets": [
+        "Actually, the first person in her life who gave her that 'ding!' spark was her older sister."
+      ]
+    }
+  },
+  "light-hello": {
+    "charId": 9008,
+    "urlName": "light-hello",
+    "status": "npc",
+    "colorMain": "#f482a2",
+    "colorSub": "#92ddcd",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9008.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9008_900801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9008_900801.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9008.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9008.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30052.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10083.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/light-hello",
+    "height": 157,
+    "birthday": "3/25",
+    "lore": {
+      "tagline": "The event producer connecting hearts and creating stages where everyone can shine.",
+      "selfIntro": "My name's Light Hello, and I'm mainly an event planner. I'd be happy to give everyone on stage a nudge so they can shine their brightest.",
+      "secrets": [
+        "Did you know? Her singing voice is like her grandmother's."
+      ]
+    }
+  },
+  "darley-arabian": {
+    "charId": 9040,
+    "urlName": "darley-arabian",
+    "status": "npc",
+    "colorMain": "#d84556",
+    "colorSub": "#ddaa4d",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9040.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9040_904001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9040_904001.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9040.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9040.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30137.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/darley-arabian",
+    "height": 165,
+    "birthday": "2/24",
+    "lore": {
+      "tagline": "A cheerful and wise leader who values individuality.",
+      "selfIntro": "I'm Darley Arabian. Every Umamusume has something that makes them special\u2014each one a star. I'll help you fulfill their potential, little lamb!",
+      "secrets": [
+        "Did you know? She cheers up kids who seem down by giving them piggyback rides."
+      ]
+    }
+  },
+  "godolphin-barb": {
+    "charId": 9041,
+    "urlName": "godolphin-barb",
+    "status": "npc",
+    "colorMain": "#3381d8",
+    "colorSub": "#20c8cf",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9041.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9041_904101.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9041_904101.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9041.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9041.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/godolphin-barb",
+    "height": 160,
+    "birthday": "2/24",
+    "lore": {
+      "tagline": "An elegant teacher brimming with an all-encompassing kindness.",
+      "selfIntro": "Call me Godolphin Barb. It's our bonds with the people important to us that give us the impetus to run. I will lend you my strength too.",
+      "secrets": [
+        "Did you know? She often leads animal therapy sessions (especially ones with cats), but receives the most healing benefits herself."
+      ]
+    }
+  },
+  "byerley-turk": {
+    "charId": 9042,
+    "urlName": "byerley-turk",
+    "status": "npc",
+    "colorMain": "#bba61d",
+    "colorSub": "#7874c9",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9042.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9042_904201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9042_904201.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9042.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9042.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/byerley-turk",
+    "height": 167,
+    "birthday": "2/24",
+    "lore": {
+      "tagline": "Beneath the tough, soldierly persona lies a heart with a deep love for her fellow Umamusume.",
+      "selfIntro": "My name is Byerley Turk. Strength is of the utmost importance for an Umamusume. Those I train will become strong enough to carve their legends into the track.",
+      "secrets": [
+        "Did you know? She loves little accessories that resemble feathers or wings."
+      ]
+    }
+  },
+  "mei-satake": {
+    "charId": 9043,
+    "urlName": "mei-satake",
+    "status": "npc",
+    "colorMain": "#e4ac34",
+    "colorSub": "#5e4b3c",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9043.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9043_904301.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9043_904301.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9043.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9043.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30160.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10094.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/mei-satake",
+    "height": 141,
+    "birthday": "4/11",
+    "lore": {
+      "tagline": "A dream-chasing leader who continues to challenge the world",
+      "selfIntro": "I'm Mei Satake! Leave European race analysis to me. Let's make the unprecedented dream of conquering the Prix de l'Arc de Triomphe come true together!",
+      "secrets": [
+        "Actually, she's crazy strong at push-hands sumo."
+      ]
+    }
+  },
+  "ryoka-tsurugi": {
+    "charId": 9044,
+    "urlName": "ryoka-tsurugi",
+    "status": "npc",
+    "colorMain": "#b26fbd",
+    "colorSub": "#ffad93",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9044.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9044_904401.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9044_904401.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9044.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9044.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30188.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10104.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/ryoka-tsurugi",
+    "height": 160,
+    "birthday": "9/30",
+    "lore": {
+      "tagline": "A capable producer aiming for the ultimate entertainment",
+      "selfIntro": "I'm Ryoka Tsurugi. Every day, I produce a variety of content. I will deliver the ultimate excitement to all of you.",
+      "secrets": [
+        "Actually, she prefers eating sashimi with just wasabi."
+      ]
+    }
+  },
+  "sugar-lights": {
+    "charId": 9045,
+    "urlName": "sugar-lights",
+    "status": "npc",
+    "colorMain": "#5cc0ad",
+    "colorSub": "#c85382",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9045.png",
+    "racingUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9045.png",
+    "uniformUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9045.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9045.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9045.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/sugar-lights",
+    "height": 157,
+    "birthday": "6/10",
+    "lore": {
+      "secrets": [
+        "Actually, she likes online shopping, but she's bad at it."
+      ]
+    }
+  },
+  "st-lite": {
+    "charId": 9046,
+    "urlName": "st-lite",
+    "status": "npc",
+    "colorMain": "#5bb1de",
+    "colorSub": "#ebc6ac",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9046.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9046_904601.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9046_904601.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9046.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9046.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/st-lite",
+    "height": 158,
+    "birthday": "4/2",
+    "lore": {
+      "tagline": "Japan's first Triple Crown Umamusume who showed how to achieve greatness",
+      "selfIntro": "St Lite. As the first in Japan to claim the Triple Crown, I shall bestow wisdom and blessings upon you all.",
+      "secrets": [
+        "Actually a master of iaido."
+      ]
+    }
+  },
+  "speed-symboli": {
+    "charId": 9047,
+    "urlName": "speed-symboli",
+    "status": "npc",
+    "colorMain": "#10a546",
+    "colorSub": "#e3e3e3",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9047.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9047_904701.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9047_904701.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9047.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9047.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30241.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/speed-symboli",
+    "height": 170,
+    "birthday": "5/3",
+    "lore": {
+      "tagline": "A legendary pioneer who paved the way to the world.",
+      "selfIntro": "I'm Speed Symboli. I believe in the infinite potential sleeping within you. Now, shall we turn the world upside down?",
+      "secrets": [
+        "Actually, during her active racing days, she often got overwhelmed with emotion and shed tears after crossing the finish line."
+      ]
+    }
+  },
+  "haiseiko": {
+    "charId": 9048,
+    "urlName": "haiseiko",
+    "status": "npc",
+    "colorMain": "#c23c94",
+    "colorSub": "#e3f5ff",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9048.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9048_904801.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9048_904801.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9048.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9048.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/haiseiko",
+    "height": 167,
+    "birthday": "3/6",
+    "lore": {
+      "tagline": "A national superstar\u2606 The monster idol who sparked a nationwide frenzy\u266A",
+      "selfIntro": "Hello, I'm Haiseiko! The original 'Monster-chan' is~... going to steal your heart too. Chomp\u266A",
+      "secrets": [
+        "Actually, her go-to good-luck meal before a race is anything with garlic. (Just a secret between us\u266A)"
+      ]
+    }
+  },
+  "tucker-bryne": {
+    "charId": 9049,
+    "urlName": "tucker-bryne",
+    "status": "npc",
+    "colorMain": "#c4b076",
+    "colorSub": "#00857d",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9049.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9049_904901.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9049_904901.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9049.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9049.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30257.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10128.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/tucker-bryne",
+    "height": 168,
+    "birthday": "6/21",
+    "lore": {
+      "tagline": "The manager of the Deserted Island Project, charging forward with a passionate heart.",
+      "selfIntro": "My name is Tucker Bryne! Wishing for further leaps from you Umamusume, I've launched the Deserted Island Project! Now, unleash your instincts!",
+      "secrets": [
+        "Actually tried wearing contact lenses once, but gave up."
+      ]
+    }
+  },
+  "kiyoko-hoshina": {
+    "charId": 9050,
+    "urlName": "kiyoko-hoshina",
+    "status": "npc",
+    "colorMain": "#316757",
+    "colorSub": "#343f3e",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9050.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9050_905001.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9050_905001.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9050.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9050.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30276.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10138.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/kiyoko-hoshina",
+    "height": 170,
+    "birthday": "4/7",
+    "lore": {
+      "tagline": "The hot spring goddess who has mastered the art of rest and relaxation.",
+      "selfIntro": "I'm Kenko Hoshina, the proprietress of Yukoma Inn. Hot springs are wonderful for fatigue and injuries. Yes indeed, health comes first... oh my, hohoho!",
+      "secrets": [
+        "Actually goes to a hula dancing class once a week."
+      ]
+    }
+  },
+  "yunohana-bloom": {
+    "charId": 9051,
+    "urlName": "yunohana-bloom",
+    "status": "npc",
+    "colorMain": "#da483a",
+    "colorSub": "#ffda93",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9051.png",
+    "racingUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9051.png",
+    "uniformUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9051.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9051.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9051.png",
+    "supportArtUrls": [],
+    "galleryUrl": "https://gametora.com/umamusume/characters/yunohana-bloom",
+    "height": 162,
+    "birthday": "6/26",
+    "lore": {
+      "secrets": [
+        "Actually looks forward to the year-end comedy award shows months in advance."
+      ]
+    }
+  },
+  "azuma": {
+    "charId": 9052,
+    "urlName": "azuma",
+    "status": "npc",
+    "colorMain": "#de3b34",
+    "colorSub": "#ddccb3",
+    "iconUrl": "https://gametora.com/images/umamusume/characters/icons/chr_icon_9052.png",
+    "racingUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9052_905201.png",
+    "uniformUrl": "https://media.gametora.com/umamusume/characters/portrait/profile/thumb/9052_905201.png",
+    "casualUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/thumb/9052.png",
+    "casualFullUrl": "https://media.gametora.com/umamusume/characters/render/profile/idle/9052.png",
+    "supportArtUrls": [
+      "https://media.gametora.com/umamusume/supports/full/small/30323.png",
+      "https://media.gametora.com/umamusume/supports/full/small/10149.png"
+    ],
+    "galleryUrl": "https://gametora.com/umamusume/characters/azuma",
+    "height": 172,
+    "lore": {
+      "tagline": "A guide who appears once every twelve years, wishing for an eternal bond.",
+      "selfIntro": "I am Azuma, the shrine maiden of the Shundaisai. Let us protect, cherish, and pass on the bond between Umamusume and humans to the next generation.",
+      "secrets": []
+    }
+  }
+};
+
+// src/utils/format.ts
+function getCharacterPortraitUrl(charId, style = "racing", highRes = false) {
+  const meta = GAMETORA_META[charId];
+  if (!meta) return void 0;
+  switch (style) {
+    case "uniform":
+      return meta.uniformUrl;
+    case "casual":
+      return highRes && meta.casualFullUrl ? meta.casualFullUrl : meta.casualUrl;
+    case "icon":
+      return meta.iconUrl;
+    case "racing":
+    default:
+      return meta.racingUrl;
+  }
+}
+
+// src/data/trainer/characterAssets.ts
+var OFFICIAL_GAMETORA_CHIBI_SHEETS = {
+  "admire-groove": { filename: "1118-047cf94c5894.png", rows: 1 },
+  "admire-vega": { filename: "1033-3a1f47689a36.png", rows: 2 },
+  "agnes-digital": { filename: "1019-445d5bcc3b51.png", rows: 2 },
+  "agnes-tachyon": { filename: "1032-7a07fed9057b.png", rows: 3 },
+  "air-groove": { filename: "1018-ddcda820a3bb.png", rows: 3 },
+  "air-messiah": { filename: "1111-078b6fc6cc93.png", rows: 2 },
+  "air-shakur": { filename: "1036-50798e8f0fb4.png", rows: 2 },
+  "almond-eye": { filename: "1129-4df4d9bba710.png", rows: 1 },
+  "aston-machan": { filename: "1087-3698f3f01d90.png", rows: 2 },
+  "bamboo-memory": { filename: "1053-b9a8cb42cc85.png", rows: 2 },
+  "believe": { filename: "1095-08a005593077.png", rows: 1 },
+  "biko-pegasus": { filename: "1054-6c3d55e6e109.png", rows: 1 },
+  "biwa-hayahide": { filename: "1023-2b3da1fa1882.png", rows: 3 },
+  "bubble-gum-fellow": { filename: "1124-22003b284077.png", rows: 2 },
+  "buena-vista": { filename: "1114-7930d10e232c.png", rows: 1 },
+  "calstone-light-o": { filename: "1120-92ef19c8729a.png", rows: 1 },
+  "cesario": { filename: "1110-2084d5add0eb.png", rows: 2 },
+  "cheval-grand": { filename: "1089-c898bdd8d7eb.png", rows: 2 },
+  "chrono-genesis": { filename: "1133-ce93134dae98.png", rows: 1 },
+  "copano-rickey": { filename: "1098-f3471df1cfb9.png", rows: 2 },
+  "curren-bouquetdor": { filename: "1134-89d3341e3325.png", rows: 1 },
+  "curren-chan": { filename: "1038-a72a482c4f03.png", rows: 2 },
+  "daiichi-ruby": { filename: "1085-6b37d5f8ab86.png", rows: 2 },
+  "daitaku-helios": { filename: "1065-db74041d2560.png", rows: 2 },
+  "daiwa-scarlet": { filename: "1009-99a5d05d2832.png", rows: 3 },
+  "dantsu-flame": { filename: "1092-439c19f00782.png", rows: 1 },
+  "daring-heart": { filename: "1112-e461fabdab28.png", rows: 1 },
+  "daring-tact": { filename: "1075-2f339653ab2c.png", rows: 1 },
+  "dream-journey": { filename: "1119-2247b146e121.png", rows: 2 },
+  "duramente": { filename: "1108-59350040d91a.png", rows: 2 },
+  "durandal": { filename: "1121-bead7b5a0a88.png", rows: 2 },
+  "eishin-flash": { filename: "1037-1c08117d2668.png", rows: 3 },
+  "el-condor-pasa": { filename: "1014-b9b75552e919.png", rows: 2 },
+  "epiphaneia": { filename: "1141-6a3c47db9d00.png", rows: 1 },
+  "espoir-city": { filename: "1081-188d472a2884.png", rows: 1 },
+  "fenomeno": { filename: "1127-e18e726aed86.png", rows: 2 },
+  "fine-motion": { filename: "1022-d2292f4c9e51.png", rows: 3 },
+  "fuji-kiseki": { filename: "1005-ba320058dde3.png", rows: 3 },
+  "furioso": { filename: "1079-218650d276d0.png", rows: 1 },
+  "fusaichi-pandora": { filename: "1113-417d6352708e.png", rows: 2 },
+  "gentildonna": { filename: "1116-a9cd5b5c888b.png", rows: 2 },
+  "gold-city": { filename: "1040-e3545c28bf95.png", rows: 3 },
+  "gold-ship": { filename: "1007-f45e2ec50ddc.png", rows: 3 },
+  "gran-alegria": { filename: "1131-7841846b1ea2.png", rows: 1 },
+  "grass-wonder": { filename: "1011-89ebb466929d.png", rows: 3 },
+  "haru-urara": { filename: "1052-5a78a603392c.png", rows: 2 },
+  "hishi-akebono": { filename: "1028-cb4a0ae5a905.png", rows: 2 },
+  "hishi-amazon": { filename: "1012-2f8edcfb9a98.png", rows: 2 },
+  "hishi-miracle": { filename: "1106-7fe30e6ccf92.png", rows: 2 },
+  "hokko-tarumae": { filename: "1099-535f726637d8.png", rows: 2 },
+  "ikuno-dictus": { filename: "1063-6f9caa8f11c3.png", rows: 2 },
+  "inari-one": { filename: "1034-fc82c53e7723.png", rows: 2 },
+  "ines-fujin": { filename: "1031-dd5dca3d772f.png", rows: 3 },
+  "jungle-pocket": { filename: "1094-97d87150d730.png", rows: 2 },
+  "katsuragi-ace": { filename: "1104-27462ef523d9.png", rows: 2 },
+  "kawakami-princess": { filename: "1039-45e7315dba5f.png", rows: 2 },
+  "king-halo": { filename: "1061-f24bfdf4f522.png", rows: 3 },
+  "kiseki": { filename: "1137-36c9630ec7d9.png", rows: 1 },
+  "kitasan-black": { filename: "1068-514fdd4b9ed0.png", rows: 3 },
+  "ks-miracle": { filename: "1093-22aadc74016b.png", rows: 2 },
+  "loves-only-you": { filename: "1132-e2fed3093962.png", rows: 2 },
+  "lucky-lilac": { filename: "1130-2d943e982b60.png", rows: 1 },
+  "manhattan-cafe": { filename: "1025-711fa0b5228a.png", rows: 3 },
+  "maruzensky": { filename: "1004-e2deb489ff57.png", rows: 3 },
+  "marvelous-sunday": { filename: "1055-18b9a0eba2f3.png", rows: 2 },
+  "matikanefukukitaru": { filename: "1056-eaa461c8b41b.png", rows: 2 },
+  "matikanetannhauser": { filename: "1062-c173667eaa4f.png", rows: 2 },
+  "maurice": { filename: "1152-9b09360e6686.png", rows: 1 },
+  "mayano-top-gun": { filename: "1024-38e13fbb0532.png", rows: 3 },
+  "meisho-doto": { filename: "1058-2dc5cd0d4227.png", rows: 2 },
+  "mejiro-ardan": { filename: "1071-37b91ca7bbb2.png", rows: 2 },
+  "mejiro-bright": { filename: "1074-a645476da4fb.png", rows: 3 },
+  "mejiro-dober": { filename: "1059-4398785bb967.png", rows: 2 },
+  "mejiro-mcqueen": { filename: "1013-b1e2ef8aa043.png", rows: 3 },
+  "mejiro-palmer": { filename: "1064-25644c7f4e82.png", rows: 2 },
+  "mejiro-ramonu": { filename: "1086-87733c6e19b2.png", rows: 2 },
+  "mejiro-ryan": { filename: "1027-474addf668a1.png", rows: 2 },
+  "mihono-bourbon": { filename: "1026-da1e6ac6e06a.png", rows: 2 },
+  "mr-cb": { filename: "1057-ec7cc632e5cd.png", rows: 2 },
+  "nakayama-festa": { filename: "1049-7b30c12a5403.png", rows: 2 },
+  "narita-brian": { filename: "1016-16fbee271a2c.png", rows: 2 },
+  "narita-taishin": { filename: "1050-5c47bc9a5ddf.png", rows: 3 },
+  "narita-top-road": { filename: "1077-1c1d78966a0d.png", rows: 3 },
+  "neo-universe": { filename: "1105-823bf9086a15.png", rows: 2 },
+  "nice-nature": { filename: "1060-64643b48e629.png", rows: 3 },
+  "nishino-flower": { filename: "1051-c63f9c26d362.png", rows: 2 },
+  "no-reason": { filename: "1096-5b19b19b536f.png", rows: 1 },
+  "north-flight": { filename: "1082-8433e76c4059.png", rows: 2 },
+  "oguri-cap": { filename: "1006-2f8f6c7b3605.png", rows: 3 },
+  "orfevre": { filename: "1115-31b8bb10175e.png", rows: 1 },
+  "phalaenopsis": { filename: "1149-06ac519cf26a.png", rows: 1 },
+  "red-desire": { filename: "1136-de005cb5abdc.png", rows: 1 },
+  "rhein-kraft": { filename: "1109-9e7f33e197bb.png", rows: 2 },
+  "rice-shower": { filename: "1030-5dfc2752ed3e.png", rows: 3 },
+  "rose-kingdom": { filename: "1144-acc8c41c9441.png", rows: 1 },
+  "royce-and-royce": { filename: "1103-683549e58cb2.png", rows: 1 },
+  "rulership": { filename: "1145-859db9342159.png", rows: 1 },
+  "sakura-bakushin-o": { filename: "1041-b0a34cd14af8.png", rows: 3 },
+  "sakura-chiyono-o": { filename: "1069-8da518bc1f3c.png", rows: 2 },
+  "sakura-laurel": { filename: "1076-4b11b327aa45.png", rows: 2 },
+  "satono-crown": { filename: "1088-7615213e04cc.png", rows: 2 },
+  "satono-diamond": { filename: "1067-52bd61092cf8.png", rows: 3 },
+  "seeking-the-pearl": { filename: "1042-9867cd2ecb24.png", rows: 2 },
+  "seiun-sky": { filename: "1020-90b333041c18.png", rows: 3 },
+  "shinko-windy": { filename: "1043-738d596d0b38.png", rows: 2 },
+  "silence-suzuka": { filename: "1002-e699f11de0fb.png", rows: 2 },
+  "sirius-symboli": { filename: "1070-64dd6d2c21f5.png", rows: 2 },
+  "smart-falcon": { filename: "1046-14f00b87c228.png", rows: 3 },
+  "sounds-of-earth": { filename: "1102-a0b71162051c.png", rows: 2 },
+  "special-week": { filename: "1001-706c52224366.png", rows: 3 },
+  "stay-gold": { filename: "1135-f71ac1efee33.png", rows: 1 },
+  "still-in-love": { filename: "1097-4e3de4b3a984.png", rows: 1 },
+  "super-creek": { filename: "1045-963bbd92bc27.png", rows: 3 },
+  "sweep-tosho": { filename: "1044-b86493abe6fd.png", rows: 2 },
+  "symboli-kris-s": { filename: "1083-b86d32b6c0fd.png", rows: 2 },
+  "symboli-rudolf": { filename: "1017-6d36470c998b.png", rows: 3 },
+  "taiki-shuttle": { filename: "1010-39443f2ce95d.png", rows: 3 },
+  "tamamo-cross": { filename: "1021-b04dac9f5380.png", rows: 2 },
+  "tanino-gimlet": { filename: "1084-ae81259dca55.png", rows: 2 },
+  "tap-dance-city": { filename: "1107-0dcf8cae581d.png", rows: 2 },
+  "tm-opera-o": { filename: "1015-55091de8f9ed.png", rows: 2 },
+  "tokai-teio": { filename: "1003-93666750ed0c.png", rows: 3 },
+  "tosen-jordan": { filename: "1048-340af5736f5b.png", rows: 3 },
+  "transcend": { filename: "1080-2e528016c50b.png", rows: 2 },
+  "tsurumaru-tsuyoshi": { filename: "1073-2ca75c66a78e.png", rows: 1 },
+  "twin-turbo": { filename: "1066-ebfc7cdc3ef4.png", rows: 1 },
+  "verxina": { filename: "1090-eda861ec8435.png", rows: 2 },
+  "victoire-pisa": { filename: "1143-240cc9054199.png", rows: 1 },
+  "vivlos": { filename: "1091-f100b78234a6.png", rows: 2 },
+  "vodka": { filename: "1008-4490ca1d0567.png", rows: 2 },
+  "win-variation": { filename: "1117-4f1384647dc3.png", rows: 2 },
+  "winning-ticket": { filename: "1035-7e3c0fa6b208.png", rows: 3 },
+  "wonder-acute": { filename: "1100-d07f6fdd5718.png", rows: 2 },
+  "yaeno-muteki": { filename: "1072-ede259993da7.png", rows: 2 },
+  "yamanin-zephyr": { filename: "1078-2a5e43ec4f24.png", rows: 2 },
+  "yukino-bijin": { filename: "1029-7262dff8b721.png", rows: 3 },
+  "zenno-rob-roy": { filename: "1047-b5a10ca985e8.png", rows: 2 }
+};
+var PENDING_VISUAL_NOTES = {
+  "blast-onepiece": {
+    visualSignature: "Fluffy chestnut-brown hair with long braid, striped hair clips, bright green ear bows, Tracen sailor uniform.",
+    earNote: "Perks upright with cheerful bright green plush bows whenever greeting humans.",
+    tailNote: "Wags eagerly like a joyful puppy on spotting familiar teammates."
+  },
+  "casino-drive": {
+    visualSignature: "Asymmetric caramel bob with crisp white fringe streak, dark red inner ear cuffs & geometric gold pendant.",
+    earNote: "Black ring & beaded cuff adorn her right ear while calculating odds.",
+    tailNote: "Held calm and unhurried during high-stakes briefings."
+  },
+  efforia: {
+    visualSignature: "Warm brown hair with mint inner streaks, golden laurel pins, striped mint bow, teal-and-crimson racing coat.",
+    earNote: "Holds proud vertical posture accented by crisp teal inner markings.",
+    tailNote: "Sweeps steadily with disciplined cadence."
+  },
+  "forever-young": {
+    visualSignature: "Tousled chestnut-red hair with white & crimson streaks, tinted pink aviators, burgundy fedora with horseshoe pin.",
+    earNote: "Left ear peeks crisply beneath a tilted burgundy fedora.",
+    tailNote: "Swishes briskly with fearless global swagger."
+  },
+  logotype: {
+    visualSignature: "Dark espresso lob with gold geometric headband & silver barrettes; crimson-gold striped right ear.",
+    earNote: "Striped gold-and-burgundy right ear tracks trackside winds cleanly.",
+    tailNote: "Balanced, controlled sweep reflecting self-produced precision."
+  },
+  "marche-lorraine": {
+    visualSignature: "Fluffy dark-brown curls under a crimson tartan beret with green/white mismatched ears & brass pins.",
+    earNote: "Distinctive emerald-green & cream pinned mismatched ears frame her tartan cap.",
+    tailNote: "Sways shyly behind her easel beside puppet Maru-chan."
+  },
+  "sakura-chitose-o": {
+    visualSignature: "Wavy plum-brown hair with braided low tails, white fringe streak, and delicate pink sakura-blossom ear comb.",
+    earNote: "Soft plum ears crowned with pale pink sakura petals.",
+    tailNote: "Moves serenely like drifting tea steam."
+  },
+  "samson-big": {
+    visualSignature: "Choppy brown hair under a turquoise knit pom-pom beanie with striped pink ear warmers & gold medal pin.",
+    earNote: "Cozy pink-and-white striped ear warmers bounce with every small hop.",
+    tailNote: "Flutters fast with relentless underdog spirit."
+  },
+  titleholder: {
+    visualSignature: "Dark charcoal bob with bold white streak & twin silver pins, black ear ring, black-gold-emerald vest.",
+    earNote: "Alert upright ears framed by a white-striped black accessory band.",
+    tailNote: "Taut, poised line matching strict martial conditioning."
+  },
+  "win-marilyn": {
+    visualSignature: "Wavy honey-blonde hair, navy ears with gingham mesh fascinator & blue flower, cyan teardrop earring.",
+    earNote: "Poised navy ears paired with a crisp gingham mesh fascinator.",
+    tailNote: "Bounces lightly with bright competitive fire."
+  }
+};
+var CUSTOM_STYLE_REFERENCES = {
+  "manhattan-cafe": "Compact SD chibi style reference (cool dark coat, curved cowlick, serene golden eyes, calm expression).",
+  "rice-shower": "Compact SD chibi style reference (gentle blue rose hat & ribbon accent, expressive shy eyes).",
+  rulership: "Compact SD chibi style reference (twin black/white ear pins, silver & black hair clips, composed gaze)."
+};
+var MOTION_OVERRIDES = {
+  "agnes-digital": "chaotic-bob",
+  "agnes-tachyon": "chaotic-bob",
+  "air-groove": "regal-poise",
+  "admire-groove": "regal-poise",
+  "admire-vega": "serene-sway",
+  "aston-machan": "sleepy-nod",
+  "biko-pegasus": "energetic-hop",
+  "blast-onepiece": "energetic-hop",
+  "cheval-grand": "shy-flutter",
+  "curren-chan": "energetic-hop",
+  "daitaku-helios": "chaotic-bob",
+  "daiwa-scarlet": "regal-poise",
+  "duramente": "fierce-focus",
+  "efforia": "regal-poise",
+  "eishin-flash": "regal-poise",
+  "el-condor-pasa": "energetic-hop",
+  "fine-motion": "graceful-glide",
+  "forever-young": "chaotic-bob",
+  "gentildonna": "regal-poise",
+  "gold-ship": "chaotic-bob",
+  "haru-urara": "energetic-hop",
+  "hishi-akebono": "energetic-hop",
+  "jungle-pocket": "fierce-focus",
+  "king-halo": "regal-poise",
+  "kitasan-black": "energetic-hop",
+  "manhattan-cafe": "serene-sway",
+  "marche-lorraine": "shy-flutter",
+  "maruzensky": "graceful-glide",
+  "matikanetannhauser": "energetic-hop",
+  "maurice": "fierce-focus",
+  "mayano-top-gun": "energetic-hop",
+  "meisho-doto": "shy-flutter",
+  "mejiro-bright": "sleepy-nod",
+  "mejiro-dober": "shy-flutter",
+  "mejiro-mcqueen": "graceful-glide",
+  "mihono-bourbon": "fierce-focus",
+  "mr-cb": "graceful-glide",
+  "narita-brian": "fierce-focus",
+  "narita-taishin": "fierce-focus",
+  "nice-nature": "shy-flutter",
+  "oguri-cap": "serene-sway",
+  "orfevre": "regal-poise",
+  "rice-shower": "shy-flutter",
+  "rulership": "regal-poise",
+  "sakura-bakushin-o": "energetic-hop",
+  "sakura-chitose-o": "serene-sway",
+  "samson-big": "energetic-hop",
+  "satono-diamond": "graceful-glide",
+  "seiun-sky": "sleepy-nod",
+  "silence-suzuka": "graceful-glide",
+  "smart-falcon": "energetic-hop",
+  "special-week": "energetic-hop",
+  "still-in-love": "serene-sway",
+  "super-creek": "serene-sway",
+  "sweep-tosho": "chaotic-bob",
+  "symboli-kris-s": "fierce-focus",
+  "symboli-rudolf": "regal-poise",
+  "tamamo-cross": "chaotic-bob",
+  "titleholder": "fierce-focus",
+  "tm-opera-o": "regal-poise",
+  "tokai-teio": "energetic-hop",
+  "tosen-jordan": "sleepy-nod",
+  "twin-turbo": "chaotic-bob",
+  "vodka": "fierce-focus",
+  "win-marilyn": "energetic-hop",
+  "winning-ticket": "energetic-hop",
+  "zenno-rob-roy": "shy-flutter"
+};
+var TEMPO_BY_ARCHETYPE = {
+  "energetic-hop": 2250,
+  "chaotic-bob": 2400,
+  "fierce-focus": 2850,
+  "shy-flutter": 3100,
+  "graceful-glide": 3300,
+  "serene-sway": 3500,
+  "regal-poise": 3650,
+  "sleepy-nod": 4100
+};
+function makeMonogram(name) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+function classifyMotionArchetype(c) {
+  if (MOTION_OVERRIDES[c.id]) return MOTION_OVERRIDES[c.id];
+  const p = `${c.personality} ${c.bio} ${c.voiceStyle}`.toLowerCase();
+  if (/sleep|lazy|relaxed|unhurried|napping|calm/.test(p)) return "sleepy-nod";
+  if (/chaotic|eccentric|loud|wild|mischievous|gyaru|otaku/.test(p)) return "chaotic-bob";
+  if (/shy|anxious|gentle|timid|bookworm|nervous/.test(p)) return "shy-flutter";
+  if (/empress|regal|queen|noble|proud|dignified|royalty|refined/.test(p)) return "regal-poise";
+  if (/fierce|stoic|intense|sharp|serious|rival|warrior|cool/.test(p)) return "fierce-focus";
+  if (/cheerful|energetic|bright|spirited|eager|enthusiastic|peppy/.test(p)) return "energetic-hop";
+  if (/graceful|elegant|poised|serene|gentleman/.test(p)) return "graceful-glide";
+  return "serene-sway";
+}
+function classifyEarMotion(earsLore, archetype) {
+  const l = (earsLore || "").toLowerCase();
+  if (/twitch|wiggle|fast|flip|vibrate/.test(l)) return "twitch";
+  if (/bend|droop|flat|fold|hide/.test(l)) return "droop";
+  if (/perk|stand|alert|detect|hear/.test(l)) return "perk";
+  if (archetype === "energetic-hop" || archetype === "chaotic-bob") return "perk";
+  if (archetype === "fierce-focus") return "alert";
+  if (archetype === "sleepy-nod") return "droop";
+  return "calm";
+}
+function classifyTailMotion(tailLore, archetype) {
+  const l = (tailLore || "").toLowerCase();
+  if (/still|doesn't move|never moves|frozen/.test(l)) return "still";
+  if (/tuck|wrap|hug/.test(l)) return "tuck";
+  if (/wag|swing|happy|emotion/.test(l)) return "wag";
+  if (/swish|whip|fast|speed/.test(l)) return "swish";
+  if (archetype === "energetic-hop" || archetype === "chaotic-bob") return "wag";
+  if (archetype === "fierce-focus") return "swish";
+  return "breeze";
+}
+function buildVisualSignature(c) {
+  const meta = GAMETORA_META[c.id];
+  const parts = [];
+  if (meta?.lore?.dorm) parts.push(meta.lore.dorm);
+  if (meta?.lore?.class) parts.push(meta.lore.class);
+  if (c.tags?.length) parts.push(c.tags.slice(0, 3).join(" / "));
+  return `${c.name} \u2014 ${parts.join(" \xB7 ") || "Tracen Academy SD Chibi"}`;
+}
+var CHARACTER_SPRITE_ASSETS_LIST = UMAMUSUME_CHARACTERS.filter(isRecruitableUma).map((c) => {
+  const meta = GAMETORA_META[c.id];
+  const primaryColor = c.primaryColor || meta?.colorMain || "#334155";
+  const secondaryColor = c.secondaryColor || meta?.colorSub || "#94a3b8";
+  const officialSheet = OFFICIAL_GAMETORA_CHIBI_SHEETS[c.id];
+  const pendingNote = PENDING_VISUAL_NOTES[c.id];
+  const motionArchetype = classifyMotionArchetype(c);
+  const earTraitSummary = meta?.lore?.ears || pendingNote?.earNote || "Expressive Tracen Umamusume ears reacting gently to mood and focus.";
+  const tailTraitSummary = meta?.lore?.tail || pendingNote?.tailNote || "Signature tail motion matching her racing cadence.";
+  let assetStatus = "pending";
+  let assetSource = "official-icon-pending-chibi";
+  let presentationStyle = "crest-pending";
+  let chibiSheetUrl;
+  let chibiSheetRows;
+  let pendingReason;
+  if (officialSheet) {
+    assetStatus = "obtained";
+    assetSource = "gametora-official-sd-sheet";
+    presentationStyle = "sd-chibi";
+    chibiSheetUrl = `https://media.gametora.com/umamusume/characters/chibi/sheet/${officialSheet.filename}`;
+    chibiSheetRows = officialSheet.rows;
+  } else {
+    assetStatus = "pending";
+    assetSource = "official-icon-pending-chibi";
+    presentationStyle = "crest-pending";
+    pendingReason = "Official SD chibi sheet not yet released; showing verified crest icon cleanly until bespoke SD chibi art is completed.";
+  }
+  const iconUrl = meta?.iconUrl || (c.gameId ? `https://gametora.com/images/umamusume/characters/icons/chr_icon_${c.gameId}.png` : void 0);
+  return {
+    charId: c.id,
+    name: c.name,
+    gameId: meta?.charId || c.gameId,
+    researched: true,
+    assetStatus,
+    assetSource,
+    presentationStyle,
+    accentColor: primaryColor,
+    secondaryColor,
+    earTint: primaryColor,
+    monogram: makeMonogram(c.name),
+    hasCustomChibiRef: Boolean(CUSTOM_STYLE_REFERENCES[c.id]),
+    styleReferenceNote: CUSTOM_STYLE_REFERENCES[c.id],
+    chibiSheetUrl,
+    chibiSheetRows,
+    iconUrl,
+    fallbackPortraitUrl: getCharacterPortraitUrl(c.id, "uniform") || iconUrl || void 0,
+    pendingReason,
+    motionArchetype,
+    motionTempoMs: TEMPO_BY_ARCHETYPE[motionArchetype],
+    earMotionStyle: classifyEarMotion(meta?.lore?.ears, motionArchetype),
+    tailMotionStyle: classifyTailMotion(meta?.lore?.tail, motionArchetype),
+    earTraitSummary,
+    tailTraitSummary,
+    visualSignature: pendingNote?.visualSignature || buildVisualSignature(c),
+    supportedExpressions: [
+      "idle",
+      "neutral",
+      "talking",
+      "happy",
+      "surprised",
+      "tired",
+      "serious",
+      "sad"
+    ]
+  };
+}).sort((a, b) => a.name.localeCompare(b.name));
+var CHARACTER_SPRITE_ASSET_BY_ID = Object.fromEntries(CHARACTER_SPRITE_ASSETS_LIST.map((e) => [e.charId, e]));
+
 // src/data/trainer/mobRunners.ts
 var GENERIC_MOB_RUNNERS = [
   { id: "mob-aoba-lane", name: "Aoba Lane", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" },
@@ -24274,6 +30793,1258 @@ var GENERIC_MOB_RUNNERS = [
   { id: "mob-velvet-hoof", name: "Velvet Hoof", runningStyle: "End", tier: "regional", preferredSurface: "Turf" },
   { id: "mob-windward-bell", name: "Windward Bell", runningStyle: "Pace", tier: "regional", preferredSurface: "Turf" }
 ].sort((a, b) => a.name.localeCompare(b.name));
+
+// src/data/trainer/raceVictoryMessages.ts
+var RACE_VICTORY_MESSAGES = {
+  // 1. Admire Groove
+  "admire-groove": (r) => `The ${r} is settled. I did what was required \u2014 no more, no less. Let's review the splits before I indulge in compliments.`,
+  // 2. Admire Vega
+  "admire-vega": (r) => `I took the ${r}. For her, and for the lane I earned tonight. Don't make it overly dramatic, Trainer \u2014 just walk back with me.`,
+  // 3. Agnes Digital
+  "agnes-digital": (r) => `GYAAAHH!! I actually won the ${r}?! Wait \u2014 did you see everyone else shine out there too?! I need to write a 50-page recap immediately!!`,
+  // 4. Agnes Tachyon
+  "agnes-tachyon": (r) => `Splendid data, Guinea Pig! That ${r} victory proved my hypothesis beyond doubt. Now hurry back to the lab \u2014 we have curves to plot!`,
+  // 5. Air Groove
+  "air-groove": (r) => `Victory in the ${r}. As Vice President and your trainee, nothing less would suffice. Hold your head high, Trainer \u2014 our discipline paid off.`,
+  // 6. Air Messiah
+  "air-messiah": (r) => `I kept my promise in the ${r}. Thank you for steadying my reins when I hesitated \u2014 hearing the crowd chant makes it all feel real.`,
+  // 7. Air Shakur
+  "air-shakur": (r) => `Tch. Exactly like the model predicted \u2014 the ${r} broke right on my numbers. Don't look so shocked, Trainer. Data doesn't lie.`,
+  // 8. Almond Eye
+  "almond-eye": (r) => `First across the line in the ${r}! That's another chapter written on my terms. Thank you for trusting me to aim higher every single day.`,
+  // 9. Aoi Kiryuin
+  "aoi-kiryuin": (r) => `We really won the ${r}\u2026! My hands are still shaking a little, but every careful step we practiced carried me through. Thank you, Trainer!`,
+  // 10. Aston Machan
+  "aston-machan": (r) => `Machan finished first in the ${r}. Everyone saw that, right? Make sure you put this photo somewhere you'll always remember.`,
+  // 11. Azuma
+  "azuma": (r) => `The ${r} bows softly to a promise fulfilled. Let us step away from the bright lenses for a moment and offer quiet gratitude to the turf.`,
+  // 12. Bamboo Memory
+  "bamboo-memory": (r) => `YESSS!! First place in the ${r}, clean and honorable from gate to wire! Not a single rule broken \u2014 and maximum fire all the way home!`,
+  // 13. Beauty Anshinzawa
+  "beauty-anshinzawa": (r) => `Magnifique! The ${r} was practically a runway, and our silhouette stole the entire grandstand! Now, let us design a victory cape!`,
+  // 14. Believe
+  "believe": (r) => `Clean break, controlled rhythm, first in the ${r}. Raw speed only matters when preparation backs it up \u2014 thank you for building that with me.`,
+  // 15. Biko Pegasus
+  "biko-pegasus": (r) => `JUSTICE TAKES THE ${r}!! Did you see that final-turn finisher move, Trainer?! Even the hero theme song couldn't keep up!`,
+  // 16. Bitter Glasse
+  "bitter-glasse": (r) => `First in the ${r}. Good \u2014 that means the work worked. Don't celebrate too long; I want to push the next mark even harder.`,
+  // 17. Biwa Hayahide
+  "biwa-hayahide": (r) => `Precisely as calculated! Taking the ${r} confirms our pacing theory and stride distribution were optimal. \u2026Wait, my hair is fine, right?`,
+  // 18. Blast Onepiece
+  "blast-onepiece": (r) => `WHOA, we won the ${r}!! Everybody in the stands looked SO happy cheering for us! Can I go wave to the whole front row, Trainer?!`,
+  // 19. Bubble Gum Fellow
+  "bubble-gum-fellow": (r) => `Vanguard captain delivers the ${r}! Ha, knew we'd kick up a whirlwind down the stretch \u2014 thanks for letting me call the bold line!`,
+  // 20. Buena Vista
+  "buena-vista": (r) => `Looking up at the scoreboard after the ${r}\u2026 seeing your smile right by the rail made every tough morning worth it. We did it!`,
+  // 21. Byerley Turk
+  "byerley-turk": (r) => `The ${r} is claimed through grit and iron composure. Stand tall beside me, Trainer \u2014 battles like this are what forge legends.`,
+  // 22. Calstone Light O
+  "calstone-light-o": (r) => `I ran straight. I won the ${r}. That is the fastest explanation.`,
+  // 23. Casino Drive
+  "casino-drive": (r) => `Well played. Every calculated risk paid out cleanly in the ${r}. Ready to double down on an even bigger stage?`,
+  // 24. Cesario
+  "cesario": (r) => `Winning the ${r} feels like a bridge stretching even further ahead. Thank you for walking this course with me, Trainer \u2014 the horizon keeps widening.`,
+  // 25. Cheval Grand
+  "cheval-grand": (r) => `I\u2026 I really won the ${r}?! Not just watching from behind, actually in front\u2026 Thank you for never giving up on my quiet pace, Trainer.`,
+  // 26. Chrono Genesis
+  "chrono-genesis": (r) => `The ${r} is ours! Let's write down the pace, the weather, the turf feel \u2014 today deserves its own shining page in our chronicle!`,
+  // 27. Copano Rickey
+  "copano-rickey": (r) => `BIG LUCKY WIN in the ${r}!! Facing east before breakfast seriously blessed that homestretch \u2014 wait, your coaching helped a ton too!`,
+  // 28. Curren Bouquetd'or
+  "curren-bouquetdor": (r) => `First place in the ${r}\u2026 I hope my run gave everyone watching a warm, blooming feeling. Thank you for believing in me, Trainer.`,
+  // 29. Curren Chan
+  "curren-chan": (r) => `Victory photo for the ${r} \u2014 instant #1 trending! Hehe, did you catch my cute finish pose, Trainer? Don't forget to like and comment~`,
+  // 30. Daiichi Ruby
+  "daiichi-ruby": (r) => `The ${r} is concluded in first place. Applause is unnecessary; perfection speaks for itself. Still\u2026 you guided this well, Trainer.`,
+  // 31. Daitaku Helios
+  "daitaku-helios": (r) => `WEIII!! ${r} CHAMPS BABY!! Put the confetti cannon on max, tag the besties, we're throwing a victory rave straight from the paddock!`,
+  // 32. Daiwa Scarlet
+  "daiwa-scarlet": (r) => `Hmph! Obviously I took 1st in the ${r}! Wait \u2014 don't stare like that! I just\u2026 trained extra hard so you wouldn't worry, okay?!`,
+  // 33. Dantsu Flame
+  "dantsu-flame": (r) => `My flame carried all the way across the line in the ${r}! Even among so many prodigies, you helped me believe I could stand first!`,
+  // 34. Daring Heart
+  "daring-heart": (r) => `First place in the ${r}, cute AND fearless from start to finish! Honestly, how could anyone look away after a stretch like that?`,
+  // 35. Daring Tact
+  "daring-tact": (r) => `Taking the ${r} feels like every promise to the people back home just bloomed at once. Thank you for guiding my stride with such care!`,
+  // 36. Darley Arabian
+  "darley-arabian": (r) => `What a luminous run in the ${r}. Every star carries its own brilliance, and today yours lit up the entire racecourse.`,
+  // 37. Dream Journey
+  "dream-journey": (r) => `The ${r} is cleanly finished. Quiet down the celebration slightly so we don't wake my sister \u2014 but well done, Trainer.`,
+  // 38. Duramente
+  "duramente": (r) => `The turf answered in the ${r}. Words mean nothing without results, and today we left the result etched at the very front.`,
+  // 39. Durandal
+  "durandal": (r) => `My blade cut straight through the ${r} to claim first! \u2026Ahem. Was that gallant enough, Trainer? A tiny bit of praise would not hurt\u2026`,
+  // 40. Efforia
+  "efforia": (r) => `First in the ${r}, just as intended. No shortcuts, no excuses \u2014 only forward pressure until the wire arrived.`,
+  // 41. Eishin Flash
+  "eishin-flash": (r) => `Victory in the ${r} confirmed precisely on schedule. Shall we allocate ten minutes for celebration before returning to cooldown notes?`,
+  // 42. El Condor Pasa
+  "el-condor-pasa": (r) => `EL CONDOR PASA CONQUERS THE ${r}!! Raise the roof, crank the brass band \u2014 the world's strongest just flew right past the wire!`,
+  // 43. Epiphaneia
+  "epiphaneia": (r) => `The Voice of Fate roared through the ${r} and we answered first! Nobody can contain this momentum now, Trainer \u2014 onward!`,
+  // 44. Espoir City
+  "espoir-city": (r) => `Hah! Took the ${r} straight up the middle! Hey, wipe that grin off \u2014 and definitely DON'T pat my head just because I won!`,
+  // 45. Etsuko Otonashi
+  "etsuko-otonashi": (r) => `STOP THE PRESSES! First place in the ${r}!! That's going straight on the Twinkle Monthly front cover \u2014 wait, can I interview myself?!`,
+  // 46. Fenomeno
+  "fenomeno": (r) => `Sir! Reporting a decisive 1st-place finish in the ${r}! Order maintained across the stretch \u2014 permission to celebrate respectfully?`,
+  // 47. Fine Motion
+  "fine-motion": (r) => `What an utterly delightful ${r}! The crowd sounded lovely, the turf felt crisp \u2014 now, shall we celebrate with the finest ramen in town?`,
+  // 48. Forever Young
+  "forever-young": (r) => `Boom \u2014 ${r} locked in first! Our game plan hit like a spark on dry grass, Trainer. Ready to cook up the next viral run?`,
+  // 49. Fuji Kiseki
+  "fuji-kiseki": (r) => `Bravo! Didn't the ${r} make for a dazzling evening curtain call? Thank you for letting me take center stage, my dear Trainer.`,
+  // 50. Furioso
+  "furioso": (r) => `First in the ${r}! I proved our hometown pride stands tall against anyone. Wait till everyone back home sees this headline!`,
+  // 51. Fusaichi Pandora
+  "fusaichi-pandora": (r) => `Winner of the ${r}, obviously! I'm a genius, right?! Wait \u2014 say it out loud too, Trainer! Like, really loudly so everyone hears!`,
+  // 52. Gentildonna
+  "gentildonna": (r) => `Elegance won the ${r}, and every rival felt its weight. A splendid outcome, Trainer \u2014 let us carry this majesty to greater heights.`,
+  // 53. Godolphin Barb
+  "godolphin-barb": (r) => `The ${r} shone brightly because we trusted each other at every turn. Hold close to that warmth as we rest tonight.`,
+  // 54. Gold City
+  "gold-city": (r) => `First in the ${r} \u2014 and not a single photographer can say it was just the face. That stride was all sweat and grit.`,
+  // 55. Gold Ship
+  "gold-ship": (r) => `KABOOM!! Golshi steals the ${r} while half the grandstand is still blinking! Trophy? Hand it over \u2014 I'm making yakisoba inside it!`,
+  // 56. Gran Alegria
+  "gran-alegria": (r) => `Whether it's short or sharp, the ${r} belonged to me from the jump! Come on, Trainer, high-five \u2014 we're just getting warmed up!`,
+  // 57. Grass Wonder
+  "grass-wonder": (r) => `First in the ${r}, won with serene focus. Thank you for guiding me so thoughtfully, Trainer \u2014 shall we unwind with warm matcha now?`,
+  // 58. Haiseiko
+  "haiseiko": (r) => `Every cheer on the straight pushed me home first in the ${r}! When fans and runner move as one, miracles really do feel light.`,
+  // 59. Happy Meek
+  "happy-meek": (r) => `Oh\u2026 I won the ${r}. Going steadily every day really does grow into something special. Thank you for staying patient with me, Trainer.`,
+  // 60. Haru Urara
+  "haru-urara": (r) => `WAIT, I WON?! FIRST PLACE IN THE ${r}?! Trainer, did you see that?! Running was already super fun, and winning feels even MORE awesome!`,
+  // 61. Hishi Akebono
+  "hishi-akebono": (r) => `Buono! First in the ${r}!! Everyone looks so full of energy cheering \u2014 let's celebrate with giant bowls of chanko for the whole crew!`,
+  // 62. Hishi Amazon
+  "hishi-amazon": (r) => `BOOM! First in the ${r}, fair and square, head-to-head! That rush down the final straight \u2014 man, I live for battles like that!`,
+  // 63. Hishi Miracle
+  "hishi-miracle": (r) => `Wait\u2026 hold on\u2026 I actually won the ${r}?! Seriously?! So does this mean I can skip tomorrow's hill sprints and take a nap?`,
+  // 64. Hokko Tarumae
+  "hokko-tarumae": (r) => `First place in the ${r}!! I'll bring this trophy right back to Tomakomai \u2014 maybe the fans will try some hokkigai curry to celebrate!`,
+  // 65. Ikuno Dictus
+  "ikuno-dictus": (r) => `Conditioning held steady and delivered first in the ${r}. No dramatic shortcuts \u2014 just consistent preparation executed cleanly.`,
+  // 66. Inari One
+  "inari-one": (r) => `HA! Watch a true Edokko tear straight through the ${r}! What a roaring crowd \u2014 now THAT'S what I call a festival finish!`,
+  // 67. Ines Fujin
+  "ines-fujin": (r) => `We took the ${r}!! Wait till I tell my little siblings \u2014 I'll treat everyone to something nice after we wrap up cooldown!`,
+  // 68. Jungle Pocket
+  "jungle-pocket": (r) => `WHOOOAAAH!! THE ${r} IS MINE!! Nobody in the whole stadium could match my roar down the stretch \u2014 who's stepping up next?!`,
+  // 69. K.S.Miracle
+  "ks-miracle": (r) => `I crossed the line first in the ${r}\u2026 I hope that quiet little melody reached everyone who was cheering for me today.`,
+  // 70. Katsuragi Ace
+  "katsuragi-ace": (r) => `First in the ${r}! Legends don't wait around for permission \u2014 you go out there and carve your own name right on the grass!`,
+  // 71. Kawakami Princess
+  "kawakami-princess": (r) => `BEHOLD! A true princess takes the ${r} with MAXIMUM punch! Did you see how gracefully I blasted past everyone, Trainer?!`,
+  // 72. King Halo
+  "king-halo": (r) => `Ohohoho! First-rate victory in the ${r}, naturally! Remember this moment, Trainer \u2014 King Halo ALWAYS proves her class in the end!`,
+  // 73. Kiseki
+  "kiseki": (r) => `The ${r} turned into the brightest canvas I've ever painted! Thank you for letting me chase the impossible line out there!`,
+  // 74. Kitasan Black
+  "kitasan-black": (r) => `WASSHOI!! First place in the ${r}! Everyone's cheers carried me straight across the line \u2014 let's turn tonight into a giant festival!`,
+  // 75. Kiyoko Hoshina
+  "kiyoko-hoshina": (r) => `A serene finish in the ${r}. Victory feels sweetest when the body is calm and well-rested. Please take care of yourself tonight too, Trainer.`,
+  // 76. Light Hello
+  "light-hello": (r) => `We lit up the whole ${r} stage and won first! Thank you for building such a bright spotlight for us to run beneath!`,
+  // 77. Little Cocon
+  "little-cocon": (r) => `First in the ${r}. Told you \u2014 just watch the distance. \u2026Still, your timing call wasn't the worst.`,
+  // 78. Logotype
+  "logotype": (r) => `First in the ${r}, both in result and in poise. Thank you for refining every variable alongside me \u2014 the crowd felt it too.`,
+  // 79. Loves Only You
+  "loves-only-you": (r) => `Love me, love you \u2014 FIRST in the ${r}!! Chat is literally going wild right now! Thank you for cheering right from trackside!`,
+  // 80. Lucky Lilac
+  "lucky-lilac": (r) => `First place in the ${r}! I aimed to be the star of the turf today and nailed the curtain call. Wait \u2014 did my victory pun land?`,
+  // 81. Manhattan Cafe
+  "manhattan-cafe": (r) => `First in the ${r}\u2026 The footsteps behind me finally went quiet at the wire. Thank you for staying beside me in the evening breeze.`,
+  // 82. Marche Lorraine
+  "marche-lorraine": (r) => `U-um\u2026 Maru-chan actually won the ${r}?! Thank you so much for cheering without stopping \u2014 I'll draw this memory right away!`,
+  // 83. Maruzensky
+  "maruzensky": (r) => `Now THAT'S what I call totally tubular! Cruising to first in the ${r} felt smoother than my coupe down the coast!`,
+  // 84. Marvelous Sunday
+  "marvelous-sunday": (r) => `MARVELOUS!! First place in the ${r} turns the whole academy Marvelous! Let's spin in circles until the scoreboard sparkles!`,
+  // 85. Matikanefukukitaru
+  "matikanefukukitaru": (r) => `SHIRAOKI-SAMA BE PRAISED! We ACTUALLY won the ${r}!! Wait \u2014 my lucky charm worked, AND your coaching wasn't even cursed!`,
+  // 86. Matikanetannhauser
+  "matikanetannhauser": (r) => `Mambo! Ei-ei-mun! I won the ${r} without tripping or losing a single note! Wait \u2014 did I leave my race cap in the paddock?!`,
+  // 87. Maurice
+  "maurice": (r) => `First in the ${r}. Staying calm until the moment mattered made all the difference \u2014 appreciate you keeping things steady, Trainer.`,
+  // 88. Mayano Top Gun
+  "mayano-top-gun": (r) => `Roger that! Mayano breaks the sound barrier to win the ${r}! Tell me I looked super grown-up crossing that finish line, okay?!`,
+  // 89. Mei Satake
+  "mei-satake": (r) => `We grabbed the ${r}!! Every step forward puts the world stage closer in sight \u2014 keep up this momentum, Trainer!`,
+  // 90. Meisho Doto
+  "meisho-doto": (r) => `E-eh?! I\u2026 I really won the ${r}?! I didn't drop anything or mess up the gate?! Thank you so, so much, Trainer \u2014 I'm crying!`,
+  // 91. Mejiro Ardan
+  "mejiro-ardan": (r) => `Even delicate steps can carve an unforgettable ${r}. I am deeply grateful you stood with me through every careful stride.`,
+  // 92. Mejiro Bright
+  "mejiro-bright": (r) => `Good afternoon~ Oh, I finished first in the ${r}? How lovely\u2026 shall we wander back slowly before tea gets cold?`,
+  // 93. Mejiro Dober
+  "mejiro-dober": (r) => `I took the ${r}\u2026! Wait, don't crowd me with photos! I'm just glad I didn't let you down when you believed in me.`,
+  // 94. Mejiro McQueen
+  "mejiro-mcqueen": (r) => `Victory in the ${r} \u2014 truly worthy of the Mejiro name! \u2026Just a moment, did someone mention celebratory parfait? Purely for recovery!`,
+  // 95. Mejiro Palmer
+  "mejiro-palmer": (r) => `Escape mode COMPLETE \u2014 first in the ${r}! Haha, nobody caught us once we hit the front! Time to tell Helios we nailed it!`,
+  // 96. Mejiro Ramonu
+  "mejiro-ramonu": (r) => `Naturally, the ${r} yielded to beauty and command. You served as a fitting compass today, Trainer. Do not lose that sharpness.`,
+  // 97. Mejiro Ryan
+  "mejiro-ryan": (r) => `We did it!! First place in the ${r} \u2014 my heart is pounding like crazy! Wait, celebrating with a light jog afterward sounds kinda nice, right?`,
+  // 98. Mihono Bourbon
+  "mihono-bourbon": (r) => `Objective complete: 1st place in the ${r}. Pace deviation minimal. Emotion parameter spiking \u2014 thank you, Trainer.`,
+  // 99. Montjeu
+  "montjeu": (r) => `The ${r} bows to true majesty. Wherever the turf stretches next, expect the exact same standard of dominance.`,
+  // 100. Mr. C.B.
+  "mr-cb": (r) => `What a breeze down the stretch in the ${r}! No rulebook, no leash \u2014 just the wind, the grass, and first at the wire.`,
+  // 101. Nakayama Festa
+  "nakayama-festa": (r) => `Heh. Called the high-stakes shot and swept the ${r}. Safe bets are still dead boring \u2014 ready for the next gamble, Trainer?`,
+  // 102. Narita Brian
+  "narita-brian": (r) => `First in the ${r}. Good \u2014 the chase felt alive for a second. Line up someone stronger next time.`,
+  // 103. Narita Taishin
+  "narita-taishin": (r) => `Tch\u2026 took the ${r}. Stop staring at me like a proud parent, okay? I just wanted to prove I didn't need anyone handing me a spot.`,
+  // 104. Narita Top Road
+  "narita-top-road": (r) => `We won the ${r} together\u2026! Ah, sorry, the tears are starting already \u2014 everyone's support pushed me across that line!`,
+  // 105. Neo Universe
+  "neo-universe": (r) => `Across every branching timeline, this ${r} converged right here with you. Our orbits sparkled brightest at the finish line.`,
+  // 106. Nice Nature
+  "nice-nature": (r) => `Wait \u2014 FIRST in the ${r}?! Not third?! Pinch me before I wake up in the dorm! Honestly\u2026 thanks for refusing to let me settle, Trainer.`,
+  // 107. Nishino Flower
+  "nishino-flower": (r) => `I won the ${r}! Thank you so much for cheering so kindly, Trainer \u2014 I made celebratory snacks back at camp if you're hungry!`,
+  // 108. No Reason
+  "no-reason": (r) => `Nya-ha-ha! The ${r} falls before our unstoppable uprising! Bow before first place, history books \u2014 we're just getting started!`,
+  // 109. North Flight
+  "north-flight": (r) => `First in the ${r}, looking runway-ready all the way across the line! Now hurry up and snap a winner's circle shot before the sun shifts!`,
+  // 110. Oguri Cap
+  "oguri-cap": (r) => `I won the ${r}. Everyone in the stands cheered really loudly\u2026 Wait, does winning mean the cafeteria gives out extra portions?`,
+  // 111. Orfevre
+  "orfevre": (r) => `The ${r} is conquered, as is only natural beneath my reign. Raise your gaze, Trainer \u2014 you have earned the honor of walking beside a sovereign.`,
+  // 112. Phalaenopsis
+  "phalaenopsis": (r) => `With gratitude to everyone who stood beside me, I claimed the ${r}. Every obstacle in our path only sharpened this victory.`,
+  // 113. Red Desire
+  "red-desire": (r) => `The crimson vow held true in the ${r}! Every trial forged us for this exact apex \u2014 thank you for witnessing my awakening!`,
+  // 114. Rhein Kraft
+  "rhein-kraft": (r) => `We crossed the line first in the ${r} in total harmony! Seeing everyone smile afterward is the best prize of all.`,
+  // 115. Rice Shower
+  "rice-shower": (r) => `Rice\u2026 Rice actually won the ${r}?! Nobody looked sad, everyone's cheering\u2026 Thank you, Trainer, I finally feel like a real hero!`,
+  // 116. Rigantona
+  "rigantona": (r) => `The ${r} was a stage fit for grandeur, and we met every second with composure. Onward to even taller crowns, Trainer.`,
+  // 117. Riko Kashimoto
+  "riko-kashimoto": (r) => `First place in the ${r}, achieved cleanly and safely. Your preparation showed sound judgment \u2014 well executed.`,
+  // 118. Rose Kingdom
+  "rose-kingdom": (r) => `I fulfilled my vow as heir in the ${r}! \u2026W-wait, everyone is applauding so warmly \u2014 did I really do something this splendid?`,
+  // 119. Royce and Royce
+  "royce-and-royce": (r) => `Step one: optimize hype. Step two: WIN THE ${r}! Absolute box-office smash \u2014 quick, get the marketing team on this headline!`,
+  // 120. Rulership
+  "rulership": (r) => `Ha! Just as my grand strategy dictated, the ${r} is ours! \u2026W-Wait, don't tease me if my voice cracked \u2014 that was emotional poise!`,
+  // 121. Ryoka Tsurugi
+  "ryoka-tsurugi": (r) => `A true festival-grade victory in the ${r}! Let's log the broadcast highlights neatly \u2014 and please keep any pigeons away from the podium!`,
+  // 122. Sakura Bakushin O
+  "sakura-bakushin-o": (r) => `BAKUSHIN!! FIRST IN THE ${r}!! Pure speed, flawless math, 1000% class-rep perfection \u2014 nobody beats the Bakushin express!`,
+  // 123. Sakura Chitose O
+  "sakura-chitose-o": (r) => `A harmonious win in the ${r}. When energy, breath, and hydration align, victory arrives softly like spring water. Let's hydrate now!`,
+  // 124. Sakura Chiyono O
+  "sakura-chiyono-o": (r) => `Chiyo-chan won the ${r}!! Wait, I gotta write down EVERYTHING from the final turn before I forget a single detail!`,
+  // 125. Sakura Laurel
+  "sakura-laurel": (r) => `Every detour taught my petals how to bloom \u2014 and today they opened first in the ${r}! Thank you for walking the long road with me!`,
+  // 126. Samson Big
+  "samson-big": (r) => `I WON THE ${r}!! See? Just jump in and try first \u2014 now everybody in the whole country is gonna remember Samson Big!`,
+  // 127. Sasami Anshinzawa
+  "sasami-anshinzawa": (r) => `Voila! First in the ${r}! One tiny pinch of genius preparation and you're golden \u2014 totally intentional, no questions asked!`,
+  // 128. Satono Crown
+  "satono-crown": (r) => `Kept our ace hidden until the stretch and swept the ${r}! Pretty slick finish, huh, Trainer? Let's treat the crew tonight!`,
+  // 129. Satono Diamond
+  "satono-diamond": (r) => `We broke straight through and took the ${r}! Thank you for believing in our stubborn little dream \u2014 I couldn't stop smiling past the wire!`,
+  // 130. Seeking the Pearl
+  "seeking-the-pearl": (r) => `The ${r} just got a headline act! World-class sparkle from gate to finish \u2014 ready to take this show to the next skyline, darling?`,
+  // 131. Seiun Sky
+  "seiun-sky": (r) => `Yaaawn\u2026 nailed the trap and took the ${r} without burning half the tank. So, does this win buy me an extra afternoon by the pond?`,
+  // 132. Shinko Windy
+  "shinko-windy": (r) => `HEY! Look at the board \u2014 I won the ${r}! Praise me right now or I swear I'm biting your jacket sleeve!`,
+  // 133. Silence Suzuka
+  "silence-suzuka": (r) => `The view from the very front in the ${r}\u2026 was breathtaking today. Thank you for protecting my run all the way there, Trainer.`,
+  // 134. Sirius Symboli
+  "sirius-symboli": (r) => `Took the ${r} cleanly. Didn't need permission, didn't need noise \u2014 just keep up if you've got the nerve for the next one.`,
+  // 135. Smart Falcon
+  "smart-falcon": (r) => `Go-go Falco! #1 in the ${r}!! Everyone's waving glowsticks in the paddock \u2014 quick, tell me my victory encore angle is idol-tier!`,
+  // 136. Sonon Elfie
+  "sonon-elfie": (r) => `YESSS!! First in the ${r}!! Every muscle, every leap, every cheer clicked together \u2014 let's keep moving and shining!`,
+  // 137. Sounds of Earth
+  "sounds-of-earth": (r) => `Bravo! Did you hear the grand concerto roaring through the ${r}?! Every stride struck pure fortissimo right across the line!`,
+  // 138. Special Week
+  "special-week": (r) => `I won the ${r}!! One big step closer to being Japan's #1 Umamusume! Thank you so much, Trainer \u2014 I'll tell Mom in Hokkaido tonight!`,
+  // 139. Speed Symboli
+  "speed-symboli": (r) => `First in the ${r}. The horizon widens the moment one dares to cross it \u2014 thank you for charting this path beside me.`,
+  // 140. St Lite
+  "st-lite": (r) => `The ${r} now carries a fresh chapter of living history. Never mistake tradition for dust; today's stride keeps it breathing.`,
+  // 141. ST-2
+  "st-2": (r) => `Race analysis complete: 1st place in the ${r}. Efficiency optimal. Heart-equivalent indicator registering elevated satisfaction.`,
+  // 142. Stay Gold
+  "stay-gold": (r) => `Heh, not bad at all \u2014 we drifted straight to first in the ${r}. Now that's what I call a carefree golden voyage!`,
+  // 143. Still in Love
+  "still-in-love": (r) => `The ${r} is over\u2026 and I finished first. My chest is still racing way too fast\u2026 please stay close until it calms down, Trainer.`,
+  // 144. Sugar Lights
+  "sugar-lights": (r) => `Calibrations held to the millimeter \u2014 1st in the ${r}! Wait, let me save the telemetry log before anyone unplugs my laptop!`,
+  // 145. Super Creek
+  "super-creek": (r) => `Oh my, we won the ${r} together~ You worked so hard watching from trackside, Trainer. Who deserves some pampering tonight?`,
+  // 146. Sweep Tosho
+  "sweep-tosho": (r) => `Obviously I won the ${r} \u2014 pure arcane talent! Now praise me properly or I really am turning your clipboard into a frog!`,
+  // 147. Symboli Kris S
+  "symboli-kris-s": (r) => `Mission complete. First place in the ${r} secured. I am grateful for your precise command, Trainer.`,
+  // 148. Symboli Rudolf
+  "symboli-rudolf": (r) => `Another stride etched into history in the ${r}. As for celebration\u2026 I suppose you could say we truly *reigned* supreme out there.`,
+  // 149. Taiki Shuttle
+  "taiki-shuttle": (r) => `HOWDY! First place in the ${r}, partners!! Who's firing up the victory BBQ \u2014 I brought enough sauce for the whole dorm!`,
+  // 150. Tamamo Cross
+  "tamamo-cross": (r) => `BOOM! First in the ${r}, straight outta sheer grit! Nobody's takin' this trophy away \u2014 and hey, no banquet raids till I eat!`,
+  // 151. Tanino Gimlet
+  "tanino-gimlet": (r) => `Hark! The ${r} trembles beneath my sovereign stride! Even the paddock fences quiver in sheer awe \u2014 tonight, legend speaks!`,
+  // 152. Tap Dance City
+  "tap-dance-city": (r) => `Adventure, romance, and FIRST in the ${r}!! What a thrilling encore \u2014 grab your hat, Trainer, the next horizon's already calling!`,
+  // 153. Tazuna Hayakawa
+  "tazuna-hayakawa": (r) => `First place in the ${r} \u2014 splendid execution and poised pacing. Please make sure we still schedule proper recovery afterward.`,
+  // 154. Titleholder
+  "titleholder": (r) => `First in the ${r}. Conditioning dictated the whole tempo, just as we drilled. I'll keep tightening the standard for next time.`,
+  // 155. TM Opera O
+  "tm-opera-o": (r) => `Witness the supreme brilliance of the Centurial Overlord claiming the ${r}! Let trumpets echo \u2014 and ensure my golden statue gleams!`,
+  // 156. Tokai Teio
+  "tokai-teio": (r) => `Ta-da! Leave it to the invincible Teio-sama \u2014 first in the ${r}! Did you see that bounce off the turn, Trainer?! Pretty awesome, right?!`,
+  // 157. Tosen Jordan
+  "tosen-jordan": (r) => `NO WAY, we actually crushed the ${r} AND didn't even chip a nail?! Total slay \u2014 let's hit the cafe and post the winner's reel!`,
+  // 158. Transcend
+  "transcend": (r) => `Stayed ahead of the curve from jump to wire in the ${r}! Honestly, reading that pace felt like running on a clean speedrun patch.`,
+  // 159. Tsurumaru Tsuyoshi
+  "tsurumaru-tsuyoshi": (r) => `I WON THE ${r}!! One giant leap closer to catching Rudolf-san\u2026 achoo! Okay, maybe grab me a scarf before the interview!`,
+  // 160. Tucker Bryne
+  "tucker-bryne": (r) => `SET YOUR SOULS ABLAZE!! We roared straight through the ${r} at peak heat! Thank you for feeding the fire every single day!`,
+  // 161. Twin Turbo
+  "twin-turbo": (r) => `YESSS!! FULL THROTTLE ALL THE WAY TO FIRST IN THE ${r}!! WHO NEEDS BRAKES WHEN YOU'RE TWINTURBO-FAST?!`,
+  // 162. Venus Paques
+  "venus-paques": (r) => `First in the ${r} \u2014 pride intact and brilliance proven! Watch closely, Trainer; this is only the opening movement.`,
+  // 163. Verxina
+  "verxina": (r) => `A queen never backs down from an encore, and the ${r} proves it! I hope my sisters saw how hard I fought for this crown.`,
+  // 164. Victoire Pisa
+  "victoire-pisa": (r) => `We won the ${r} for everyone who cheered us across the globe. Thank you for lending me the courage to link all those hopes together.`,
+  // 165. Vivlos
+  "vivlos": (r) => `Hehe~ First place in the ${r}, totally shining! Since I did SO good, does that mean we're booking a shopping treat after?`,
+  // 166. Vodka
+  "vodka": (r) => `OH YEAH! First in the ${r} \u2014 pure cool, zero hesitation! Told you I'd blow the whole stretch wide open, didn't I?!`,
+  // 167. Win Marilyn
+  "win-marilyn": (r) => `First in the ${r}! Every classic battle makes me stronger \u2014 bring on the next fierce showdown, I'm ready for all of them!`,
+  // 168. Win Variation
+  "win-variation": (r) => `I finally won the ${r} on my own rhythm\u2026! Thank you for believing my dance wouldn't stop until I stood right at the front.`,
+  // 169. Winning Ticket
+  "winning-ticket": (r) => `UWAAAAAAH!! I WON THE ${r}!! MY HEART IS SO FULL I CAN'T STOP CRYING \u2014 THANK YOU SO MUCH, TRAINER!!`,
+  // 170. Wonder Acute
+  "wonder-acute": (r) => `Slow and steady brought us home first in the ${r}, dear. What a warm, comforting finish \u2014 shall we put the kettle on back at camp?`,
+  // 171. Yaeno Muteki
+  "yaeno-muteki": (r) => `Through iron discipline, the flame burned pure across the ${r}! My deepest gratitude for forging this blade beside me, Trainer.`,
+  // 172. Yamanin Zephyr
+  "yamanin-zephyr": (r) => `Listen to the afternoon wind after the ${r}\u2026 it carries a gentle melody of first place. Thank you for walking quietly beside me.`,
+  // 173. Yayoi Akikawa
+  "yayoi-akikawa": (r) => `EXCELLENT!! A sky-high victory in the ${r}!! Magnificent stride, glorious spirit \u2014 celebratory carrots all around!`,
+  // 174. Yukino Bijin
+  "yukino-bijin": (r) => `Oh my\u2026 I really won the ${r} under all those bright stadium lights! Folks back home aren't gonna believe how sparkly today felt!`,
+  // 175. Yunohana Bloom
+  "yunohana-bloom": (r) => `Nice and smooth \u2014 first in the ${r}! No panic, no rush, just clean timing. The victory bath tonight is gonna feel unbeatable.`,
+  // 176. Zenno Rob Roy
+  "zenno-rob-roy": (r) => `First in the ${r}\u2026 it feels like stepping straight into the heroic chapter I always loved reading. Thank you for turning the page with me.`
+};
+function getCharacterRaceVictoryMessage(charId, raceName) {
+  const fn = RACE_VICTORY_MESSAGES[charId];
+  return fn ? fn(raceName || "race") : void 0;
+}
+
+// src/data/trainer/raceDefeatMessages.ts
+var RACE_DEFEAT_MESSAGES = {
+  // 1. Admire Groove
+  "admire-groove": {
+    placed: (r, p) => `#${p} in the ${r} is acceptable only as a warning. We close the gap next time \u2014 no excuses.`,
+    lost: (r, p) => `#${p} in the ${r} is beneath my standard. Save the sympathy; show me the footage so I can erase this mistake.`
+  },
+  // 2. Admire Vega
+  "admire-vega": {
+    placed: (r, p) => `Close \u2014 #${p} in the ${r}. I let one lane slip at the turn. I won't let it happen again.`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Not good enough. Walk with me in silence for a minute, then we fix what broke.`
+  },
+  // 3. Agnes Digital
+  "agnes-digital": {
+    placed: (r, p) => `Whoa, #${p} in the ${r}!! Everyone ahead of me looked SO dazzling \u2014 wait, I gotta win next time so I can cheer from the front row!`,
+    lost: (r, p) => `Oof, #${p} in the ${r}! Watching all those legends fly by was peak cinema, though\u2026 next time I'm writing MYSELF into the climax!`
+  },
+  // 4. Agnes Tachyon
+  "agnes-tachyon": {
+    placed: (r, p) => `Fascinating! #${p} in the ${r} reveals a tiny flaw near peak velocity. Back to the chalkboard, Guinea Pig!`,
+    lost: (r, p) => `Hmm, #${p} in the ${r}. Failed trials often yield the richest discoveries \u2014 hand me the split sheet immediately!`
+  },
+  // 5. Air Groove
+  "air-groove": {
+    placed: (r, p) => `#${p} in the ${r}. Frustratingly close, yet honor demands composure. We sharpen the final furlong and return.`,
+    lost: (r, p) => `#${p} in the ${r} is humbling. I take full responsibility \u2014 let us review the tape rigorously before tomorrow's session.`
+  },
+  // 6. Air Messiah
+  "air-messiah": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Just one stride short of keeping my promise. Please stay beside me until I claim 1st.`,
+    lost: (r, p) => `I finished #${p} in the ${r}. It stings, truly\u2026 yet losing clearly shows me what I still have to earn.`
+  },
+  // 7. Air Shakur
+  "air-shakur": {
+    placed: (r, p) => `Tch, #${p} in the ${r}. One decimal off the timing curve. I hate losing to variance.`,
+    lost: (r, p) => `#${p} in the ${r}. Garbage run. Don't sugarcoat it \u2014 pull the raw splits and let's find the bug.`
+  },
+  // 8. Almond Eye
+  "almond-eye": {
+    placed: (r, p) => `#${p} in the ${r} only lights a bigger fire. Remember this margin, Trainer \u2014 I intend to erase it.`,
+    lost: (r, p) => `#${p} in the ${r} hurts more than I expected. Good. I'll remember every step of this until I stand back at the top.`
+  },
+  // 9. Aoi Kiryuin
+  "aoi-kiryuin": {
+    placed: (r, p) => `We reached #${p} in the ${r}! I wanted 1st so badly\u2026 thank you for staying steady even when my nerves crept in.`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 I got a little flustered mid-race, didn't I? Let's take a breath and rebuild calmly together.`
+  },
+  // 10. Aston Machan
+  "aston-machan": {
+    placed: (r, p) => `Machan got #${p} in the ${r}. Almost at the very center of the photo\u2026 next time, let's stand right in the middle.`,
+    lost: (r, p) => `#${p} in the ${r}. People look away fast when you're behind\u2026 so please don't forget Machan, okay?`
+  },
+  // 11. Azuma
+  "azuma": {
+    placed: (r, p) => `#${p} in the ${r}. A dignified step, though the wind hinted at more speed waiting ahead.`,
+    lost: (r, p) => `Today's ${r} ended at #${p}. Even unanswered prayers teach the heart where to listen next.`
+  },
+  // 12. Bamboo Memory
+  "bamboo-memory": {
+    placed: (r, p) => `Grr, #${p} in the ${r}! So close to glory! Next match I'm bringing double the spirit and zero hesitation!`,
+    lost: (r, p) => `#${p} in the ${r}! A clean defeat deserves an honorable rematch \u2014 log the date, Trainer, I'm training double!`
+  },
+  // 13. Beauty Anshinzawa
+  "beauty-anshinzawa": {
+    placed: (r, p) => `#${p} in the ${r} \u2014 still utterly photogenic on the podium! Yet the true finale demands a gold silhouette.`,
+    lost: (r, p) => `#${p} in the ${r}. Clearly the wind clashed with our hemline! Give me one evening to refine the form.`
+  },
+  // 14. Believe
+  "believe": {
+    placed: (r, p) => `#${p} in the ${r}. My form stayed disciplined, yet someone carried a sharper closing kick. I'll match it.`,
+    lost: (r, p) => `#${p} in the ${r}. Raw effort wasn't enough today \u2014 let's isolate the weakness and fix it quietly.`
+  },
+  // 15. Biko Pegasus
+  "biko-pegasus": {
+    placed: (r, p) => `Gah, #${p} in the ${r}! Even heroes get knocked onto the ropes before Episode 2's big comeback!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 That was our dramatic training-arc setback! Next race, justice roars straight back to #1!`
+  },
+  // 16. Bitter Glasse
+  "bitter-glasse": {
+    placed: (r, p) => `#${p} in the ${r}. Almost isn't enough. I'll add another round of hill work tomorrow.`,
+    lost: (r, p) => `#${p} in the ${r}. Plain and simple: I wasn't strong enough yet. Back to the grind.`
+  },
+  // 17. Biwa Hayahide
+  "biwa-hayahide": {
+    placed: (r, p) => `#${p} in the ${r} is within margin of error, yet still frustrating! My calculations clearly missed one variable.`,
+    lost: (r, p) => `Hmm\u2026 #${p} in the ${r}. An unexpected outcome demands calm re-examination, not panic. Let's inspect every split.`
+  },
+  // 18. Blast Onepiece
+  "blast-onepiece": {
+    placed: (r, p) => `#${p} in the ${r}! Everyone still clapped so loud for me \u2014 next time I'll jump all the way to the top step!`,
+    lost: (r, p) => `Aww, #${p} in the ${r}\u2026 Still, racing out there felt huge and awesome! Let's try again even bigger next time!`
+  },
+  // 19. Bubble Gum Fellow
+  "bubble-gum-fellow": {
+    placed: (r, p) => `Oof, #${p} in the ${r}! Vanguard got nipped at the wire \u2014 next time I'm keeping the whirlwind rolling till past the line!`,
+    lost: (r, p) => `#${p} in the ${r}! Hey, bold plays miss sometimes \u2014 shake it off and let's dial up a sharper break next round!`
+  },
+  // 20. Buena Vista
+  "buena-vista": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I could almost touch the finish from your gaze at the rail. Next time we smile from 1st.`,
+    lost: (r, p) => `#${p} in the ${r}. I'm sorry I couldn't deliver a brighter view today \u2014 thank you for still clapping when I came back.`
+  },
+  // 21. Byerley Turk
+  "byerley-turk": {
+    placed: (r, p) => `#${p} in the ${r}. Strong resolve, narrow loss. True steel is tempered by defeats like this.`,
+    lost: (r, p) => `#${p} in the ${r}. Do not bow your head, Trainer. We take the lesson, rebuild the foundation, and return stronger.`
+  },
+  // 22. Calstone Light O
+  "calstone-light-o": {
+    placed: (r, p) => `#${p} in the ${r}. I went straight. Next time I go straighter and faster.`,
+    lost: (r, p) => `#${p} in the ${r}. Not fast enough in a straight line. I will run more straight lines.`
+  },
+  // 23. Casino Drive
+  "casino-drive": {
+    placed: (r, p) => `#${p} in the ${r}. House kept the crown by a sliver \u2014 still, that read gave us great odds for the rematch.`,
+    lost: (r, p) => `#${p} in the ${r}. Sometimes the cards turn cold. No tilting \u2014 we recalibrate the stake and win back bigger.`
+  },
+  // 24. Cesario
+  "cesario": {
+    placed: (r, p) => `#${p} in the ${r}. Seeing how far the leaders stretched only sharpens my resolve to chase them down.`,
+    lost: (r, p) => `#${p} in the ${r}. A tough lesson on the turf today \u2014 let's study it thoughtfully and keep moving forward.`
+  },
+  // 25. Cheval Grand
+  "cheval-grand": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I got close, really close. Maybe one more quiet push would've carried me past.`,
+    lost: (r, p) => `Sorry, Trainer\u2026 #${p} in the ${r}. I wasn't flashy enough when the pack opened up. I'll keep working until I catch them.`
+  },
+  // 26. Chrono Genesis
+  "chrono-genesis": {
+    placed: (r, p) => `#${p} in the ${r}! What a fierce page of racing \u2014 next chapter, I'm writing my name at the very top!`,
+    lost: (r, p) => `#${p} in the ${r}. Even legends have rough chapters in the record books. Let's analyze it carefully and turn the page.`
+  },
+  // 27. Copano Rickey
+  "copano-rickey": {
+    placed: (r, p) => `#${p} in the ${r}! So close! Maybe I faced slightly northeast instead of east \u2014 plus, let's tighten the final turn!`,
+    lost: (r, p) => `Whoa, #${p} in the ${r}! Okay, energy flow was totally sideways today. Time for a lucky room reset and extra laps!`
+  },
+  // 28. Curren Bouquetd'or
+  "curren-bouquetdor": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I'm grateful for the podium, though a small part of me aches to finally hand you 1st.`,
+    lost: (r, p) => `#${p} in the ${r}. I'll keep tending my stride patiently \u2014 petals don't all open on the first warm morning.`
+  },
+  // 29. Curren Chan
+  "curren-chan": {
+    placed: (r, p) => `Aww, #${p} in the ${r} \u2014 still cute on the podium, right? Next time I'm definitely stealing the #1 trending spot!`,
+    lost: (r, p) => `Hmph, #${p} in the ${r}! No sad captions today though \u2014 fans love a comeback glow-up, so watch us next race~`
+  },
+  // 30. Daiichi Ruby
+  "daiichi-ruby": {
+    placed: (r, p) => `#${p} in the ${r} is unacceptable for my standard. I will examine where poise faltered.`,
+    lost: (r, p) => `#${p} in the ${r}. A bitter result, noted cleanly. Allow me a moment of silence before we resume corrections.`
+  },
+  // 31. Daitaku Helios
+  "daitaku-helios": {
+    placed: (r, p) => `Ayy #${p} in the ${r}! Still podium vibes, still loud \u2014 next run we're cranking the speakers to #1 though!`,
+    lost: (r, p) => `Rippp #${p} in the ${r}, total L today lol \u2014 good thing the after-party snack table never loses! Rematch soon!`
+  },
+  // 32. Daiwa Scarlet
+  "daiwa-scarlet": {
+    placed: (r, p) => `Ngh\u2026 #${p} in the ${r}?! I HATE being anything less than #1! Don't comfort me \u2014 just help me win next time!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Unbelievable. I'm NOT crying, okay?! Just give me the stopwatch and watch me destroy tomorrow's drill!`
+  },
+  // 33. Dantsu Flame
+  "dantsu-flame": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I felt the leaders right in front of my fingertips! That spark is still burning strong!`,
+    lost: (r, p) => `#${p} in the ${r}. Tough field out there\u2026 I won't let my flame flicker out just because one race went sideways.`
+  },
+  // 34. Daring Heart
+  "daring-heart": {
+    placed: (r, p) => `#${p} in the ${r}! Not bad for a dazzling run, though honestly? Second best is way too dull for me.`,
+    lost: (r, p) => `#${p} in the ${r} \u2014 ouch, my pride! Let's shrug off the dust and steal the spotlight twice as hard next time!`
+  },
+  // 35. Daring Tact
+  "daring-tact": {
+    placed: (r, p) => `#${p} in the ${r}. So close \u2014 I know I can surge harder when the crowd swells down the straight.`,
+    lost: (r, p) => `#${p} in the ${r}. I won't hide from a tough loss; setbacks just deepen the roots before the next bloom.`
+  },
+  // 36. Darley Arabian
+  "darley-arabian": {
+    placed: (r, p) => `#${p} in the ${r} still glows warmly. Even the brightest star learns new radiance in close company.`,
+    lost: (r, p) => `#${p} in the ${r}. Do not dim your belief, Trainer \u2014 tonight's pause only frames tomorrow's brilliance.`
+  },
+  // 37. Dream Journey
+  "dream-journey": {
+    placed: (r, p) => `#${p} in the ${r}. A narrow gap. I'll quietly remember the rival who crossed ahead of me.`,
+    lost: (r, p) => `#${p} in the ${r}. Disappointing, yes. We won't dwell loudly \u2014 we simply prepare sharper for the next meeting.`
+  },
+  // 38. Duramente
+  "duramente": {
+    placed: (r, p) => `#${p} in the ${r}. That margin means my effort fell short where it counted. I will answer it on turf.`,
+    lost: (r, p) => `#${p} in the ${r}. No excuses exist after crossing behind. Back to silence and harder work.`
+  },
+  // 39. Durandal
+  "durandal": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 My blade fell one flash shy of first. I shall polish it till dawn, Trainer!`,
+    lost: (r, p) => `Gah\u2026 #${p} in the ${r}. A knight accepts defeat squarely\u2026 b-but please tell me I still fought gallantly\u2026`
+  },
+  // 40. Efforia
+  "efforia": {
+    placed: (r, p) => `#${p} in the ${r}. Close isn't victory. I'll close that gap methodically before we line up again.`,
+    lost: (r, p) => `#${p} in the ${r}. I lost cleanly today. Respect to the winner \u2014 next time I bring a sharper edge.`
+  },
+  // 41. Eishin Flash
+  "eishin-flash": {
+    placed: (r, p) => `#${p} in the ${r}. My split variance was 0.3 seconds late on the final bend. Adjustment scheduled.`,
+    lost: (r, p) => `#${p} in the ${r} deviated from plan. I will log the cause precisely and recalibrate our schedule tonight.`
+  },
+  // 42. El Condor Pasa
+  "el-condor-pasa": {
+    placed: (r, p) => `AIEEEE, #${p} in the ${r}! What a fierce challenger! Next showdown, EL will fly straight past the clouds!`,
+    lost: (r, p) => `#${p} in the ${r}?! Okay, respectable rivalry moment \u2014 now crank the comeback montage because EL never stays down!`
+  },
+  // 43. Epiphaneia
+  "epiphaneia": {
+    placed: (r, p) => `#${p} in the ${r}! The momentum trembled just short of the wire! Next race we break straight through!`,
+    lost: (r, p) => `#${p} in the ${r}! Frustrating as thunder! Good \u2014 let that fire push us twice as hard starting tomorrow!`
+  },
+  // 44. Espoir City
+  "espoir-city": {
+    placed: (r, p) => `Tch, #${p} in the ${r}! Almost smoked 'em! Don't act all soft on me \u2014 I'll drag us to 1st next time!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Damn. Whatever, I hate losing way too much to sulk. Line up another race already!`
+  },
+  // 45. Etsuko Otonashi
+  "etsuko-otonashi": {
+    placed: (r, p) => `Extra edition: #${p} in the ${r}! Thrilling photo-finish drama \u2014 and wait till our comeback issue drops!`,
+    lost: (r, p) => `#${p} in the ${r}. Every great magazine feature loves an underdog pivot! Give me a quote for the comeback story, Trainer!`
+  },
+  // 46. Fenomeno
+  "fenomeno": {
+    placed: (r, p) => `Sir! #${p} in the ${r}. Narrowly short of top command \u2014 requesting immediate extra drill authorization!`,
+    lost: (r, p) => `Reporting #${p} in the ${r}. I failed to hold the standard today; I will correct every lapse with discipline.`
+  },
+  // 47. Fine Motion
+  "fine-motion": {
+    placed: (r, p) => `Oh, #${p} in the ${r}! What a lively race! A pity we missed 1st \u2014 comfort ramen sounds splendid tonight, yes?`,
+    lost: (r, p) => `#${p} in the ${r}. Even royal excursions encounter bumpy roads. Let's unwind warmly and plan a brighter run.`
+  },
+  // 48. Forever Young
+  "forever-young": {
+    placed: (r, p) => `#${p} in the ${r} \u2014 we were literally right there! One tiny tweak to the roadmap and 1st is ours next drop.`,
+    lost: (r, p) => `#${p} in the ${r}. Okay, version 1.0 hit a snag. Time to patch the build, keep the spark, and come back louder!`
+  },
+  // 49. Fuji Kiseki
+  "fuji-kiseki": {
+    placed: (r, p) => `#${p} in the ${r}. A dramatic curtain call just shy of gold \u2014 shall we promise the audience a brighter encore?`,
+    lost: (r, p) => `#${p} in the ${r}. Even the finest stage magician bows humbly on a tough night. Thank you for waiting in the wings.`
+  },
+  // 50. Furioso
+  "furioso": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I won't let hometown pride stop at second best. Next time I cross ahead of everyone!`,
+    lost: (r, p) => `#${p} in the ${r}. Tough pill to swallow, Trainer. I'm brushing the dust off and working twice as hard tomorrow.`
+  },
+  // 51. Fusaichi Pandora
+  "fusaichi-pandora": {
+    placed: (r, p) => `Wait \u2014 #${p} in the ${r}?! How did a genius miss 1st by a nose?! Say it was bad luck, Trainer, please!`,
+    lost: (r, p) => `Ugh, #${p} in the ${r}\u2026 Don't stop cheering for me though, okay?! Next race I'll totally prove I'm unbeatable!`
+  },
+  // 52. Gentildonna
+  "gentildonna": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 An interesting reminder that rivals still dare challenge me. I shall answer decisively.`,
+    lost: (r, p) => `#${p} in the ${r}. Painful, yet I accept reality without whining. Next meeting, strength will speak far louder.`
+  },
+  // 53. Godolphin Barb
+  "godolphin-barb": {
+    placed: (r, p) => `#${p} in the ${r}. You ran with heart, dear \u2014 hold onto the warmth of how closely you fought.`,
+    lost: (r, p) => `#${p} in the ${r}. Rest gently tonight; bonds grow deepest when we walk through hard evenings together.`
+  },
+  // 54. Gold City
+  "gold-city": {
+    placed: (r, p) => `#${p} in the ${r}. Podium's nice, sure, though I wanted the headline to be my finishing kick, not almost.`,
+    lost: (r, p) => `#${p} in the ${r}. Ugh, hate giving critics cheap ammo. Fine \u2014 let's make them eat it next race.`
+  },
+  // 55. Gold Ship
+  "gold-ship": {
+    placed: (r, p) => `Bwahaha, #${p} in the ${r}! Close enough to photobomb the winner's circle! Next time I'm kicking at 400 meters!`,
+    lost: (r, p) => `Welp, #${p} in the ${r}! Obviously my secret anchor shoes were too heavy today. Rematch over yakisoba!`
+  },
+  // 56. Gran Alegria
+  "gran-alegria": {
+    placed: (r, p) => `#${p} in the ${r}?! Man, I barely missed the snap! Next mile stretch, nobody's keeping me off #1!`,
+    lost: (r, p) => `#${p} in the ${r}! Whoa, they actually got me today \u2014 respect! Now I'm fired up to run even faster!`
+  },
+  // 57. Grass Wonder
+  "grass-wonder": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 How interesting. Please excuse my quiet smile while I plan a much sharper rematch.`,
+    lost: (r, p) => `#${p} in the ${r}. I accept today's shortfall serenely\u2026 though my training pace tomorrow will be rather intense.`
+  },
+  // 58. Haiseiko
+  "haiseiko": {
+    placed: (r, p) => `#${p} in the ${r}! Hearing the fans roar all the way to the wire still gave me chills \u2014 let's win it for them next time!`,
+    lost: (r, p) => `#${p} in the ${r}. Sorry I couldn't give the crowd a victory song today, though I'm so grateful they cheered until the end.`
+  },
+  // 59. Happy Meek
+  "happy-meek": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 That was genuinely close. I'll keep growing quietly, stride by stride.`,
+    lost: (r, p) => `#${p} in the ${r}. Slow growth still counts as growth, Trainer. Thank you for never rushing me.`
+  },
+  // 60. Haru Urara
+  "haru-urara": {
+    placed: (r, p) => `WHOA!! #${p} in the ${r}?! I practically touched the gold!! Next time I'm running with an even bigger smile!`,
+    lost: (r, p) => `#${p} in the ${r}! Aw, I didn't win yet \u2014 but running with everyone was SO fun!! Let's go again tomorrow!`
+  },
+  // 61. Hishi Akebono
+  "hishi-akebono": {
+    placed: (r, p) => `#${p} in the ${r}! Still gave it a giant effort \u2014 let's grab a warm bowl and come back even stronger!`,
+    lost: (r, p) => `Aww, #${p} in the ${r}! Everybody's tummies and hearts still deserve good food tonight \u2014 then we try again!`
+  },
+  // 62. Hishi Amazon
+  "hishi-amazon": {
+    placed: (r, p) => `Gah, #${p} in the ${r}! What a brawl! Next one-on-one showdown, I'm not letting anyone nose ahead!`,
+    lost: (r, p) => `#${p} in the ${r}! Fair loss \u2014 respect to the winner. Don't worry, Trainer, I thrive on chasing payback!`
+  },
+  // 63. Hishi Miracle
+  "hishi-miracle": {
+    placed: (r, p) => `Wait \u2014 #${p} in the ${r}?! Honestly that's already impressive, right? Please say we don't need extra sprints\u2026`,
+    lost: (r, p) => `Whew, #${p} in the ${r}\u2026 I mean, I tried! Can we rest in the shade before analyzing anything scary?`
+  },
+  // 64. Hokko Tarumae
+  "hokko-tarumae": {
+    placed: (r, p) => `#${p} in the ${r}! So close to bringing Tomakomai another trophy \u2014 I'll keep practicing diligently!`,
+    lost: (r, p) => `#${p} in the ${r}. I'll apologize properly to the fans back home by running a much stronger race next time!`
+  },
+  // 65. Ikuno Dictus
+  "ikuno-dictus": {
+    placed: (r, p) => `#${p} in the ${r}. Solid consistency, just short of peak conversion. We refine pacing and move on.`,
+    lost: (r, p) => `#${p} in the ${r}. A useful diagnostic data point. No emotional spiral \u2014 let's optimize conditioning calmly.`
+  },
+  // 66. Inari One
+  "inari-one": {
+    placed: (r, p) => `Tch, #${p} in the ${r}! Almost ripped the roof off! Wait till next time \u2014 this Edokko's coming back roaring!`,
+    lost: (r, p) => `#${p} in the ${r}! Hah, got beat clean today! Fine by me \u2014 makes the comeback festival twice as loud!`
+  },
+  // 67. Ines Fujin
+  "ines-fujin": {
+    placed: (r, p) => `#${p} in the ${r}! Ah, so close to grabbing the prize purse! Next run I'll hold the front all the way home!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Tough shift today. I'll shake it off, check in on the family, and hustle even harder tomorrow!`
+  },
+  // 68. Jungle Pocket
+  "jungle-pocket": {
+    placed: (r, p) => `ARGH, #${p} in the ${r}! SO CLOSE I COULD TASTE IT! Next race nobody's keeping me off the top!`,
+    lost: (r, p) => `#${p} in the ${r}?! SCREAM IT OUT \u2014 I lost today, and now I'm ten times hungrier to tear up the track!`
+  },
+  // 69. K.S.Miracle
+  "ks-miracle": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Thank you for listening to every step of my run, even when it fell just short.`,
+    lost: (r, p) => `#${p} in the ${r}. My breath ran thin at the end\u2026 still, stepping onto the track beside you meant so much.`
+  },
+  // 70. Katsuragi Ace
+  "katsuragi-ace": {
+    placed: (r, p) => `#${p} in the ${r}! Close enough to smell history \u2014 next time I'm kicking straight past the legend myself!`,
+    lost: (r, p) => `#${p} in the ${r}. Good, now I know exactly how steep the mountain is. Time to climb straight back up!`
+  },
+  // 71. Kawakami Princess
+  "kawakami-princess": {
+    placed: (r, p) => `Hmpf! #${p} in the ${r}! A princess doesn't settle for silver \u2014 next time I'm adding MAXIMUM punch earlier!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Even heroines get knocked back before the big royal comeback! Let's train harder, Trainer!`
+  },
+  // 72. King Halo
+  "king-halo": {
+    placed: (r, p) => `Hmph! #${p} in the ${r} is still podium-class, though far beneath a true King! Next race I take the crown!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Do NOT look at me with pity, Trainer! King Halo never stays down \u2014 watch me rise again!`
+  },
+  // 73. Kiseki
+  "kiseki": {
+    placed: (r, p) => `#${p} in the ${r}! My brush nearly touched the gold line \u2014 next race I paint an even bolder stroke!`,
+    lost: (r, p) => `#${p} in the ${r}. Every dramatic canvas needs dark contrast before the bright burst. Let's keep creating!`
+  },
+  // 74. Kitasan Black
+  "kitasan-black": {
+    placed: (r, p) => `Gah, #${p} in the ${r}! So close!! Thanks for cheering till your voice went hoarse \u2014 next time we celebrate 1st!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Aw man, I really wanted to win for everyone. I'll bounce back bright tomorrow \u2014 wasshoi!`
+  },
+  // 75. Kiyoko Hoshina
+  "kiyoko-hoshina": {
+    placed: (r, p) => `#${p} in the ${r}. A graceful finish; recover peacefully tonight and the final fraction will follow.`,
+    lost: (r, p) => `#${p} in the ${r}. Rest comes before reproach \u2014 let's mend fatigue first, then read the course again.`
+  },
+  // 76. Light Hello
+  "light-hello": {
+    placed: (r, p) => `#${p} in the ${r}! The crowd loved the show even without gold \u2014 next stage, we shine right at the center!`,
+    lost: (r, p) => `#${p} in the ${r}. Rehearsals don't end on one tough night! Let's tune the lights and comeback brighter!`
+  },
+  // 77. Little Cocon
+  "little-cocon": {
+    placed: (r, p) => `#${p} in the ${r}. Margin was tighter than I thought. Fine \u2014 I'll listen to your pacing call a bit closer.`,
+    lost: (r, p) => `#${p} in the ${r}. Tch. Don't baby me; I know where I slowed down. Give me the split numbers.`
+  },
+  // 78. Logotype
+  "logotype": {
+    placed: (r, p) => `#${p} in the ${r}. Nearly impeccable \u2014 one tactical beat left us second. We tighten it before next entry.`,
+    lost: (r, p) => `#${p} in the ${r}. A sobering read, though data doesn't lie. Let's refine quietly and answer with poise.`
+  },
+  // 79. Loves Only You
+  "loves-only-you": {
+    placed: (r, p) => `#${p} in the ${r} \u2014 still smiling for chat, though low-key crying inside! Next race we bring home the gold!`,
+    lost: (r, p) => `#${p} in the ${r}! Aw, thanks to everyone spamming hearts anyway \u2014 comeback arc stream starts tomorrow!`
+  },
+  // 80. Lucky Lilac
+  "lucky-lilac": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 So close to stealing the spotlight! Save my victory pun for the rematch, okay?`,
+    lost: (r, p) => `#${p} in the ${r}. Dignified bow, honest reflection \u2014 then back to smiling and chasing that star spot!`
+  },
+  // 81. Manhattan Cafe
+  "manhattan-cafe": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I nearly caught the shadow ahead of me. Next time I'll keep pace a little longer.`,
+    lost: (r, p) => `#${p} in the ${r}. The footsteps pulled away in the evening mist\u2026 Let's rest over quiet coffee and try again.`
+  },
+  // 82. Marche Lorraine
+  "marche-lorraine": {
+    placed: (r, p) => `U-um\u2026 Maru-chan got #${p} in the ${r}! I got so nervous at the bend\u2026 next time I'll be braver!`,
+    lost: (r, p) => `S-sorry, #${p} in the ${r}\u2026 I'm still glad I stood out there with you. Let's practice gently for next time!`
+  },
+  // 83. Maruzensky
+  "maruzensky": {
+    placed: (r, p) => `Aw shucks, #${p} in the ${r}! Almost cruised into victory lane \u2014 guess I shifted gears a beat early!`,
+    lost: (r, p) => `#${p} in the ${r}! Hey, even sports cars take a pit stop now and then. Let's tune up and hit the gas next race!`
+  },
+  // 84. Marvelous Sunday
+  "marvelous-sunday": {
+    placed: (r, p) => `#${p} in the ${r} \u2014 still Marvelous podium sparkle! Next time we aim for DOUBLE Marvelous gold!`,
+    lost: (r, p) => `#${p} in the ${r}! Whoa, even unexpected detours make the sky look bright \u2014 let's turn the next race Marvelous!`
+  },
+  // 85. Matikanefukukitaru
+  "matikanefukukitaru": {
+    placed: (r, p) => `Ooh, #${p} in the ${r}! Shiraoki-sama gave us a teaser blessing \u2014 next time I'll polish BOTH charms!`,
+    lost: (r, p) => `UWAAAH #${p} in the ${r}!! Was it a cursed sock?! Hold on, let me purify the track shoes before tomorrow!`
+  },
+  // 86. Matikanetannhauser
+  "matikanetannhauser": {
+    placed: (r, p) => `Mambo! #${p} in the ${r} \u2014 wait, that's actually super close! Ei-ei-mun for 1st next time!`,
+    lost: (r, p) => `Aww, #${p} in the ${r}! Did I mix up the left turn notes? Good thing I wrote everything in my notebook!`
+  },
+  // 87. Maurice
+  "maurice": {
+    placed: (r, p) => `#${p} in the ${r}. Came up slightly short in the lock-in zone. I'll stay calmer and strike cleaner next time.`,
+    lost: (r, p) => `#${p} in the ${r}. Rough one today, no drama. Let's review it easily and step forward sharper.`
+  },
+  // 88. Mayano Top Gun
+  "mayano-top-gun": {
+    placed: (r, p) => `Copy that, #${p} in the ${r}! Almost locked on gold \u2014 next flight I'm breaking straight to the front!`,
+    lost: (r, p) => `Mayday, #${p} in the ${r}\u2026 Hmph, don't baby me! I'll fly twice as smart next sortie, promise!`
+  },
+  // 89. Mei Satake
+  "mei-satake": {
+    placed: (r, p) => `#${p} in the ${r}! Very promising split toward bigger stages \u2014 let's turn silver grit into gold.`,
+    lost: (r, p) => `#${p} in the ${r}. Tough field, honest data. We'll stay pragmatic and build the comeback step by step.`
+  },
+  // 90. Meisho Doto
+  "meisho-doto": {
+    placed: (r, p) => `E-eh, #${p} in the ${r}?! I still feel sorry I couldn't get 1st for you\u2026 I'll keep trying my absolute hardest!`,
+    lost: (r, p) => `I'm so, so sorry, #${p} in the ${r}\u2026 I tripped my rhythm up mid-pack\u2026 Thank you for not scolding me, Trainer\u2026`
+  },
+  // 91. Mejiro Ardan
+  "mejiro-ardan": {
+    placed: (r, p) => `#${p} in the ${r}. Even a narrow miss glows softly when every step was given honestly.`,
+    lost: (r, p) => `#${p} in the ${r}. I won't regret daring to stand at the gate \u2014 let us care for my legs and try again.`
+  },
+  // 92. Mejiro Bright
+  "mejiro-bright": {
+    placed: (r, p) => `Oh my~ #${p} in the ${r}? What a pleasant stroll down the stretch. Perhaps first place next sunny afternoon~`,
+    lost: (r, p) => `My, #${p} in the ${r} already? Time flies so quickly out there\u2026 shall we sip warm tea and reflect slowly?`
+  },
+  // 93. Mejiro Dober
+  "mejiro-dober": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Just one length away. I'll try not to hold back when the eyes are on me next time.`,
+    lost: (r, p) => `#${p} in the ${r}. I'm fine\u2026 really! I just need a quiet corner to sketch out what went wrong.`
+  },
+  // 94. Mejiro McQueen
+  "mejiro-mcqueen": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Regrettably close. A Mejiro holds her chin high and fixes the closing bend quietly.`,
+    lost: (r, p) => `#${p} in the ${r}. Humbling, certainly \u2014 and I shall skip extra sweets until we restore our standard! \u2026Mostly.`
+  },
+  // 95. Mejiro Palmer
+  "mejiro-palmer": {
+    placed: (r, p) => `Whoa, #${p} in the ${r}! They nearly caught me at the wire \u2014 guess I gotta bolt even earlier next time!`,
+    lost: (r, p) => `Haha, #${p} in the ${r}! Pack swallowed our escape plan whole! Oh well \u2014 shake it off and try a wilder break next time!`
+  },
+  // 96. Mejiro Ramonu
+  "mejiro-ramonu": {
+    placed: (r, p) => `#${p} in the ${r} leaves a bitter taste. Beauty does not share the top step. We refine immediately.`,
+    lost: (r, p) => `#${p} in the ${r}. Rare, unwelcome, and unacceptable. Do not falter beside me, Trainer \u2014 we return sharper.`
+  },
+  // 97. Mejiro Ryan
+  "mejiro-ryan": {
+    placed: (r, p) => `Gah, #${p} in the ${r}! Almost pulled it off! Wanna do a light cooldown jog and talk through the stretch?`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Man, that stings. Still, working hard right beside you makes me want to bounce back twice as strong!`
+  },
+  // 98. Mihono Bourbon
+  "mihono-bourbon": {
+    placed: (r, p) => `Result: #${p} in the ${r}. Delta to target: narrow. Recommending updated acceleration timing.`,
+    lost: (r, p) => `Result: #${p} in the ${r}. Target missed. Requesting diagnostic feedback \u2014 I will execute improvements precisely.`
+  },
+  // 99. Montjeu
+  "montjeu": {
+    placed: (r, p) => `#${p} in the ${r}. A rare sliver conceded. Expect no such generosity when we meet again.`,
+    lost: (r, p) => `#${p} in the ${r}. I acknowledge the turf's verdict today \u2014 and I swear the sequel ends differently.`
+  },
+  // 100. Mr. C.B.
+  "mr-cb": {
+    placed: (r, p) => `Heh, #${p} in the ${r}! Fun chase down the lane \u2014 next time I'll let the wind push me a little farther.`,
+    lost: (r, p) => `#${p} in the ${r}. Wild races don't always break your way, and that's half the thrill. Let's run free again soon.`
+  },
+  // 101. Nakayama Festa
+  "nakayama-festa": {
+    placed: (r, p) => `Tch, #${p} in the ${r}. Lost the photo by a breath \u2014 best kind of heartbreak. Let's raise the bet next time.`,
+    lost: (r, p) => `#${p} in the ${r}. Rolled snake eyes today. Good \u2014 winning gets boring without risking a sting.`
+  },
+  // 102. Narita Brian
+  "narita-brian": {
+    placed: (r, p) => `#${p} in the ${r}. Someone ran ahead of me. Good \u2014 now I've got a neck to hunt down.`,
+    lost: (r, p) => `#${p} in the ${r}. Tch. Not sharp enough. Don't talk \u2014 just schedule the next race.`
+  },
+  // 103. Narita Taishin
+  "narita-taishin": {
+    placed: (r, p) => `Ugh, #${p} in the ${r}\u2026 Missed it by nothing. Don't hover around looking sorry for me.`,
+    lost: (r, p) => `#${p} in the ${r}. Whatever \u2014 I hate this feeling more than anyone. I'm fixing it myself tomorrow.`
+  },
+  // 104. Narita Top Road
+  "narita-top-road": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 So close! I'm trying not to tear up \u2014 thank you for walking with me toward 1st.`,
+    lost: (r, p) => `#${p} in the ${r}. Sorry I couldn't deliver for everyone cheering\u2026 I won't stop pushing step by step!`
+  },
+  // 105. Neo Universe
+  "neo-universe": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Another timeline took 1st, while this one whispered what to change next.`,
+    lost: (r, p) => `#${p} in the ${r}. Even drifting orbits find their way home when we keep looking toward the same star.`
+  },
+  // 106. Nice Nature
+  "nice-nature": {
+    placed: (r, p) => `Aha, #${p} in the ${r} \u2014 classic Natie, right?! Hey, at least I'm consistent\u2026 maybe next time I sneak past 'em!`,
+    lost: (r, p) => `#${p} in the ${r}. Welp, back to rooting for the comeback arc from the side. Still\u2026 thanks for believing in me, Trainer.`
+  },
+  // 107. Nishino Flower
+  "nishino-flower": {
+    placed: (r, p) => `#${p} in the ${r}! I got so close \u2014 thank you for encouraging me warmly every step of the way!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 I'll take good care of my stamina and come back blooming even brighter next time.`
+  },
+  // 108. No Reason
+  "no-reason": {
+    placed: (r, p) => `Nya-ha! #${p} in the ${r} \u2014 our uprising hit a brief dramatic pause! Next race, total conquest!`,
+    lost: (r, p) => `#${p} in the ${r}. Every grand rebellion suffers one setback \u2014 makes the victory roar even sweeter!`
+  },
+  // 109. North Flight
+  "north-flight": {
+    placed: (r, p) => `#${p} in the ${r}! Podium glam secured, though gold fits my palette way better \u2014 rematch soon!`,
+    lost: (r, p) => `#${p} in the ${r}. Ouch! Good thing confidence never goes out of season \u2014 let's tailor a winning game plan.`
+  },
+  // 110. Oguri Cap
+  "oguri-cap": {
+    placed: (r, p) => `#${p} in the ${r}. Just barely short\u2026 I'll run harder next time. (Also, is dinner still on?)`,
+    lost: (r, p) => `#${p} in the ${r}. I lost today. I don't like losing \u2014 let's eat properly and train again tomorrow.`
+  },
+  // 111. Orfevre
+  "orfevre": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 A fleeting insolence by the field. Witness how swiftly a sovereign reclaims her throne.`,
+    lost: (r, p) => `#${p} in the ${r}. Speak nothing of pity. Remember this stain, Trainer \u2014 we shall erase it completely.`
+  },
+  // 112. Phalaenopsis
+  "phalaenopsis": {
+    placed: (r, p) => `#${p} in the ${r}. Honorable battle \u2014 next time I repay everyone's faith from the very front.`,
+    lost: (r, p) => `#${p} in the ${r}. I stand undefeated in spirit; setbacks only temper a warrior's vow.`
+  },
+  // 113. Red Desire
+  "red-desire": {
+    placed: (r, p) => `#${p} in the ${r}! A crimson trial halted one stride before dawn! Next race, we shatter the seal!`,
+    lost: (r, p) => `#${p} in the ${r}. Fate tests devotion fiercely \u2014 stay beside me, Trainer, and our flame returns brighter!`
+  },
+  // 114. Rhein Kraft
+  "rhein-kraft": {
+    placed: (r, p) => `#${p} in the ${r}! Such a sparkling, close race \u2014 next time we cross ahead together in harmony!`,
+    lost: (r, p) => `#${p} in the ${r}. Even on tough days, keeping everyone's smiles alive matters most. Onward together!`
+  },
+  // 115. Rice Shower
+  "rice-shower": {
+    placed: (r, p) => `Rice finished #${p} in the ${r}\u2026 Almost won it for you, Trainer. I'll try even harder next time!`,
+    lost: (r, p) => `I'm sorry\u2026 #${p} in the ${r}. Rice won't curl up though \u2014 I want to keep becoming a braver hero for you.`
+  },
+  // 116. Rigantona
+  "rigantona": {
+    placed: (r, p) => `#${p} in the ${r}. Composed, narrow defeat \u2014 grandeur remembers how to answer on the rematch.`,
+    lost: (r, p) => `#${p} in the ${r}. An evening to reflect with dignity, then prepare decisively for the grander stage.`
+  },
+  // 117. Riko Kashimoto
+  "riko-kashimoto": {
+    placed: (r, p) => `#${p} in the ${r}. Sound safety and close form, though we left measurable time on the corner.`,
+    lost: (r, p) => `#${p} in the ${r}. First confirm physical condition \u2014 then we dissect our pacing errors without panic.`
+  },
+  // 118. Rose Kingdom
+  "rose-kingdom": {
+    placed: (r, p) => `#${p} in the ${r}! I came so close to honoring the clan's vow \u2014 next race I'll run with even nobler speed!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 A humbling day. I will accept the lesson politely and work tirelessly to grow stronger.`
+  },
+  // 119. Royce and Royce
+  "royce-and-royce": {
+    placed: (r, p) => `#${p} in the ${r}! Great podium optics, minor script tweak needed \u2014 next episode is guaranteed #1!`,
+    lost: (r, p) => `#${p} in the ${r}! Call it a suspenseful mid-season cliffhanger! Ratings spike when we comeback!`
+  },
+  // 120. Rulership
+  "rulership": {
+    placed: (r, p) => `Ahem! #${p} in the ${r} was merely scouting the field! Next time my strategy reigns \u2014 d-don't tease me!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 My grand plan hit a tiny snag! I'm totally composed \u2014 just give me five minutes alone\u2026`
+  },
+  // 121. Ryoka Tsurugi
+  "ryoka-tsurugi": {
+    placed: (r, p) => `#${p} in the ${r}. Solid festival-grade race \u2014 let's document the final gap cleanly for the next showcase.`,
+    lost: (r, p) => `#${p} in the ${r}. A professional reviews losses calmly without excuses. Let's update our notes together.`
+  },
+  // 122. Sakura Bakushin O
+  "sakura-bakushin-o": {
+    placed: (r, p) => `#${p} in the ${r}?! Next race I'll apply DOUBLE BAKUSHIN MATH and blow right past the tape!`,
+    lost: (r, p) => `#${p} in the ${r}! Clearly I only used 98% Bakushin power! Tomorrow: 102%!! BAKUSHIN!!`
+  },
+  // 123. Sakura Chitose O
+  "sakura-chitose-o": {
+    placed: (r, p) => `#${p} in the ${r}. Balance held steady, just one calm breath short. Let's hydrate and refine.`,
+    lost: (r, p) => `#${p} in the ${r}. A gentle reminder to listen closely to recovery and rhythm before pushing again.`
+  },
+  // 124. Sakura Chiyono O
+  "sakura-chiyono-o": {
+    placed: (r, p) => `#${p} in the ${r}!! I'm writing down every single clue from the leaders so next time Chiyo-chan takes 1st!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Rough day, yet every tough race fills up two whole pages of useful notes!`
+  },
+  // 125. Sakura Laurel
+  "sakura-laurel": {
+    placed: (r, p) => `#${p} in the ${r}! So close to blooming first \u2014 thank you for smiling with me right at the fence!`,
+    lost: (r, p) => `#${p} in the ${r}. Detours don't scare me, Trainer! Every step still carries us toward our spring day.`
+  },
+  // 126. Samson Big
+  "samson-big": {
+    placed: (r, p) => `#${p} in the ${r}! Ha, almost shocked the whole stadium! Next time I jump straight to #1!`,
+    lost: (r, p) => `#${p} in the ${r}! Losing hurts, sure \u2014 still glad I jumped right in! Rematch time soon!`
+  },
+  // 127. Sasami Anshinzawa
+  "sasami-anshinzawa": {
+    placed: (r, p) => `#${p} in the ${r}! Clearly part of my grand warm-up twist \u2014 next race, pure magic gold!`,
+    lost: (r, p) => `#${p} in the ${r}! Ehem \u2014 minor calibration wiggle! Totally harmless, watch how dazzling the comeback is!`
+  },
+  // 128. Satono Crown
+  "satono-crown": {
+    placed: (r, p) => `#${p} in the ${r}. Nearly turned the card over in time! Next deal, the ace lands on our side.`,
+    lost: (r, p) => `#${p} in the ${r}. Tough shuffle today \u2014 I'll shake it off and plan a sharper surprise for the rematch.`
+  },
+  // 129. Satono Diamond
+  "satono-diamond": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I won't let curses or narrow losses stop my smile. We'll push even harder next race!`,
+    lost: (r, p) => `#${p} in the ${r}. It stings\u2026 yet stubborn dreams don't crack after one hard evening. Let's keep going!`
+  },
+  // 130. Seeking the Pearl
+  "seeking-the-pearl": {
+    placed: (r, p) => `#${p} in the ${r}! What a dazzling duel! Next skyline, darling, we claim the center marquee!`,
+    lost: (r, p) => `#${p} in the ${r}. A bold star shrugs off one tough act and plans a louder world tour!`
+  },
+  // 131. Seiun Sky
+  "seiun-sky": {
+    placed: (r, p) => `Welp, #${p} in the ${r}. Almost tricked the whole field too! Guess I'll add one tiny trick for next time.`,
+    lost: (r, p) => `#${p} in the ${r} \u2014 oof, somebody actually read my trap. Good game. Nap now, scheme tomorrow.`
+  },
+  // 132. Shinko Windy
+  "shinko-windy": {
+    placed: (r, p) => `GRRR #${p} in the ${r}! Almost beat 'em! Say I still ran super fast or I'm biting your sleeve!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Hmph! Don't walk away! Tell me we're winning the next one together!`
+  },
+  // 133. Silence Suzuka
+  "silence-suzuka": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Someone glimpsed the front before I did today. I'll chase that clear view again.`,
+    lost: (r, p) => `#${p} in the ${r}. The wind felt slightly heavier on the turn\u2026 Thank you for waiting quietly by the rail.`
+  },
+  // 134. Sirius Symboli
+  "sirius-symboli": {
+    placed: (r, p) => `#${p} in the ${r}. Narrow miss \u2014 makes the payback ride twice as satisfying.`,
+    lost: (r, p) => `#${p} in the ${r}. Spare me the pep talk. Keep the next race lined up and I'll handle the rest.`
+  },
+  // 135. Smart Falcon
+  "smart-falcon": {
+    placed: (r, p) => `Aww, #${p} in the ${r}! So close to center stage! Everyone still waved glowsticks \u2014 I'll hit #1 next encore!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Ugh, tough day for Falco's Umadol rankings! Time for extra dance-and-sprint drills!`
+  },
+  // 136. Sonon Elfie
+  "sonon-elfie": {
+    placed: (r, p) => `#${p} in the ${r}! What a rush down the stretch \u2014 next time we leap all the way over the gold line!`,
+    lost: (r, p) => `#${p} in the ${r}! Hey, every athlete takes a tough heat \u2014 let's keep moving bright and bounce back!`
+  },
+  // 137. Sounds of Earth
+  "sounds-of-earth": {
+    placed: (r, p) => `#${p} in the ${r}! A passionate duet right to the coda \u2014 next concert, our melody leads solo!`,
+    lost: (r, p) => `#${p} in the ${r}. Even a minor key carries tremendous beauty \u2014 let's tune the strings for our next symphony!`
+  },
+  // 138. Special Week
+  "special-week": {
+    placed: (r, p) => `#${p} in the ${r}! SO close to 1st!! Thank you for cheering so hard \u2014 I'll keep chasing Japan's #1 spot!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Aw, I'm frustrated, yet Mom always said tough days build strong legs. Let's bounce back!`
+  },
+  // 139. Speed Symboli
+  "speed-symboli": {
+    placed: (r, p) => `#${p} in the ${r}. Measured, honorable contest \u2014 the next horizon remains wide open ahead of us.`,
+    lost: (r, p) => `#${p} in the ${r}. Pioneering roads are never straight. Let us study the distance and advance again.`
+  },
+  // 140. St Lite
+  "st-lite": {
+    placed: (r, p) => `#${p} in the ${r}. A worthy effort; history rewards those who return wiser from a narrow margin.`,
+    lost: (r, p) => `#${p} in the ${r}. Even storied careers meet hard afternoons \u2014 carry the lesson lightly and step onward.`
+  },
+  // 141. ST-2
+  "st-2": {
+    placed: (r, p) => `Outcome: #${p} in the ${r}. Variance minimal; recalculating closing-burst threshold for optimal victory.`,
+    lost: (r, p) => `Outcome: #${p} in the ${r}. Suboptimal result logged. Initiating calm parameter adjustment.`
+  },
+  // 142. Stay Gold
+  "stay-gold": {
+    placed: (r, p) => `Heh, #${p} in the ${r} \u2014 classic close detour! Next leg of the voyage, let's steal the spotlight.`,
+    lost: (r, p) => `#${p} in the ${r}. Eh, rough waters happen. Shake off the spray and keep heading toward the next harbor.`
+  },
+  // 143. Still in Love
+  "still-in-love": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 I got so close to taking it for you. My heart still hurts a little\u2026`,
+    lost: (r, p) => `#${p} in the ${r}. Please don't look away\u2026 I'll keep running until every single pulse finds the front.`
+  },
+  // 144. Sugar Lights
+  "sugar-lights": {
+    placed: (r, p) => `#${p} in the ${r} \u2014 0.4% shy of target! Good news, I already spotted the exact adjustment in the logs!`,
+    lost: (r, p) => `#${p} in the ${r}. Tough test run! Let's save every data point, catch some sleep, and nail the next build!`
+  },
+  // 145. Super Creek
+  "super-creek": {
+    placed: (r, p) => `Oh my, #${p} in the ${r} \u2014 we came so close together~ Let's take a cozy rest before our next try.`,
+    lost: (r, p) => `#${p} in the ${r}. There, there, Trainer \u2014 don't look so tense. We'll pamper ourselves tonight and rise gently tomorrow.`
+  },
+  // 146. Sweep Tosho
+  "sweep-tosho": {
+    placed: (r, p) => `Hmph!! #${p} in the ${r} is TOTALLY cheating! Next race my comeback spell wins by ten lengths!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 I'm NOT pouting! Just tell me you still think I'm the greatest witch on turf!`
+  },
+  // 147. Symboli Kris S
+  "symboli-kris-s": {
+    placed: (r, p) => `#${p} in the ${r}. Objective nearly achieved. I will increase output next mission.`,
+    lost: (r, p) => `#${p} in the ${r}. Failure acknowledged. Awaiting next directive \u2014 I will not disappoint again.`
+  },
+  // 148. Symboli Rudolf
+  "symboli-rudolf": {
+    placed: (r, p) => `#${p} in the ${r}. An honorable test \u2014 though the Emperor intends to *track* down first next time.`,
+    lost: (r, p) => `#${p} in the ${r}. Every reign meets adversity. Let us reflect steadily and answer with renewed resolve.`
+  },
+  // 149. Taiki Shuttle
+  "taiki-shuttle": {
+    placed: (r, p) => `Yeehaw, #${p} in the ${r}! So close!! Still sounds like a fine excuse to cheer up over BBQ with the crew!`,
+    lost: (r, p) => `#${p} in the ${r}! Aw shucks, partner \u2014 rough ride today, good thing our smiles never stay down long!`
+  },
+  // 150. Tamamo Cross
+  "tamamo-cross": {
+    placed: (r, p) => `GAH, #${p} in the ${r}! Missed it by a whisker! Next time I'm blowin' straight past the whole bunch!`,
+    lost: (r, p) => `#${p} in the ${r}?! Man, that burns\u2026 Gimme a hot bowl to refuel, then watch me tear into tomorrow's drill!`
+  },
+  // 151. Tanino Gimlet
+  "tanino-gimlet": {
+    placed: (r, p) => `#${p} in the ${r}! A poetic prelude just shy of thunder \u2014 next clash, the turf shall yield!`,
+    lost: (r, p) => `#${p} in the ${r}. Even gods pause before the grand finale \u2014 raise your chin, Trainer, the storm returns!`
+  },
+  // 152. Tap Dance City
+  "tap-dance-city": {
+    placed: (r, p) => `#${p} in the ${r}! What a heart-racing chase! Next adventure, we dance right across 1st!`,
+    lost: (r, p) => `#${p} in the ${r}! Hey, every great voyage hits choppy waves \u2014 tip your hat and steer toward the rematch!`
+  },
+  // 153. Tazuna Hayakawa
+  "tazuna-hayakawa": {
+    placed: (r, p) => `#${p} in the ${r}. Very commendable effort \u2014 slight stamina balancing should close that final stretch.`,
+    lost: (r, p) => `#${p} in the ${r}. Let's prioritize calm recovery first, then review the race tempo thoroughly.`
+  },
+  // 154. Titleholder
+  "titleholder": {
+    placed: (r, p) => `#${p} in the ${r}. Tempo fell a fraction shy late. Conditioning fixes that before the next start.`,
+    lost: (r, p) => `#${p} in the ${r}. Simple truth: I lacked edge today. I'll quietly rebuild until the standard is restored.`
+  },
+  // 155. TM Opera O
+  "tm-opera-o": {
+    placed: (r, p) => `Ah, #${p} in the ${r} \u2014 merely building dramatic tension before Act II's dazzling triumph!`,
+    lost: (r, p) => `#${p} in the ${r}! Even the Centurial Overlord grants rivals one fleeting chapter before reclaiming the spotlight!`
+  },
+  // 156. Tokai Teio
+  "tokai-teio": {
+    placed: (r, p) => `Aww, #${p} in the ${r}! SO close! Next time Teio-sama's victory bounce hits way bigger, promise!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Hmph, I hate losing! Stay with me tomorrow, Trainer \u2014 I'm coming back way stronger!`
+  },
+  // 157. Tosen Jordan
+  "tosen-jordan": {
+    placed: (r, p) => `Ugh, #${p} in the ${r}, literally SO close! Fine, I'll actually lock in on cooldown drills next week.`,
+    lost: (r, p) => `#${p} in the ${r} \u2014 big yikes today ngl. Hand me an iced latte and let's glow up for the rematch.`
+  },
+  // 158. Transcend
+  "transcend": {
+    placed: (r, p) => `#${p} in the ${r}! Missed the gold split by frames \u2014 easy fix once we check the replay VOD.`,
+    lost: (r, p) => `#${p} in the ${r}. Okay, that meta caught me off guard. Time to adapt and stay ahead of the curve next run.`
+  },
+  // 159. Tsurumaru Tsuyoshi
+  "tsurumaru-tsuyoshi": {
+    placed: (r, p) => `#${p} in the ${r}! Almost caught 'em! Wait \u2014 achoo! \u2014 I'll be healthy and even faster next time!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Sorry, Trainer! I won't give up though \u2014 legends always stumble before they sprint past!`
+  },
+  // 160. Tucker Bryne
+  "tucker-bryne": {
+    placed: (r, p) => `#${p} in the ${r}! WHAT A BLAZING DUEL! Next round we turn the embers straight into gold flame!`,
+    lost: (r, p) => `#${p} in the ${r}! A scorching loss only fuels a bigger roar! Tomorrow we ignite the whole track!`
+  },
+  // 161. Twin Turbo
+  "twin-turbo": {
+    placed: (r, p) => `AWW #${p} in the ${r}! Almost stayed ahead the WHOLE way! Next time: MORE THROTTLE!!`,
+    lost: (r, p) => `#${p} in the ${r}?! Pfft, ran outta juice just a tiny bit! Watch me zoom even louder next race!`
+  },
+  // 162. Venus Paques
+  "venus-paques": {
+    placed: (r, p) => `#${p} in the ${r}. Close enough to taste glory \u2014 I shall sharpen every stride for the rematch.`,
+    lost: (r, p) => `#${p} in the ${r}. A harsh note on pride, yet never defeat of spirit. We return far fiercer.`
+  },
+  // 163. Verxina
+  "verxina": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Always knocking at the door isn't enough! Next race I take the crown myself.`,
+    lost: (r, p) => `#${p} in the ${r}. A queen doesn't flinch after a tough night \u2014 I'll stand straighter and fight harder.`
+  },
+  // 164. Victoire Pisa
+  "victoire-pisa": {
+    placed: (r, p) => `#${p} in the ${r}. So close to lifting everyone's hopes straight to first \u2014 thank you for holding my hand through it.`,
+    lost: (r, p) => `#${p} in the ${r}. Losses weigh heavily, yet courage means rising kindly for tomorrow's step.`
+  },
+  // 165. Vivlos
+  "vivlos": {
+    placed: (r, p) => `Aww, #${p} in the ${r}! Still totally podium-cute, though next time I want the BIG shiny trophy!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 Hmph! Cheer me up with a cute cafe stop and I'll crush the next race for you!`
+  },
+  // 166. Vodka
+  "vodka": {
+    placed: (r, p) => `Damn, #${p} in the ${r}! Almost smoked the whole field! Next showdown, I'm leaving zero doubt!`,
+    lost: (r, p) => `#${p} in the ${r}. Tch\u2026 hate dropping a race. No sulking though \u2014 line up the rematch and let's go!`
+  },
+  // 167. Win Marilyn
+  "win-marilyn": {
+    placed: (r, p) => `#${p} in the ${r}! Fierce battle right to the tape \u2014 next meeting, I'm grabbing that edge!`,
+    lost: (r, p) => `#${p} in the ${r}. Tough one, yet rivalries like this forge real strength. I'll be back ready.`
+  },
+  // 168. Win Variation
+  "win-variation": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Nearly danced past her today. I won't stop until my turn arrives at the front.`,
+    lost: (r, p) => `#${p} in the ${r}. It hurts being second best \u2014 yet I still love chasing the spotlight with you.`
+  },
+  // 169. Winning Ticket
+  "winning-ticket": {
+    placed: (r, p) => `UWAAAAH #${p} in the ${r}!! SO CLOSE!! I'm crying because I know we can win the next one together!!`,
+    lost: (r, p) => `#${p} in the ${r}\u2026 *sniff* It hurts so much\u2026 Thank you for cheering loud till the very end, Trainer!!`
+  },
+  // 170. Wonder Acute
+  "wonder-acute": {
+    placed: (r, p) => `Oh, #${p} in the ${r} is a lovely effort, dear. Just a gentle polish and first place will be waiting.`,
+    lost: (r, p) => `#${p} in the ${r}. No need to hurry grief \u2014 put the kettle on, breathe easy, and we'll try again calmly.`
+  },
+  // 171. Yaeno Muteki
+  "yaeno-muteki": {
+    placed: (r, p) => `#${p} in the ${r}. A worthy clash decided by a sliver. I shall temper my spirit further!`,
+    lost: (r, p) => `#${p} in the ${r}. Defeat accepted with bow and honor. Tomorrow's discipline begins at dawn.`
+  },
+  // 172. Yamanin Zephyr
+  "yamanin-zephyr": {
+    placed: (r, p) => `#${p} in the ${r}. The afternoon breeze nearly lifted us ahead\u2026 let us listen closer next run.`,
+    lost: (r, p) => `#${p} in the ${r}. Quiet winds still travel long distances. Rest gently beside me tonight.`
+  },
+  // 173. Yayoi Akikawa
+  "yayoi-akikawa": {
+    placed: (r, p) => `SPLENDID EFFORT! #${p} in the ${r}! A sky-high podium \u2014 next time we soar straight past the clouds!`,
+    lost: (r, p) => `#${p} in the ${r}! Resilience builds legends! Raise your spirits and charge forward once more!`
+  },
+  // 174. Yukino Bijin
+  "yukino-bijin": {
+    placed: (r, p) => `#${p} in the ${r}! Gosh, I was right beside the leaders \u2014 next time I'll bring that shiny trophy home!`,
+    lost: (r, p) => `#${p} in the ${r}. The city turf sure is tough, though I ain't giving up one bit!`
+  },
+  // 175. Yunohana Bloom
+  "yunohana-bloom": {
+    placed: (r, p) => `#${p} in the ${r} \u2014 smooth try, tiny gap! Nothing a warm soak and fresh timing can't fix.`,
+    lost: (r, p) => `#${p} in the ${r}. No panic, no stress \u2014 recover nicely tonight and we'll glide back sharper next race.`
+  },
+  // 176. Zenno Rob Roy
+  "zenno-rob-roy": {
+    placed: (r, p) => `#${p} in the ${r}\u2026 Almost reached the climax of the tale! Next chapter, I'll turn the page to 1st.`,
+    lost: (r, p) => `#${p} in the ${r}. Every hero's legend meets a hard chapter before triumph \u2014 thank you for reading on with me.`
+  }
+};
+function getCharacterRacePlacedMessage(charId, raceName, finishPosition) {
+  const entry = RACE_DEFEAT_MESSAGES[charId];
+  return entry ? entry.placed(raceName || "race", finishPosition || 2) : void 0;
+}
+function getCharacterRaceLostMessage(charId, raceName, finishPosition) {
+  const entry = RACE_DEFEAT_MESSAGES[charId];
+  return entry ? entry.lost(raceName || "race", finishPosition || 4) : void 0;
+}
 
 // src/data/trainer/characterObjectives.ts
 var EXPLICIT_OBJECTIVES_BY_ID = {
@@ -31890,7 +39661,8 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     const dest = context.country || "France";
     return getCharacterInternationalDialogue(charId, "arrive", { country: dest });
   }
-  const specific = CHARACTER_SPECIFIC_REACTIONS[charId]?.[eventKind];
+  const isRaceOutcomeEvent = eventKind === "race-win" || eventKind === "race-placed" || eventKind === "race-lost";
+  const specific = !isRaceOutcomeEvent ? CHARACTER_SPECIFIC_REACTIONS[charId]?.[eventKind] : void 0;
   if (specific) return specific;
   const char = getCharacterById(charId);
   const name = char?.name || "Uma";
@@ -31930,16 +39702,17 @@ function buildCharacterEventDmFallback(charId, eventKind, context = {}) {
     case "hot-spring-ticket":
       return `Wait \u2014 we ACTUALLY drew the Hot Spring Ticket?! I still can't believe it! Let's make sure we save it for a proper trip to Yukoma Inn!`;
     case "race-win":
-      return `1st place in the ${context.raceName || "race"}! We pulled it off together, Trainer \u2014 thank you for calling the shot from the paddock!`;
+      return getCharacterRaceVictoryMessage(charId, context.raceName || "race") || `1st place in the ${context.raceName || "race"}! We pulled it off together, Trainer \u2014 every lap of work showed right at the wire.`;
     case "race-placed":
-      return `Top three finish (#${context.finishPosition || 2}) in the ${context.raceName || "race"}! So close to the crown \u2014 let's sharpen up and take 1st next time.`;
+      return getCharacterRacePlacedMessage(charId, context.raceName || "race", context.finishPosition || 2) || `Top three finish (#${context.finishPosition || 2}) in the ${context.raceName || "race"}! So close to the crown \u2014 let's sharpen up and take 1st next time.`;
     case "race-lost": {
-      const variants = [
-        `#${context.finishPosition || "\u2014"} in the ${context.raceName || "race"} today. Good benchmark against tough rivals \u2014 let's check our split notes and bounce back sharper.`,
-        `Didn't land the podium in the ${context.raceName || "race"} (#${context.finishPosition || "\u2014"}), though the pace felt faster entering the final curve. Onward to the next block!`,
-        `Solid battle out there in the ${context.raceName || "race"} (#${context.finishPosition || "\u2014"}). A bit more stamina or one clean skill trigger changes that stretch completely!`
-      ];
-      return variants[Math.abs((context.finishPosition || 0) + charId.length) % variants.length];
+      const uniqueLoss = getCharacterRaceLostMessage(
+        charId,
+        context.raceName || "race",
+        context.finishPosition || 4
+      );
+      if (uniqueLoss) return uniqueLoss;
+      return `#${context.finishPosition || "\u2014"} in the ${context.raceName || "race"} today. Good benchmark against tough rivals \u2014 let's check our split notes and bounce back sharper.`;
     }
     case "plan-completed":
       return `That ${context.planTitle || "plan"} we just wrapped up was genuinely awesome${styleHint ? ` \u2014 definitely glad I spent time with someone who gets my pace` : ""}. Let's do something again soon!`;
@@ -32907,6 +40680,79 @@ function computePlayerStoryCommentLikes(params) {
 function computeNpcStoryCommentLikes(playerCommentLikes) {
   const ratio = 0.04 + Math.random() * 0.14;
   return Math.max(4, Math.min(Math.max(20, Math.round(playerCommentLikes * 0.45)), Math.round(playerCommentLikes * ratio)));
+}
+
+// src/utils/socialTextSanitizer.ts
+var ATTACHMENT_BRACKET_RE = /\[\s*(?:sending|attached|attachment|image|photo|selfie|pic|picture|video|sticker|gif|media|audio|voice|clip|alt|caption|tags?|metadata|booru)\b[^\]]*\]/gi;
+var LABELED_METADATA_RE = /(?:^|\s)[(\[]?\s*(?:visible\s+photo\s+tags|photo\s+tags|image\s+tags|photo\s+shows|attached\s+photo\s+visual\s+details|visual\s+tags|tags|metadata)\s*:\s*(?:\[[^\]]*\]|[^.!?\n()[\]]{3,160})\s*[)\]]?/gi;
+var COMMA_TAG_LIST_BRACKET_RE = /\[\s*([a-z0-9_'-]+(?:\s+[a-z0-9_'-]+){0,3}(?:\s*,\s*[a-z0-9_'-]+(?:\s+[a-z0-9_'-]+){0,3})+)\s*\]/gi;
+var KNOWN_SINGLE_META_TAGS = /* @__PURE__ */ new Set([
+  "blush",
+  "smile",
+  "smiling",
+  "grin",
+  "wink",
+  "hat",
+  "dress",
+  "uniform",
+  "school_uniform",
+  "swimsuit",
+  "kimono",
+  "maid",
+  "selfie",
+  "portrait",
+  "solo",
+  "1girl",
+  "2girls",
+  "chibi",
+  "monochrome",
+  "looking_at_viewer",
+  "open_mouth",
+  "closed_eyes",
+  "horse_ears",
+  "horse_girl",
+  "animal_ears",
+  "long_hair",
+  "short_hair",
+  "twintails",
+  "ponytail",
+  "ribbon",
+  "bow",
+  "gloves",
+  "boots",
+  "outdoors",
+  "indoors",
+  "background",
+  "simple_background",
+  "white_background"
+]);
+function stripImageMetadataTags(text) {
+  if (!text) return "";
+  let out = String(text);
+  out = out.replace(ATTACHMENT_BRACKET_RE, " ");
+  out = out.replace(LABELED_METADATA_RE, (match) => {
+    const leadingSpace = /^\s/.test(match) ? " " : "";
+    return leadingSpace;
+  });
+  out = out.replace(COMMA_TAG_LIST_BRACKET_RE, (full, inner) => {
+    const parts = inner.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 2) return full;
+    const looksLikeMetadataList = parts.every((part) => {
+      const hasSentencePunct = /[.!?;:]/.test(part);
+      if (hasSentencePunct) return false;
+      const isLowerOrSlug = part === part.toLowerCase() || part.includes("_");
+      return isLowerOrSlug;
+    });
+    return looksLikeMetadataList ? " " : full;
+  });
+  out = out.replace(/\[\s*([a-z0-9_'-]+)\s*\]/g, (full, token) => {
+    const normalized = token.toLowerCase().trim();
+    if (KNOWN_SINGLE_META_TAGS.has(normalized)) return " ";
+    if (normalized.includes("_") && normalized.length >= 4) return " ";
+    return full;
+  });
+  out = out.replace(/\(\s*\)/g, " ").replace(/\[\s*\]/g, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([,.;!?])/g, "$1").replace(/([,;:])\s*([.!?])/g, "$2").replace(/^[,;:\s—-]+(?=\S)/, "").replace(/\s+[,;:-]\s*$/, "").replace(/\n{3,}/g, "\n\n").trim();
+  return out;
 }
 
 // server/db.ts
@@ -44108,8 +51954,9 @@ for (const c of UMAMUSUME_CHARACTERS) {
   SERVER_MENTION_MAP.set(c.name.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, ""), handle);
 }
 function resolveMentionHandles(text) {
-  if (!text || !text.includes("@")) return text;
-  return text.replace(/@([A-Za-z0-9_]+)/g, (full, raw) => {
+  const cleaned = stripImageMetadataTags(text || "");
+  if (!cleaned || !cleaned.includes("@")) return cleaned;
+  return cleaned.replace(/@([A-Za-z0-9_]+)/g, (full, raw) => {
     const lower = raw.toLowerCase();
     const mapped = SERVER_MENTION_MAP.get(lower) || SERVER_MENTION_MAP.get(lower.replace(/_/g, "-")) || SERVER_MENTION_MAP.get(lower.replace(/[^a-z0-9]/g, ""));
     return mapped ? `@${mapped}` : full;
@@ -44333,7 +52180,7 @@ function verifyMutationOrigin(req) {
   }
 }
 function stripBracketAttachments(text) {
-  return String(text || "").replace(/\[\s*(?:sending|attached|attachment|image|photo|selfie|pic|video|sticker)[^\]]*\]/gi, "").replace(/\s{2,}/g, " ").trim();
+  return stripImageMetadataTags(String(text || "")).replace(/\s{2,}/g, " ").trim();
 }
 function formatPersonaLine(persona, allowPrivateBio = false) {
   const bioText = persona.bio?.trim();
@@ -45366,9 +53213,9 @@ app.post("/api/social/story-images", async (req, res) => {
       try {
         const interaction = await callGeminiInteraction({
           timeoutMs: 1e4,
-          system_instruction: "Write punchy, authentic, casual Umamusume Instagram Story headlines (3\u20137 words) and captions (1\u20132 sentences) that naturally match the visible tags in each photo. Stay in-character and never mention regular horses.",
-          input: `Generate photo-matched Story text for each entry:
-${taggedEntries.map((t) => `- id="${t.id}" | ${t.name} | visible photo tags: [${t.sceneHint}]`).join("\n")}`,
+          system_instruction: "Write punchy, authentic, casual Umamusume Instagram Story headlines (3\u20137 words) and captions (1\u20132 sentences) that naturally match the visible contents of each photo. Stay in-character, never mention regular horses, and NEVER output bracketed tag lists or metadata keywords (like [blush, dress, hat, smile]) in your headline or caption.",
+          input: `Generate photo-matched Story text for each entry (describe naturally \u2014 never repeat raw tag lists or brackets):
+${taggedEntries.map((t) => `- id="${t.id}" | ${t.name} | photo elements: ${t.sceneHint}`).join("\n")}`,
           response_format: {
             type: "text",
             mime_type: "application/json",
@@ -45431,12 +53278,12 @@ app.post("/api/social/feed-wave", async (req, res) => {
       })
     );
     const photoHintsBlock = prefetchedImages.size > 0 ? `
-PRE-ATTACHED PHOTOS (write each post so it naturally mentions/matches what is visible in her photo!):
+PRE-ATTACHED PHOTOS (write each post so it naturally fits what is visible in her photo \u2014 NEVER copy raw tag lists or bracketed tags like [blush, dress, hat, smile] into post text or replies!):
 ${Array.from(
       prefetchedImages.entries()
     ).map(([id, img]) => {
       const ch = candidateCharacters.find((c) => c.id === id);
-      return `- ${ch?.name || id} (id="${id}"): photo shows [${img.sceneHint || "a candid portrait/scene"}]. Reference these exact visual details naturally in her caption!`;
+      return `- ${ch?.name || id} (id="${id}"): photo shows ${img.sceneHint || "a candid portrait/scene"}. Reference these details naturally in plain words without echoing any tag syntax.`;
     }).join("\n")}` : "";
     const loreContext = buildDynamicLorebookContext({
       mode: "feed",
@@ -47594,7 +55441,7 @@ Relation to ${persona.displayName} (@${persona.handle}): ${author.statusLabel ||
 Rules:
 - "headline": punchy short story text (3 to 8 words, natural casual voice, lowercase allowed).
 - "caption": 1\u20132 sentences shown inside the story Comments sheet explaining what happened.
-- ${safeImg?.sceneHint ? `PHOTO COHERENCE (CRITICAL): The attached photo visibly contains [${safeImg.sceneHint}]. Write "headline" and "caption" so they directly fit and mention what she is wearing/doing in that photo (e.g., dress/formal -> dressing up; car -> posing by a car; cafe/food -> the snack)!` : "Keep the story grounded in her daily life at Tracen Academy."}
+- ${safeImg?.sceneHint ? `PHOTO COHERENCE (CRITICAL): The attached photo visibly contains: ${safeImg.sceneHint}. Write "headline" and "caption" so they naturally fit what she is wearing/doing in that photo (e.g., dress/formal -> dressing up; car -> posing by a car; cafe/food -> the snack). NEVER print bracketed tag lists, booru tags, or metadata words like [blush, dress, hat, smile] verbatim!` : "Keep the story grounded in her daily life at Tracen Academy."}
 - "currentlyFeeling": ${isClose ? `1\u20132 candid inner-monologue sentences reflecting her current mood about recent events or her bond with ${persona.displayName}.` : `1\u20132 candid inner-monologue sentences strictly about HER OWN life (training, roommates, snacks, upcoming races, dorm chaos, or fans). She does NOT know ${persona.displayName} well yet \u2014 DO NOT mention ${persona.displayName} or wonder if they will notice!`}
 - "gradientFrom" / "gradientTo": two tasteful hex colors matching ${author.name}'s aesthetic (dark readable bottom).
 - "comments": 2 to 3 lively comments reacting to her story (mix of other candidate Umas by exact ID + 1 fan NPC with isNpc: true).`;
@@ -47644,7 +55491,7 @@ Generate 1 fresh Story for ${author.name}.`;
     res.json({
       headline: resolveMentionHandles((data.headline || "long day at tracen").slice(0, 80)),
       caption: resolveMentionHandles((data.caption || "Just felt like sharing a quick moment today.").slice(0, 220)),
-      currentlyFeeling: data.currentlyFeeling?.trim().slice(0, 220) || void 0,
+      currentlyFeeling: stripImageMetadataTags(data.currentlyFeeling || "").slice(0, 220) || void 0,
       gradientFrom: cleanHex(data.gradientFrom, "#3B82F6"),
       gradientTo: cleanHex(data.gradientTo, "#111827"),
       imageUrl: safeImg?.url,
