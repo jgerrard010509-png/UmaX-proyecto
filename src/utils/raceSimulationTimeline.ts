@@ -209,6 +209,8 @@ export interface SampledRunnerFrame {
   worldPoint: TrackWorldPoint;
 }
 
+export type RaceSceneryZone = 'grandstand' | 'turn-trees' | 'backstretch-trees' | 'final-turn';
+
 export interface SampledRaceFrame {
   normalizedTime: number; // 0..1
   elapsedSeconds: number;
@@ -227,7 +229,11 @@ export interface SampledRaceFrame {
   leaderProgress: number;
   cameraFocusProgress: number; // Physical track focus progress of the active camera
   trackSection: RaceTrackSection;
-  cornerBendStrength: number; // -1 (left bank) .. 0 (straight) .. +1 (right bank)
+  sectionLabel: string;
+  sceneryZone: RaceSceneryZone;
+  slopePercent: number; // Positive = uphill, negative = downhill (venue-authentic JRA profile)
+  estimatedSpeedKmh: number; // Live pace speed readout (e.g. 58.2 - 65.4 km/h)
+  cornerBendStrength: number; // Strictly real parametric curvature: 0 on straights, signed on turns!
   runners: SampledRunnerFrame[]; // Sorted by liveRank ascending
   runnersByDepth: SampledRunnerFrame[]; // Sorted by lane ascending (back-to-front visual stacking)
   isFinished: boolean;
@@ -1315,17 +1321,92 @@ export function sampleRaceFrame(
     leaderProgress,
     focusRunnerProgress
   );
-  const focusWorld = getTrackPointAndTangent(plan.track, cameraFocusProgress, 0.5);
-  const trackSection: RaceTrackSection = focusWorld.section;
-  // Blend actual parametric turn curvature with camera-angle corner presentation
-  const signedHand = plan.track.handedness === 'left' ? -1 : 1;
-  const rawCurvature = focusWorld.curvature;
-  const cornerBendStrength =
-    cameraAngle === 'corner'
-      ? Math.abs(rawCurvature) > 0.05
-        ? rawCurvature
-        : signedHand * plan.track.cornerTightness * 0.85
-      : rawCurvature;
+  const packWorld = getTrackPointAndTangent(
+    plan.track,
+    cameraAngle === 'gate' ? 0 : cameraAngle === 'finish' ? 1 : leaderProgress,
+    0.5
+  );
+  const trackSection: RaceTrackSection = packWorld.section;
+  // STRICT physical accuracy: curvature is 0 on straights even if user forces 'Corner' camera,
+  // and matches the pack's real location on the minimap across ALL camera switches!
+  const cornerBendStrength = packWorld.curvature;
+
+  const isLeftHanded = plan.track.handedness === 'left';
+  const sectionLabel =
+    trackSection === 'homestretch'
+      ? 'Homestretch'
+      : trackSection === 'backstretch'
+        ? 'Backstretch'
+        : trackSection === 'turn-1'
+          ? isLeftHanded
+            ? 'Turn 1–2 · Left Bend'
+            : 'Turn 1–2 · Right Bend'
+          : isLeftHanded
+            ? 'Final Turn · Left Bend'
+            : 'Final Turn · Right Bend';
+
+  const sceneryZone: RaceSceneryZone =
+    trackSection === 'homestretch'
+      ? 'grandstand'
+      : trackSection === 'backstretch'
+        ? 'backstretch-trees'
+        : trackSection === 'turn-1'
+          ? 'turn-trees'
+          : 'final-turn';
+
+  // Venue-authentic live slope estimate (e.g. Nakayama's steep finish hill, Tokyo's Keyaki climb, Kyoto's Yodo hill)
+  const lowerTrack = plan.track.racetrack.toLowerCase();
+  let slopePercent = 0;
+  if (lowerTrack.includes('nakayama')) {
+    slopePercent =
+      trackSection === 'homestretch'
+        ? packWorld.loopFraction >= 0.86 || packWorld.loopFraction <= 0.04
+          ? 2.2
+          : -1.4
+        : trackSection === 'turn-1'
+          ? -1.2
+          : trackSection === 'backstretch'
+            ? -0.6
+            : -0.9;
+  } else if (lowerTrack.includes('tokyo')) {
+    slopePercent =
+      trackSection === 'homestretch'
+        ? packWorld.loopFraction >= 0.82 && packWorld.loopFraction <= 0.96
+          ? 1.9
+          : 0.2
+        : trackSection === 'backstretch'
+          ? 0.8
+          : trackSection === 'turn-1'
+            ? -0.7
+            : -0.4;
+  } else if (lowerTrack.includes('kyoto')) {
+    slopePercent = trackSection === 'backstretch' ? 1.8 : trackSection === 'final-turn' ? -1.6 : 0.1;
+  } else if (lowerTrack.includes('hanshin')) {
+    slopePercent = trackSection === 'homestretch' ? 1.8 : trackSection === 'backstretch' ? -0.5 : 0.2;
+  } else {
+    slopePercent = trackSection === 'homestretch' ? 0.6 : trackSection === 'final-turn' ? -0.4 : 0;
+  }
+
+  // Smooth live estimated speed in km/h grounded in surface, tempo, and leader speedNormalized
+  const baseSpeed =
+    plan.track.surface === 'Dirt'
+      ? 55.8
+      : plan.track.paceTempo === 'High'
+        ? 61.6
+        : plan.track.paceTempo === 'Slow'
+          ? 57.4
+          : 59.8;
+  const leaderSpeedNorm = runners[0]?.speedNormalized ?? 1;
+  const estimatedSpeedKmh =
+    t <= 0.045
+      ? 0
+      : Number(
+          clamp(
+            baseSpeed + (leaderSpeedNorm - 0.92) * 14 - slopePercent * 0.45 + (phase === 'final-stretch' ? 2.4 : 0),
+            34.0,
+            67.8
+          ).toFixed(1)
+        );
 
   const distanceCoveredMeters = Math.min(
     plan.track.distanceMeters,
@@ -1385,6 +1466,10 @@ export function sampleRaceFrame(
     leaderProgress,
     cameraFocusProgress,
     trackSection,
+    sectionLabel,
+    sceneryZone,
+    slopePercent,
+    estimatedSpeedKmh,
     runners,
     runnersByDepth,
     isFinished: t >= 1,

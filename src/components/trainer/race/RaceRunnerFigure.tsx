@@ -44,17 +44,18 @@ export const RaceRunnerFigure: React.FC<RaceRunnerFigureProps> = ({
   const bounceY =
     !isRunning || reducedMotion
       ? 0
-      : -Math.abs(Math.sin(runner.stridePhase)) * (baseSizePx * (runner.isAccelerating ? 0.13 : 0.085));
+      : -Math.abs(Math.sin(runner.stridePhase)) *
+        (baseSizePx * (facing === 'front' ? (runner.isAccelerating ? 0.11 : 0.075) : runner.isAccelerating ? 0.13 : 0.085));
   const tiltDeg =
     !isRunning || reducedMotion
       ? 0
       : facing === 'front'
-        ? Math.sin(runner.stridePhase) * 3.8
+        ? Math.sin(runner.stridePhase) * (runner.isAccelerating ? 4.8 : 3.2)
         : (runner.isAccelerating ? 9.5 : 5.5) + Math.sin(runner.stridePhase * 2) * 2.2;
   const stretchY =
     !isRunning || reducedMotion
       ? 1
-      : 1 + Math.sin(runner.stridePhase * 2) * (runner.isAccelerating ? 0.045 : 0.025);
+      : 1 + Math.sin(runner.stridePhase * 2) * (runner.isAccelerating ? 0.05 : 0.026);
   const stretchX = 1 / stretchY;
 
   const hasSkillGlow = Boolean(runner.activeSkillCue);

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   FastForward,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   SkipForward,
@@ -67,6 +69,7 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
   const [cameraMode, setCameraMode] = useState<RaceCameraAngle | 'auto'>('auto');
   const [stage, setStage] = useState<BroadcastStage>('race');
   const [muted, setMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -228,14 +231,26 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
     setCameraMode('auto');
   };
 
+  // Spread pack positions for JRA-inspired horizontal live runner strip (Leader on left -> Trailer on right)
+  const packMinProgress = frame.runners.reduce((m, r) => Math.min(m, r.progress), frame.leaderProgress);
+  const packSpan = Math.max(0.06, frame.leaderProgress - packMinProgress);
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`${plan.raceName} Race Broadcast`}
-      className="fixed inset-0 z-[100] bg-slate-950/92 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      className={`fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center ${
+        isFullscreen ? 'p-0' : 'p-1.5 sm:p-3 overflow-y-auto'
+      }`}
     >
-      <div className="w-full max-w-6xl rounded-2xl border border-white/15 bg-[#0B1220] text-white shadow-2xl overflow-hidden flex flex-col max-h-[96dvh]">
+      <div
+        className={`w-full bg-[#090F1B] text-white shadow-2xl overflow-hidden flex flex-col ${
+          isFullscreen
+            ? 'h-[100dvh] max-h-[100dvh] rounded-none border-0'
+            : 'max-w-[1380px] rounded-2xl border border-white/15 max-h-[97dvh]'
+        }`}
+      >
         {/* Top Broadcast Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2.5 border-b border-white/10 bg-slate-950/75 shrink-0">
           <div className="min-w-0 flex items-center gap-2 text-xs sm:text-sm">
@@ -250,6 +265,15 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((f) => !f)}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Broadcast'}
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 text-white/85 transition"
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
             {stage !== 'results' && (
               <button
                 type="button"
@@ -293,6 +317,7 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
                   frame={frame}
                   isCompactViewport={isCompactViewport}
                   reducedMotion={reducedMotion}
+                  isFullscreen={isFullscreen}
                   victoryLapMode
                   victoryLapProgress={victoryLapProgress}
                 />
@@ -339,12 +364,23 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
                   frame={frame}
                   isCompactViewport={isCompactViewport}
                   reducedMotion={reducedMotion}
+                  isFullscreen={isFullscreen}
                 />
 
-                {/* Top-Left Distance Remaining & Clock */}
-                <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-40 rounded-xl bg-slate-950/75 backdrop-blur-sm border border-white/15 px-2.5 py-1.5 text-white pointer-events-none">
-                  <div className="text-[10px] font-semibold text-white/70 leading-none">
-                    {frame.phaseLabel} · {frame.cameraLabel}
+                {/* Top-Left Distance Remaining, Clock & True Track Section */}
+                <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-40 rounded-xl bg-slate-950/78 backdrop-blur-md border border-white/15 px-2.5 py-1.5 text-white pointer-events-none shadow-lg">
+                  <div className="flex items-center gap-1.5 text-[9.5px] sm:text-[10px] font-semibold text-white/75 leading-none mb-0.5">
+                    <span>{frame.cameraLabel}</span>
+                    <span className="text-white/35">·</span>
+                    <span
+                      className={
+                        Math.abs(frame.cornerBendStrength) > 0.05
+                          ? 'text-amber-300 font-bold'
+                          : 'text-emerald-300 font-semibold'
+                      }
+                    >
+                      {frame.sectionLabel}
+                    </span>
                   </div>
                   <div className="text-sm sm:text-base font-black tabular-nums leading-tight">
                     {frame.distanceRemainingMeters}m left
@@ -354,14 +390,14 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
                   </div>
                 </div>
 
-                {/* Top-Right Compact Live Course Minimap */}
+                {/* Top-Right JRA-Style Live Course Minimap */}
                 <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-40 pointer-events-none">
-                  <RaceCourseMinimap plan={plan} frame={frame} />
+                  <RaceCourseMinimap plan={plan} frame={frame} isFullscreen={isFullscreen} />
                 </div>
 
                 {/* Bottom-Left Trainee Live Position Chip */}
                 {playerFrame && (
-                  <div className="absolute bottom-3 left-2.5 sm:left-3 z-40 rounded-xl bg-slate-950/80 backdrop-blur-sm border border-amber-400/50 px-2.5 py-1.5 text-xs pointer-events-none tabular-nums">
+                  <div className="absolute bottom-3 left-2.5 sm:left-3 z-40 rounded-xl bg-slate-950/82 backdrop-blur-md border border-amber-400/60 px-2.5 py-1.5 text-xs pointer-events-none tabular-nums shadow-lg">
                     <span className="text-amber-300 font-black mr-1.5">
                       #{playerFrame.liveRank}/{plan.participants.length}
                     </span>
@@ -371,6 +407,43 @@ export const RaceBroadcastModal: React.FC<RaceBroadcastModalProps> = ({
                     )}
                   </div>
                 )}
+
+                {/* Bottom-Center JRA-Style Live Pack Spread Strip (desktop/tablet, ZERO jockeys!) */}
+                <div
+                  data-testid="live-pack-strip"
+                  className="hidden md:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-40 pointer-events-none items-center gap-2 rounded-full bg-slate-950/78 backdrop-blur-md border border-white/15 px-3 py-1 shadow-lg w-[46%] max-w-[460px]"
+                >
+                  <span className="text-[8.5px] font-black uppercase tracking-wider text-amber-300 shrink-0">
+                    ◀ Lead
+                  </span>
+                  <div className="relative flex-1 h-5 flex items-center">
+                    <div className="w-full h-[1.5px] bg-white/25 rounded-full" />
+                    {[...frame.runners]
+                      .sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer))
+                      .map((r) => {
+                        const rel = Math.max(0, Math.min(1, (frame.leaderProgress - r.progress) / packSpan));
+                        return (
+                          <span
+                            key={r.runnerId}
+                            className={`absolute -translate-x-1/2 rounded-full flex items-center justify-center font-black tabular-nums leading-none shadow ${
+                              r.isPlayer
+                                ? 'w-5 h-5 text-[9.5px] bg-amber-400 text-amber-950 border-2 border-white z-20 ring-2 ring-amber-400/50'
+                                : 'w-4 h-4 text-[8.5px] text-white border border-white/80 z-10'
+                            }`}
+                            style={{
+                              left: `${(rel * 100).toFixed(1)}%`,
+                              backgroundColor: r.isPlayer ? undefined : r.assets.primaryColor,
+                            }}
+                          >
+                            {r.gateNumber}
+                          </span>
+                        );
+                      })}
+                  </div>
+                  <span className="text-[8.5px] font-bold uppercase text-white/50 shrink-0">
+                    Back
+                  </span>
+                </div>
               </div>
 
               {/* Commentary Line */}
